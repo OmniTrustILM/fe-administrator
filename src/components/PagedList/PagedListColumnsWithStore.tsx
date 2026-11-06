@@ -11,6 +11,7 @@ import type { ListViewModel } from 'types/listViews';
 import { FilterFieldSource, Resource } from 'types/openapi';
 import { LockTypeEnum, LockWidgetNameEnum } from 'types/user-interface';
 import type { ColumnDefinition } from 'types/tableColumns';
+import type { Availability } from 'utils/availability';
 import type { ColumnSort } from 'utils/tableColumns';
 import { createRecordingStore } from 'utils/test-helpers';
 import PagedList from './PagedList';
@@ -50,6 +51,10 @@ type Props = Readonly<{
      * applying the opening view is itself a reset, and runs before a test can act.
      */
     withPagingControl?: boolean;
+    /** Mounts the host with a page header, a Create route and a Delete handler. */
+    withPageHeader?: boolean;
+    createRequires?: Availability;
+    deleteRequires?: Availability;
     /** Supplies the column configuration a tick after mount, as a page still fetching its catalogue does. */
     withDeferredConfig?: boolean;
     /** Renders a control that lands the catalogue, so a test can act on the table before it arrives. */
@@ -77,6 +82,9 @@ type Props = Readonly<{
     /** Preloads the lock a failed row read leaves on the list widget. */
     lockedRows?: boolean;
 }>;
+
+const PAGE_HEADER = { breadcrumbs: [{ label: 'Certificates Inventory' }] };
+const noop = () => {};
 
 const holdingCatalogueReads: typeof testReducers = (state, action) => {
     const next = testReducers(state, action);
@@ -274,6 +282,9 @@ export default function PagedListColumnsWithStore({
     withRemountControl = false,
     withRefreshControl = false,
     withPagingControl = false,
+    withPageHeader = false,
+    createRequires,
+    deleteRequires,
     withDeferredConfig = false,
     withCatalogueControl = false,
     refreshedCatalogue,
@@ -389,7 +400,12 @@ export default function PagedListColumnsWithStore({
                         filterTitle="Certificate Inventory Filter"
                         getAvailableFiltersApi={withoutCatalogueApi ? undefined : getAvailableFiltersApi}
                         onListCallback={onListCallback}
-                        addHidden
+                        addHidden={!withPageHeader}
+                        pageHeader={withPageHeader ? PAGE_HEADER : undefined}
+                        onDeleteCallback={withPageHeader ? noop : undefined}
+                        createRequires={createRequires}
+                        deleteRequires={deleteRequires}
+                        entityNamePlural={withPageHeader ? 'Certificates' : undefined}
                         configurableColumns={config}
                         refreshToken={refreshToken}
                         pageWidgetLockName={LockWidgetNameEnum.ListOfCertificates}

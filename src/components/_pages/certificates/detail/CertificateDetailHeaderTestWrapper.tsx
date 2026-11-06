@@ -3,36 +3,24 @@ import { Provider } from 'react-redux';
 import { MemoryRouter } from 'react-router';
 
 import certificatesReducer, { actions as certificateActions } from 'ducks/certificates';
-import { actions as filterActions } from 'ducks/filters';
 import { testInitialState } from 'ducks/test-reducers';
 
 import type { CertificateDetailResponseModel } from 'types/certificate';
 import type { UserProfileDetailModel } from 'types/auth';
-import {
-    type CertificateRegistrationState,
-    CertificateState,
-    CertificateType,
-    PlatformEnum,
-    Resource,
-    type ResourceAction,
-} from 'types/openapi';
+import { type CertificateRegistrationState, CertificateState, CertificateType, Resource, type ResourceAction } from 'types/openapi';
 import { resolveAvailability } from 'utils/availability';
 import type { ActionAvailability } from 'utils/useActionAvailability';
 import { overlaySliceReducer, useRecordingStore } from 'utils/test-helpers';
 
-import CertificateDetailsContent from './CertificateDetailsContent';
+import CertificateDetailHeader from './CertificateDetailHeader';
 
-export type CertificateDetailsContentTestWrapperProps = Readonly<{
+export type CertificateDetailHeaderTestWrapperProps = Readonly<{
     /** State of the certificate's registration authorization; omitted means the certificate has none. */
     registrationState?: CertificateRegistrationState;
     /** What the allowed-actions endpoint answered for the certificate; omitted means every action. */
     allowedActions?: ResourceAction[];
-    /** Fields that replace the test certificate's own, such as a pending state or its trust. */
+    /** Fields that replace the test certificate's own, such as a pending state or a trusted flag. */
     certificateOverrides?: Partial<CertificateDetailResponseModel>;
-    /** The profile's grants on trusted certificates, which the trust row reads from the store. */
-    trustActions?: ResourceAction[];
-    /** Whether the profile may list trusted certificates, which the section the trust row links to needs. */
-    trustListing?: boolean;
 }>;
 
 const testCertificate = (registrationState: CertificateRegistrationState | undefined): CertificateDetailResponseModel =>
@@ -41,8 +29,8 @@ const testCertificate = (registrationState: CertificateRegistrationState | undef
         displayName: 'app.example',
         commonName: 'app.example',
         subjectDn: 'CN=app.example',
-        certificateType: CertificateType.X509,
         state: CertificateState.Issued,
+        certificateType: CertificateType.X509,
         privateKeyAvailability: true,
         raProfile: { uuid: 'ra-profile-uuid', name: 'Test RA Profile', authorityInstanceUuid: 'authority-uuid' },
         registration: registrationState ? { state: registrationState, failedAttempts: 0 } : undefined,
@@ -66,38 +54,15 @@ const dialogActions = [
 // Register waits for the RA profile's register schema; stand in a loaded, empty one unless a test brings its own.
 const loadedRegisterSchema = { certificates: { ...testInitialState.certificates, registerAttributes: { 'ra-profile-uuid': [] } } };
 
-const trustEnums = {
-    platformEnums: {
-        [PlatformEnum.TrustedCertificatePurpose]: {
-            validation: { code: 'validation', label: 'Validation' },
-            platform: { code: 'platform', label: 'Platform' },
-        },
-        [PlatformEnum.TrustedCertificatePlatformState]: {
-            applied: { code: 'applied', label: 'Applied' },
-            removing: { code: 'removing', label: 'Removing' },
-        },
-    },
-};
-
-const NO_TRUST_ACTIONS: ResourceAction[] = [];
-
 const rootReducer = overlaySliceReducer('certificates', certificatesReducer, dialogActions);
-
-// The certificate operations, and the filters the trust row's Manage link hands to the trusted certificate list.
-const recorded = {
-    match: (action: unknown) =>
-        (action as { type: string }).type.startsWith('certificates/') || filterActions.setDrillDownFilters.match(action),
-};
 
 const profile = { username: 'user' } as UserProfileDetailModel;
 
-export function CertificateDetailsContentTestWrapper({
+export function CertificateDetailHeaderTestWrapper({
     registrationState,
     allowedActions,
     certificateOverrides,
-    trustActions = NO_TRUST_ACTIONS,
-    trustListing = false,
-}: CertificateDetailsContentTestWrapperProps) {
+}: CertificateDetailHeaderTestWrapperProps) {
     const certificate = useMemo(
         () => ({ ...testCertificate(registrationState), ...certificateOverrides }),
         [registrationState, certificateOverrides],
@@ -116,32 +81,14 @@ export function CertificateDetailsContentTestWrapper({
     );
     const [refetches, setRefetches] = useState(0);
 
-    const preloaded = useMemo(
-        () => ({
-            ...loadedRegisterSchema,
-            enums: trustEnums,
-            auth: {
-                ...testInitialState.auth,
-                profile: {
-                    ...profile,
-                    permissions: {
-                        allowedListings: trustListing ? [Resource.TrustedCertificates] : [],
-                        allowedActions: [{ resource: Resource.TrustedCertificates, actions: trustActions }],
-                    },
-                },
-            },
-        }),
-        [trustActions, trustListing],
-    );
-    const { store, dispatched } = useRecordingStore(preloaded as never, recorded, rootReducer);
+    const { store, dispatched } = useRecordingStore(loadedRegisterSchema, 'certificates/', rootReducer);
 
     return (
         <Provider store={store}>
             <MemoryRouter>
-                <CertificateDetailsContent
+                <CertificateDetailHeader
                     certificate={certificate}
-                    validationResult={undefined}
-                    isBusy={false}
+                    breadcrumbs={[{ label: 'Certificates', href: '/certificates' }, { label: certificate.displayName }]}
                     getFreshCertificateDetail={() => setRefetches((count) => count + 1)}
                     can={can}
                 />
@@ -174,4 +121,4 @@ export function CertificateDetailsContentTestWrapper({
     );
 }
 
-export default CertificateDetailsContentTestWrapper;
+export default CertificateDetailHeaderTestWrapper;
