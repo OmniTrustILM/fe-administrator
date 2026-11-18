@@ -97,6 +97,22 @@ test.describe('ActionsMenu', () => {
         await expect(page.getByTestId('ran')).toHaveText('');
     });
 
+    test('keeps the menu and a long disabled reason within a narrow viewport', async ({ mount, page }) => {
+        await page.setViewportSize({ width: 320, height: 600 });
+        const reason = 'You need the check compliance permission on Certificates to run this action.';
+        await mount(
+            <PageHeaderHarness
+                actions={[{ id: 'check', label: 'Check compliance', icon: 'gavel', disabled: true, disabledReason: reason }]}
+            />,
+        );
+        await page.getByRole('button', { name: 'More actions' }).click();
+
+        const box = await page.getByRole('menu').boundingBox();
+        expect(box!.x).toBeGreaterThanOrEqual(0);
+        expect(box!.x + box!.width).toBeLessThanOrEqual(320);
+        await expect(page.getByRole('menuitem', { name: 'Check compliance' })).toHaveAccessibleDescription(reason);
+    });
+
     test('is operable from the keyboard, reaching disabled entries too', async ({ mount, page }) => {
         await mount(<PageHeaderHarness actions={MENU} />);
         await page.getByRole('button', { name: 'More actions' }).focus();
@@ -111,5 +127,67 @@ test.describe('ActionsMenu', () => {
 
         await expect(page.getByRole('menu')).toHaveCount(0);
         await expect(page.getByTestId('ran')).toHaveText('export:BUTTON');
+    });
+});
+
+test.describe('PageHeader permissions', () => {
+    const denied = { available: false, hidden: false, loading: false, reason: 'You need the archive permission on Certificates.' };
+
+    test('disables an entry the user lacks the permission for, giving the denial over its own reason', async ({ mount, page }) => {
+        await mount(
+            <PageHeaderHarness
+                actions={[
+                    { id: 'import', label: 'Import', icon: 'upload' },
+                    { id: 'archive', label: 'Archive', icon: 'archive', disabled: true, disabledReason: 'Select one', requires: denied },
+                ]}
+            />,
+        );
+        await page.getByRole('button', { name: 'More actions' }).click();
+
+        const archive = page.getByRole('menuitem', { name: 'Archive', exact: true });
+        await expect(archive).toHaveAttribute('aria-disabled', 'true');
+        await expect(archive).toHaveAccessibleDescription(denied.reason);
+
+        await archive.dispatchEvent('click');
+        await expect(page.getByTestId('ran')).toHaveText('');
+    });
+
+    test('disables the primary action the user lacks the permission for', async ({ mount, page }) => {
+        await mount(<PageHeaderHarness primaryAction={{ id: 'create', label: 'Create', icon: 'plus', requires: denied }} />);
+
+        await expect(page.getByRole('button', { name: 'Create' })).toBeDisabled();
+    });
+
+    test('leaves out actions hidden when denied, and the whole action area once none remain', async ({ mount, page }) => {
+        const hidden = { ...denied, hidden: true };
+        await mount(
+            <PageHeaderHarness
+                primaryAction={{ id: 'create', label: 'Create', icon: 'plus', requires: hidden }}
+                actions={[{ id: 'archive', label: 'Archive', icon: 'archive', requires: hidden }]}
+            />,
+        );
+
+        await expect(page.getByTestId('page-header-actions')).toHaveCount(0);
+    });
+
+    test('gives no stale reason for an action held while its permission loads', async ({ mount, page }) => {
+        const loading = { available: false, hidden: false, loading: true };
+        await mount(
+            <PageHeaderHarness
+                actions={[{ id: 'archive', label: 'Archive', icon: 'archive', disabledReason: 'Select one', requires: loading }]}
+            />,
+        );
+        await page.getByRole('button', { name: 'More actions' }).click();
+
+        const archive = page.getByRole('menuitem', { name: 'Archive', exact: true });
+        await expect(archive).toHaveAttribute('aria-disabled', 'true');
+        await expect(archive).not.toHaveAttribute('aria-describedby');
+    });
+
+    test('gives the lock over a permission denial while the page is locked', async ({ mount, page }) => {
+        await mount(<PageHeaderHarness locked actions={[{ id: 'archive', label: 'Archive', icon: 'archive', requires: denied }]} />);
+        await page.getByRole('button', { name: 'More actions' }).click();
+
+        await expect(page.getByRole('menuitem', { name: 'Archive', exact: true })).toHaveAccessibleDescription('Access denied');
     });
 });

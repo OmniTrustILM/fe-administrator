@@ -8,10 +8,18 @@ import { actions, selectors } from 'ducks/certificates';
 import { actions as userInterfaceActions } from 'ducks/user-interface';
 import type { AttributeRequestModel } from 'types/attributes';
 import type { CertificateDetailResponseModel, CertificateRegistrationRequestModel } from 'types/certificate';
-import { CertificateRegistrationState, CertificateRequestFormat, CertificateState as CertStatus } from 'types/openapi';
-import { formatPEM } from 'utils/certificate';
+import {
+    CertificateOperation,
+    CertificateRegistrationState,
+    CertificateRequestFormat,
+    CertificateState as CertStatus,
+    CertificateType,
+    ResourceAction,
+} from 'types/openapi';
+import { formatPEM, isX509Certificate, normalizeCvcUploadContent, supportsOperation } from 'utils/certificate';
 import { LockWidgetNameEnum } from 'types/user-interface';
 import { useCopyToClipboard } from 'utils/common-hooks';
+import type { ActionAvailability } from 'utils/useActionAvailability';
 import CertificateRekeyDialog from '../CertificateRekeyDialog';
 import CertificateRenewDialog from '../CertificateRenewDialog';
 import CertificateRevokeDialog from '../CertificateRevokeDialog';
@@ -23,6 +31,8 @@ type Props = Readonly<{
     certificate: CertificateDetailResponseModel | undefined;
     breadcrumbs: BreadcrumbItem[];
     getFreshCertificateDetail: () => void;
+    /** Answers for this certificate, from the page that requested its allowed actions alongside the detail. */
+    can: ActionAvailability;
 }>;
 
 const requiredStateLabels: Partial<Record<CertStatus, string>> = {
@@ -38,17 +48,41 @@ function lifecycleBlocker(certificate: CertificateDetailResponseModel | undefine
     return undefined;
 }
 
-function completeBlocker(certificate: CertificateDetailResponseModel | undefined): string | undefined {
+function completeBlocker(certificate: CertificateDetailResponseModel | undefined, issuanceWindowElapsed: boolean): string | undefined {
     // Core rejects completion once the registration authorization is no longer Active (Expired/Locked/
     // Closed) or its issuance window has elapsed, so gate the Complete action on the same conditions.
     const registration = certificate?.registration;
     if (registration?.state && registration.state !== CertificateRegistrationState.Active) {
         return `Registration is ${registrationStateLabels[registration.state] ?? registration.state}`;
     }
-    if (registration?.expiresAt && new Date(registration.expiresAt).getTime() < Date.now()) {
+    if (issuanceWindowElapsed || (registration?.expiresAt && new Date(registration.expiresAt).getTime() < Date.now())) {
         return 'The issuance window has elapsed';
     }
     return lifecycleBlocker(certificate, CertStatus.Registered);
+}
+
+// setTimeout fires at once for a delay past 2^31 - 1 ms, so a later expiry is reached in steps.
+const MAX_TIMER_DELAY = 2_147_483_647;
+
+/** Turns true once the issuance window elapses, including between a render and its effect, since nothing else re-renders then. */
+function useIssuanceWindowElapsed(expiresAt: string | undefined): boolean {
+    const [elapsedFor, setElapsedFor] = useState<string>();
+    useEffect(() => {
+        const deadline = expiresAt ? new Date(expiresAt).getTime() : Number.NaN;
+        if (!Number.isFinite(deadline)) return;
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const check = () => {
+            const remaining = deadline - Date.now();
+            if (remaining < 0) {
+                setElapsedFor(expiresAt);
+                return;
+            }
+            timer = setTimeout(check, Math.min(remaining + 1, MAX_TIMER_DELAY));
+        };
+        check();
+        return () => clearTimeout(timer);
+    }, [expiresAt]);
+    return !!expiresAt && elapsedFor === expiresAt;
 }
 
 const blocked = (reason: string | undefined) => ({ disabled: !!reason, disabledReason: reason });
@@ -58,7 +92,7 @@ function archiveBlocker(targetArchived: boolean, isArchived: boolean, isArchivin
     return isArchiving ? 'Archiving is in progress' : undefined;
 }
 
-export default function CertificateDetailHeader({ certificate, breadcrumbs, getFreshCertificateDetail }: Props) {
+export default function CertificateDetailHeader({ certificate, breadcrumbs, getFreshCertificateDetail, can }: Props) {
     const dispatch = useDispatch();
     const copyToClipboard = useCopyToClipboard();
 
@@ -75,6 +109,7 @@ export default function CertificateDetailHeader({ certificate, breadcrumbs, getF
     const [rekey, setRekey] = useState(false);
     const [revoke, setRevoke] = useState(false);
     const [complete, setComplete] = useState(false);
+    const issuanceWindowElapsed = useIssuanceWindowElapsed(certificate?.registration?.expiresAt);
 
     const onComplianceCheck = useCallback(() => {
         if (!certificate?.uuid) return;
@@ -99,6 +134,7 @@ export default function CertificateDetailHeader({ certificate, breadcrumbs, getF
         setConfirmDelete(false);
     }, [certificate, dispatch]);
 
+    const isCvc = certificate?.certificateType === CertificateType.Cvc;
     // The renew and rekey dialogs close themselves once the operation or registration is confirmed; a failure keeps them open.
     const onRenew = useCallback(
         (data: { fileContent?: string; authorizationSecret?: string; attributes: AttributeRequestModel[] }) => {
@@ -106,8 +142,8 @@ export default function CertificateDetailHeader({ certificate, breadcrumbs, getF
                 actions.renewCertificate({
                     uuid: certificate?.uuid || '',
                     renewRequest: {
-                        format: CertificateRequestFormat.Pkcs10,
-                        request: data.fileContent,
+                        format: isCvc ? CertificateRequestFormat.Cvc : CertificateRequestFormat.Pkcs10,
+                        request: isCvc && data.fileContent ? normalizeCvcUploadContent(data.fileContent) : data.fileContent,
                         authorizationSecret: data.authorizationSecret,
                         attributes: data.attributes,
                     },
@@ -116,7 +152,7 @@ export default function CertificateDetailHeader({ certificate, breadcrumbs, getF
                 }),
             );
         },
-        [dispatch, certificate],
+        [dispatch, certificate, isCvc],
     );
 
     const onRegisterSuccessor = useCallback(
@@ -189,12 +225,15 @@ export default function CertificateDetailHeader({ certificate, breadcrumbs, getF
             ...blocked(noContent),
             onClick: onDownloadClick,
         };
-        const rest: PageAction[] = [
+        // x509Only: the PEM copy is X.509's. Download, the primary action, is offered for X.509 and CVC, whose download
+        // form brings its own formats.
+        const rest: Array<PageAction & { operation?: CertificateOperation; x509Only?: boolean }> = [
             {
                 id: 'issue',
                 label: 'Issue',
                 icon: 'cubes',
                 ...blocked(lifecycleBlocker(certificate, CertStatus.Requested)),
+                requires: can(ResourceAction.Issue),
                 onClick: () =>
                     dispatch(
                         actions.issueCertificateNew({
@@ -206,9 +245,11 @@ export default function CertificateDetailHeader({ certificate, breadcrumbs, getF
             },
             {
                 id: 'renew',
+                operation: CertificateOperation.Renew,
                 label: 'Renew',
                 icon: 'retweet',
                 ...blocked(issuedBlocker),
+                requires: can(ResourceAction.Renew),
                 onClick: () => {
                     attemptFailed.current = false;
                     setRenew(true);
@@ -216,9 +257,12 @@ export default function CertificateDetailHeader({ certificate, breadcrumbs, getF
             },
             {
                 id: 'rekey',
+                operation: CertificateOperation.Rekey,
                 label: 'Rekey',
                 icon: 'rekey',
                 ...blocked(issuedBlocker),
+                // Core checks rekey as renew.
+                requires: can(ResourceAction.Renew),
                 onClick: () => {
                     attemptFailed.current = false;
                     setRekey(true);
@@ -228,12 +272,23 @@ export default function CertificateDetailHeader({ certificate, breadcrumbs, getF
                 id: 'complete',
                 label: 'Complete',
                 icon: 'check',
-                ...blocked(completeBlocker(certificate)),
+                ...blocked(completeBlocker(certificate, issuanceWindowElapsed)),
+                // Completing a registration issues the certificate.
+                requires: can(ResourceAction.Issue),
                 onClick: () => setComplete(true),
             },
-            { id: 'check-compliance', label: 'Check compliance', icon: 'gavel', ...blocked(complianceBlocker), onClick: onComplianceCheck },
+            {
+                id: 'check-compliance',
+                operation: CertificateOperation.CheckCompliance,
+                label: 'Check compliance',
+                icon: 'gavel',
+                ...blocked(complianceBlocker),
+                requires: can(ResourceAction.CheckCompliance),
+                onClick: onComplianceCheck,
+            },
             {
                 id: 'copy',
+                x509Only: true,
                 label: 'Copy certificate content',
                 icon: 'copy',
                 ...blocked(noContent),
@@ -249,6 +304,7 @@ export default function CertificateDetailHeader({ certificate, breadcrumbs, getF
                 label: 'Archive',
                 icon: 'archive',
                 ...blocked(archiveBlocker(true, isArchived, isArchiving)),
+                requires: can(ResourceAction.Archive),
                 onClick: () => dispatch(actions.archiveCertificate({ uuid: certificate?.uuid ?? '' })),
             },
             {
@@ -256,20 +312,34 @@ export default function CertificateDetailHeader({ certificate, breadcrumbs, getF
                 label: 'Unarchive',
                 icon: 'unarchive',
                 ...blocked(archiveBlocker(false, isArchived, isArchiving)),
+                requires: can(ResourceAction.Archive),
                 onClick: () => dispatch(actions.unarchiveCertificate({ uuid: certificate?.uuid ?? '' })),
             },
             {
                 id: 'revoke',
+                operation: CertificateOperation.Revoke,
                 label: 'Revoke',
                 icon: 'minus-square',
                 destructive: true,
                 ...blocked(issuedBlocker),
+                requires: can(ResourceAction.Revoke),
                 onClick: () => setRevoke(true),
             },
-            { id: 'delete', label: 'Delete', icon: 'trash', destructive: true, onClick: () => setConfirmDelete(true) },
+            {
+                id: 'delete',
+                label: 'Delete',
+                icon: 'trash',
+                destructive: true,
+                requires: can(ResourceAction.Delete),
+                onClick: () => setConfirmDelete(true),
+            },
         ];
-        return { primaryAction: download, menuActions: rest };
-    }, [certificate, isArchiving, dispatch, onDownloadClick, onComplianceCheck, copyToClipboard]);
+        const isX509 = isX509Certificate(certificate);
+        const menuActions = rest
+            .filter(({ operation, x509Only }) => (!operation || supportsOperation(certificate, operation)) && (!x509Only || isX509))
+            .map(({ operation: _operation, x509Only: _x509Only, ...action }) => action);
+        return { primaryAction: isX509 || certificate?.certificateType === CertificateType.Cvc ? download : undefined, menuActions };
+    }, [certificate, isArchiving, dispatch, onDownloadClick, onComplianceCheck, copyToClipboard, can, issuanceWindowElapsed]);
 
     return (
         <>
