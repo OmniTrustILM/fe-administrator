@@ -1,13 +1,14 @@
 import type { AppState } from 'ducks';
 import { createSelector, createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import type { RequestAttribute, TokenKeyListResponseDto, TokenKeyOnboardingResultDto, TokenKeySelectionDto } from 'types/openapi';
-import type { CaptionsByHandle } from './transform/token-keys';
 
 export type State = {
     tokenKeys?: TokenKeyListResponseDto;
     /** Why the last listing of key pairs failed. */
     tokenKeysError?: string;
     tokenKeyOnboardingResults?: TokenKeyOnboardingResultDto[];
+    /** Why Core refused the last onboarding as a whole. */
+    tokenKeyOnboardingError?: string;
 
     isListingTokenKeys: boolean;
     isOnboardingTokenKeys: boolean;
@@ -53,12 +54,12 @@ export const slice = createSlice({
                 tokenInstanceUuid: string;
                 tokenProfileUuid: string;
                 keys: TokenKeySelectionDto[];
-                captions: CaptionsByHandle;
                 customAttributes?: RequestAttribute[];
             }>,
         ) => {
             state.isOnboardingTokenKeys = true;
             state.tokenKeyOnboardingResults = undefined;
+            state.tokenKeyOnboardingError = undefined;
         },
 
         onboardTokenKeysSuccess: (state, action: PayloadAction<{ results: TokenKeyOnboardingResultDto[] }>) => {
@@ -69,7 +70,10 @@ export const slice = createSlice({
         },
 
         onboardTokenKeysFailure: (state, action: PayloadAction<{ error: string | undefined }>) => {
+            if (!state.isOnboardingTokenKeys) return;
+
             state.isOnboardingTokenKeys = false;
+            state.tokenKeyOnboardingError = action.payload.error;
         },
 
         clearTokenKeys: (state, action: PayloadAction<void>) => {
@@ -78,6 +82,7 @@ export const slice = createSlice({
             state.isListingTokenKeys = false;
             state.isOnboardingTokenKeys = false;
             state.tokenKeyOnboardingResults = undefined;
+            state.tokenKeyOnboardingError = undefined;
         },
     },
 });
@@ -87,6 +92,7 @@ const state = (reduxStore: AppState): State => reduxStore?.[slice.name];
 const tokenKeys = createSelector(state, (state: State) => state.tokenKeys);
 const tokenKeysError = createSelector(state, (state: State) => state.tokenKeysError);
 const tokenKeyOnboardingResults = createSelector(state, (state: State) => state.tokenKeyOnboardingResults);
+const tokenKeyOnboardingError = createSelector(state, (state: State) => state.tokenKeyOnboardingError);
 const isListingTokenKeys = createSelector(state, (state: State) => state.isListingTokenKeys);
 const isOnboardingTokenKeys = createSelector(state, (state: State) => state.isOnboardingTokenKeys);
 
@@ -96,6 +102,7 @@ export const selectors = {
     tokenKeys,
     tokenKeysError,
     tokenKeyOnboardingResults,
+    tokenKeyOnboardingError,
     isListingTokenKeys,
     isOnboardingTokenKeys,
 };

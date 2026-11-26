@@ -2,11 +2,12 @@ import type { AppEpic } from 'ducks';
 import { defer, of } from 'rxjs';
 import { catchError, filter, map, switchMap } from 'rxjs/operators';
 import type { TokenKeyOnboardingResultDto } from 'types/openapi';
+import { formatKeyCount } from 'utils/keyCount';
 import { extractError } from 'utils/net';
 import { actions as alertActions } from './alerts';
-import { actions as appRedirectActions } from './app-redirect';
+import { actions as appRedirectActions, expiredSessionActions } from './app-redirect';
 import { slice } from './token-keys';
-import { type CaptionsByHandle, summarizeOnboarding } from './transform/token-keys';
+import { isOnboarded } from './transform/token-keys';
 
 const listTokenKeys: AppEpic = (action$, state$, deps) => {
     return action$.pipe(
@@ -25,10 +26,13 @@ const listTokenKeys: AppEpic = (action$, state$, deps) => {
     );
 };
 
-/** A batch with any failure raises an error, the only alert that stays on screen until dismissed. */
-function onboardingAlert(results: TokenKeyOnboardingResultDto[], captions: CaptionsByHandle) {
-    const { allOnboarded, message } = summarizeOnboarding(results, captions);
-    return allOnboarded ? alertActions.success(message) : alertActions.error(message);
+const ONBOARDING_FAILED = 'Failed to onboard the keys';
+
+/** A batch with any refusal raises an error, the only alert that stays on screen until dismissed. */
+function onboardingAlert(results: readonly TokenKeyOnboardingResultDto[]) {
+    const onboarded = results.filter(isOnboarded).length;
+    if (onboarded === results.length) return alertActions.success(`Onboarded ${formatKeyCount(onboarded)}.`);
+    return alertActions.error(`Onboarded ${onboarded} of ${formatKeyCount(results.length)}.`);
 }
 
 const onboardTokenKeys: AppEpic = (action$, state$, deps) => {
@@ -42,18 +46,18 @@ const onboardTokenKeys: AppEpic = (action$, state$, deps) => {
                     onboardTokenKeysRequestDto: { keys: action.payload.keys, customAttributes: action.payload.customAttributes },
                 }),
             ).pipe(
-                switchMap((response) =>
-                    of(
-                        slice.actions.onboardTokenKeysSuccess({ results: response.results }),
-                        onboardingAlert(response.results, action.payload.captions),
-                    ),
-                ),
-                catchError((error) =>
-                    of(
-                        slice.actions.onboardTokenKeysFailure({ error: extractError(error, 'Failed to onboard the keys') }),
-                        appRedirectActions.fetchError({ error, message: 'Failed to onboard the keys' }),
-                    ),
-                ),
+                switchMap((response) => {
+                    const success = slice.actions.onboardTokenKeysSuccess({ results: response.results });
+                    const wizardClosed = !state$.value.tokenKeys.isOnboardingTokenKeys;
+                    return wizardClosed ? of(success, onboardingAlert(response.results)) : of(success);
+                }),
+                catchError((error) => {
+                    const failure = slice.actions.onboardTokenKeysFailure({ error: extractError(error, ONBOARDING_FAILED) });
+                    const wizardClosed = !state$.value.tokenKeys.isOnboardingTokenKeys;
+                    return wizardClosed
+                        ? of(failure, appRedirectActions.fetchError({ error, message: ONBOARDING_FAILED }))
+                        : of(failure, ...expiredSessionActions(error));
+                }),
             ),
         ),
     );
