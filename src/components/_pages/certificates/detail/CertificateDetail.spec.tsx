@@ -265,3 +265,78 @@ test.describe('CertificateDetail — validation result of the certificate shown 
         await expect(validationStatus(page)).not.toContainText('Revoked');
     });
 });
+
+test.describe('CertificateDetail — parts by supported operation', () => {
+    const listings = [Resource.Certificates, Resource.Locations];
+    const issued = { certificateContent: 'MIIB' };
+
+    const validationTabCases = [
+        { name: 'Validate alone', operations: [CertificateOperation.Validate], validation: 1, compliance: 0 },
+        { name: 'Check Compliance alone', operations: [CertificateOperation.CheckCompliance], validation: 0, compliance: 1 },
+    ];
+
+    for (const { name, operations, validation, compliance } of validationTabCases) {
+        test(`shows on the Validation tab only the panel of a type that supports ${name}`, async ({ mount, page }) => {
+            await mount(
+                <CertificateDetailWithStore
+                    allowedListings={listings}
+                    certificateFields={{ ...issued, supportedOperations: operations }}
+                />,
+            );
+
+            await page.getByRole('tab', { name: 'Validation' }).click();
+
+            await expect(page.getByRole('heading', { name: 'Validation Status' })).toHaveCount(validation);
+            await expect(page.getByTestId('compliance-status-widget')).toHaveCount(compliance);
+        });
+    }
+
+    test('shows no Validation tab for a type that is neither validated nor checked for compliance', async ({ mount, page }) => {
+        await mount(<CertificateDetailWithStore allowedListings={listings} certificateFields={{ ...issued, supportedOperations: [] }} />);
+
+        await expect(page.getByRole('tab', { name: 'Details' })).toBeVisible();
+        await expect(page.getByRole('tab', { name: 'Validation' })).toHaveCount(0);
+    });
+
+    const requestCases = [
+        { request: 'certificates/getCertificateValidationResult', operation: CertificateOperation.Validate },
+        { request: 'certificates/getCertificateChain', operation: CertificateOperation.ValidateChain },
+    ];
+
+    for (const { request, operation } of requestCases) {
+        test(`asks with ${request} for a type that supports ${operation}`, async ({ mount, page }) => {
+            await mount(
+                <CertificateDetailWithStore
+                    allowedListings={listings}
+                    certificateFields={{ ...issued, supportedOperations: [operation] }}
+                />,
+            );
+
+            await expect(page.getByTestId('dispatched')).toContainText(request);
+        });
+
+        test(`does not ask with ${request} for a type that does not support ${operation}`, async ({ mount, page }) => {
+            await mount(
+                <CertificateDetailWithStore allowedListings={listings} certificateFields={{ ...issued, supportedOperations: [] }} />,
+            );
+
+            await expect(page.getByTestId('dispatched')).toContainText('certificates/getCertificateDetail');
+            await expect(page.getByTestId('dispatched')).not.toContainText(request);
+        });
+    }
+
+    test('offers no push to a location for a type that cannot be pushed, and keeps Remove', async ({ mount, page }) => {
+        await mount(
+            <CertificateDetailWithStore
+                allowedListings={listings}
+                certificateLocations={[location('loc-1', 'First location')]}
+                certificateFields={{ ...issued, supportedOperations: [] }}
+            />,
+        );
+
+        await page.getByRole('tab', { name: 'Locations' }).click();
+
+        await expect(page.getByTestId('trash-button')).toBeVisible();
+        await expect(page.getByTestId('plus-button')).toHaveCount(0);
+    });
+});

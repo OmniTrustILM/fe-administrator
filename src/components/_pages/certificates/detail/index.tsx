@@ -188,7 +188,10 @@ export default function CertificateDetail() {
 
     const certificate = useSelector(selectors.certificateDetail);
     const certificateRelations = useSelector(selectors.certificateRelations);
-    const certificateChain = useSelector(selectors.certificateChain);
+    const storedCertificateChain = useSelector(selectors.certificateChain);
+    // Core refuses the chain of a certificate whose type has none, so it is asked for once the certificate shown is known.
+    const hasChain = certificate?.uuid === id && supportsOperation(certificate, CertificateOperation.ValidateChain);
+    const certificateChain = hasChain ? storedCertificateChain : undefined;
     const certificateChainDownloadContent = useSelector(selectors.certificateChainDownloadContent);
     const certificateDownloadContent = useSelector(selectors.certificateDownloadContent);
 
@@ -214,7 +217,6 @@ export default function CertificateDetail() {
     const [chainDownloadSwitch, setChainDownloadSwitch] = useState<ChainDownloadSwitchState>({ isDownloadTriggered: false });
     const [certificateDownloadSwitch, setCertificateDownloadSwitch] = useState<ChainDownloadSwitchState>({ isDownloadTriggered: false });
 
-    const [isFlowTabOpened, setIsFlowTabOpened] = useState<boolean>(false);
     const raProfileSelected = useSelector(raProfilesSelectors.raProfile);
     const certificateValidationCheck = useSelector(enumSelectors.platformEnum(PlatformEnum.CertificateValidationCheck));
     const isFetchingApprovals = useSelector(selectors.isFetchingApprovals);
@@ -388,14 +390,13 @@ export default function CertificateDetail() {
     }, [dispatch, id]);
 
     const getCertificateChainDetails = useCallback(() => {
-        if (!id) return;
+        if (!id || !hasChain) return;
         dispatch(actions.getCertificateChain({ uuid: id, withEndCertificate: false }));
-    }, [dispatch, id]);
+    }, [dispatch, id, hasChain]);
 
     useEffect(() => {
-        if (!id && isFlowTabOpened) return;
         getCertificateChainDetails();
-    }, [isFlowTabOpened, id, getCertificateChainDetails]);
+    }, [getCertificateChainDetails]);
 
     const getFreshCertificateDetail = useCallback(() => {
         if (!id) return;
@@ -1420,10 +1421,7 @@ export default function CertificateDetail() {
                         },
                         {
                             title: 'Flow',
-                            onClick: () => {
-                                setIsFlowTabOpened(true);
-                                getCertificateChainDetails();
-                            },
+                            onClick: getCertificateChainDetails,
                             content: certificateNodes.length ? (
                                 <FlowChart
                                     busy={isBusy}

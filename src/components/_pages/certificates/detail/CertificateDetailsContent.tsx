@@ -312,8 +312,8 @@ export default function CertificateDetailsContent({ certificate, validationResul
             completeTooltip = 'Complete unavailable — the issuance window has elapsed';
         }
 
-        // operation: offered only when the type of the certificate supports it. x509Only: the download formats and
-        // the PEM copy are those of X.509, so another type has neither until it brings its own.
+        // x509Only: the download formats and the PEM copy are those of X.509, so another type has neither until it brings
+        // its own.
         const typeButtons: Array<WidgetButtonProps & { operation?: CertificateOperation; x509Only?: boolean }> = [
             {
                 icon: 'trash',

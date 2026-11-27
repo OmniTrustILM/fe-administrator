@@ -47,9 +47,13 @@ const NO_ANSWERS: Record<string, ResourceAction[]> = {};
 
 const recorded = {
     match: (action: unknown) =>
-        ['certificates/getCertificateDetail', 'certificates/listCertificateLocations', 'resource/listObjectAllowedActions'].includes(
-            (action as { type: string }).type,
-        ),
+        [
+            'certificates/getCertificateDetail',
+            'certificates/getCertificateChain',
+            'certificates/getCertificateValidationResult',
+            'certificates/listCertificateLocations',
+            'resource/listObjectAllowedActions',
+        ].includes((action as { type: string }).type),
 };
 
 type HarnessState = ReturnType<typeof testReducers> & { locations?: typeof locationsInitialState };

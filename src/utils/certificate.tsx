@@ -33,8 +33,8 @@ export function supportsOperation(
 }
 
 /**
- * The request format to send for a certificate of the type. The form builds a PKCS#10 request, which is the format of
- * X.509; for another type no format is named, so that Core applies the default of that type.
+ * The request format to send for a certificate of the type: PKCS#10 for X.509. For another type no format is named, so
+ * that Core applies the default of that type.
  */
 export function issueRequestFormatFor(certificateType: CertificateType | undefined): CertificateRequestFormat | undefined {
     return !certificateType || certificateType === CertificateType.X509 ? CertificateRequestFormat.Pkcs10 : undefined;

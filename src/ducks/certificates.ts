@@ -289,6 +289,8 @@ export const slice = createSlice({
 
         clearCertificateDetail: (state, action: PayloadAction<void>) => {
             state.certificateDetail = undefined;
+            // the chain is the one of the certificate cleared
+            state.certificateChain = undefined;
         },
 
         setIncludeArchived: (state, action: PayloadAction<boolean>) => {

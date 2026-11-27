@@ -1006,6 +1006,22 @@ describe('certificates epics', () => {
             expect((emitted[0] as any).payload.raProfileUuid).toBe('ra-1');
         });
 
+        test('fails quietly on a Core that has no such lookup', async () => {
+            const { emitted } = await runListSupportedCertificateTypesEpic(() => throwError(() => coreError(404, {})));
+
+            expect(emitted.map((action) => action.type)).toEqual([certificatesActions.listSupportedCertificateTypesFailure.type]);
+        });
+
+        test('reports a connector that fails the lookup, since the issuance would fail on it too', async () => {
+            const connectorFailure = coreError(502, { message: 'connector unavailable' });
+
+            const { emitted } = await runListSupportedCertificateTypesEpic(() => throwError(() => connectorFailure));
+
+            expect(emitted[1]).toEqual(
+                appRedirectActions.fetchError({ error: connectorFailure, message: 'Failed to list supported certificate types' }),
+            );
+        });
+
         test('still reports an expired session, which leads to the login', async () => {
             const { emitted } = await runListSupportedCertificateTypesEpic(() => throwError(() => coreError(401, {})));
 

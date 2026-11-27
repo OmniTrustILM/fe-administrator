@@ -1,8 +1,8 @@
 import { test, expect, type Page } from '../../../../../playwright/ct-test';
-import { failFileRead, holdFileReads } from '../../../../../playwright/fileReads';
+import { completeFileRead, failFileRead, holdFileReads } from '../../../../../playwright/fileReads';
 import { testInitialState } from 'ducks/test-reducers';
 import type { AttributeDescriptorModel } from 'types/attributes';
-import { AttributeContentType, AttributeType, CertificateType } from 'types/openapi';
+import { AttributeContentType, AttributeType, CertificateRequestFormat, CertificateType } from 'types/openapi';
 import {
     csrAttributesState,
     type DispatchedAction,
@@ -1021,5 +1021,164 @@ test.describe('CertificateForm — certificate type', () => {
         await page.getByTestId('certificateType-trigger').click();
         await page.getByRole('option', { name: 'X.509' }).click();
         await expect.poll(parses).toBe(1);
+    });
+
+    const anotherRaProfile = { ...selectableRaProfile, uuid: 'ra-2', name: 'RA Two' };
+    const csr = '-----BEGIN CERTIFICATE REQUEST-----\nMIIBWjCCAQACAQAwFjEUMBIGA1UEAwwLZXhhbXBsZS5jb20=\n-----END CERTIFICATE REQUEST-----';
+    const typesLoading = 'Loading the certificate types of the RA profile…';
+
+    const chooseSsh = async (page: Page) => {
+        await page.getByTestId('certificateType-trigger').click();
+        await page.getByRole('option', { name: 'SSH' }).click();
+    };
+
+    const enterExternalRequest = async (page: Page) => {
+        await page.getByTestId('keySource-trigger').click();
+        await page.getByRole('option', { name: 'External', exact: true }).click();
+        await page.getByLabel('File content').fill(csr);
+    };
+
+    const ofType = (dispatched: DispatchedAction[], type: string) => dispatched.filter((action) => action.type === type);
+
+    test('asks for the types of an RA profile when it is selected', async ({ mount, page }) => {
+        const dispatched: DispatchedAction[] = [];
+        await mount(<CertificateFormTestWrapper onAction={(action) => dispatched.push(action)} preloadedState={withTypes()} />);
+
+        await selectRaProfile(page);
+
+        await expect.poll(() => ofType(dispatched, 'certificates/listSupportedCertificateTypes')).toHaveLength(1);
+        expect(ofType(dispatched, 'certificates/listSupportedCertificateTypes')[0].payload).toEqual({
+            raProfileUuid: 'ra-1',
+            authorityUuid: 'auth-1',
+        });
+    });
+
+    test('says that the types are loading until the lookup is answered', async ({ mount, page }) => {
+        await mount(
+            <CertificateFormTestWrapper
+                preloadedState={withTypes()}
+                reloadedCertificateTypes={[CertificateType.X509]}
+                awaitsCertificateTypes
+            />,
+        );
+        await selectRaProfile(page);
+        await expect(page.getByRole('status').filter({ hasText: typesLoading })).toBeVisible();
+
+        await page.getByTestId('simulate-types-reload').click();
+
+        await expect(page.getByRole('status').filter({ hasText: typesLoading })).toHaveCount(0);
+        await expect(page.getByTestId('certificateType-trigger')).toContainText('X.509');
+    });
+
+    for (const [name, chooseType, certificateType, format] of [
+        ['the chosen type with no format for a type other than X.509', chooseSsh, CertificateType.Ssh, undefined],
+        [
+            'X.509 with the PKCS#10 format when it is left preselected',
+            async () => {},
+            CertificateType.X509,
+            CertificateRequestFormat.Pkcs10,
+        ],
+    ] as const) {
+        test(`requests ${name}`, async ({ mount, page }) => {
+            const dispatched: DispatchedAction[] = [];
+            await mount(
+                <CertificateFormTestWrapper
+                    onAction={(action) => dispatched.push(action)}
+                    preloadedState={withTypes([CertificateType.Ssh, CertificateType.X509])}
+                />,
+            );
+            await selectRaProfile(page);
+            await chooseType(page);
+            await enterExternalRequest(page);
+
+            await page.getByRole('button', { name: 'Create' }).click();
+
+            await expect.poll(() => ofType(dispatched, 'certificates/issueCertificate')).toHaveLength(1);
+            const { signRequest } = ofType(dispatched, 'certificates/issueCertificate')[0].payload;
+            expect({ certificateType: signRequest.certificateType, format: signRequest.format }).toEqual({ certificateType, format });
+        });
+    }
+
+    test('does not issue a form submitted while the types of the RA profile are loading', async ({ mount, page }) => {
+        const dispatched: DispatchedAction[] = [];
+        const loadingTypes = {
+            ...withTypes([CertificateType.X509]),
+            certificates: {
+                ...testInitialState.certificates,
+                supportedCertificateTypes: { 'ra-1': [CertificateType.X509] },
+                isFetchingSupportedCertificateTypes: { 'ra-1': true },
+            },
+        };
+        await mount(<CertificateFormTestWrapper onAction={(action) => dispatched.push(action)} preloadedState={loadingTypes} />);
+        await selectRaProfile(page);
+        await enterExternalRequest(page);
+
+        await page.locator('form').evaluate((form: HTMLFormElement) => form.requestSubmit());
+
+        // Validation of a submitted form settles in a later task, so the page is given two before the actions are read.
+        await page.evaluate(() => new Promise((resolve) => setTimeout(() => setTimeout(resolve))));
+        expect(ofType(dispatched, 'certificates/issueCertificate')).toHaveLength(0);
+    });
+
+    test('starts from the default type again when another RA profile is selected', async ({ mount, page }) => {
+        const bothTypes = [CertificateType.Ssh, CertificateType.X509];
+        await mount(
+            <CertificateFormTestWrapper
+                preloadedState={{
+                    raprofiles: { ...testInitialState.raprofiles, raProfiles: [selectableRaProfile, anotherRaProfile] },
+                    certificates: {
+                        ...testInitialState.certificates,
+                        supportedCertificateTypes: { 'ra-1': bothTypes, 'ra-2': bothTypes },
+                    },
+                }}
+            />,
+        );
+        await selectRaProfile(page);
+        await chooseSsh(page);
+
+        // No epic answers the custom attributes here, so the widget stays busy and its spinner covers the middle of the field.
+        await page.getByTestId('select-raProfile-trigger').click({ position: { x: 8, y: 8 } });
+        await page.getByRole('option', { name: 'RA Two' }).click();
+
+        await expect(page.getByTestId('certificateType-trigger')).toContainText('X.509');
+    });
+
+    test('clears the errors of the last request when another type is chosen', async ({ mount, page }) => {
+        const dispatched: DispatchedAction[] = [];
+        await mount(
+            <CertificateFormTestWrapper
+                onAction={(action) => dispatched.push(action)}
+                preloadedState={withTypes([CertificateType.Ssh, CertificateType.X509])}
+            />,
+        );
+        await selectRaProfile(page);
+        const clearedBefore = ofType(dispatched, 'certificates/clearIssueErrors').length;
+
+        await chooseSsh(page);
+
+        await expect.poll(() => ofType(dispatched, 'certificates/clearIssueErrors').length).toBe(clearedBefore + 1);
+    });
+
+    test('does not preview a file whose reading ends after the type stopped being X.509', async ({ mount, page }) => {
+        const dispatched: DispatchedAction[] = [];
+        await mount(
+            <CertificateFormTestWrapper
+                onAction={(action) => dispatched.push(action)}
+                preloadedState={{ ...withTypes([CertificateType.Ssh, CertificateType.X509]), utilsActuator: { health: {} } as never }}
+            />,
+        );
+        await selectRaProfile(page);
+        await page.getByTestId('keySource-trigger').click();
+        await page.getByRole('option', { name: 'External', exact: true }).click();
+        await holdFileReads(page);
+        await page
+            .locator('input[type="file"]')
+            .setInputFiles({ name: 'request.pub', mimeType: 'text/plain', buffer: Buffer.from('request') });
+        await chooseSsh(page);
+
+        await completeFileRead(page, 0);
+
+        await expect(page.getByLabel('File content')).not.toHaveValue('');
+        expect(ofType(dispatched, 'utilsCertificateRequest/parseCertificateRequest')).toHaveLength(0);
     });
 });

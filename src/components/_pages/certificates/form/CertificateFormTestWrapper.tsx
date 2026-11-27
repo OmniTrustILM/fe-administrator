@@ -3,9 +3,10 @@ import { useMemo } from 'react';
 import { Provider } from 'react-redux';
 import { MemoryRouter, useLocation } from 'react-router';
 
-import { actions as certificateActions } from 'ducks/certificates';
-import { testInitialState, testReducers } from 'ducks/test-reducers';
+import certificatesReducer, { actions as certificateActions } from 'ducks/certificates';
+import { testInitialState, type testReducers } from 'ducks/test-reducers';
 import type { CertificateType } from 'types/openapi';
+import { overlaySliceReducer } from 'utils/test-helpers';
 
 import CertificateForm from './index';
 
@@ -15,6 +16,8 @@ export type CertificateFormTestWrapperProps = Readonly<{
     onAction?: (action: { type: string; payload?: unknown }) => void;
     /** The certificate types that the `simulate-types-reload` button answers for RA profile `ra-1`, standing in for the epic. */
     reloadedCertificateTypes?: CertificateType[];
+    /** Keeps the types of an RA profile loading from their request until an answer, as they are with no epic to answer. */
+    awaitsCertificateTypes?: boolean;
 }>;
 
 /**
@@ -24,21 +27,17 @@ export type CertificateFormTestWrapperProps = Readonly<{
  * throws. Building the store inside the mounted component (as done here) avoids that entirely.
  * See RequestValidationDialogBodyTestWrapper.tsx for the established precedent.
  */
-// The certificates slice is a stub here, so the one answer a test feeds in is applied by hand.
-const withReloadedCertificateTypes: typeof testReducers = (state, action) => {
-    const next = testReducers(state, action);
-    if (!certificateActions.listSupportedCertificateTypesSuccess.match(action)) return next;
-    return {
-        ...next,
-        certificates: {
-            ...next.certificates,
-            supportedCertificateTypes: {
-                ...next.certificates.supportedCertificateTypes,
-                [action.payload.raProfileUuid]: action.payload.certificateTypes,
-            },
-        },
-    };
-};
+// The certificates slice is a stub here, so the answers to the type lookup run through the real reducer.
+const typeLookupAnswers = [
+    certificateActions.listSupportedCertificateTypesSuccess,
+    certificateActions.listSupportedCertificateTypesFailure,
+];
+const withTypeLookupAnswers = overlaySliceReducer('certificates', certificatesReducer, typeLookupAnswers);
+// No epic answers the request here, so it is left out unless the test answers it.
+const withTypeLookup = overlaySliceReducer('certificates', certificatesReducer, [
+    certificateActions.listSupportedCertificateTypes,
+    ...typeLookupAnswers,
+]);
 
 function LocationProbe() {
     const { pathname } = useLocation();
@@ -54,6 +53,7 @@ export function CertificateFormTestWrapper({
     preloadedState,
     onAction,
     reloadedCertificateTypes,
+    awaitsCertificateTypes,
 }: CertificateFormTestWrapperProps) {
     const store = useMemo(() => {
         const onActionMiddleware: Middleware = () => (next) => (action) => {
@@ -61,11 +61,11 @@ export function CertificateFormTestWrapper({
             return next(action);
         };
         return configureStore({
-            reducer: withReloadedCertificateTypes,
+            reducer: awaitsCertificateTypes ? withTypeLookup : withTypeLookupAnswers,
             middleware: (getDefaultMiddleware) => getDefaultMiddleware({ serializableCheck: false }).concat(onActionMiddleware),
             preloadedState: { ...testInitialState, ...preloadedState },
         });
-    }, [preloadedState, onAction]);
+    }, [preloadedState, onAction, awaitsCertificateTypes]);
 
     return (
         <Provider store={store}>

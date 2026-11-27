@@ -74,6 +74,14 @@ describe('certificates slice', () => {
         expect(next.certificateDetail).toBeUndefined();
     });
 
+    test('clearCertificateDetail clears the chain of the certificate with it', () => {
+        const state = { ...initialState, certificateChain: { completeChain: true, certificates: [] } as any };
+
+        const next = reducer(state, actions.clearCertificateDetail());
+
+        expect(next.certificateChain).toBeUndefined();
+    });
+
     test('setIncludeArchived sets isIncludeArchived', () => {
         let next = reducer(initialState, actions.setIncludeArchived(true));
         expect(next.isIncludeArchived).toBe(true);

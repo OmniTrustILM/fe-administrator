@@ -334,8 +334,6 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
         [raProfileCertificateTypes, certificateTypeEnum],
     );
 
-    // The only type an RA profile issues is the type requested; among several, X.509 is preselected when it is one of them.
-    // A choice the profile still supports is kept when its types are loaded again.
     useEffect(() => {
         const chosen = getValues('certificateType');
         if (!raProfileCertificateTypes) {
@@ -729,11 +727,24 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
                                                 label="Certificate Type"
                                                 required
                                                 isDisabled={certificateTypeOptions.length === 1}
-                                                onChange={(selected) => onChange((selected || undefined) as CertificateType | undefined)}
+                                                onChange={(selected) => {
+                                                    onChange((selected || undefined) as CertificateType | undefined);
+                                                    // Stale validation errors from the other type must not linger.
+                                                    dispatch(certificateActions.clearIssueErrors());
+                                                }}
                                                 error={error && 'Certificate Type is required'}
                                             />
                                         )}
                                     />
+                                )}
+
+                                {!isRegister && (
+                                    <output
+                                        className={isFetchingCertificateTypes ? 'block text-sm text-content-subtle' : 'sr-only'}
+                                        data-testid="certificateType-status"
+                                    >
+                                        {isFetchingCertificateTypes ? 'Loading the certificate types of the RA profile…' : ''}
+                                    </output>
                                 )}
 
                                 {!isRegister && (
@@ -788,7 +799,8 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
                                         onFileContentLoaded={(uploadedContent) => {
                                             setFileContent(uploadedContent);
                                             dispatch(certificateActions.clearIssueErrors());
-                                            if (health && previewsRequest) {
+                                            // The type may have changed while the file was being read.
+                                            if (health && previewedRequest.current) {
                                                 dispatch(
                                                     utilsCertificateRequestActions.parseCertificateRequest({
                                                         content: uploadedContent,

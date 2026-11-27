@@ -265,6 +265,8 @@ const issueCertificateNew: AppEpic = (action$, state, deps) => {
 const expiredSession = (err: unknown, message: string) =>
     err instanceof AjaxError && err.status === 401 ? [appRedirectActions.fetchError({ error: err, message })] : [];
 
+const isConnectorFailure = (err: unknown) => err instanceof AjaxError && err.status === 502;
+
 const registerCertificate: AppEpic = (action$, state, deps) => {
     return action$.pipe(
         filter(slice.actions.registerCertificate.match),
@@ -1315,15 +1317,17 @@ const listSupportedCertificateTypes: AppEpic = (action$, state, deps) => {
                         }),
                     ),
 
-                    // Not reported to the user: without the types the form sends none and Core issues X.509, as before.
-                    // An expired session still leads to the login.
+                    // A Core without the lookup is not reported: the form then sends no type and Core issues X.509, as
+                    // before. A connector that fails the lookup would fail the issuance too, so that is reported.
                     catchError((err) =>
                         of(
                             slice.actions.listSupportedCertificateTypesFailure({
                                 raProfileUuid: action.payload.raProfileUuid,
                                 error: extractError(err, 'Failed to list supported certificate types'),
                             }),
-                            ...expiredSession(err, 'Failed to list supported certificate types'),
+                            ...(isConnectorFailure(err)
+                                ? [appRedirectActions.fetchError({ error: err, message: 'Failed to list supported certificate types' })]
+                                : expiredSession(err, 'Failed to list supported certificate types')),
                         ),
                     ),
                 ),

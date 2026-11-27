@@ -243,14 +243,21 @@ test.describe('CertificateDetailsContent — actions by supported operation', ()
         }
     });
 
-    test('offers only the operations the type supports', async ({ mount, page }) => {
-        await mount(<CertificateDetailsContentTestWrapper certificateOverrides={{ supportedOperations: [CertificateOperation.Revoke] }} />);
+    for (const [operation, ownButton] of [
+        [CertificateOperation.Renew, 'retweet'],
+        [CertificateOperation.Rekey, 'rekey'],
+        [CertificateOperation.Revoke, 'minus-square'],
+        [CertificateOperation.CheckCompliance, 'gavel'],
+    ] as const) {
+        test(`offers only its own action for a type that supports ${operation} alone`, async ({ mount, page }) => {
+            await mount(<CertificateDetailsContentTestWrapper certificateOverrides={{ supportedOperations: [operation] }} />);
 
-        await expect(page.getByTestId('minus-square-button')).toBeVisible();
-        for (const icon of ['retweet', 'rekey', 'gavel']) {
-            await expect(page.getByTestId(`${icon}-button`)).toHaveCount(0);
-        }
-    });
+            await expect(page.getByTestId(`${ownButton}-button`)).toBeVisible();
+            for (const icon of operationButtons.filter((each) => each !== ownButton)) {
+                await expect(page.getByTestId(`${icon}-button`)).toHaveCount(0);
+            }
+        });
+    }
 
     test('offers no X.509 download or copy for a certificate of another type', async ({ mount, page }) => {
         await mount(
