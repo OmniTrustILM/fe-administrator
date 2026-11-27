@@ -53,9 +53,13 @@ export function contentSigningFormValuesOf(workflow: ContentSigningWorkflowDto):
     };
 }
 
-/** The saved workflow while the chosen connector is the saved one. Its attribute values and allowed names belong to that connector. */
-function savedForConnector(connectorUuid: string, saved: ContentSigningWorkflowDto | undefined): ContentSigningWorkflowDto | undefined {
-    return saved?.signatureFormattingConnector?.uuid === connectorUuid ? saved : undefined;
+/** The saved workflow while the chosen connector and family match it. Its attribute values and allowed names belong to that family. */
+function savedForFormatting(
+    connectorUuid: string,
+    familyCode: string,
+    saved: ContentSigningWorkflowDto | undefined,
+): ContentSigningWorkflowDto | undefined {
+    return saved?.signatureFormattingConnector?.uuid === connectorUuid && saved.family === familyCode ? saved : undefined;
 }
 
 /** The name a profile allows a request attribute by: its group, or its own name when it has none. */
@@ -80,7 +84,7 @@ export function contentSigningWorkflowRequest(
     savedWorkflow?: ContentSigningWorkflowDto,
 ): ContentSigningWorkflowRequestDto {
     const level = values.signatureLevel || undefined;
-    const saved = savedForConnector(values.signatureFormattingConnectorUuid, savedWorkflow);
+    const saved = savedForFormatting(values.signatureFormattingConnectorUuid, values.signatureFamilyCode, savedWorkflow);
     const declaredNames = new Set(requestAttributeDescriptors.map((descriptor) => descriptor.name));
     const permissionNames = new Set(requestAttributeDescriptors.map(permissionName));
     const requestAttributeValues = (saved?.signatureFormattingConnectorAttributes ?? [])
@@ -192,7 +196,9 @@ export default function ContentSigningWorkflowFields({ signingProfileUuid, saved
                         <AttributeEditor
                             id={contentSigningAttributesEditorId}
                             attributeDescriptors={profileAttributeModels}
-                            attributes={savedForConnector(connector.value, savedWorkflow)?.signatureFormattingConnectorAttributes}
+                            attributes={
+                                savedForFormatting(connector.value, family.value, savedWorkflow)?.signatureFormattingConnectorAttributes
+                            }
                         />
                     )}
                     {!isFetchingProfileAttributes && !failedProfileAttributesFetch && profileAttributeModels.length === 0 && (
