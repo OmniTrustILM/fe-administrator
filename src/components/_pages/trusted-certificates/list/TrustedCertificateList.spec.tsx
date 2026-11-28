@@ -285,4 +285,47 @@ test.describe('TrustedCertificatesList', () => {
         await expect(page.getByTestId('trusted-certificates-result-tc-1')).toContainText('CN=tc-1');
         await expect(page.getByTestId('trusted-certificates-result-tc-1')).toContainText('The certificate is archived');
     });
+
+    test('claims nothing about platform trust while the platform read failed', async ({ mount, page }) => {
+        await mount(<TrustedCertificateListWithStore platformUnavailable rows={[row('tc-1')]} trustActions={ALL} />);
+
+        await expect(page.getByText('Every certificate here is a validation trust anchor.')).toHaveCount(0);
+        await tick(page, 'tc-1');
+        await page.getByTestId('trusted-certificates-remove-button').click();
+        await expect(page.getByTestId('trusted-certificates-remove-dialog')).toContainText(
+            'Platform trust, where the certificate has it, ends when the platform applies the change.',
+        );
+    });
+
+    test('asks for a change before updating a selection with different purposes', async ({ mount, page }) => {
+        const both = row('tc-1', { purposes: [TrustedCertificatePurpose.Validation, TrustedCertificatePurpose.Platform] });
+        await mount(<TrustedCertificateListWithStore platform={saas} rows={[both, row('tc-2')]} trustActions={ALL} />);
+
+        await tick(page, 'tc-1');
+        await tick(page, 'tc-2');
+        await page.getByTestId('trusted-certificates-update-button').click();
+        const dialog = page.getByTestId('trusted-certificates-update-dialog');
+        await expect(dialog.getByTestId('trusted-certificates-update-mixed')).toContainText('different purposes');
+        await expect(dialog.getByRole('button', { name: 'Update 2 certificates' })).toBeDisabled();
+
+        await dialog.getByTestId('trusted-certificates-purpose-platform').check();
+        await dialog.getByRole('button', { name: 'Update 2 certificates' }).click();
+
+        expect(await dispatchedOf(page, 'updateTrustedCertificates')).toEqual([
+            { request: { uuids: ['tc-1', 'tc-2'], purposes: ['validation', 'platform'] } },
+        ]);
+    });
+
+    test('offers no update that changes nothing', async ({ mount, page }) => {
+        await mount(<TrustedCertificateListWithStore platform={saas} rows={[row('tc-1')]} trustActions={ALL} />);
+
+        await tick(page, 'tc-1');
+        await page.getByTestId('trusted-certificates-update-button').click();
+        const dialog = page.getByTestId('trusted-certificates-update-dialog');
+        await expect(dialog).toContainText('Sets the ticked purposes on every selected certificate.');
+        await expect(dialog.getByRole('button', { name: 'Update 1 certificate' })).toBeDisabled();
+
+        await dialog.getByTestId('trusted-certificates-purpose-platform').check();
+        await expect(dialog.getByRole('button', { name: 'Update 1 certificate' })).toBeEnabled();
+    });
 });

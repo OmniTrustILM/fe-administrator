@@ -456,7 +456,7 @@ export default function CertificateDetailsContent({ certificate, validationResul
                         ) : (
                             <>
                                 <span>Not trusted</span>
-                                {canTrust(ResourceAction.Create).available && (
+                                {canTrust(ResourceAction.Create).available && !isCertificateArchived && (
                                     <Link to={`${trustedCertificatesPath}?add=${certificate.uuid}`}>Trust…</Link>
                                 )}
                             </>

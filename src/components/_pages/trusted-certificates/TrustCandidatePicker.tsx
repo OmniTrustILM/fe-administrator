@@ -21,6 +21,7 @@ export default function TrustCandidatePicker({ selected, onChange, preselect }: 
     const candidates = useSelector(selectors.candidates);
     const trustedCertificates = useSelector(selectors.trustedCertificates);
     const isFetching = useSelector(selectors.isFetchingCandidates);
+    const truncated = useSelector(selectors.candidatesTruncated);
     const [search, setSearch] = useState('');
 
     useEffect(() => {
@@ -40,6 +41,15 @@ export default function TrustCandidatePicker({ selected, onChange, preselect }: 
         const trusted = new Set(trustedCertificates.map((row) => row.certificateUuid));
         return candidates.filter((candidate) => !trusted.has(candidate.uuid));
     }, [candidates, trustedCertificates]);
+
+    // A selected certificate the current search does not list, such as one preselected from its detail, stays visible,
+    // ticked or not, so it can be unticked and ticked again.
+    const [pinned, setPinned] = useState<string[]>([]);
+    useEffect(() => {
+        const missing = selected.filter((uuid) => !pinned.includes(uuid) && !shown.some((candidate) => candidate.uuid === uuid));
+        if (missing.length > 0) setPinned((current) => [...current, ...missing]);
+    }, [selected, shown, pinned]);
+    const unlisted = pinned.filter((uuid) => !shown.some((candidate) => candidate.uuid === uuid));
 
     const toggle = (uuid: string, checked: boolean) =>
         onChange(checked ? [...selected.filter((entry) => entry !== uuid), uuid] : selected.filter((entry) => entry !== uuid));
@@ -61,6 +71,18 @@ export default function TrustCandidatePicker({ selected, onChange, preselect }: 
                 className="max-h-72 overflow-y-auto border border-divider rounded-lg divide-y divide-divider"
                 data-testid="trusted-certificates-candidate-picker"
             >
+                {unlisted.map((uuid) => (
+                    <div key={uuid} className="px-3 py-2">
+                        <Checkbox
+                            id={`trusted-certificates-candidate-${uuid}`}
+                            dataTestId={`trusted-certificates-candidate-${uuid}`}
+                            label={`Selected certificate ${uuid}`}
+                            checked={selected.includes(uuid)}
+                            onChange={(checked) => toggle(uuid, checked)}
+                        />
+                        <p className="ml-6 text-xs text-content-subtle">Not listed by the current search.</p>
+                    </div>
+                ))}
                 {shown.map((candidate) => (
                     <div key={candidate.uuid} className="px-3 py-2">
                         <Checkbox
@@ -80,8 +102,15 @@ export default function TrustCandidatePicker({ selected, onChange, preselect }: 
                         <Spinner size="sm" />
                     </div>
                 )}
-                {!isFetching && shown.length === 0 && <p className="p-3 text-sm text-content-subtle">No matching certificate.</p>}
+                {!isFetching && shown.length === 0 && unlisted.length === 0 && (
+                    <p className="p-3 text-sm text-content-subtle">No matching certificate.</p>
+                )}
             </div>
+            {truncated && (
+                <p className="text-xs text-warning" data-testid="trusted-certificates-candidates-truncated">
+                    More certificates match than are shown; refine the search by subject.
+                </p>
+            )}
         </div>
     );
 }

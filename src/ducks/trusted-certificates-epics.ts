@@ -128,6 +128,7 @@ const listCandidates: AppEpic = (action$, state$, deps) => {
                         const trusted = new Set(state.trustedCertificates.trustedCertificates.map((row) => row.certificateUuid));
                         return slice.actions.listCandidatesSuccess({
                             candidates: response.certificates.filter((certificate) => !trusted.has(certificate.uuid)),
+                            truncated: response.totalItems > response.certificates.length,
                         });
                     }),
                     catchError((error) =>

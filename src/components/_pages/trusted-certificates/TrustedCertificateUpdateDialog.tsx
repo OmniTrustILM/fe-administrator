@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useDispatch } from 'react-redux';
 
+import Callout from 'components/Callout';
 import Dialog from 'components/Dialog';
 import { actions } from 'ducks/trusted-certificates';
 import { TrustedCertificatePurpose } from 'types/openapi';
@@ -20,13 +21,26 @@ const PURPOSES = [TrustedCertificatePurpose.Validation, TrustedCertificatePurpos
 const sharedPurposes = (rows: TrustedCertificateModel[]) =>
     rows.length === 0 ? [] : PURPOSES.filter((purpose) => rows.every((row) => row.purposes.includes(purpose)));
 
+const samePurposes = (a: TrustedCertificatePurpose[], b: TrustedCertificatePurpose[]) =>
+    a.length === b.length && a.every((purpose) => b.includes(purpose));
+
 export default function TrustedCertificateUpdateDialog({ isOpen, onClose, rows }: Readonly<Props>) {
     const dispatch = useDispatch();
     const [purposes, setPurposes] = useState<TrustedCertificatePurpose[]>([]);
+    const [touched, setTouched] = useState(false);
 
     useEffect(() => {
-        if (isOpen) setPurposes(sharedPurposes(rows));
+        if (!isOpen) return;
+        setPurposes(sharedPurposes(rows));
+        setTouched(false);
     }, [isOpen, rows]);
+
+    const mixed = rows.some((row) => !samePurposes(row.purposes, rows[0].purposes));
+    const changesNothing = rows.every((row) => samePurposes(row.purposes, purposes));
+    const choose = (next: TrustedCertificatePurpose[]) => {
+        setPurposes(next);
+        setTouched(true);
+    };
 
     const update = () => {
         dispatch(actions.updateTrustedCertificates({ request: { uuids: rows.map((row) => row.uuid), purposes } }));
@@ -48,7 +62,14 @@ export default function TrustedCertificateUpdateDialog({ isOpen, onClose, rows }
                             <li key={row.uuid}>{row.subject ?? row.uuid}</li>
                         ))}
                     </ul>
-                    <PurposeFields value={purposes} onChange={setPurposes} managed />
+                    {mixed && (
+                        <Callout severity="warning" dataTestId="trusted-certificates-update-mixed">
+                            The selected certificates have different purposes. Only the purposes they share are ticked; choose the purposes
+                            all of them should have.
+                        </Callout>
+                    )}
+                    <PurposeFields value={purposes} onChange={choose} managed />
+                    <p className="text-xs text-content-subtle">Sets the ticked purposes on every selected certificate.</p>
                     <p className="text-xs text-content-subtle">
                         Unticking both is refused: use Remove. To rotate a CA, add the new certificate with the same purposes and remove the
                         old one once nothing chains to it.
@@ -61,7 +82,7 @@ export default function TrustedCertificateUpdateDialog({ isOpen, onClose, rows }
                     color: 'primary',
                     onClick: update,
                     body: `Update ${rows.length} certificate${rows.length === 1 ? '' : 's'}`,
-                    disabled: purposes.length === 0 || rows.length === 0,
+                    disabled: purposes.length === 0 || rows.length === 0 || changesNothing || (mixed && !touched),
                 },
             ]}
         />

@@ -84,8 +84,9 @@ describe('trustedCertificates slice', () => {
         let next = reducer(initialState, actions.listCandidates({ search: 'Root' }));
         expect(next.isFetchingCandidates).toBe(true);
 
-        next = reducer(next, actions.listCandidatesSuccess({ candidates }));
+        next = reducer(next, actions.listCandidatesSuccess({ candidates, truncated: true }));
         expect(next.candidates).toEqual(candidates);
+        expect(next.candidatesTruncated).toBe(true);
         expect(next.isFetchingCandidates).toBe(false);
 
         next = reducer({ ...next, isFetchingCandidates: true }, actions.listCandidatesFailure({ error: 'failed' }));

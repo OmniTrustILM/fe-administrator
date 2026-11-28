@@ -74,6 +74,8 @@ export const TrustedCertificatesList = () => {
     const isApplying = useSelector(selectors.isApplying);
 
     const managed = platform?.managed ?? false;
+    // A failed platform read leaves it unknown whether platform trust is managed here, so the page claims nothing about it.
+    const platformUnknown = platformUnavailable && !platform;
     const source = platform?.source;
     const canCreate = can(ResourceAction.Create);
     const canUpdate = can(ResourceAction.Update);
@@ -269,7 +271,7 @@ export const TrustedCertificatesList = () => {
                         onCheckedRowsChanged={(rows) => dispatch(actions.setCheckedRows({ checkedRows: rows.map(String) }))}
                     />
                     <p className="text-sm text-content-subtle mt-3">
-                        {managed
+                        {managed || platformUnknown
                             ? `${checkedAt ? `Platform state checked ${formatTimeAgo(checkedAt)}. ` : ''}Serial number and fingerprint are on the certificate detail.`
                             : `Every certificate here is a validation trust anchor.${
                                   source === TrustedCertificatePlatformSource.Deployment
@@ -302,6 +304,7 @@ export const TrustedCertificatesList = () => {
                         <p className="text-xs text-content-subtle">
                             Validation trust ends at once and chained certificates are revalidated.
                             {managed && ' Platform trust ends when the platform applies the change; until then the row shows Removing.'}
+                            {platformUnknown && ' Platform trust, where the certificate has it, ends when the platform applies the change.'}
                         </p>
                     </div>
                 }

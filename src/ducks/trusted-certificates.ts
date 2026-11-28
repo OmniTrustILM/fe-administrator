@@ -17,6 +17,8 @@ export type State = {
     platform?: TrustedCertificatePlatformModel;
     platformUnavailable: boolean;
     candidates: CertificateListResponseModel[];
+    /** More certificates matched the search than one page holds. */
+    candidatesTruncated: boolean;
     checkedRows: string[];
     lastResult?: TrustedCertificateBulkResultModel;
     isFetchingList: boolean;
@@ -32,6 +34,7 @@ export const initialState: State = {
     trustedCertificates: [],
     platformUnavailable: false,
     candidates: [],
+    candidatesTruncated: false,
     checkedRows: [],
     isFetchingList: false,
     isFetchingPlatform: false,
@@ -98,8 +101,9 @@ export const slice = createSlice({
             state.isFetchingCandidates = true;
         },
 
-        listCandidatesSuccess: (state, action: PayloadAction<{ candidates: CertificateListResponseModel[] }>) => {
+        listCandidatesSuccess: (state, action: PayloadAction<{ candidates: CertificateListResponseModel[]; truncated: boolean }>) => {
             state.candidates = action.payload.candidates;
+            state.candidatesTruncated = action.payload.truncated;
             state.isFetchingCandidates = false;
         },
 
@@ -171,6 +175,7 @@ const trustedCertificates = createSelector(state, (state) => state.trustedCertif
 const platform = createSelector(state, (state) => state.platform);
 const platformUnavailable = createSelector(state, (state) => state.platformUnavailable);
 const candidates = createSelector(state, (state) => state.candidates);
+const candidatesTruncated = createSelector(state, (state) => state.candidatesTruncated);
 const checkedRows = createSelector(state, (state) => state.checkedRows);
 const lastResult = createSelector(state, (state) => state.lastResult);
 
@@ -188,6 +193,7 @@ export const selectors = {
     platform,
     platformUnavailable,
     candidates,
+    candidatesTruncated,
     checkedRows,
     lastResult,
     isFetchingList,

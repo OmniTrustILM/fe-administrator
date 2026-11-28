@@ -132,7 +132,7 @@ describe('trusted certificates epics', () => {
                 certificates: {
                     listCertificates: (args: any) => {
                         requests.push(args);
-                        return of({ certificates: [candidate, platformOnly] });
+                        return of({ certificates: [candidate, platformOnly], totalItems: 2 });
                     },
                 },
             },
@@ -176,7 +176,7 @@ describe('trusted certificates epics', () => {
                 value: 'Root',
             },
         ]);
-        expect(emitted).toEqual([trustedCertificatesActions.listCandidatesSuccess({ candidates: [candidate as any] })]);
+        expect(emitted).toEqual([trustedCertificatesActions.listCandidatesSuccess({ candidates: [candidate as any], truncated: false })]);
     });
 
     test('listCandidates leaves out the subject filter for an empty search', async () => {
@@ -305,4 +305,14 @@ describe('trusted certificates epics', () => {
             expect(failed[1]).toEqual(appRedirectActions.fetchError({ error: err, message }));
         },
     );
+
+    test('listCandidates reports a search that matched more certificates than one page', async () => {
+        const emitted = await runEpic(2, trustedCertificatesActions.listCandidates({ search: '' }), {
+            certificates: { listCertificates: () => of({ certificates: [{ uuid: 'cert-1' }], totalItems: 51 }) },
+        });
+
+        expect(emitted).toEqual([
+            trustedCertificatesActions.listCandidatesSuccess({ candidates: [{ uuid: 'cert-1' } as any], truncated: true }),
+        ]);
+    });
 });

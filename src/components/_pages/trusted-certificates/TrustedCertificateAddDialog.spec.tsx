@@ -182,4 +182,33 @@ test.describe('TrustedCertificateAddDialog', () => {
             '{"type":"trustedCertificates/listCandidates","payload":{"search":"Issuing"}}',
         );
     });
+
+    test('keeps a preselected certificate the search does not list visible and removable', async ({ mount, page }) => {
+        await mount(
+            <TrustedCertificateAddDialogWithStore
+                platform={selfHosted}
+                candidates={candidates}
+                trustActions={[ResourceAction.Create]}
+                preselect="cert-z"
+            />,
+        );
+
+        const pinned = page.getByTestId('trusted-certificates-candidate-cert-z');
+        await expect(pinned).toBeChecked();
+        await pinned.uncheck();
+        await expect(page.getByRole('button', { name: 'Add 0 certificates' })).toBeDisabled();
+    });
+
+    test('says when more certificates match than the picker shows', async ({ mount, page }) => {
+        await mount(
+            <TrustedCertificateAddDialogWithStore
+                platform={selfHosted}
+                candidates={candidates}
+                candidatesTruncated
+                trustActions={[ResourceAction.Create]}
+            />,
+        );
+
+        await expect(page.getByTestId('trusted-certificates-candidates-truncated')).toContainText('refine the search');
+    });
 });

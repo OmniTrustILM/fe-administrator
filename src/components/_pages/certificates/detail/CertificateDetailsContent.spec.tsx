@@ -295,4 +295,16 @@ test.describe('CertificateDetailsContent — trust row', () => {
         await expect(page.getByTestId('trusted-certificates-trust-row')).toContainText('Removing');
         await expect(page.getByTestId('trusted-certificates-trust-row')).not.toContainText('Not trusted');
     });
+
+    test('offers no Trust link on an archived certificate', async ({ mount, page }) => {
+        await mount(
+            <CertificateDetailsContentTestWrapper
+                certificateOverrides={{ ...rootCa, archived: true }}
+                trustActions={[ResourceAction.Create]}
+            />,
+        );
+
+        await expect(page.getByTestId('trusted-certificates-trust-row')).toContainText('Not trusted');
+        await expect(page.getByRole('link', { name: 'Trust…' })).toHaveCount(0);
+    });
 });
