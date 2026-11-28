@@ -1,25 +1,77 @@
+import type { UnknownAction } from '@reduxjs/toolkit';
 import type { AppEpic } from 'ducks';
-import { of } from 'rxjs';
-import { catchError, filter, mergeMap, switchMap } from 'rxjs/operators';
+import { type Observable, of } from 'rxjs';
+import { catchError, filter, map, mergeMap, switchMap, withLatestFrom } from 'rxjs/operators';
+import {
+    CertificateSubjectType,
+    CertificateType,
+    FilterConditionOperator,
+    FilterFieldSource,
+    type SearchFilterRequestDto,
+    type TrustedCertificateBulkResultDto,
+} from 'types/openapi';
+import type { TrustedCertificateBulkResultModel } from 'types/trusted-certificates';
 import { LockWidgetNameEnum } from 'types/user-interface';
 import { extractError } from 'utils/net';
+import { actions as alertActions } from './alerts';
 import { actions as appRedirectActions } from './app-redirect';
 import { slice } from './trusted-certificates';
 import {
-    transformTrustedCertificateRequestModelToDto,
-    transformTrustedCertificateResponseDtoToModel,
+    transformTrustedCertificateAddRequestModelToDto,
+    transformTrustedCertificateApplyRequestModelToDto,
+    transformTrustedCertificateBulkResultDtoToModel,
+    transformTrustedCertificateDtoToModel,
+    transformTrustedCertificatePlatformDtoToModel,
+    transformTrustedCertificateRemoveRequestModelToDto,
+    transformTrustedCertificateUpdateRequestModelToDto,
 } from './transform/trusted-certificates';
 import { actions as userInterfaceActions } from './user-interface';
+
+const CANDIDATES_PAGE_SIZE = 50;
+
+// X.509 CA and self-signed certificates that may be trusted: not archived and not trusted for validation yet. Rows trusted
+// for the platform only are left out client-side against the trusted list.
+const CANDIDATE_FILTERS: readonly SearchFilterRequestDto[] = [
+    {
+        fieldSource: FilterFieldSource.Property,
+        fieldIdentifier: 'CERTIFICATE_TYPE',
+        condition: FilterConditionOperator.Equals,
+        value: [CertificateType.X509],
+    },
+    {
+        fieldSource: FilterFieldSource.Property,
+        fieldIdentifier: 'SUBJECT_TYPE',
+        condition: FilterConditionOperator.Equals,
+        value: [CertificateSubjectType.RootCa, CertificateSubjectType.IntermediateCa, CertificateSubjectType.SelfSignedEndEntity],
+    },
+    { fieldSource: FilterFieldSource.Property, fieldIdentifier: 'ARCHIVED', condition: FilterConditionOperator.Equals, value: false },
+    { fieldSource: FilterFieldSource.Property, fieldIdentifier: 'TRUSTED_CA', condition: FilterConditionOperator.Equals, value: false },
+];
+
+const candidateFilters = (search: string): SearchFilterRequestDto[] => {
+    const subject = search.trim();
+    return subject
+        ? [
+              ...CANDIDATE_FILTERS,
+              {
+                  fieldSource: FilterFieldSource.Property,
+                  fieldIdentifier: 'SUBJECTDN',
+                  condition: FilterConditionOperator.Contains,
+                  value: subject,
+              },
+          ]
+        : [...CANDIDATE_FILTERS];
+};
 
 const listTrustedCertificates: AppEpic = (action$, _state$, deps) => {
     return action$.pipe(
         filter(slice.actions.listTrustedCertificates.match),
         switchMap(() =>
-            deps.apiClients.trustedCertificates.listTrustedCertificates().pipe(
+            deps.apiClients.trustedCertificates.listTrustedCertificatesV2().pipe(
                 mergeMap((trustedCertificates) =>
                     of(
                         slice.actions.listTrustedCertificatesSuccess({
-                            trustedCertificates: trustedCertificates.map(transformTrustedCertificateResponseDtoToModel),
+                            trustedCertificates: trustedCertificates.map(transformTrustedCertificateDtoToModel),
                         }),
                         userInterfaceActions.removeWidgetLock(LockWidgetNameEnum.ListOfTrustedCertificates),
                     ),
@@ -38,26 +90,19 @@ const listTrustedCertificates: AppEpic = (action$, _state$, deps) => {
     );
 };
 
-const getTrustedCertificate: AppEpic = (action$, _state$, deps) => {
+// A failed platform read never locks the page: it lists the trusted certificates as if the platform were unmanaged.
+const getPlatformTrust: AppEpic = (action$, _state$, deps) => {
     return action$.pipe(
-        filter(slice.actions.getTrustedCertificate.match),
-        switchMap((action: ReturnType<typeof slice.actions.getTrustedCertificate>) =>
-            deps.apiClients.trustedCertificates.getTrustedCertificate({ uuid: action.payload.uuid }).pipe(
-                mergeMap((trustedCertificate) =>
-                    of(
-                        slice.actions.getTrustedCertificateSuccess({
-                            trustedCertificate: transformTrustedCertificateResponseDtoToModel(trustedCertificate),
-                        }),
-                        userInterfaceActions.removeWidgetLock(LockWidgetNameEnum.TrustedCertificateDetails),
-                    ),
+        filter(slice.actions.getPlatformTrust.match),
+        switchMap(() =>
+            deps.apiClients.trustedCertificates.getPlatformTrustV2().pipe(
+                map((platform) =>
+                    slice.actions.getPlatformTrustSuccess({ platform: transformTrustedCertificatePlatformDtoToModel(platform) }),
                 ),
                 catchError((error) =>
                     of(
-                        slice.actions.getTrustedCertificateFailure({
-                            error: extractError(error, 'Failed to get Trusted Certificate details'),
-                        }),
-                        userInterfaceActions.insertWidgetLock(error, LockWidgetNameEnum.TrustedCertificateDetails),
-                        appRedirectActions.fetchError({ error, message: 'Failed to get Trusted Certificate details' }),
+                        slice.actions.getPlatformTrustFailure({ error: extractError(error, 'Platform trust state is unavailable') }),
+                        alertActions.info('Platform trust state is unavailable'),
                     ),
                 ),
             ),
@@ -65,33 +110,30 @@ const getTrustedCertificate: AppEpic = (action$, _state$, deps) => {
     );
 };
 
-const createTrustedCertificate: AppEpic = (action$, _state$, deps) => {
+const listCandidates: AppEpic = (action$, state$, deps) => {
     return action$.pipe(
-        filter(slice.actions.createTrustedCertificate.match),
-        switchMap((action: ReturnType<typeof slice.actions.createTrustedCertificate>) =>
-            deps.apiClients.trustedCertificates
-                .createTrustedCertificate({
-                    trustedCertificateRequestDto: transformTrustedCertificateRequestModelToDto(action.payload.trustedCertificate),
+        filter(slice.actions.listCandidates.match),
+        withLatestFrom(state$),
+        switchMap(([action, state]) =>
+            deps.apiClients.certificates
+                .listCertificates({
+                    certificateSearchRequestDto: {
+                        filters: candidateFilters(action.payload.search),
+                        itemsPerPage: CANDIDATES_PAGE_SIZE,
+                        pageNumber: 1,
+                    },
                 })
                 .pipe(
-                    switchMap((createdTrustedCertificate) =>
-                        deps.apiClients.trustedCertificates.getTrustedCertificate({ uuid: createdTrustedCertificate.uuid }).pipe(
-                            mergeMap((trustedCertificate) =>
-                                of(
-                                    slice.actions.createTrustedCertificateSuccess({
-                                        trustedCertificate: transformTrustedCertificateResponseDtoToModel(trustedCertificate),
-                                    }),
-                                    slice.actions.listTrustedCertificates(),
-                                ),
-                            ),
-                        ),
-                    ),
+                    map((response) => {
+                        const trusted = new Set(state.trustedCertificates.trustedCertificates.map((row) => row.certificateUuid));
+                        return slice.actions.listCandidatesSuccess({
+                            candidates: response.certificates.filter((certificate) => !trusted.has(certificate.uuid)),
+                        });
+                    }),
                     catchError((error) =>
                         of(
-                            slice.actions.createTrustedCertificateFailure({
-                                error: extractError(error, 'Failed to create Trusted Certificate'),
-                            }),
-                            appRedirectActions.fetchError({ error, message: 'Failed to create Trusted Certificate' }),
+                            slice.actions.listCandidatesFailure({ error: extractError(error, 'Failed to get certificates to trust') }),
+                            appRedirectActions.fetchError({ error, message: 'Failed to get certificates to trust' }),
                         ),
                     ),
                 ),
@@ -99,30 +141,90 @@ const createTrustedCertificate: AppEpic = (action$, _state$, deps) => {
     );
 };
 
-const deleteTrustedCertificate: AppEpic = (action$, _state$, deps) => {
+// Item failures arrive inside a successful result; only a refused request goes to fetchError.
+const bulkOutcome = (
+    call: Observable<TrustedCertificateBulkResultDto>,
+    success: (result: TrustedCertificateBulkResultModel) => UnknownAction,
+    failure: (error: string | undefined) => UnknownAction,
+    message: string,
+): Observable<UnknownAction> =>
+    call.pipe(
+        mergeMap((result) => of(success(transformTrustedCertificateBulkResultDtoToModel(result)), slice.actions.listTrustedCertificates())),
+        catchError((error) => of(failure(extractError(error, message)), appRedirectActions.fetchError({ error, message }))),
+    );
+
+const addTrustedCertificates: AppEpic = (action$, _state$, deps) => {
     return action$.pipe(
-        filter(slice.actions.deleteTrustedCertificate.match),
-        switchMap((action: ReturnType<typeof slice.actions.deleteTrustedCertificate>) =>
-            deps.apiClients.trustedCertificates.deleteTrustedCertificate({ uuid: action.payload.uuid }).pipe(
-                mergeMap(() =>
-                    of(
-                        slice.actions.deleteTrustedCertificateSuccess({ uuid: action.payload.uuid }),
-                        slice.actions.listTrustedCertificates(),
-                    ),
-                ),
-                catchError((error) =>
-                    of(
-                        slice.actions.deleteTrustedCertificateFailure({
-                            error: extractError(error, 'Failed to delete Trusted Certificate'),
-                        }),
-                        appRedirectActions.fetchError({ error, message: 'Failed to delete Trusted Certificate' }),
-                    ),
-                ),
+        filter(slice.actions.addTrustedCertificates.match),
+        switchMap((action) =>
+            bulkOutcome(
+                deps.apiClients.trustedCertificates.addTrustedCertificatesV2({
+                    trustedCertificateAddRequestDto: transformTrustedCertificateAddRequestModelToDto(action.payload.request),
+                }),
+                (result) => slice.actions.addTrustedCertificatesSuccess({ result }),
+                (error) => slice.actions.addTrustedCertificatesFailure({ error }),
+                'Failed to add Trusted Certificates',
             ),
         ),
     );
 };
 
-const epics = [listTrustedCertificates, getTrustedCertificate, createTrustedCertificate, deleteTrustedCertificate];
+const updateTrustedCertificates: AppEpic = (action$, _state$, deps) => {
+    return action$.pipe(
+        filter(slice.actions.updateTrustedCertificates.match),
+        switchMap((action) =>
+            bulkOutcome(
+                deps.apiClients.trustedCertificates.updateTrustedCertificatesV2({
+                    trustedCertificateUpdateRequestDto: transformTrustedCertificateUpdateRequestModelToDto(action.payload.request),
+                }),
+                (result) => slice.actions.updateTrustedCertificatesSuccess({ result }),
+                (error) => slice.actions.updateTrustedCertificatesFailure({ error }),
+                'Failed to update Trusted Certificates',
+            ),
+        ),
+    );
+};
+
+const removeTrustedCertificates: AppEpic = (action$, _state$, deps) => {
+    return action$.pipe(
+        filter(slice.actions.removeTrustedCertificates.match),
+        switchMap((action) =>
+            bulkOutcome(
+                deps.apiClients.trustedCertificates.removeTrustedCertificatesV2({
+                    trustedCertificateRemoveRequestDto: transformTrustedCertificateRemoveRequestModelToDto(action.payload.request),
+                }),
+                (result) => slice.actions.removeTrustedCertificatesSuccess({ result }),
+                (error) => slice.actions.removeTrustedCertificatesFailure({ error }),
+                'Failed to remove Trusted Certificates',
+            ),
+        ),
+    );
+};
+
+const applyTrustedCertificates: AppEpic = (action$, _state$, deps) => {
+    return action$.pipe(
+        filter(slice.actions.applyTrustedCertificates.match),
+        switchMap((action) =>
+            bulkOutcome(
+                deps.apiClients.trustedCertificates.applyTrustedCertificatesV2({
+                    trustedCertificateApplyRequestDto: transformTrustedCertificateApplyRequestModelToDto(action.payload.request),
+                }),
+                (result) => slice.actions.applyTrustedCertificatesSuccess({ result }),
+                (error) => slice.actions.applyTrustedCertificatesFailure({ error }),
+                'Failed to apply Trusted Certificates',
+            ),
+        ),
+    );
+};
+
+const epics = [
+    listTrustedCertificates,
+    getPlatformTrust,
+    listCandidates,
+    addTrustedCertificates,
+    updateTrustedCertificates,
+    removeTrustedCertificates,
+    applyTrustedCertificates,
+];
 
 export default epics;

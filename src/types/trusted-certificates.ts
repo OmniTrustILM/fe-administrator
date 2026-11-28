@@ -1,8 +1,23 @@
 import type {
-    TrustedCertificateDto as TrustedCertificateDtoOpenApi,
-    TrustedCertificateRequestDto as TrustedCertificateRequestDtoOpenApi,
+    TrustedCertificateAddRequestDto,
+    TrustedCertificateApplyRequestDto,
+    TrustedCertificateBulkResultDto,
+    TrustedCertificateDtoV2,
+    TrustedCertificatePlatformDto,
+    TrustedCertificateRemoveRequestDto,
+    TrustedCertificateUpdateRequestDto,
 } from './openapi';
 
-export type TrustedCertificateResponseDto = TrustedCertificateDtoOpenApi;
+export type TrustedCertificateModel = TrustedCertificateDtoV2;
 
-export type TrustedCertificateRequestDto = TrustedCertificateRequestDtoOpenApi;
+export type TrustedCertificatePlatformModel = TrustedCertificatePlatformDto;
+
+export type TrustedCertificateBulkResultModel = TrustedCertificateBulkResultDto;
+
+export type TrustedCertificateAddRequestModel = TrustedCertificateAddRequestDto;
+
+export type TrustedCertificateUpdateRequestModel = TrustedCertificateUpdateRequestDto;
+
+export type TrustedCertificateRemoveRequestModel = TrustedCertificateRemoveRequestDto;
+
+export type TrustedCertificateApplyRequestModel = TrustedCertificateApplyRequestDto;

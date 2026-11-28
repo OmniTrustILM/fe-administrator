@@ -10,7 +10,7 @@ import Widget from 'components/Widget';
 import CertificateUploadDialog from 'components/_pages/certificates/CertificateUploadDialog';
 import type { WidgetButtonProps } from 'components/WidgetButtons';
 import { actions, selectors } from 'ducks/trusted-certificates';
-import { Resource } from 'types/openapi';
+import { Resource, TrustedCertificatePurpose } from 'types/openapi';
 import { formatTrustedCertificateDate, formatTrustedCertificateValue } from 'utils/trusted-certificate';
 import { LockWidgetNameEnum } from 'types/user-interface';
 
@@ -19,7 +19,7 @@ export const TrustedCertificatesList = () => {
 
     const trustedCertificates = useSelector(selectors.trustedCertificates);
     const isFetching = useSelector(selectors.isFetchingList);
-    const isCreating = useSelector(selectors.isCreating);
+    const isAdding = useSelector(selectors.isAdding);
 
     const [upload, setUpload] = useState<boolean>(false);
 
@@ -69,7 +69,7 @@ export const TrustedCertificatesList = () => {
             trustedCertificates.map((trustedCertificate) => ({
                 id: trustedCertificate.uuid,
                 columns: [
-                    <Link to={`/${Resource.TrustedCertificates.toLowerCase()}/detail/${trustedCertificate.uuid}`} key="subject">
+                    <Link to={`/certificates/detail/${trustedCertificate.certificateUuid}`} key="subject">
                         {formatTrustedCertificateValue(trustedCertificate.subject, true)}
                     </Link>,
                     formatTrustedCertificateValue(trustedCertificate.issuer),
@@ -85,10 +85,8 @@ export const TrustedCertificatesList = () => {
         (data: { fileContent: string }) => {
             if (data.fileContent) {
                 dispatch(
-                    actions.createTrustedCertificate({
-                        trustedCertificate: {
-                            certificateContent: data.fileContent,
-                        },
+                    actions.addTrustedCertificates({
+                        request: { certificateContent: data.fileContent, purposes: [TrustedCertificatePurpose.Validation] },
                     }),
                 );
             }
@@ -124,7 +122,7 @@ export const TrustedCertificatesList = () => {
             <Container>
                 <Widget
                     title="Trusted Certificates"
-                    busy={isFetching || isCreating}
+                    busy={isFetching || isAdding}
                     widgetLockName={LockWidgetNameEnum.ListOfTrustedCertificates}
                     titleSize="large"
                     refreshAction={getFreshData}

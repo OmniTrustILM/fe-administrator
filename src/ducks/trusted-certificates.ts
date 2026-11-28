@@ -1,25 +1,53 @@
 import { createSelector, createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import type { AppState } from 'ducks';
 import { resetSliceState } from 'ducks/reducerUtils';
-import type { TrustedCertificateRequestDto, TrustedCertificateResponseDto } from 'types/trusted-certificates';
+import type { CertificateListResponseModel } from 'types/certificate';
+import type {
+    TrustedCertificateAddRequestModel,
+    TrustedCertificateApplyRequestModel,
+    TrustedCertificateBulkResultModel,
+    TrustedCertificateModel,
+    TrustedCertificatePlatformModel,
+    TrustedCertificateRemoveRequestModel,
+    TrustedCertificateUpdateRequestModel,
+} from 'types/trusted-certificates';
 
 export type State = {
-    trustedCertificates: TrustedCertificateResponseDto[];
-    trustedCertificate?: TrustedCertificateResponseDto;
+    trustedCertificates: TrustedCertificateModel[];
+    platform?: TrustedCertificatePlatformModel;
+    platformUnavailable: boolean;
+    candidates: CertificateListResponseModel[];
+    checkedRows: string[];
+    lastResult?: TrustedCertificateBulkResultModel;
     isFetchingList: boolean;
-    isFetchingDetail: boolean;
-    isCreating: boolean;
-    isDeleting: boolean;
-    deleteTrustedCertificateSucceeded: boolean;
+    isFetchingPlatform: boolean;
+    isFetchingCandidates: boolean;
+    isAdding: boolean;
+    isUpdating: boolean;
+    isRemoving: boolean;
+    isApplying: boolean;
 };
 
 export const initialState: State = {
     trustedCertificates: [],
+    platformUnavailable: false,
+    candidates: [],
+    checkedRows: [],
     isFetchingList: false,
-    isFetchingDetail: false,
-    isCreating: false,
-    isDeleting: false,
-    deleteTrustedCertificateSucceeded: false,
+    isFetchingPlatform: false,
+    isFetchingCandidates: false,
+    isAdding: false,
+    isUpdating: false,
+    isRemoving: false,
+    isApplying: false,
+};
+
+type Failure = PayloadAction<{ error: string | undefined }>;
+type BulkSuccess = PayloadAction<{ result: TrustedCertificateBulkResultModel }>;
+
+const storeBulkResult = (state: State, result: TrustedCertificateBulkResultModel) => {
+    state.lastResult = result;
+    state.checkedRows = [];
 };
 
 export const slice = createSlice({
@@ -31,67 +59,108 @@ export const slice = createSlice({
             resetSliceState(state, initialState);
         },
 
+        setCheckedRows: (state, action: PayloadAction<{ checkedRows: string[] }>) => {
+            state.checkedRows = action.payload.checkedRows;
+        },
+
         listTrustedCertificates: (state, _action: PayloadAction<void>) => {
-            state.trustedCertificates = [];
             state.isFetchingList = true;
         },
 
-        listTrustedCertificatesSuccess: (state, action: PayloadAction<{ trustedCertificates: TrustedCertificateResponseDto[] }>) => {
+        listTrustedCertificatesSuccess: (state, action: PayloadAction<{ trustedCertificates: TrustedCertificateModel[] }>) => {
             state.trustedCertificates = action.payload.trustedCertificates;
+            const listed = new Set(action.payload.trustedCertificates.map((trustedCertificate) => trustedCertificate.uuid));
+            state.checkedRows = state.checkedRows.filter((uuid) => listed.has(uuid));
             state.isFetchingList = false;
         },
 
-        listTrustedCertificatesFailure: (state, _action: PayloadAction<{ error: string | undefined }>) => {
+        listTrustedCertificatesFailure: (state, _action: Failure) => {
             state.isFetchingList = false;
         },
 
-        getTrustedCertificate: (state, _action: PayloadAction<{ uuid: string }>) => {
-            state.trustedCertificate = undefined;
-            state.isFetchingDetail = true;
+        getPlatformTrust: (state, _action: PayloadAction<void>) => {
+            state.isFetchingPlatform = true;
         },
 
-        getTrustedCertificateSuccess: (state, action: PayloadAction<{ trustedCertificate: TrustedCertificateResponseDto }>) => {
-            state.trustedCertificate = action.payload.trustedCertificate;
-            state.isFetchingDetail = false;
+        getPlatformTrustSuccess: (state, action: PayloadAction<{ platform: TrustedCertificatePlatformModel }>) => {
+            state.platform = action.payload.platform;
+            state.platformUnavailable = false;
+            state.isFetchingPlatform = false;
         },
 
-        getTrustedCertificateFailure: (state, _action: PayloadAction<{ error: string | undefined }>) => {
-            state.isFetchingDetail = false;
+        getPlatformTrustFailure: (state, _action: Failure) => {
+            state.platform = undefined;
+            state.platformUnavailable = true;
+            state.isFetchingPlatform = false;
         },
 
-        createTrustedCertificate: (state, _action: PayloadAction<{ trustedCertificate: TrustedCertificateRequestDto }>) => {
-            state.isCreating = true;
+        listCandidates: (state, _action: PayloadAction<{ search: string }>) => {
+            state.isFetchingCandidates = true;
         },
 
-        createTrustedCertificateSuccess: (state, action: PayloadAction<{ trustedCertificate: TrustedCertificateResponseDto }>) => {
-            state.isCreating = false;
-            state.trustedCertificate = action.payload.trustedCertificate;
+        listCandidatesSuccess: (state, action: PayloadAction<{ candidates: CertificateListResponseModel[] }>) => {
+            state.candidates = action.payload.candidates;
+            state.isFetchingCandidates = false;
         },
 
-        createTrustedCertificateFailure: (state, _action: PayloadAction<{ error: string | undefined }>) => {
-            state.isCreating = false;
+        listCandidatesFailure: (state, _action: Failure) => {
+            state.isFetchingCandidates = false;
         },
 
-        deleteTrustedCertificate: (state, _action: PayloadAction<{ uuid: string }>) => {
-            state.isDeleting = true;
-            state.deleteTrustedCertificateSucceeded = false;
+        addTrustedCertificates: (state, _action: PayloadAction<{ request: TrustedCertificateAddRequestModel }>) => {
+            state.isAdding = true;
         },
 
-        deleteTrustedCertificateSuccess: (state, action: PayloadAction<{ uuid: string }>) => {
-            state.isDeleting = false;
-            state.deleteTrustedCertificateSucceeded = true;
-            state.trustedCertificates = state.trustedCertificates.filter(
-                (trustedCertificate) => trustedCertificate.uuid !== action.payload.uuid,
-            );
-
-            if (state.trustedCertificate?.uuid === action.payload.uuid) {
-                state.trustedCertificate = undefined;
-            }
+        addTrustedCertificatesSuccess: (state, action: BulkSuccess) => {
+            storeBulkResult(state, action.payload.result);
+            state.isAdding = false;
         },
 
-        deleteTrustedCertificateFailure: (state, _action: PayloadAction<{ error: string | undefined }>) => {
-            state.isDeleting = false;
-            state.deleteTrustedCertificateSucceeded = false;
+        addTrustedCertificatesFailure: (state, _action: Failure) => {
+            state.isAdding = false;
+        },
+
+        updateTrustedCertificates: (state, _action: PayloadAction<{ request: TrustedCertificateUpdateRequestModel }>) => {
+            state.isUpdating = true;
+        },
+
+        updateTrustedCertificatesSuccess: (state, action: BulkSuccess) => {
+            storeBulkResult(state, action.payload.result);
+            state.isUpdating = false;
+        },
+
+        updateTrustedCertificatesFailure: (state, _action: Failure) => {
+            state.isUpdating = false;
+        },
+
+        removeTrustedCertificates: (state, _action: PayloadAction<{ request: TrustedCertificateRemoveRequestModel }>) => {
+            state.isRemoving = true;
+        },
+
+        removeTrustedCertificatesSuccess: (state, action: BulkSuccess) => {
+            storeBulkResult(state, action.payload.result);
+            state.isRemoving = false;
+        },
+
+        removeTrustedCertificatesFailure: (state, _action: Failure) => {
+            state.isRemoving = false;
+        },
+
+        applyTrustedCertificates: (state, _action: PayloadAction<{ request: TrustedCertificateApplyRequestModel }>) => {
+            state.isApplying = true;
+        },
+
+        applyTrustedCertificatesSuccess: (state, action: BulkSuccess) => {
+            storeBulkResult(state, action.payload.result);
+            state.isApplying = false;
+        },
+
+        applyTrustedCertificatesFailure: (state, _action: Failure) => {
+            state.isApplying = false;
+        },
+
+        clearLastResult: (state, _action: PayloadAction<void>) => {
+            state.lastResult = undefined;
         },
     },
 });
@@ -99,23 +168,35 @@ export const slice = createSlice({
 const state = (reduxStore: AppState): State => reduxStore?.[slice.name];
 
 const trustedCertificates = createSelector(state, (state) => state.trustedCertificates);
-const trustedCertificate = createSelector(state, (state) => state.trustedCertificate);
+const platform = createSelector(state, (state) => state.platform);
+const platformUnavailable = createSelector(state, (state) => state.platformUnavailable);
+const candidates = createSelector(state, (state) => state.candidates);
+const checkedRows = createSelector(state, (state) => state.checkedRows);
+const lastResult = createSelector(state, (state) => state.lastResult);
 
 const isFetchingList = createSelector(state, (state) => state.isFetchingList);
-const isFetchingDetail = createSelector(state, (state) => state.isFetchingDetail);
-const isCreating = createSelector(state, (state) => state.isCreating);
-const isDeleting = createSelector(state, (state) => state.isDeleting);
-const deleteTrustedCertificateSucceeded = createSelector(state, (state) => state.deleteTrustedCertificateSucceeded);
+const isFetchingPlatform = createSelector(state, (state) => state.isFetchingPlatform);
+const isFetchingCandidates = createSelector(state, (state) => state.isFetchingCandidates);
+const isAdding = createSelector(state, (state) => state.isAdding);
+const isUpdating = createSelector(state, (state) => state.isUpdating);
+const isRemoving = createSelector(state, (state) => state.isRemoving);
+const isApplying = createSelector(state, (state) => state.isApplying);
 
 export const selectors = {
     state,
     trustedCertificates,
-    trustedCertificate,
+    platform,
+    platformUnavailable,
+    candidates,
+    checkedRows,
+    lastResult,
     isFetchingList,
-    isFetchingDetail,
-    isCreating,
-    isDeleting,
-    deleteTrustedCertificateSucceeded,
+    isFetchingPlatform,
+    isFetchingCandidates,
+    isAdding,
+    isUpdating,
+    isRemoving,
+    isApplying,
 };
 
 export const actions = slice.actions;

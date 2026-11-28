@@ -57,7 +57,7 @@ import {
     SecretManagementApi,
     VaultInstanceManagementApi,
     VaultProfileManagementApi,
-    TrustedCertificateManagementApi,
+    TrustedCertificateManagementV2Api,
     TimeQualityConfigurationManagementApi,
     TSPProfileManagementApi,
     TSPProfileBasicCredentialManagementApi,
@@ -143,7 +143,7 @@ export interface ApiClients {
     cryptographicAssets: CryptographicAssetInventoryApi;
     cryptographicKeys: CryptographicKeyManagementApi;
     cryptographicOperations: CryptographicOperationsControllerApi;
-    trustedCertificates: TrustedCertificateManagementApi;
+    trustedCertificates: TrustedCertificateManagementV2Api;
     utilsOid?: OIDUtilsAPIApi;
     utilsActuator?: ActuatorApi;
     utilsCertificate?: CertificateUtilsAPIApi;
@@ -216,7 +216,7 @@ const factories: Partial<{ [K in ApiClientKey]: () => ApiClients[K] }> = {
     cryptographicKeys: () => new CryptographicKeyManagementApi(configuration),
     cryptographicOperations: () => new CryptographicOperationsControllerApi(configuration),
     oids: () => new CustomOIDManagementApi(configuration),
-    trustedCertificates: () => new TrustedCertificateManagementApi(configuration),
+    trustedCertificates: () => new TrustedCertificateManagementV2Api(configuration),
     vaults: () => new VaultInstanceManagementApi(configuration),
     vaultProfiles: () => new VaultProfileManagementApi(configuration),
     secrets: () => new SecretManagementApi(configuration),

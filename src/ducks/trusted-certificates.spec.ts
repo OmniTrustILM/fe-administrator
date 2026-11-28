@@ -1,6 +1,31 @@
 import { describe, expect, test } from 'vitest';
 
-import reducer, { actions, initialState } from './trusted-certificates';
+import { TrustedCertificatePlatformSource, TrustedCertificatePurpose } from 'types/openapi';
+import type { CertificateListResponseModel } from 'types/certificate';
+import type {
+    TrustedCertificateBulkResultModel,
+    TrustedCertificateModel,
+    TrustedCertificatePlatformModel,
+} from 'types/trusted-certificates';
+import reducer, { actions, initialState, selectors } from './trusted-certificates';
+
+const row = (uuid: string): TrustedCertificateModel => ({
+    uuid,
+    certificateUuid: `cert-${uuid}`,
+    certificateContent: 'BASE64',
+    purposes: [TrustedCertificatePurpose.Validation],
+    expiring: false,
+    archived: false,
+});
+
+const platform: TrustedCertificatePlatformModel = {
+    managed: true,
+    source: TrustedCertificatePlatformSource.Provisioning,
+    certificates: [],
+    sync: { initialImportDone: true },
+};
+
+const result: TrustedCertificateBulkResultModel = { items: [{ reference: 'cert-1', uuid: 'tc-1', success: true }] };
 
 describe('trustedCertificates slice', () => {
     test('returns initial state for unknown action', () => {
@@ -8,87 +33,163 @@ describe('trustedCertificates slice', () => {
     });
 
     test('resetState restores initialState', () => {
-        const dirty = { ...initialState, isFetchingList: true, trustedCertificates: [{ uuid: 'x' } as any] } as any;
+        const dirty = { ...initialState, isFetchingList: true, checkedRows: ['tc-1'], trustedCertificates: [row('tc-1')] };
         expect(reducer(dirty, actions.resetState())).toEqual(initialState);
     });
 
-    test('getTrustedCertificate / success / failure update detail flags', () => {
-        let next = reducer(
-            { ...initialState, trustedCertificate: { uuid: 'old' } as any },
-            actions.getTrustedCertificate({ uuid: 'tc-1' }),
-        );
-        expect(next.trustedCertificate).toBeUndefined();
-        expect(next.isFetchingDetail).toBe(true);
-
-        const cert = { uuid: 'tc-1', certificateContent: 'BASE64' } as any;
-        next = reducer(next, actions.getTrustedCertificateSuccess({ trustedCertificate: cert }));
-        expect(next.trustedCertificate).toEqual(cert);
-        expect(next.isFetchingDetail).toBe(false);
-
-        next = reducer({ ...next, isFetchingDetail: true }, actions.getTrustedCertificateFailure({ error: 'err' }));
-        expect(next.isFetchingDetail).toBe(false);
+    test('setCheckedRows stores the selected rows', () => {
+        const next = reducer(initialState, actions.setCheckedRows({ checkedRows: ['tc-1', 'tc-2'] }));
+        expect(next.checkedRows).toEqual(['tc-1', 'tc-2']);
     });
 
     test('listTrustedCertificates / success / failure update flags and list', () => {
-        let next = reducer({ ...initialState, trustedCertificates: [{ uuid: 'old' } as any] }, actions.listTrustedCertificates());
+        let next = reducer(initialState, actions.listTrustedCertificates());
         expect(next.isFetchingList).toBe(true);
-        expect(next.trustedCertificates).toEqual([]);
 
-        next = reducer(
-            next,
-            actions.listTrustedCertificatesSuccess({
-                trustedCertificates: [{ uuid: 'tc-1', certificateContent: 'BASE64' } as any],
-            }),
-        );
+        next = reducer(next, actions.listTrustedCertificatesSuccess({ trustedCertificates: [row('tc-1')] }));
         expect(next.isFetchingList).toBe(false);
-        expect(next.trustedCertificates).toHaveLength(1);
+        expect(next.trustedCertificates).toEqual([row('tc-1')]);
 
         next = reducer({ ...next, isFetchingList: true }, actions.listTrustedCertificatesFailure({ error: 'failed' }));
         expect(next.isFetchingList).toBe(false);
     });
 
-    test('createTrustedCertificate / success / failure update create flag and detail', () => {
-        let next = reducer(initialState, actions.createTrustedCertificate({ trustedCertificate: { certificateContent: 'BASE64' } as any }));
-        expect(next.isCreating).toBe(true);
-
-        const trustedCertificate = { uuid: 'tc-1', certificateContent: 'BASE64' } as any;
-        next = reducer(next, actions.createTrustedCertificateSuccess({ trustedCertificate }));
-        expect(next.isCreating).toBe(false);
-        expect(next.trustedCertificate).toEqual(trustedCertificate);
-
-        next = reducer({ ...next, isCreating: true }, actions.createTrustedCertificateFailure({ error: 'failed' }));
-        expect(next.isCreating).toBe(false);
-    });
-
-    test('deleteTrustedCertificateSuccess removes item from list and clears selected detail when matching', () => {
-        const selected = { uuid: 'tc-2', certificateContent: 'B' } as any;
+    test('listTrustedCertificatesSuccess drops selected rows that are no longer listed', () => {
         const next = reducer(
-            {
-                ...initialState,
-                trustedCertificates: [{ uuid: 'tc-1', certificateContent: 'A' } as any, selected],
-                trustedCertificate: selected,
-                isDeleting: true,
-            },
-            actions.deleteTrustedCertificateSuccess({ uuid: 'tc-2' }),
+            { ...initialState, checkedRows: ['tc-1', 'tc-gone'] },
+            actions.listTrustedCertificatesSuccess({ trustedCertificates: [row('tc-1')] }),
         );
-
-        expect(next.isDeleting).toBe(false);
-        expect(next.deleteTrustedCertificateSucceeded).toBe(true);
-        expect(next.trustedCertificates).toEqual([{ uuid: 'tc-1', certificateContent: 'A' }]);
-        expect(next.trustedCertificate).toBeUndefined();
+        expect(next.checkedRows).toEqual(['tc-1']);
     });
 
-    test('deleteTrustedCertificate sets isDeleting and resets succeeded flag', () => {
-        const startState = { ...initialState, deleteTrustedCertificateSucceeded: true };
-        const next = reducer(startState, actions.deleteTrustedCertificate({ uuid: 'tc-1' }));
-        expect(next.isDeleting).toBe(true);
-        expect(next.deleteTrustedCertificateSucceeded).toBe(false);
+    test('getPlatformTrustSuccess stores the platform and clears platformUnavailable', () => {
+        let next = reducer({ ...initialState, platformUnavailable: true }, actions.getPlatformTrust());
+        expect(next.isFetchingPlatform).toBe(true);
+
+        next = reducer(next, actions.getPlatformTrustSuccess({ platform }));
+        expect(next.platform).toEqual(platform);
+        expect(next.platformUnavailable).toBe(false);
+        expect(next.isFetchingPlatform).toBe(false);
     });
 
-    test('deleteTrustedCertificateFailure clears isDeleting and resets succeeded flag', () => {
-        const startState = { ...initialState, isDeleting: true, deleteTrustedCertificateSucceeded: true };
-        const next = reducer(startState, actions.deleteTrustedCertificateFailure({ error: 'failed' }));
-        expect(next.isDeleting).toBe(false);
-        expect(next.deleteTrustedCertificateSucceeded).toBe(false);
+    test('getPlatformTrustFailure sets platformUnavailable and leaves the platform undefined', () => {
+        const next = reducer({ ...initialState, platform, isFetchingPlatform: true }, actions.getPlatformTrustFailure({ error: 'failed' }));
+        expect(next.platformUnavailable).toBe(true);
+        expect(next.platform).toBeUndefined();
+        expect(next.isFetchingPlatform).toBe(false);
+    });
+
+    test('listCandidatesSuccess stores candidates', () => {
+        const candidates = [{ uuid: 'cert-9', subjectDn: 'CN=Root' } as CertificateListResponseModel];
+        let next = reducer(initialState, actions.listCandidates({ search: 'Root' }));
+        expect(next.isFetchingCandidates).toBe(true);
+
+        next = reducer(next, actions.listCandidatesSuccess({ candidates }));
+        expect(next.candidates).toEqual(candidates);
+        expect(next.isFetchingCandidates).toBe(false);
+
+        next = reducer({ ...next, isFetchingCandidates: true }, actions.listCandidatesFailure({ error: 'failed' }));
+        expect(next.isFetchingCandidates).toBe(false);
+    });
+
+    test('addTrustedCertificatesSuccess stores lastResult and clears checkedRows and isAdding', () => {
+        let next = reducer(
+            { ...initialState, checkedRows: ['tc-1'] },
+            actions.addTrustedCertificates({ request: { certificateUuids: ['cert-1'], purposes: [TrustedCertificatePurpose.Validation] } }),
+        );
+        expect(next.isAdding).toBe(true);
+
+        next = reducer(next, actions.addTrustedCertificatesSuccess({ result }));
+        expect(next.lastResult).toEqual(result);
+        expect(next.checkedRows).toEqual([]);
+        expect(next.isAdding).toBe(false);
+    });
+
+    test('addTrustedCertificatesFailure clears isAdding and keeps the selection', () => {
+        const next = reducer(
+            { ...initialState, isAdding: true, checkedRows: ['tc-1'] },
+            actions.addTrustedCertificatesFailure({ error: 'x' }),
+        );
+        expect(next.isAdding).toBe(false);
+        expect(next.checkedRows).toEqual(['tc-1']);
+    });
+
+    test.each([
+        [
+            'update',
+            actions.updateTrustedCertificates({ request: { uuids: ['tc-1'], purposes: [TrustedCertificatePurpose.Platform] } }),
+            actions.updateTrustedCertificatesSuccess({ result }),
+            actions.updateTrustedCertificatesFailure({ error: 'x' }),
+            'isUpdating',
+        ],
+        [
+            'remove',
+            actions.removeTrustedCertificates({ request: { uuids: ['tc-1'] } }),
+            actions.removeTrustedCertificatesSuccess({ result }),
+            actions.removeTrustedCertificatesFailure({ error: 'x' }),
+            'isRemoving',
+        ],
+        [
+            'apply',
+            actions.applyTrustedCertificates({ request: { uuids: ['tc-1'] } }),
+            actions.applyTrustedCertificatesSuccess({ result }),
+            actions.applyTrustedCertificatesFailure({ error: 'x' }),
+            'isApplying',
+        ],
+    ] as const)('%s / success / failure track the busy flag, lastResult and selection', (_name, start, success, failure, flag) => {
+        let next = reducer({ ...initialState, checkedRows: ['tc-1'] }, start);
+        expect(next[flag]).toBe(true);
+
+        next = reducer(next, success);
+        expect(next[flag]).toBe(false);
+        expect(next.lastResult).toEqual(result);
+        expect(next.checkedRows).toEqual([]);
+
+        next = reducer({ ...next, [flag]: true, checkedRows: ['tc-1'] }, failure);
+        expect(next[flag]).toBe(false);
+        expect(next.checkedRows).toEqual(['tc-1']);
+    });
+
+    test('clearLastResult forgets the last bulk result', () => {
+        const next = reducer({ ...initialState, lastResult: result }, actions.clearLastResult());
+        expect(next.lastResult).toBeUndefined();
+    });
+
+    test('selectors read every state field', () => {
+        const state = {
+            ...initialState,
+            trustedCertificates: [row('tc-1')],
+            platform,
+            platformUnavailable: true,
+            candidates: [{ uuid: 'cert-9' } as CertificateListResponseModel],
+            checkedRows: ['tc-1'],
+            lastResult: result,
+            isFetchingList: true,
+            isFetchingPlatform: true,
+            isFetchingCandidates: true,
+            isAdding: true,
+            isUpdating: true,
+            isRemoving: true,
+            isApplying: true,
+        };
+        const appState = { trustedCertificates: state } as never;
+
+        expect(selectors.trustedCertificates(appState)).toEqual(state.trustedCertificates);
+        expect(selectors.platform(appState)).toEqual(platform);
+        expect(selectors.platformUnavailable(appState)).toBe(true);
+        expect(selectors.candidates(appState)).toEqual(state.candidates);
+        expect(selectors.checkedRows(appState)).toEqual(['tc-1']);
+        expect(selectors.lastResult(appState)).toEqual(result);
+        for (const flag of [
+            'isFetchingList',
+            'isFetchingPlatform',
+            'isFetchingCandidates',
+            'isAdding',
+            'isUpdating',
+            'isRemoving',
+            'isApplying',
+        ] as const) {
+            expect(selectors[flag](appState)).toBe(true);
+        }
     });
 });
