@@ -58,6 +58,7 @@ export * from './TimeQualityConfigurationManagementApi';
 export * from './TokenInstanceManagementApi';
 export * from './TokenProfileManagementApi';
 export * from './TrustedCertificateManagementApi';
+export * from './TrustedCertificateManagementV2Api';
 export * from './UserManagementApi';
 export * from './VaultInstanceManagementApi';
 export * from './VaultProfileManagementApi';

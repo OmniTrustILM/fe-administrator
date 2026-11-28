@@ -42,7 +42,7 @@ export interface CertificateUpdateObjectsDto {
      */
     attributes?: Array<RequestAttribute>;
     /**
-     * Mark CA certificate as trusted
+     * Deprecated, removed in the release after 2.21.0: use the trusted certificates API. Requires the trusted-certificate update permission besides certificate update. true applies the same checks as adding a Trusted Certificate and does nothing when the certificate is already trusted for validation; false has no checks. Sets or clears the validation purpose only; platform trust is untouched.
      * @type {boolean}
      * @memberof CertificateUpdateObjectsDto
      */
