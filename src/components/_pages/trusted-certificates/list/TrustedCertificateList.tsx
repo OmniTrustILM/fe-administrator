@@ -1,115 +1,214 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 
+import Badge from 'components/Badge';
 import Breadcrumb from 'components/Breadcrumb';
+import Button from 'components/Button';
+import Callout from 'components/Callout';
 import Container from 'components/Container';
 import CustomTable, { type TableDataRow, type TableHeader } from 'components/CustomTable';
 import Dialog from 'components/Dialog';
 import Widget from 'components/Widget';
-import CertificateUploadDialog from 'components/_pages/certificates/CertificateUploadDialog';
 import type { WidgetButtonProps } from 'components/WidgetButtons';
 import { actions, selectors } from 'ducks/trusted-certificates';
-import { Resource, TrustedCertificatePurpose } from 'types/openapi';
-import { formatTrustedCertificateDate, formatTrustedCertificateValue } from 'utils/trusted-certificate';
+import { Resource, ResourceAction, TrustedCertificatePlatformSource, TrustedCertificatePlatformState } from 'types/openapi';
+import type { TrustedCertificateModel, TrustedCertificatePlatformModel } from 'types/trusted-certificates';
 import { LockWidgetNameEnum } from 'types/user-interface';
+import { dateFormatter, formatTimeAgo } from 'utils/dateUtil';
+import { expiryWarning, formatTrustedCertificateValue } from 'utils/trusted-certificate';
+import { useActionAvailability } from 'utils/useActionAvailability';
+
+import DeploymentBundleWidget from '../DeploymentBundleWidget';
+import PlatformStateCell from '../PlatformStateCell';
+import PurposeChips from '../PurposeChips';
+import TrustedCertificateAddDialog from '../TrustedCertificateAddDialog';
+import TrustedCertificateUpdateDialog from '../TrustedCertificateUpdateDialog';
+
+const ADD_QUERY = 'add';
+
+/** The banner the platform's sync health calls for, if any. */
+function platformBanner(platform: TrustedCertificatePlatformModel | undefined, rows: TrustedCertificateModel[]): string | undefined {
+    const sync = platform?.managed ? platform.sync : undefined;
+    if (!sync) return undefined;
+    if (!sync.initialImportDone) {
+        return 'Platform trust not loaded yet. Certificates the platform trusts appear after the first successful check; validation trust works as usual.';
+    }
+    // Core leaves lastError absent when the platform answers without states, so that case never reads as an outage.
+    if (sync.lastError) {
+        const since = sync.lastSuccessfulCheckAt
+            ? ` since ${dateFormatter(sync.lastSuccessfulCheckAt)} (${formatTimeAgo(sync.lastSuccessfulCheckAt)})`
+            : '';
+        return `Platform unreachable${since}. Changes are stored and applied once the platform answers.`;
+    }
+    if (rows.some((row) => row.platformState === TrustedCertificatePlatformState.Unknown)) {
+        return 'The platform does not report the state of trusted certificates yet.';
+    }
+    return undefined;
+}
+
+const lastCheckedAt = (rows: TrustedCertificateModel[]): string | undefined =>
+    rows.reduce<string | undefined>(
+        (latest, row) =>
+            row.platformStateCheckedAt && (!latest || new Date(row.platformStateCheckedAt) > new Date(latest))
+                ? row.platformStateCheckedAt
+                : latest,
+        undefined,
+    );
 
 export const TrustedCertificatesList = () => {
     const dispatch = useDispatch();
+    const can = useActionAvailability(Resource.TrustedCertificates);
+    const [searchParams, setSearchParams] = useSearchParams();
 
     const trustedCertificates = useSelector(selectors.trustedCertificates);
-    const isFetching = useSelector(selectors.isFetchingList);
+    const platform = useSelector(selectors.platform);
+    const platformUnavailable = useSelector(selectors.platformUnavailable);
+    const checkedRows = useSelector(selectors.checkedRows);
+    const lastResult = useSelector(selectors.lastResult);
+    const isFetchingList = useSelector(selectors.isFetchingList);
+    const isFetchingPlatform = useSelector(selectors.isFetchingPlatform);
     const isAdding = useSelector(selectors.isAdding);
+    const isUpdating = useSelector(selectors.isUpdating);
+    const isRemoving = useSelector(selectors.isRemoving);
+    const isApplying = useSelector(selectors.isApplying);
 
-    const [upload, setUpload] = useState<boolean>(false);
+    const managed = platform?.managed ?? false;
+    const source = platform?.source;
+    const canCreate = can(ResourceAction.Create);
+    const canUpdate = can(ResourceAction.Update);
+    const canDelete = can(ResourceAction.Delete);
+
+    const [isAddOpen, setAddOpen] = useState(false);
+    const [isUpdateOpen, setUpdateOpen] = useState(false);
+    const [isRemoveOpen, setRemoveOpen] = useState(false);
+
+    // The certificate detail's "Trust…" link opens the Add dialog here with its certificate ticked.
+    const addFromQuery = searchParams.get(ADD_QUERY) ?? undefined;
+    const showAdd = isAddOpen || (!!addFromQuery && canCreate.available);
 
     const getFreshData = useCallback(() => {
-        dispatch(actions.resetState());
+        dispatch(actions.getPlatformTrust());
         dispatch(actions.listTrustedCertificates());
     }, [dispatch]);
 
     useEffect(() => {
+        dispatch(actions.resetState());
         getFreshData();
-    }, [getFreshData]);
+    }, [dispatch, getFreshData]);
 
-    const trustedCertificateHeaders: TableHeader[] = useMemo(
+    const closeAdd = useCallback(() => {
+        setAddOpen(false);
+        if (addFromQuery) {
+            setSearchParams(
+                (params) => {
+                    params.delete(ADD_QUERY);
+                    return params;
+                },
+                { replace: true },
+            );
+        }
+    }, [addFromQuery, setSearchParams]);
+
+    const selectedRows = useMemo(
+        () => trustedCertificates.filter((row) => checkedRows.includes(row.uuid)),
+        [trustedCertificates, checkedRows],
+    );
+
+    const headers: TableHeader[] = useMemo(
         () => [
-            {
-                content: 'Subject DN',
-                sortable: true,
-                sort: 'asc',
-                id: 'subject',
-            },
-            {
-                content: 'Issuer DN',
-                sortable: true,
-                id: 'issuer',
-            },
-            {
-                content: 'Valid From',
-                sortable: true,
-                id: 'notBefore',
-            },
-            {
-                content: 'Expires At',
-                sortable: true,
-                id: 'notAfter',
-            },
-            {
-                content: 'Serial Number',
-                sortable: true,
-                id: 'serialNumber',
-            },
+            { id: 'subject', content: 'Subject DN', sortable: true, sort: 'asc' },
+            { id: 'issuer', content: 'Issuer DN', sortable: true },
+            ...(managed ? [{ id: 'purposes', content: 'Purpose' }] : []),
+            { id: 'notAfter', content: 'Expires', sortable: true },
+            ...(managed ? [{ id: 'platformState', content: 'Platform state', sortable: true }] : []),
         ],
-        [],
+        [managed],
     );
 
-    const trustedCertificatesData: TableDataRow[] = useMemo(
+    const data: TableDataRow[] = useMemo(
         () =>
-            trustedCertificates.map((trustedCertificate) => ({
-                id: trustedCertificate.uuid,
-                columns: [
-                    <Link to={`/certificates/detail/${trustedCertificate.certificateUuid}`} key="subject">
-                        {formatTrustedCertificateValue(trustedCertificate.subject, true)}
-                    </Link>,
-                    formatTrustedCertificateValue(trustedCertificate.issuer),
-                    formatTrustedCertificateDate(trustedCertificate.notBefore),
-                    formatTrustedCertificateDate(trustedCertificate.notAfter),
-                    formatTrustedCertificateValue(trustedCertificate.serialNumber),
-                ],
-            })),
-        [trustedCertificates],
-    );
-
-    const onUploadClick = useCallback(
-        (data: { fileContent: string }) => {
-            if (data.fileContent) {
-                dispatch(
-                    actions.addTrustedCertificates({
-                        request: { certificateContent: data.fileContent, purposes: [TrustedCertificatePurpose.Validation] },
-                    }),
-                );
-            }
-
-            setUpload(false);
-        },
-        [dispatch],
+            trustedCertificates.map((row) => {
+                const warning = expiryWarning(row.notAfter ? new Date(row.notAfter) : undefined, row.expiring);
+                return {
+                    id: row.uuid,
+                    columns: [
+                        <span key="subject" className="inline-flex items-center gap-2 flex-wrap">
+                            <Link
+                                to={`/certificates/detail/${row.certificateUuid}`}
+                                data-testid={`trusted-certificates-subject-${row.uuid}`}
+                            >
+                                {formatTrustedCertificateValue(row.subject, true)}
+                            </Link>
+                            {row.archived && (
+                                <Badge color="gray" size="small" dataTestId={`trusted-certificates-archived-${row.uuid}`}>
+                                    Archived
+                                </Badge>
+                            )}
+                        </span>,
+                        formatTrustedCertificateValue(row.issuer),
+                        ...(managed ? [<PurposeChips key="purposes" purposes={row.purposes} />] : []),
+                        <span key="expires" className="whitespace-nowrap">
+                            {row.notAfter ? dateFormatter(row.notAfter) : '-'}
+                            {warning && (
+                                <span className="ml-2 text-warning" data-testid={`trusted-certificates-expiry-${row.uuid}`}>
+                                    {warning}
+                                </span>
+                            )}
+                        </span>,
+                        ...(managed ? [<PlatformStateCell key="state" row={row} canUpdate={canUpdate.available} />] : []),
+                    ],
+                };
+            }),
+        [trustedCertificates, managed, canUpdate.available],
     );
 
     const buttons: WidgetButtonProps[] = useMemo(
         () => [
             {
-                icon: 'upload',
+                icon: 'plus',
+                id: 'trusted-certificates-add',
+                tooltip: 'Add trusted certificates',
+                'aria-label': 'Add trusted certificates',
                 disabled: false,
-                tooltip: 'Upload Trusted Certificate',
-                onClick: () => {
-                    setUpload(true);
-                },
-                id: 'upload-trusted-certificate',
+                requires: canCreate,
+                onClick: () => setAddOpen(true),
+            },
+            ...(managed
+                ? [
+                      {
+                          icon: 'pencil' as const,
+                          id: 'trusted-certificates-update',
+                          tooltip: 'Update purposes',
+                          'aria-label': 'Update purposes',
+                          disabled: checkedRows.length === 0,
+                          requires: canUpdate,
+                          onClick: () => setUpdateOpen(true),
+                      },
+                  ]
+                : []),
+            {
+                icon: 'trash',
+                id: 'trusted-certificates-remove',
+                tooltip: 'Remove trust',
+                'aria-label': 'Remove trust',
+                disabled: checkedRows.length === 0,
+                requires: canDelete,
+                onClick: () => setRemoveOpen(true),
             },
         ],
-        [],
+        [managed, checkedRows.length, canCreate, canUpdate, canDelete],
     );
+
+    const onRemoveConfirmed = useCallback(() => {
+        dispatch(actions.removeTrustedCertificates({ request: { uuids: selectedRows.map((row) => row.uuid) } }));
+        setRemoveOpen(false);
+    }, [dispatch, selectedRows]);
+
+    const banner = platformBanner(platform, trustedCertificates);
+    const checkedAt = managed ? lastCheckedAt(trustedCertificates) : undefined;
+    const refused = showAdd ? [] : (lastResult?.items.filter((item) => !item.success) ?? []);
+    const subjectOf = (uuid: string) => trustedCertificates.find((row) => row.uuid === uuid)?.subject ?? uuid;
 
     return (
         <div>
@@ -120,32 +219,96 @@ export const TrustedCertificatesList = () => {
                 ]}
             />
             <Container>
+                {platformUnavailable && (
+                    <Callout severity="warning" dataTestId="trusted-certificates-platform-unavailable">
+                        Platform trust state is unavailable. The trusted certificates are listed without their platform purpose and state.
+                    </Callout>
+                )}
+                {banner && (
+                    <Callout severity="warning" dataTestId="trusted-certificates-platform-banner">
+                        {banner}
+                    </Callout>
+                )}
+                {refused.length > 0 && (
+                    <Callout severity="warning" dataTestId="trusted-certificates-results">
+                        <div className="flex items-start justify-between gap-4">
+                            <div>
+                                <p className="font-medium mb-1">Not every certificate was changed:</p>
+                                <ul className="space-y-1">
+                                    {refused.map((item) => (
+                                        <li
+                                            key={item.reference}
+                                            data-testid={`trusted-certificates-result-${item.reference}`}
+                                            className="break-all"
+                                        >
+                                            {subjectOf(item.reference)}: {item.message ?? 'refused'}
+                                        </li>
+                                    ))}
+                                </ul>
+                            </div>
+                            <Button variant="transparent" onClick={() => dispatch(actions.clearLastResult())}>
+                                Dismiss
+                            </Button>
+                        </div>
+                    </Callout>
+                )}
                 <Widget
                     title="Trusted Certificates"
-                    busy={isFetching || isAdding}
+                    busy={isFetchingList || isFetchingPlatform || isAdding || isUpdating || isRemoving || isApplying}
                     widgetLockName={LockWidgetNameEnum.ListOfTrustedCertificates}
                     titleSize="large"
                     refreshAction={getFreshData}
                     widgetButtons={buttons}
                 >
-                    <CustomTable headers={trustedCertificateHeaders} data={trustedCertificatesData} hasPagination={false} />
+                    <CustomTable
+                        headers={headers}
+                        data={data}
+                        hasCheckboxes
+                        hasPagination={false}
+                        checkedRows={checkedRows}
+                        onCheckedRowsChanged={(rows) => dispatch(actions.setCheckedRows({ checkedRows: rows.map(String) }))}
+                    />
+                    <p className="text-sm text-content-subtle mt-3">
+                        {managed
+                            ? `${checkedAt ? `Platform state checked ${formatTimeAgo(checkedAt)}. ` : ''}Serial number and fingerprint are on the certificate detail.`
+                            : `Every certificate here is a validation trust anchor.${
+                                  source === TrustedCertificatePlatformSource.Deployment
+                                      ? ' Platform trust comes from the deployment bundle below and cannot be changed here.'
+                                      : ''
+                              }`}
+                    </p>
                 </Widget>
+                {source === TrustedCertificatePlatformSource.Deployment && (
+                    <DeploymentBundleWidget certificates={platform?.certificates ?? []} />
+                )}
             </Container>
 
+            <TrustedCertificateAddDialog isOpen={showAdd} onClose={closeAdd} preselect={addFromQuery} />
+            <TrustedCertificateUpdateDialog isOpen={isUpdateOpen} onClose={() => setUpdateOpen(false)} rows={selectedRows} />
             <Dialog
-                isOpen={upload}
-                caption="Upload Trusted Certificate"
+                isOpen={isRemoveOpen}
+                toggle={() => setRemoveOpen(false)}
+                icon="delete"
+                caption="Remove trust"
+                dataTestId="trusted-certificates-remove-dialog"
                 body={
-                    <CertificateUploadDialog
-                        onCancel={() => setUpload(false)}
-                        onUpload={(data) => onUploadClick(data)}
-                        showCustomAttributes={false}
-                    />
+                    <div className="space-y-3">
+                        <p>Remove trust from the selected certificates? The certificates stay in the inventory.</p>
+                        <ul className="text-sm text-content break-all">
+                            {selectedRows.map((row) => (
+                                <li key={row.uuid}>{row.subject ?? row.uuid}</li>
+                            ))}
+                        </ul>
+                        <p className="text-xs text-content-subtle">
+                            Validation trust ends at once and chained certificates are revalidated.
+                            {managed && ' Platform trust ends when the platform applies the change; until then the row shows Removing.'}
+                        </p>
+                    </div>
                 }
-                toggle={() => setUpload(false)}
-                buttons={[]}
-                size="xl"
-                icon="upload"
+                buttons={[
+                    { color: 'danger', onClick: onRemoveConfirmed, body: 'Remove' },
+                    { color: 'secondary', variant: 'outline', onClick: () => setRemoveOpen(false), body: 'Cancel' },
+                ]}
             />
         </div>
     );
