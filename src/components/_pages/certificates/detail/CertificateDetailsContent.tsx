@@ -6,7 +6,6 @@ import CustomTable, { type TableDataRow, type TableHeader } from 'components/Cus
 import Widget from 'components/Widget';
 import Container from 'components/Container';
 import Dialog from 'components/Dialog';
-import Switch from 'components/Switch';
 import Asn1Dialog from '../Asn1Dialog/Asn1Dialog';
 import CertificateRenewDialog from '../CertificateRenewDialog';
 import CertificateRekeyDialog from '../CertificateRekeyDialog';
@@ -32,18 +31,26 @@ import {
     CertificateSubjectType,
     type CertificateValidationResultDto,
     PlatformEnum,
+    Resource,
     ResourceAction,
 } from 'types/openapi';
-import type { ActionAvailability } from 'utils/useActionAvailability';
+import { type ActionAvailability, useActionAvailability } from 'utils/useActionAvailability';
+import PurposeChips from 'components/_pages/trusted-certificates/PurposeChips';
 import CertificateDownloadForm from './CertificateDownloadForm';
 import CompleteRegisteredDialog from './CompleteRegisteredDialog';
 import Button from 'components/Button';
-import Tooltip from 'components/Tooltip';
 import { Trash2 } from 'lucide-react';
 import EditIcon from 'components/icons/EditIcon';
 import { buildCertificateDetailBaseRows, buildCertificateProtocolRows } from '../certificateTableHelpers';
 import PendingActionDialogs from '../PendingActionButtons/PendingActionDialogs';
 import type { PendingAction } from '../PendingActionButtons/types';
+
+// CA and self-signed certificates can be trusted; an untrusted end-entity certificate gets no trust row.
+const TRUSTABLE_SUBJECT_TYPES: ReadonlySet<CertificateSubjectType> = new Set([
+    CertificateSubjectType.RootCa,
+    CertificateSubjectType.IntermediateCa,
+    CertificateSubjectType.SelfSignedEndEntity,
+]);
 
 interface SelectChangeValue {
     value: string | number;
@@ -80,7 +87,7 @@ export default function CertificateDetailsContent({ certificate, validationResul
     const renewalWindowSourceEnum = useSelector(enumSelectors.platformEnum(PlatformEnum.RenewalWindowSource));
     const certificateProtocol = useSelector(enumSelectors.platformEnum(PlatformEnum.CertificateProtocol));
     const isArchiving = useSelector(selectors.isArchiving);
-    const isUpdatingTrustedStatus = useSelector(selectors.isUpdatingTrustedStatus);
+    const platformStateEnum = useSelector(enumSelectors.platformEnum(PlatformEnum.TrustedCertificatePlatformState));
     const isUpdatingGroup = useSelector(selectors.isUpdatingGroup);
     const isUpdatingOwner = useSelector(selectors.isUpdatingOwner);
     const renewErrorMessage = useSelector(selectors.renewErrorMessage);
@@ -107,6 +114,8 @@ export default function CertificateDetailsContent({ certificate, validationResul
 
     const isCertificateArchived = !!certificate?.archived;
     const canUpdate = useMemo(() => can(ResourceAction.Update), [can]);
+    // Trust has no object-level access, so the profile's grants on trusted certificates decide.
+    const canTrust = useActionAvailability(Resource.TrustedCertificates);
 
     useEffect(() => {
         setUserOptions(
@@ -275,23 +284,6 @@ export default function CertificateDetailsContent({ certificate, validationResul
         setUpdateOwner(false);
     }, [certificate, dispatch, ownerUuid, users]);
 
-    const switchCallback = useCallback(
-        (checked: boolean) => {
-            if (!certificate) return;
-            if (isUpdatingTrustedStatus) return;
-
-            dispatch(
-                actions.updateCertificateTrustedStatus({
-                    uuid: certificate.uuid,
-                    updateCertificateTrustedStatusRequest: {
-                        trustedCa: checked,
-                    },
-                }),
-            );
-        },
-        [certificate, isUpdatingTrustedStatus, dispatch],
-    );
-
     const buttons: WidgetButtonProps[] = useMemo(() => {
         // Core rejects completion once the registration authorization is no longer Active (Expired/Locked/
         // Closed) or its issuance window has elapsed, so gate the Complete action on the same conditions.
@@ -444,27 +436,32 @@ export default function CertificateDetailsContent({ certificate, validationResul
             });
         }
 
-        if (certificate?.trustedCa !== undefined) {
-            const trustedSwitch = (
-                <Switch
-                    key="trustedCa-switch"
-                    id="trustedCa"
-                    disabled={isUpdatingTrustedStatus || !canUpdate.available}
-                    checked={certificate.trustedCa ?? false}
-                    onChange={switchCallback}
-                />
-            );
+        const trust = certificate?.trust;
+        // Imported platform trust may sit on an end-entity certificate, so a trust object shows whatever the subject type.
+        if (certificate && (trust || (certificate.subjectType && TRUSTABLE_SUBJECT_TYPES.has(certificate.subjectType)))) {
+            const trustedCertificatesPath = `/${Resource.TrustedCertificates.toLowerCase()}`;
             certDetail.unshift({
-                id: 'trustedCa',
+                id: 'trust',
                 columns: [
-                    certificate?.subjectType === CertificateSubjectType.SelfSignedEndEntity ? 'Trusted Self-Signed' : 'Trusted CA',
-                    canUpdate.reason ? (
-                        <Tooltip key="trustedCa-switch" content={canUpdate.reason}>
-                            <span className="inline-flex">{trustedSwitch}</span>
-                        </Tooltip>
-                    ) : (
-                        trustedSwitch
-                    ),
+                    'Trusted for',
+                    <span key="trust" className="inline-flex items-center gap-2 flex-wrap" data-testid="trusted-certificates-trust-row">
+                        {trust ? (
+                            <>
+                                <PurposeChips purposes={trust.purposes} />
+                                {trust.platformState && (
+                                    <span className="text-content-subtle">· {getEnumLabel(platformStateEnum, trust.platformState)}</span>
+                                )}
+                                {canTrust(ResourceAction.Detail).available && <Link to={trustedCertificatesPath}>Manage</Link>}
+                            </>
+                        ) : (
+                            <>
+                                <span>Not trusted</span>
+                                {canTrust(ResourceAction.Create).available && (
+                                    <Link to={`${trustedCertificatesPath}?add=${certificate.uuid}`}>Trust…</Link>
+                                )}
+                            </>
+                        )}
+                    </span>,
                 ],
             });
         }
@@ -476,9 +473,8 @@ export default function CertificateDetailsContent({ certificate, validationResul
         isCertificateArchived,
         certificateKeyUsageEnum,
         renewalWindowSourceEnum,
-        isUpdatingTrustedStatus,
-        switchCallback,
-        canUpdate,
+        platformStateEnum,
+        canTrust,
         can,
     ]);
 
