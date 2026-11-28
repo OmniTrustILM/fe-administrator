@@ -6,6 +6,12 @@ import type { NameAndUuidModel } from 'types/locations';
 import type { RoleDetailModel, SubjectPermissionsModel } from 'types/roles';
 import type { ConnectInfoDto, ListViewDto } from 'types/openapi';
 import type { EventTriggerAssociationModel, TriggerModel } from 'types/rules';
+import type { CertificateListResponseModel } from 'types/certificate';
+import type {
+    TrustedCertificateBulkResultModel,
+    TrustedCertificateModel,
+    TrustedCertificatePlatformModel,
+} from 'types/trusted-certificates';
 import { toRoutePath } from 'utils/route-path';
 
 // IMPORTANT: This file is used ONLY in component tests (Playwright CT).
@@ -376,6 +382,43 @@ const resourceTestInitialState: ResourceTestState = {
 
 function resourceTestReducer(state: ResourceTestState | undefined, _action: UnknownAction): ResourceTestState {
     return state ?? resourceTestInitialState;
+}
+
+export type TrustedCertificatesTestState = {
+    trustedCertificates: TrustedCertificateModel[];
+    platform?: TrustedCertificatePlatformModel;
+    platformUnavailable: boolean;
+    candidates: CertificateListResponseModel[];
+    checkedRows: string[];
+    lastResult?: TrustedCertificateBulkResultModel;
+    isFetchingList: boolean;
+    isFetchingPlatform: boolean;
+    isFetchingCandidates: boolean;
+    isAdding: boolean;
+    isUpdating: boolean;
+    isRemoving: boolean;
+    isApplying: boolean;
+};
+
+export const trustedCertificatesTestInitialState: TrustedCertificatesTestState = {
+    trustedCertificates: [],
+    platformUnavailable: false,
+    candidates: [],
+    checkedRows: [],
+    isFetchingList: false,
+    isFetchingPlatform: false,
+    isFetchingCandidates: false,
+    isAdding: false,
+    isUpdating: false,
+    isRemoving: false,
+    isApplying: false,
+};
+
+function trustedCertificatesTestReducer(
+    state: TrustedCertificatesTestState | undefined,
+    _action: UnknownAction,
+): TrustedCertificatesTestState {
+    return state ?? trustedCertificatesTestInitialState;
 }
 
 export type LoginTestState = {
@@ -1774,6 +1817,7 @@ export const testReducers = combineReducers({
     branding: brandingTestReducer,
     login: loginTestReducer,
     resource: resourceTestReducer,
+    trustedCertificates: trustedCertificatesTestReducer,
 });
 
 export const testInitialState = {
@@ -1820,4 +1864,5 @@ export const testInitialState = {
     branding: brandingTestInitialState,
     login: loginTestInitialState,
     resource: resourceTestInitialState,
+    trustedCertificates: trustedCertificatesTestInitialState,
 };
