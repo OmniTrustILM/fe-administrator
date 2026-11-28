@@ -1,0 +1,146 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
+
+import Callout from 'components/Callout';
+import Dialog from 'components/Dialog';
+import Tabs from 'components/Tabs';
+import CertificateUploadDialog from 'components/_pages/certificates/CertificateUploadDialog';
+import { actions, selectors } from 'ducks/trusted-certificates';
+import { Resource, ResourceAction, TrustedCertificatePurpose } from 'types/openapi';
+import { useActionAvailability } from 'utils/useActionAvailability';
+
+import PurposeFields from './PurposeFields';
+import TrustCandidatePicker from './TrustCandidatePicker';
+
+type Props = {
+    isOpen: boolean;
+    onClose: () => void;
+    /** Inventory certificate ticked when the dialog opens. */
+    preselect?: string;
+};
+
+const DEFAULT_PURPOSES = [TrustedCertificatePurpose.Validation];
+
+const addButtonLabel = (count: number) => `Add ${count} certificate${count === 1 ? '' : 's'}`;
+
+export default function TrustedCertificateAddDialog({ isOpen, onClose, preselect }: Readonly<Props>) {
+    const dispatch = useDispatch();
+    const platform = useSelector(selectors.platform);
+    const candidates = useSelector(selectors.candidates);
+    const lastResult = useSelector(selectors.lastResult);
+    const isAdding = useSelector(selectors.isAdding);
+    const mayUpload = useActionAvailability(Resource.Certificates)(ResourceAction.Create).available;
+
+    const managed = platform?.managed ?? false;
+
+    const [tab, setTab] = useState(0);
+    const [selected, setSelected] = useState<string[]>([]);
+    const [purposes, setPurposes] = useState<TrustedCertificatePurpose[]>(DEFAULT_PURPOSES);
+    const awaitingResult = useRef(false);
+
+    // Without a managed platform there is no purpose to choose: everything added is a validation trust anchor.
+    const requestPurposes = managed ? purposes : DEFAULT_PURPOSES;
+
+    const close = useCallback(() => {
+        dispatch(actions.clearLastResult());
+        setSelected([]);
+        setPurposes(DEFAULT_PURPOSES);
+        setTab(0);
+        awaitingResult.current = false;
+        onClose();
+    }, [dispatch, onClose]);
+
+    // A result left by an earlier Update, Remove or Re-apply is not this dialog's to show.
+    useEffect(() => {
+        if (isOpen) dispatch(actions.clearLastResult());
+    }, [dispatch, isOpen]);
+
+    useEffect(() => {
+        if (!awaitingResult.current || !lastResult) return;
+        awaitingResult.current = false;
+        const refused = new Set(lastResult.items.filter((item) => !item.success).map((item) => item.reference));
+        if (refused.size === 0) {
+            close();
+            return;
+        }
+        setSelected((current) => current.filter((uuid) => refused.has(uuid)));
+    }, [lastResult, close]);
+
+    const add = (request: { certificateUuids?: string[]; certificateContent?: string }) => {
+        awaitingResult.current = true;
+        dispatch(actions.addTrustedCertificates({ request: { ...request, purposes: requestPurposes } }));
+    };
+
+    const failures = useMemo(() => lastResult?.items.filter((item) => !item.success) ?? [], [lastResult]);
+    const subjectOf = (reference: string) => candidates.find((candidate) => candidate.uuid === reference)?.subjectDn ?? reference;
+
+    const tabs = [{ title: 'From inventory' }, ...(mayUpload ? [{ title: 'Upload file' }] : [])];
+    const onUploadTab = mayUpload && tab === 1;
+    const hasPurpose = requestPurposes.length > 0;
+
+    const body = (
+        <div className="space-y-4 text-left">
+            <Tabs tabs={tabs} selectedTab={tab} onTabChange={setTab} />
+
+            <PurposeFields value={purposes} onChange={setPurposes} managed={managed} />
+            {managed && !hasPurpose && <p className="text-sm text-danger">Choose at least one purpose.</p>}
+
+            {onUploadTab ? (
+                <div data-testid="trusted-certificates-add-file">
+                    <CertificateUploadDialog
+                        showCustomAttributes={false}
+                        okButtonTitle="Upload and add"
+                        onCancel={close}
+                        onUpload={({ fileContent }) => {
+                            if (fileContent && hasPurpose) add({ certificateContent: fileContent });
+                        }}
+                    />
+                </div>
+            ) : (
+                <TrustCandidatePicker selected={selected} onChange={setSelected} preselect={preselect} />
+            )}
+
+            {failures.length > 0 && (
+                <Callout severity="warning" dataTestId="trusted-certificates-add-results">
+                    <p className="font-medium mb-1">Not every certificate was added:</p>
+                    <ul className="space-y-1">
+                        {failures.map((item) => (
+                            <li
+                                key={item.reference}
+                                data-testid={`trusted-certificates-add-result-${item.reference}`}
+                                className="break-all"
+                            >
+                                {subjectOf(item.reference)}: {item.message ?? 'refused'}
+                            </li>
+                        ))}
+                    </ul>
+                </Callout>
+            )}
+        </div>
+    );
+
+    return (
+        <Dialog
+            isOpen={isOpen}
+            toggle={close}
+            size="xl"
+            icon="shield-check"
+            caption="Add trusted certificate"
+            dataTestId="trusted-certificates-add-dialog"
+            body={body}
+            buttons={
+                onUploadTab
+                    ? []
+                    : [
+                          { color: 'secondary', variant: 'outline', onClick: close, body: 'Cancel' },
+                          {
+                              color: 'primary',
+                              onClick: () => add({ certificateUuids: selected }),
+                              body: addButtonLabel(selected.length),
+                              disabled: selected.length === 0 || !hasPurpose || isAdding,
+                          },
+                      ]
+            }
+        />
+    );
+}
