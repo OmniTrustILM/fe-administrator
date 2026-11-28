@@ -8,7 +8,8 @@ import { getEnumLabel, selectors as enumSelectors } from 'ducks/enums';
 import { actions as signingProfileActions, selectors as signingProfileSelectors } from 'ducks/signing-profiles';
 import { type ContentSigningWorkflowDto, PlatformEnum, Resource } from 'types/openapi';
 import { createWidgetDetailHeaders } from 'utils/widget';
-import { absent, certificatePurposeRows } from './certificatePurposeRows';
+import { permissionTitleOf } from 'components/_pages/signing-profiles/form/requestAttributePermissions';
+import { absent, certificatePurposeRows, chips } from './certificatePurposeRows';
 
 interface Props {
     workflow: ContentSigningWorkflowDto;
@@ -24,7 +25,10 @@ export default function ContentSigningWorkflowDetail({ workflow, signingProfileU
     const dispatch = useDispatch();
     const declarations = useSelector(signingProfileSelectors.signatureFormattingConnectorDeclarations);
     const levelEnum = useSelector(enumSelectors.platformEnum(PlatformEnum.SignatureLevel));
+    const listedFor = useSelector(signingProfileSelectors.contentSigningAttributesListedFor);
+    const listedRequestAttributes = useSelector(signingProfileSelectors.contentSigningRequestAttributeDescriptors);
     const connector = workflow.signatureFormattingConnector;
+    const { family, level } = workflow;
 
     useEffect(() => {
         if (connector) {
@@ -34,6 +38,19 @@ export default function ContentSigningWorkflowDetail({ workflow, signingProfileU
         }
     }, [dispatch, connector, signingProfileUuid]);
 
+    useEffect(() => {
+        if (connector && family && level) {
+            dispatch(
+                signingProfileActions.listContentSigningProfileAttributes({
+                    connectorUuid: connector.uuid,
+                    family,
+                    level,
+                    signingProfileUuid,
+                }),
+            );
+        }
+    }, [dispatch, connector, family, level, signingProfileUuid]);
+
     const headers = useMemo(() => createWidgetDetailHeaders(), []);
 
     const rows: TableDataRow[] = useMemo(() => {
@@ -41,6 +58,10 @@ export default function ContentSigningWorkflowDetail({ workflow, signingProfileU
         const familyDeclaration = connectorDeclarations.find((declaration) => declaration.code === workflow.family);
         const levelName = familyDeclaration?.levels.find((declared) => declared.level === workflow.level)?.name;
         const timestampSource = workflow.timestampSource?.signingProfile;
+        const allowedRequestAttributes = workflow.allowedRequestAttributes ?? [];
+        const listsThisWorkflow =
+            listedFor?.connectorUuid === connector?.uuid && listedFor?.family === workflow.family && listedFor?.level === workflow.level;
+        const requestAttributes = listsThisWorkflow ? listedRequestAttributes : [];
 
         return [
             {
@@ -79,8 +100,17 @@ export default function ContentSigningWorkflowDetail({ workflow, signingProfileU
                 ],
             },
             ...certificatePurposeRows(workflow),
+            {
+                id: 'allowedRequestAttributes',
+                columns: [
+                    'Allowed Request Attributes',
+                    allowedRequestAttributes.length > 0
+                        ? chips(allowedRequestAttributes, (name) => permissionTitleOf(name, requestAttributes))
+                        : absent('None'),
+                ],
+            },
         ];
-    }, [workflow, connector, declarations, levelEnum]);
+    }, [workflow, connector, declarations, levelEnum, listedFor, listedRequestAttributes]);
 
     const attributes = workflow.signatureFormattingConnectorAttributes ?? [];
 

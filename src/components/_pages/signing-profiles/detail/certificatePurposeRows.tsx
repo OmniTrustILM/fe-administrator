@@ -8,6 +8,21 @@ export const absent = (text: string) => (
     </span>
 );
 
+/** One chip per value, named by `nameOf`, with the raw value as tooltip when the name differs. */
+export const chips = (values: string[], nameOf: (value: string) => string = (value) => value) => (
+    <div key="value" className="flex flex-wrap gap-1">
+        {values.map((value) => (
+            <span
+                key={value}
+                title={nameOf(value) === value ? undefined : value}
+                className="inline-flex items-center rounded-full bg-surface-sunken px-2.5 py-0.5 text-xs font-medium text-content-muted"
+            >
+                {nameOf(value)}
+            </span>
+        ))}
+    </div>
+);
+
 interface CertificatePurpose {
     requireNonRepudiation?: boolean;
     requiredExtendedKeyUsageOids?: string[];
@@ -23,23 +38,7 @@ export function certificatePurposeRows(purpose: CertificatePurpose): TableDataRo
         },
         {
             id: 'requiredExtendedKeyUsages',
-            columns: [
-                'Required Extended Key Usages',
-                extendedKeyUsages.length > 0 ? (
-                    <div key="value" className="flex flex-wrap gap-1">
-                        {extendedKeyUsages.map((oid) => (
-                            <span
-                                key={oid}
-                                className="inline-flex items-center rounded-full bg-surface-sunken px-2.5 py-0.5 text-xs font-medium text-content-muted"
-                            >
-                                {oid}
-                            </span>
-                        ))}
-                    </div>
-                ) : (
-                    absent('Any')
-                ),
-            ],
+            columns: ['Required Extended Key Usages', extendedKeyUsages.length > 0 ? chips(extendedKeyUsages) : absent('Any')],
         },
     ];
 }
