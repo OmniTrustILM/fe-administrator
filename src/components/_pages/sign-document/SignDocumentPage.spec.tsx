@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { PDFDocument } from '@cantoo/pdf-lib';
 import { expect, type Locator, type Page, test } from '../../../../playwright/ct-test';
-import { completeBufferRead, failBufferRead, holdBufferReads } from '../../../../playwright/fileReads';
+import { completeBufferRead, completeFileRead, failBufferRead, holdBufferReads, holdFileReads } from '../../../../playwright/fileReads';
 import { listed, placementGroup, placingProfile, reasonOnlyProfile, signCore, timestampedProfile } from './signDocumentFixtures';
 import { SignDocumentPageTestWrapper } from './SignDocumentPageTestWrapper';
 
@@ -24,6 +24,8 @@ async function chooseDocument(component: Locator, name: string, buffer: Buffer, 
 async function chooseProfile(browser: Page, component: Locator, name: string) {
     await component.getByTestId('select-signingProfile-trigger').click();
     await browser.getByRole('option', { name, exact: true }).click();
+    // Choosing a profile resets the page, which drops a document picked before the reset lands.
+    await expect(component.getByTestId('select-signingProfile-trigger')).toHaveText(name);
 }
 
 async function drag(browser: Page, overlay: Locator, from: [number, number], to: [number, number]) {
@@ -276,15 +278,43 @@ test.describe('SignDocumentPage', () => {
         await expect(component.getByRole('link', { name: /signing records/i })).toHaveCount(0);
     });
 
-    test('takes the outcome of a signing abandoned for another profile as unknown', async ({ mount }) => {
-        const core = { ...signCore, signAnswer: undefined };
+    test('takes the outcome of a signing abandoned for another profile as unknown, with the records of the profile that signed', async ({
+        mount,
+    }) => {
+        const unrecorded = { ...reasonOnlyProfile, recordPolicy: { recordingEnabled: false } };
+        const core = { ...signCore, profiles: [placingProfile, unrecorded], signAnswer: undefined };
         const component = await mount(<SignDocumentPageTestWrapper core={core} route={`/signdocument/${placingProfile.uuid}`} />);
         await chooseDocument(component, 'contract.pdf', await pdfBytes());
         await component.getByRole('button', { name: 'Sign', exact: true }).click();
         await expect(component.getByTestId('select-signingProfile-trigger')).toBeDisabled();
         await component.getByRole('link', { name: 'Open Reason Only PAdES' }).click();
+        await expect(component.getByTestId('select-signingProfile-trigger')).toHaveText('Reason Only PAdES');
 
         await expect(component.getByTestId('sign-unknown')).toBeVisible();
+        await expect(component.getByRole('link', { name: /signing records/i })).toBeVisible();
+    });
+
+    test('drops a stamp image still being read when another profile is chosen', async ({ mount, page: browser }) => {
+        const imageProfile = { ...placingProfile, uuid: 'sp-image', name: 'Image PAdES' };
+        const core = {
+            ...signCore,
+            signableProfiles: [...signCore.signableProfiles, listed(imageProfile)],
+            profiles: [...signCore.profiles, imageProfile],
+        };
+        const component = await mount(<SignDocumentPageTestWrapper core={core} route={`/signdocument/${placingProfile.uuid}`} />);
+        await holdFileReads(browser);
+        await component
+            .locator('input[type="file"]')
+            .last()
+            .setInputFiles({ name: 'stamp.png', mimeType: 'image/png', buffer: Buffer.from('stamp') });
+        await chooseProfile(browser, component, 'Image PAdES');
+        await completeFileRead(browser, 0);
+        await chooseDocument(component, 'contract.pdf', await pdfBytes());
+        await component.getByRole('button', { name: 'Sign', exact: true }).click();
+
+        await expect(component.locator('input[value="stamp.png"]')).toHaveCount(0);
+        const [request] = await signRequestsOf(component);
+        expect(request.request.requestAttributes).toBeUndefined();
     });
 
     test('previews a signed PDF and downloads it under a signed name', async ({ mount, page: browser }) => {
@@ -367,7 +397,6 @@ test.describe('SignDocumentPage', () => {
         await expect(component.getByLabel('Stamp Left')).toBeVisible();
         await chooseProfile(browser, component, 'Timestamped PAdES');
 
-        await expect(component.getByTestId('select-signingProfile-trigger')).toHaveText('Timestamped PAdES');
         await expect(component.getByLabel('Stamp Left')).toHaveCount(0);
         await expect(component.getByRole('button', { name: 'Sign', exact: true })).toBeDisabled();
     });
@@ -381,6 +410,23 @@ test.describe('SignDocumentPage', () => {
         await expect(component.getByTestId('stamp-box-overlay')).toHaveAttribute('aria-disabled', 'true');
         await expect(component.getByTestId('stamp-box-overlay').getByRole('status')).toHaveCount(0);
         await expect(component.getByTestId('select-signingProfile-trigger')).toBeDisabled();
+    });
+
+    test('takes no dropped stamp image while the document is being signed', async ({ mount, page: browser }) => {
+        const core = { ...signCore, signAnswer: undefined };
+        const component = await mount(<SignDocumentPageTestWrapper core={core} route={`/signdocument/${placingProfile.uuid}`} />);
+        await chooseDocument(component, 'contract.pdf', await pdfBytes());
+        await component.getByRole('button', { name: 'Sign', exact: true }).click();
+        await expect(component.getByTestId('select-signingProfile-trigger')).toBeDisabled();
+
+        const dataTransfer = await browser.evaluateHandle(() => {
+            const transfer = new DataTransfer();
+            transfer.items.add(new File(['stamp'], 'stamp.png', { type: 'image/png' }));
+            return transfer;
+        });
+        await component.getByRole('region', { name: 'File drop zone' }).dispatchEvent('drop', { dataTransfer });
+
+        await expect(component.locator('input[value="stamp.png"]')).toHaveCount(0);
     });
 
     test('shows a zero the editor filled in', async ({ mount }) => {

@@ -15,7 +15,10 @@ const payloadTooLarge = 413;
 
 /** The reasons an error body gives: a list of messages, or an object with a message. */
 function reasonsIn(response: unknown): string[] | undefined {
-    if (Array.isArray(response)) return response.filter((reason): reason is string => typeof reason === 'string');
+    if (Array.isArray(response)) {
+        const reasons = response.filter((reason): reason is string => typeof reason === 'string');
+        return reasons.length > 0 ? reasons : undefined;
+    }
     if (typeof response === 'object' && response !== null && 'message' in response && typeof response.message === 'string') {
         return [response.message];
     }

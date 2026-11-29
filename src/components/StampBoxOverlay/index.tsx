@@ -78,9 +78,9 @@ export default function StampBoxOverlay({ width, height, box, blockedReason, loc
             }}
         >
             {blockedReason && (
-                <p role="status" className="absolute inset-x-0 top-0 m-2 rounded bg-warning-surface p-2 text-xs text-warning">
+                <output className="absolute inset-x-0 top-0 m-2 block rounded bg-warning-surface p-2 text-xs text-warning">
                     {blockedReason}
-                </p>
+                </output>
             )}
             {shown && (
                 <div

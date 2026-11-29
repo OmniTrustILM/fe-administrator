@@ -51,6 +51,20 @@ function unsignableReason(profile: SigningProfileDto): string | undefined {
     return undefined;
 }
 
+/** Why the chosen profile cannot sign, judged from the profile once it is loaded, or else from the picker's list. */
+function profileErrorOf(
+    profileUuid: string | undefined,
+    loadedProfile: SigningProfileDto | undefined,
+    listed: { isFetching: boolean; includesProfile: boolean },
+): string | undefined {
+    if (loadedProfile) return unsignableReason(loadedProfile);
+    if (profileUuid === undefined || listed.isFetching || listed.includesProfile) return undefined;
+    return 'This profile is not available for signing documents.';
+}
+
+/** The document a signing request carried, and whether its profile keeps the records that settle an unknown outcome. */
+type Signing = { documentName: string; recordsSignings: boolean };
+
 /**
  * A testing tool that signs one document through the native signing API under a chosen profile. On a wide screen the controls, the input
  * and the result sit side by side, so a tester sees the drawn box and the signed stamp together.
@@ -73,7 +87,7 @@ export default function SignDocumentPage() {
 
     const [profileUuid, setProfileUuid] = useState(routeProfileUuid);
     const [document, setDocument] = useState<ChosenDocument>();
-    const [signedDocumentName, setSignedDocumentName] = useState<string>();
+    const [signing, setSigning] = useState<Signing>();
     const [view, setView] = useState(initialView);
     const [pageCount, setPageCount] = useState(0);
     const [editedNames, setEditedNames] = useState<ReadonlySet<string>>(new Set());
@@ -175,11 +189,12 @@ export default function SignDocumentPage() {
 
     const profileOptions = signableProfiles.map((profile) => ({ value: profile.uuid, label: profile.name }));
     const profileListed = profileOptions.some((option) => option.value === profileUuid);
-    const profileError = loadedProfile
-        ? unsignableReason(loadedProfile)
-        : profileUuid !== undefined && !isFetchingSignableProfiles && !profileListed
-          ? 'This profile is not available for signing documents.'
-          : undefined;
+    const profileError = profileErrorOf(profileUuid, loadedProfile, {
+        isFetching: isFetchingSignableProfiles,
+        includesProfile: profileListed,
+    });
+    const failedListingReason = failedSignableProfilesFetch?.reason ? `: ${failedSignableProfilesFetch.reason}` : '';
+    const profileFieldError = failedSignableProfilesFetch ? `Failed to list the signing profiles${failedListingReason}` : profileError;
     const canSign =
         document !== undefined &&
         loadedProfile !== undefined &&
@@ -190,7 +205,7 @@ export default function SignDocumentPage() {
 
     const sign = methods.handleSubmit((values) => {
         if (!canSign || !profileUuid) return;
-        setSignedDocumentName(document.name);
+        setSigning({ documentName: document.name, recordsSignings: loadedProfile.recordPolicy?.recordingEnabled !== false });
         dispatch(
             nativeSigningActions.signDocument({
                 signingProfileUuid: profileUuid,
@@ -237,14 +252,10 @@ export default function SignDocumentPage() {
                                         replace: true,
                                     })
                                 }
-                                error={
-                                    failedSignableProfilesFetch
-                                        ? `Failed to list the signing profiles${failedSignableProfilesFetch.reason ? `: ${failedSignableProfilesFetch.reason}` : ''}`
-                                        : profileError
-                                }
+                                error={profileFieldError}
                             />
                             {workflow && (
-                                <fieldset disabled={isSigningDocument} className="min-w-0">
+                                <fieldset key={`request-attributes-${profileUuid}`} disabled={isSigningDocument} className="min-w-0">
                                     <Widget title="Request Attributes" noBorder busy={isFetchingRequestAttributes}>
                                         <RequestAttributesFields
                                             failedFetch={failedRequestAttributesFetch}
@@ -271,7 +282,7 @@ export default function SignDocumentPage() {
                             />
                         </Widget>
                     )}
-                    {outcome && signedDocumentName && (
+                    {outcome && signing && (
                         <Widget
                             title="Result"
                             className={cn(
@@ -283,9 +294,9 @@ export default function SignDocumentPage() {
                         >
                             <SignResultPane
                                 outcome={outcome}
-                                inputName={signedDocumentName}
+                                inputName={signing.documentName}
                                 view={view}
-                                recordsSignings={loadedProfile?.recordPolicy?.recordingEnabled !== false}
+                                recordsSignings={signing.recordsSignings}
                             />
                         </Widget>
                     )}

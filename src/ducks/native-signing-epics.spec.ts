@@ -49,6 +49,14 @@ describe('failedSignDocumentOutcomeOf', () => {
         });
     });
 
+    test('falls back to the error text when a refusal lists no message', () => {
+        expect(failedSignDocumentOutcomeOf(ajaxError(422, [{ field: 'placementWidth' }]))).toEqual({
+            kind: 'failed',
+            status: 422,
+            reasons: ['failed'],
+        });
+    });
+
     test('says the document is too large for a 413 whose error page the browser could not parse', () => {
         expect(failedSignDocumentOutcomeOf(ajaxError(413, null))).toEqual({
             kind: 'failed',
