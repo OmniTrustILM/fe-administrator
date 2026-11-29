@@ -1,26 +1,26 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 
 import Checkbox from 'components/Checkbox';
 import Spinner from 'components/Spinner';
 import TextInput from 'components/TextInput';
 import { actions, selectors } from 'ducks/trusted-certificates';
+import type { CertificateListResponseModel } from 'types/certificate';
 import { dateFormatter } from 'utils/dateUtil';
 
 type Props = {
     selected: string[];
     onChange: (selected: string[]) => void;
-    /** Certificate ticked when the picker opens, such as the one the certificate detail asked to trust. */
-    preselect?: string;
 };
 
 const SEARCH_DEBOUNCE_MS = 300;
 
-export default function TrustCandidatePicker({ selected, onChange, preselect }: Readonly<Props>) {
+export default function TrustCandidatePicker({ selected, onChange }: Readonly<Props>) {
     const dispatch = useDispatch();
     const candidates = useSelector(selectors.candidates);
     const trustedCertificates = useSelector(selectors.trustedCertificates);
     const isFetching = useSelector(selectors.isFetchingCandidates);
+    const preselectedCandidate = useSelector(selectors.preselectedCandidate);
     const truncated = useSelector(selectors.candidatesTruncated);
     const [search, setSearch] = useState('');
 
@@ -28,13 +28,6 @@ export default function TrustCandidatePicker({ selected, onChange, preselect }: 
         const timer = setTimeout(() => dispatch(actions.listCandidates({ search })), SEARCH_DEBOUNCE_MS);
         return () => clearTimeout(timer);
     }, [dispatch, search]);
-
-    const preselected = useRef(false);
-    useEffect(() => {
-        if (preselected.current || !preselect) return;
-        preselected.current = true;
-        if (!selected.includes(preselect)) onChange([...selected, preselect]);
-    }, [preselect, selected, onChange]);
 
     // A certificate trusted since the search ran, by this dialog or meanwhile, is no longer a candidate.
     const shown = useMemo(() => {
@@ -50,6 +43,15 @@ export default function TrustCandidatePicker({ selected, onChange, preselect }: 
         if (missing.length > 0) setPinned((current) => [...current, ...missing]);
     }, [selected, shown, pinned]);
     const unlisted = pinned.filter((uuid) => !shown.some((candidate) => candidate.uuid === uuid));
+
+    // A pinned row is named from the last search that listed it, or from the preselected certificate's own read.
+    const [known, setKnown] = useState<Record<string, CertificateListResponseModel>>({});
+    useEffect(() => {
+        const listed = [...candidates, ...(preselectedCandidate ? [preselectedCandidate] : [])];
+        if (listed.some((candidate) => known[candidate.uuid] !== candidate)) {
+            setKnown((current) => ({ ...current, ...Object.fromEntries(listed.map((candidate) => [candidate.uuid, candidate])) }));
+        }
+    }, [candidates, preselectedCandidate, known]);
 
     const toggle = (uuid: string, checked: boolean) =>
         onChange(checked ? [...selected.filter((entry) => entry !== uuid), uuid] : selected.filter((entry) => entry !== uuid));
@@ -76,11 +78,15 @@ export default function TrustCandidatePicker({ selected, onChange, preselect }: 
                         <Checkbox
                             id={`trusted-certificates-candidate-${uuid}`}
                             dataTestId={`trusted-certificates-candidate-${uuid}`}
-                            label={`Selected certificate ${uuid}`}
+                            label={known[uuid]?.subjectDn || `Selected certificate ${uuid}`}
                             checked={selected.includes(uuid)}
                             onChange={(checked) => toggle(uuid, checked)}
                         />
-                        <p className="ml-6 text-xs text-content-subtle">Not listed by the current search.</p>
+                        <p className="ml-6 text-xs text-content-subtle break-all">
+                            {known[uuid]
+                                ? `Issuer: ${known[uuid].issuerDn || '-'} · Expires ${dateFormatter(known[uuid].notAfter)} · not listed by the current search`
+                                : 'Not listed by the current search.'}
+                        </p>
                     </div>
                 ))}
                 {shown.map((candidate) => (

@@ -1,7 +1,7 @@
 import { useDispatch, useSelector } from 'react-redux';
 
 import { getEnumLabel, selectors as enumSelectors } from 'ducks/enums';
-import { actions } from 'ducks/trusted-certificates';
+import { actions, selectors } from 'ducks/trusted-certificates';
 import { PlatformEnum, TrustedCertificatePlatformState } from 'types/openapi';
 import type { TrustedCertificateModel } from 'types/trusted-certificates';
 
@@ -29,6 +29,8 @@ const PROBLEM_STATES = new Set([
 export default function PlatformStateCell({ row, canUpdate }: Readonly<Props>) {
     const dispatch = useDispatch();
     const platformStateEnum = useSelector(enumSelectors.platformEnum(PlatformEnum.TrustedCertificatePlatformState));
+    // One apply at a time, so each row's result is shown before the next replaces it.
+    const isApplying = useSelector(selectors.isApplying);
     const state = row.platformState;
 
     if (!state) return <span>-</span>;
@@ -36,8 +38,9 @@ export default function PlatformStateCell({ row, canUpdate }: Readonly<Props>) {
     const link = (kind: 'reapply' | 'retry', label: string) => (
         <button
             type="button"
-            className="ml-2 text-brand hover:text-brand-hover underline"
+            className="ml-2 text-brand hover:text-brand-hover underline disabled:opacity-50 disabled:no-underline disabled:cursor-not-allowed"
             data-testid={`trusted-certificates-${kind}-${row.uuid}`}
+            disabled={isApplying}
             onClick={(event) => {
                 // The row toggles its selection on click; a Re-apply must not.
                 event.stopPropagation();

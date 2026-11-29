@@ -21,6 +21,8 @@ type Props = {
 
 const DEFAULT_PURPOSES = [TrustedCertificatePurpose.Validation];
 
+const SHA256_HEX = /^[0-9a-f]{64}$/i;
+
 const addButtonLabel = (count: number) => `Add ${count} certificate${count === 1 ? '' : 's'}`;
 
 export default function TrustedCertificateAddDialog({ isOpen, onClose, preselect }: Readonly<Props>) {
@@ -50,10 +52,16 @@ export default function TrustedCertificateAddDialog({ isOpen, onClose, preselect
         onClose();
     }, [dispatch, onClose]);
 
-    // A result left by an earlier Update, Remove or Re-apply is not this dialog's to show.
+    // A result left by an earlier Update, Remove or Re-apply is not this dialog's to show. The preselected certificate is
+    // ticked once per opening, so unticking it sticks while the user moves between the tabs.
     useEffect(() => {
-        if (isOpen) dispatch(actions.clearLastResult());
-    }, [dispatch, isOpen]);
+        if (!isOpen) return;
+        dispatch(actions.clearLastResult());
+        if (preselect) {
+            setSelected([preselect]);
+            dispatch(actions.getPreselectedCandidate({ uuid: preselect }));
+        }
+    }, [dispatch, isOpen, preselect]);
 
     useEffect(() => {
         if (!awaitingResult.current || !lastResult) return;
@@ -72,7 +80,10 @@ export default function TrustedCertificateAddDialog({ isOpen, onClose, preselect
     };
 
     const failures = useMemo(() => lastResult?.items.filter((item) => !item.success) ?? [], [lastResult]);
-    const subjectOf = (reference: string) => candidates.find((candidate) => candidate.uuid === reference)?.subjectDn ?? reference;
+    // An add by file is reported under the SHA-256 of its content, which names nothing the user would recognise.
+    const subjectOf = (reference: string) =>
+        candidates.find((candidate) => candidate.uuid === reference)?.subjectDn ??
+        (SHA256_HEX.test(reference) ? 'Uploaded file' : reference);
 
     const tabs = [{ title: 'From inventory' }, ...(mayUpload ? [{ title: 'Upload file' }] : [])];
     const onUploadTab = mayUpload && tab === 1;
@@ -92,12 +103,12 @@ export default function TrustedCertificateAddDialog({ isOpen, onClose, preselect
                         okButtonTitle="Upload and add"
                         onCancel={close}
                         onUpload={({ fileContent }) => {
-                            if (fileContent && hasPurpose) add({ certificateContent: fileContent });
+                            if (fileContent && hasPurpose && !isAdding) add({ certificateContent: fileContent });
                         }}
                     />
                 </div>
             ) : (
-                <TrustCandidatePicker selected={selected} onChange={setSelected} preselect={preselect} />
+                <TrustCandidatePicker selected={selected} onChange={setSelected} />
             )}
 
             {failures.length > 0 && (

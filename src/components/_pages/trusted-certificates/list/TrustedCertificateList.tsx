@@ -123,7 +123,7 @@ export const TrustedCertificatesList = () => {
             { id: 'issuer', content: 'Issuer DN', sortable: true },
             ...(managed ? [{ id: 'purposes', content: 'Purpose' }] : []),
             { id: 'notAfter', content: 'Expires', sortable: true },
-            ...(managed ? [{ id: 'platformState', content: 'Platform state', sortable: true }] : []),
+            ...(managed ? [{ id: 'platformState', content: 'Platform state' }] : []),
         ],
         [managed],
     );

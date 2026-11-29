@@ -21,6 +21,7 @@ export type TrustedCertificateListWithStoreProps = Readonly<{
     rows?: TrustedCertificateModel[];
     candidates?: CertificateListResponseModel[];
     lastResult?: TrustedCertificateBulkResultModel;
+    isApplying?: boolean;
     trustActions?: ResourceAction[];
     initialRoute?: string;
 }>;
@@ -53,6 +54,7 @@ export default function TrustedCertificateListWithStore({
     rows = NONE,
     candidates = NONE,
     lastResult,
+    isApplying = false,
     trustActions = NONE,
     initialRoute = '/trustedcertificates',
 }: TrustedCertificateListWithStoreProps) {
@@ -65,6 +67,7 @@ export default function TrustedCertificateListWithStore({
                 trustedCertificates: rows,
                 candidates,
                 lastResult,
+                isApplying,
             },
             enums: { platformEnums },
             auth: {
@@ -78,7 +81,7 @@ export default function TrustedCertificateListWithStore({
                 },
             },
         }),
-        [platform, platformUnavailable, rows, candidates, lastResult, trustActions],
+        [platform, platformUnavailable, rows, candidates, lastResult, isApplying, trustActions],
     );
     const { store, dispatched } = useRecordingStore(preloaded as never, 'trustedCertificates/', rootReducer);
 

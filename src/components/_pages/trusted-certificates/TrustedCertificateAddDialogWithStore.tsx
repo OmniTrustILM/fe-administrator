@@ -15,6 +15,8 @@ export type TrustedCertificateAddDialogWithStoreProps = Readonly<{
     platform?: TrustedCertificatePlatformModel;
     candidates?: CertificateListResponseModel[];
     candidatesTruncated?: boolean;
+    preselectedCandidate?: CertificateListResponseModel;
+    isAdding?: boolean;
     lastResult?: TrustedCertificateBulkResultModel;
     trustActions?: ResourceAction[];
     certificateActions?: ResourceAction[];
@@ -39,6 +41,8 @@ export default function TrustedCertificateAddDialogWithStore({
     platform,
     candidates = NONE,
     candidatesTruncated = false,
+    preselectedCandidate,
+    isAdding = false,
     lastResult,
     trustActions = NONE,
     certificateActions = NONE,
@@ -47,7 +51,15 @@ export default function TrustedCertificateAddDialogWithStore({
 }: TrustedCertificateAddDialogWithStoreProps) {
     const preloaded = useMemo(
         () => ({
-            trustedCertificates: { ...testInitialState.trustedCertificates, platform, candidates, candidatesTruncated, lastResult },
+            trustedCertificates: {
+                ...testInitialState.trustedCertificates,
+                platform,
+                candidates,
+                candidatesTruncated,
+                preselectedCandidate,
+                isAdding,
+                lastResult,
+            },
             enums: { platformEnums: { [PlatformEnum.TrustedCertificatePurpose]: purposeEnum } },
             auth: {
                 ...testInitialState.auth,
@@ -63,7 +75,7 @@ export default function TrustedCertificateAddDialogWithStore({
                 },
             },
         }),
-        [platform, candidates, candidatesTruncated, lastResult, trustActions, certificateActions],
+        [platform, candidates, candidatesTruncated, preselectedCandidate, isAdding, lastResult, trustActions, certificateActions],
     );
     const { store, dispatched } = useRecordingStore(preloaded as never, 'trustedCertificates/', rootReducer);
     const [closed, setClosed] = useState(0);

@@ -328,4 +328,27 @@ test.describe('TrustedCertificatesList', () => {
         await dialog.getByTestId('trusted-certificates-purpose-platform').check();
         await expect(dialog.getByRole('button', { name: 'Update 1 certificate' })).toBeEnabled();
     });
+
+    test('offers Re-apply and Retry again only once the running apply returns', async ({ mount, page }) => {
+        const failed = row('tc-1', {
+            purposes: [TrustedCertificatePurpose.Platform],
+            platformState: TrustedCertificatePlatformState.Failed,
+        });
+        const removalFailed = row('tc-2', { purposes: [], platformState: TrustedCertificatePlatformState.RemovalFailed });
+        await mount(<TrustedCertificateListWithStore platform={saas} rows={[failed, removalFailed]} trustActions={ALL} isApplying />);
+
+        await expect(page.getByTestId('trusted-certificates-reapply-tc-1')).toBeDisabled();
+        await expect(page.getByTestId('trusted-certificates-retry-tc-2')).toBeDisabled();
+    });
+
+    test('offers no sorting on the Platform state column', async ({ mount, page }) => {
+        const applied = row('tc-1', {
+            purposes: [TrustedCertificatePurpose.Platform],
+            platformState: TrustedCertificatePlatformState.Applied,
+        });
+        await mount(<TrustedCertificateListWithStore platform={saas} rows={[applied]} trustActions={ALL} />);
+
+        await expect(page.getByRole('columnheader', { name: 'Platform state' }).getByTestId('sort-indicator')).toHaveCount(0);
+        await expect(page.getByRole('columnheader', { name: 'Expires' }).getByTestId('sort-indicator')).toHaveCount(1);
+    });
 });

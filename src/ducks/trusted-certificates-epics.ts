@@ -10,6 +10,7 @@ import {
     type SearchFilterRequestDto,
     type TrustedCertificateBulkResultDto,
 } from 'types/openapi';
+import type { CertificateListResponseModel } from 'types/certificate';
 import type { TrustedCertificateBulkResultModel } from 'types/trusted-certificates';
 import { LockWidgetNameEnum } from 'types/user-interface';
 import { extractError } from 'utils/net';
@@ -142,7 +143,8 @@ const listCandidates: AppEpic = (action$, state$, deps) => {
     );
 };
 
-// Item failures arrive inside a successful result; only a refused request goes to fetchError.
+// Item failures arrive inside a successful result; only a refused request goes to fetchError. The bulk epics merge
+// rather than switch: a write already sent is never dropped because the next one starts.
 const bulkOutcome = (
     call: Observable<TrustedCertificateBulkResultDto>,
     success: (result: TrustedCertificateBulkResultModel) => UnknownAction,
@@ -157,7 +159,7 @@ const bulkOutcome = (
 const addTrustedCertificates: AppEpic = (action$, _state$, deps) => {
     return action$.pipe(
         filter(slice.actions.addTrustedCertificates.match),
-        switchMap((action) =>
+        mergeMap((action) =>
             bulkOutcome(
                 deps.apiClients.trustedCertificates.addTrustedCertificatesV2({
                     trustedCertificateAddRequestDto: transformTrustedCertificateAddRequestModelToDto(action.payload.request),
@@ -173,7 +175,7 @@ const addTrustedCertificates: AppEpic = (action$, _state$, deps) => {
 const updateTrustedCertificates: AppEpic = (action$, _state$, deps) => {
     return action$.pipe(
         filter(slice.actions.updateTrustedCertificates.match),
-        switchMap((action) =>
+        mergeMap((action) =>
             bulkOutcome(
                 deps.apiClients.trustedCertificates.updateTrustedCertificatesV2({
                     trustedCertificateUpdateRequestDto: transformTrustedCertificateUpdateRequestModelToDto(action.payload.request),
@@ -189,7 +191,7 @@ const updateTrustedCertificates: AppEpic = (action$, _state$, deps) => {
 const removeTrustedCertificates: AppEpic = (action$, _state$, deps) => {
     return action$.pipe(
         filter(slice.actions.removeTrustedCertificates.match),
-        switchMap((action) =>
+        mergeMap((action) =>
             bulkOutcome(
                 deps.apiClients.trustedCertificates.removeTrustedCertificatesV2({
                     trustedCertificateRemoveRequestDto: transformTrustedCertificateRemoveRequestModelToDto(action.payload.request),
@@ -205,7 +207,7 @@ const removeTrustedCertificates: AppEpic = (action$, _state$, deps) => {
 const applyTrustedCertificates: AppEpic = (action$, _state$, deps) => {
     return action$.pipe(
         filter(slice.actions.applyTrustedCertificates.match),
-        switchMap((action) =>
+        mergeMap((action) =>
             bulkOutcome(
                 deps.apiClients.trustedCertificates.applyTrustedCertificatesV2({
                     trustedCertificateApplyRequestDto: transformTrustedCertificateApplyRequestModelToDto(action.payload.request),
@@ -213,6 +215,35 @@ const applyTrustedCertificates: AppEpic = (action$, _state$, deps) => {
                 (result) => slice.actions.applyTrustedCertificatesSuccess({ result }),
                 (error) => slice.actions.applyTrustedCertificatesFailure({ error }),
                 'Failed to apply Trusted Certificates',
+            ),
+        ),
+    );
+};
+
+// The certificate the detail page asked to trust may lie beyond the candidate page, so it is read on its own. Its
+// subject only labels the picker row, so a failed read falls back to the UUID without an error.
+const getPreselectedCandidate: AppEpic = (action$, _state$, deps) => {
+    return action$.pipe(
+        filter(slice.actions.getPreselectedCandidate.match),
+        switchMap((action) =>
+            deps.apiClients.certificates.getCertificate({ uuid: action.payload.uuid }).pipe(
+                map((certificate) =>
+                    slice.actions.getPreselectedCandidateSuccess({
+                        candidate: {
+                            uuid: certificate.uuid,
+                            subjectDn: certificate.subjectDn,
+                            issuerDn: certificate.issuerDn,
+                            notAfter: certificate.notAfter,
+                        } as CertificateListResponseModel,
+                    }),
+                ),
+                catchError((error) =>
+                    of(
+                        slice.actions.getPreselectedCandidateFailure({
+                            error: extractError(error, 'Failed to get the certificate to trust'),
+                        }),
+                    ),
+                ),
             ),
         ),
     );
@@ -226,6 +257,7 @@ const epics = [
     updateTrustedCertificates,
     removeTrustedCertificates,
     applyTrustedCertificates,
+    getPreselectedCandidate,
 ];
 
 export default epics;

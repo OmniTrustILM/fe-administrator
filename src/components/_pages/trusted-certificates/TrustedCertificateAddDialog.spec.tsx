@@ -10,6 +10,8 @@ const saas = { managed: true, source: TrustedCertificatePlatformSource.Provision
 const candidate = (uuid: string, subjectDn: string, issuerDn: string) =>
     ({ uuid, subjectDn, issuerDn, notAfter: '2030-01-01T00:00:00Z' }) as unknown as CertificateListResponseModel;
 
+const PEM = '-----BEGIN CERTIFICATE-----\nMIIBszCCAVmgAwIBAgIUQ2FUZXN0Um9vdA==\n-----END CERTIFICATE-----\n';
+
 const candidates = [candidate('cert-a', 'CN=Root A', 'CN=Root A'), candidate('cert-b', 'CN=Issuing B', 'CN=Root A')];
 
 async function dispatchedAdds(page: Page) {
@@ -210,5 +212,102 @@ test.describe('TrustedCertificateAddDialog', () => {
         );
 
         await expect(page.getByTestId('trusted-certificates-candidates-truncated')).toContainText('refine the search');
+    });
+
+    test('names a preselected certificate the search does not list', async ({ mount, page }) => {
+        await mount(
+            <TrustedCertificateAddDialogWithStore
+                platform={selfHosted}
+                candidates={candidates}
+                trustActions={[ResourceAction.Create]}
+                preselect="cert-z"
+                preselectedCandidate={candidate('cert-z', 'CN=Zeta Root', 'CN=Zeta Root')}
+            />,
+        );
+
+        const picker = page.getByTestId('trusted-certificates-candidate-picker');
+        await expect(page.getByTestId('trusted-certificates-candidate-cert-z')).toBeChecked();
+        await expect(picker.getByText('CN=Zeta Root', { exact: true })).toBeVisible();
+        await expect(picker.getByText('Selected certificate cert-z')).toHaveCount(0);
+        await expect(page.getByTestId('dispatched')).toContainText(
+            '{"type":"trustedCertificates/getPreselectedCandidate","payload":{"uuid":"cert-z"}}',
+        );
+    });
+
+    test('keeps an unticked preselect unticked after visiting the upload tab', async ({ mount, page }) => {
+        await mount(
+            <TrustedCertificateAddDialogWithStore
+                platform={selfHosted}
+                candidates={candidates}
+                trustActions={[ResourceAction.Create]}
+                certificateActions={[ResourceAction.Create]}
+                preselect="cert-b"
+            />,
+        );
+
+        await page.getByTestId('trusted-certificates-candidate-cert-b').uncheck();
+        await page.getByRole('tab', { name: 'Upload file' }).click();
+        await page.getByRole('tab', { name: 'From inventory' }).click();
+
+        await expect(page.getByTestId('trusted-certificates-candidate-cert-b')).not.toBeChecked();
+        await expect(page.getByRole('button', { name: 'Add 0 certificates' })).toBeDisabled();
+    });
+
+    test('labels a refused upload as the uploaded file', async ({ mount, page }) => {
+        const fingerprint = 'ab'.repeat(32);
+        await mount(
+            <TrustedCertificateAddDialogWithStore
+                platform={selfHosted}
+                candidates={candidates}
+                trustActions={[ResourceAction.Create]}
+                lastResult={{ items: [{ reference: fingerprint, success: false, message: 'Not a CA certificate' }] }}
+            />,
+        );
+
+        await expect(page.getByTestId(`trusted-certificates-add-result-${fingerprint}`)).toHaveText('Uploaded file: Not a CA certificate');
+    });
+
+    test('adds an uploaded file with the chosen purposes', async ({ mount, page }) => {
+        await mount(
+            <TrustedCertificateAddDialogWithStore
+                platform={saas}
+                candidates={candidates}
+                trustActions={[ResourceAction.Create]}
+                certificateActions={[ResourceAction.Create]}
+            />,
+        );
+
+        await page.getByRole('tab', { name: 'Upload file' }).click();
+        await page.getByTestId('trusted-certificates-purpose-platform').check();
+        await page
+            .getByTestId('trusted-certificates-add-file')
+            .locator('input[type="file"]')
+            .setInputFiles({ name: 'root.pem', mimeType: 'application/x-pem-file', buffer: Buffer.from(PEM) });
+        await page.getByRole('button', { name: 'Upload and add' }).click();
+
+        expect(await dispatchedAdds(page)).toEqual([
+            { request: { certificateContent: Buffer.from(PEM).toString('base64'), purposes: ['validation', 'platform'] } },
+        ]);
+    });
+
+    test('sends no second upload while an add is in flight', async ({ mount, page }) => {
+        await mount(
+            <TrustedCertificateAddDialogWithStore
+                platform={selfHosted}
+                candidates={candidates}
+                trustActions={[ResourceAction.Create]}
+                certificateActions={[ResourceAction.Create]}
+                isAdding
+            />,
+        );
+
+        await page.getByRole('tab', { name: 'Upload file' }).click();
+        await page
+            .getByTestId('trusted-certificates-add-file')
+            .locator('input[type="file"]')
+            .setInputFiles({ name: 'root.pem', mimeType: 'application/x-pem-file', buffer: Buffer.from(PEM) });
+        await page.getByRole('button', { name: 'Upload and add' }).click();
+
+        expect(await dispatchedAdds(page)).toEqual([]);
     });
 });

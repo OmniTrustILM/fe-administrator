@@ -390,6 +390,7 @@ export type TrustedCertificatesTestState = {
     platformUnavailable: boolean;
     candidates: CertificateListResponseModel[];
     candidatesTruncated: boolean;
+    preselectedCandidate?: CertificateListResponseModel;
     checkedRows: string[];
     lastResult?: TrustedCertificateBulkResultModel;
     isFetchingList: boolean;

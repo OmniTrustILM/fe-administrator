@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import type { UnknownAction } from '@reduxjs/toolkit';
-import { firstValueFrom, of, throwError } from 'rxjs';
-import { take, toArray } from 'rxjs/operators';
+import { firstValueFrom, of, throwError, timer } from 'rxjs';
+import { map, take, toArray } from 'rxjs/operators';
 
 import { actions as alertActions } from './alerts';
 import { actions as appRedirectActions } from './app-redirect';
@@ -29,6 +29,7 @@ type EpicDeps = {
         };
         certificates: {
             listCertificates: (args: any) => any;
+            getCertificate: (args: any) => any;
         };
     };
 };
@@ -60,6 +61,8 @@ function createDeps(overrides: { [K in keyof EpicDeps['apiClients']]?: Partial<E
             },
             certificates: {
                 listCertificates: () => of({ certificates: [] }),
+                getCertificate: ({ uuid }: { uuid: string }) =>
+                    of({ uuid, subjectDn: 'CN=Z', issuerDn: 'CN=Root', notAfter: '2030-01-01T00:00:00Z', commonName: 'Z' }),
                 ...overrides.certificates,
             },
         },
@@ -314,5 +317,42 @@ describe('trusted certificates epics', () => {
         expect(emitted).toEqual([
             trustedCertificatesActions.listCandidatesSuccess({ candidates: [{ uuid: 'cert-1' } as any], truncated: true }),
         ]);
+    });
+
+    test('getPreselectedCandidate reads the certificate and keeps what the picker shows of it', async () => {
+        const emitted = await runEpic(7, trustedCertificatesActions.getPreselectedCandidate({ uuid: 'cert-z' }));
+
+        expect(emitted).toEqual([
+            trustedCertificatesActions.getPreselectedCandidateSuccess({
+                candidate: { uuid: 'cert-z', subjectDn: 'CN=Z', issuerDn: 'CN=Root', notAfter: '2030-01-01T00:00:00Z' } as any,
+            }),
+        ]);
+    });
+
+    test('getPreselectedCandidate failure falls back quietly, without fetchError', async () => {
+        const emitted = await runEpic(
+            7,
+            trustedCertificatesActions.getPreselectedCandidate({ uuid: 'cert-z' }),
+            { certificates: { getCertificate: () => throwError(() => new Error('403')) } },
+            1,
+        );
+
+        expect(emitted.map((action) => action.type)).toEqual([trustedCertificatesActions.getPreselectedCandidateFailure.type]);
+    });
+
+    test('a second Re-apply while the first is in flight does not cancel the first', async () => {
+        const { default: epics } = await import('./trusted-certificates-epics');
+        const deps = createDeps({ trustedCertificates: { applyTrustedCertificatesV2: () => timer(10).pipe(map(() => bulkResult)) } });
+        const actions$ = of(
+            trustedCertificatesActions.applyTrustedCertificates({ request: { uuids: ['tc-1'] } }),
+            trustedCertificatesActions.applyTrustedCertificates({ request: { uuids: ['tc-2'] } }),
+        );
+        const emitted = await firstValueFrom((epics as any)[6](actions$, of({}), deps).pipe(toArray()));
+
+        expect(
+            (emitted as UnknownAction[]).filter(
+                (action) => action.type === trustedCertificatesActions.applyTrustedCertificatesSuccess.type,
+            ),
+        ).toHaveLength(2);
     });
 });

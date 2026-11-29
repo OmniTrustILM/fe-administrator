@@ -130,13 +130,6 @@ describe('trustedCertificates slice', () => {
             actions.removeTrustedCertificatesFailure({ error: 'x' }),
             'isRemoving',
         ],
-        [
-            'apply',
-            actions.applyTrustedCertificates({ request: { uuids: ['tc-1'] } }),
-            actions.applyTrustedCertificatesSuccess({ result }),
-            actions.applyTrustedCertificatesFailure({ error: 'x' }),
-            'isApplying',
-        ],
     ] as const)('%s / success / failure track the busy flag, lastResult and selection', (_name, start, success, failure, flag) => {
         let next = reducer({ ...initialState, checkedRows: ['tc-1'] }, start);
         expect(next[flag]).toBe(true);
@@ -192,5 +185,31 @@ describe('trustedCertificates slice', () => {
         ] as const) {
             expect(selectors[flag](appState)).toBe(true);
         }
+    });
+
+    test('apply / success / failure track isApplying and lastResult, and keep the selection', () => {
+        let next = reducer({ ...initialState, checkedRows: ['tc-2'] }, actions.applyTrustedCertificates({ request: { uuids: ['tc-1'] } }));
+        expect(next.isApplying).toBe(true);
+
+        next = reducer(next, actions.applyTrustedCertificatesSuccess({ result }));
+        expect(next.isApplying).toBe(false);
+        expect(next.lastResult).toEqual(result);
+        expect(next.checkedRows).toEqual(['tc-2']);
+
+        next = reducer({ ...next, isApplying: true }, actions.applyTrustedCertificatesFailure({ error: 'x' }));
+        expect(next.isApplying).toBe(false);
+    });
+
+    test('getPreselectedCandidate / success / failure hold the certificate the detail page asked to trust', () => {
+        const candidate = { uuid: 'cert-z', subjectDn: 'CN=Z' } as CertificateListResponseModel;
+        let next = reducer({ ...initialState, preselectedCandidate: candidate }, actions.getPreselectedCandidate({ uuid: 'cert-y' }));
+        expect(next.preselectedCandidate).toBeUndefined();
+
+        next = reducer(next, actions.getPreselectedCandidateSuccess({ candidate }));
+        expect(next.preselectedCandidate).toEqual(candidate);
+        expect(selectors.preselectedCandidate({ trustedCertificates: next } as never)).toEqual(candidate);
+
+        next = reducer(next, actions.getPreselectedCandidateFailure({ error: 'x' }));
+        expect(next.preselectedCandidate).toBeUndefined();
     });
 });

@@ -19,6 +19,8 @@ export type State = {
     candidates: CertificateListResponseModel[];
     /** More certificates matched the search than one page holds. */
     candidatesTruncated: boolean;
+    /** The certificate the detail page asked to trust, read on its own since the candidate search may not list it. */
+    preselectedCandidate?: CertificateListResponseModel;
     checkedRows: string[];
     lastResult?: TrustedCertificateBulkResultModel;
     isFetchingList: boolean;
@@ -48,9 +50,10 @@ export const initialState: State = {
 type Failure = PayloadAction<{ error: string | undefined }>;
 type BulkSuccess = PayloadAction<{ result: TrustedCertificateBulkResultModel }>;
 
-const storeBulkResult = (state: State, result: TrustedCertificateBulkResultModel) => {
+// Add, Update and Remove act on the selection, so their result clears it; Re-apply acts on one row's link.
+const storeBulkResult = (state: State, result: TrustedCertificateBulkResultModel, clearsSelection = true) => {
     state.lastResult = result;
-    state.checkedRows = [];
+    if (clearsSelection) state.checkedRows = [];
 };
 
 export const slice = createSlice({
@@ -111,6 +114,18 @@ export const slice = createSlice({
             state.isFetchingCandidates = false;
         },
 
+        getPreselectedCandidate: (state, _action: PayloadAction<{ uuid: string }>) => {
+            state.preselectedCandidate = undefined;
+        },
+
+        getPreselectedCandidateSuccess: (state, action: PayloadAction<{ candidate: CertificateListResponseModel }>) => {
+            state.preselectedCandidate = action.payload.candidate;
+        },
+
+        getPreselectedCandidateFailure: (state, _action: Failure) => {
+            state.preselectedCandidate = undefined;
+        },
+
         addTrustedCertificates: (state, _action: PayloadAction<{ request: TrustedCertificateAddRequestModel }>) => {
             state.isAdding = true;
         },
@@ -155,7 +170,7 @@ export const slice = createSlice({
         },
 
         applyTrustedCertificatesSuccess: (state, action: BulkSuccess) => {
-            storeBulkResult(state, action.payload.result);
+            storeBulkResult(state, action.payload.result, false);
             state.isApplying = false;
         },
 
@@ -176,6 +191,7 @@ const platform = createSelector(state, (state) => state.platform);
 const platformUnavailable = createSelector(state, (state) => state.platformUnavailable);
 const candidates = createSelector(state, (state) => state.candidates);
 const candidatesTruncated = createSelector(state, (state) => state.candidatesTruncated);
+const preselectedCandidate = createSelector(state, (state) => state.preselectedCandidate);
 const checkedRows = createSelector(state, (state) => state.checkedRows);
 const lastResult = createSelector(state, (state) => state.lastResult);
 
@@ -194,6 +210,7 @@ export const selectors = {
     platformUnavailable,
     candidates,
     candidatesTruncated,
+    preselectedCandidate,
     checkedRows,
     lastResult,
     isFetchingList,
