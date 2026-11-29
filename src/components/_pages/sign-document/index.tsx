@@ -1,0 +1,296 @@
+import cn from 'classnames';
+import Button from 'components/Button';
+import Callout from 'components/Callout';
+import Container from 'components/Container';
+import Select from 'components/Select';
+import Widget from 'components/Widget';
+import { allowedRequestAttributeDescriptorsOf } from 'components/_pages/signing-profiles/form/requestAttributePermissions';
+import { isEnabledWithIlmNative, actions as nativeSigningActions, selectors as nativeSigningSelectors } from 'ducks/native-signing';
+import { isListedFor, actions as signingProfileActions, selectors as signingProfileSelectors } from 'ducks/signing-profiles';
+import { transformAttributeDescriptorDtoToModel } from 'ducks/transform/attributes';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { FormProvider, useForm } from 'react-hook-form';
+import { useDispatch, useSelector } from 'react-redux';
+import { useNavigate, useParams } from 'react-router';
+import { isPdf } from 'utils/pdf/pdfDocument';
+import type { CoordinatePlacement } from 'utils/pdf/pdfPlacement';
+import { Resource, ResourceAction, type SigningProfileDto } from 'types/openapi';
+import { isContentSigningWorkflow } from 'utils/type-guards';
+import { useActionAvailability } from 'utils/useActionAvailability';
+import DocumentField from './DocumentField';
+import InputDocumentPane from './InputDocumentPane';
+import PageControls, { initialView } from './PageControls';
+import RequestAttributesFields from './RequestAttributesFields';
+import SignResultPane from './SignResultPane';
+import {
+    asOptionalOverrides,
+    attributeNameOf,
+    type ChosenDocument,
+    signDocumentAttributesEditorId,
+    signDocumentRequestOf,
+} from './signDocumentRequest';
+import {
+    canDrawPlacement,
+    placementAttributeNames,
+    placementFieldValues,
+    placementInForm,
+    seededPlacementFields,
+    withoutPlacementNames,
+} from './stampPlacement';
+
+// At three columns, the input and a signed result share three grid rows: the titles, what sits above each page, and the pages.
+// Both pages then start level. The widget's inner container steps aside to put its children in those rows.
+// A refusal stays out of the shared rows, so its callout leaves the input page where it is.
+const levelWithOtherPage = '2xl:row-span-3 2xl:grid 2xl:grid-rows-subgrid 2xl:gap-y-0';
+const childrenInGridRows = { className: 'contents' };
+
+function unsignableReason(profile: SigningProfileDto): string | undefined {
+    if (!isContentSigningWorkflow(profile.workflow)) return 'This profile does not sign content.';
+    if (!profile.enabled) return 'This profile is disabled.';
+    if (!isEnabledWithIlmNative(profile)) return 'This profile does not have ILM Native active.';
+    return undefined;
+}
+
+/**
+ * A testing tool that signs one document through the native signing API under a chosen profile. On a wide screen the controls, the input
+ * and the result sit side by side, so a tester sees the drawn box and the signed stamp together.
+ */
+export default function SignDocumentPage() {
+    const { id: routeProfileUuid } = useParams();
+    const navigate = useNavigate();
+    const dispatch = useDispatch();
+
+    const signableProfiles = useSelector(nativeSigningSelectors.signableProfiles);
+    const isFetchingSignableProfiles = useSelector(nativeSigningSelectors.isFetchingSignableProfiles);
+    const failedSignableProfilesFetch = useSelector(nativeSigningSelectors.failedSignableProfilesFetch);
+    const outcome = useSelector(nativeSigningSelectors.signDocumentOutcome);
+    const isSigningDocument = useSelector(nativeSigningSelectors.isSigningDocument);
+    const signingProfile = useSelector(signingProfileSelectors.signingProfile);
+    const requestAttributeDescriptors = useSelector(signingProfileSelectors.contentSigningRequestAttributeDescriptors);
+    const isFetchingRequestAttributes = useSelector(signingProfileSelectors.isFetchingContentSigningProfileAttributes);
+    const failedRequestAttributesFetch = useSelector(signingProfileSelectors.failedContentSigningProfileAttributesFetch);
+    const requestAttributesListedFor = useSelector(signingProfileSelectors.contentSigningAttributesListedFor);
+
+    const [profileUuid, setProfileUuid] = useState(routeProfileUuid);
+    const [document, setDocument] = useState<ChosenDocument>();
+    const [signedDocumentName, setSignedDocumentName] = useState<string>();
+    const [view, setView] = useState(initialView);
+    const [pageCount, setPageCount] = useState(0);
+    const [editedNames, setEditedNames] = useState<ReadonlySet<string>>(new Set());
+
+    const methods = useForm();
+    const formValues = methods.watch();
+    const can = useActionAvailability(Resource.SigningProfiles, profileUuid);
+    const signAvailability = can(ResourceAction.Sign);
+
+    const loadedProfile = signingProfile?.uuid === profileUuid ? signingProfile : undefined;
+    const workflow = loadedProfile && isContentSigningWorkflow(loadedProfile.workflow) ? loadedProfile.workflow : undefined;
+    const connectorUuid = workflow?.signatureFormattingConnector?.uuid;
+    const family = workflow?.family;
+    const level = workflow?.level;
+    const profileAttributes = workflow?.signatureFormattingConnectorAttributes;
+    const descriptorsMatchWorkflow =
+        !!connectorUuid && !!family && !!level && isListedFor(requestAttributesListedFor, { connectorUuid, family, level });
+    const allowedDescriptors = useMemo(
+        () =>
+            descriptorsMatchWorkflow
+                ? asOptionalOverrides(
+                      allowedRequestAttributeDescriptorsOf(requestAttributeDescriptors, workflow?.allowedRequestAttributes ?? []).map(
+                          transformAttributeDescriptorDtoToModel,
+                      ),
+                  )
+                : [],
+        [descriptorsMatchWorkflow, requestAttributeDescriptors, workflow?.allowedRequestAttributes],
+    );
+    const documentIsPdf = document !== undefined && isPdf(document.bytes);
+    const drawingAllowed = canDrawPlacement(allowedDescriptors);
+    const placement = placementInForm(signDocumentAttributesEditorId, formValues);
+
+    useEffect(() => {
+        dispatch(nativeSigningActions.listSignableProfiles());
+        return () => {
+            dispatch(nativeSigningActions.clearSignDocumentOutcome());
+        };
+    }, [dispatch]);
+
+    useEffect(() => {
+        if (profileUuid) dispatch(signingProfileActions.getSigningProfile({ uuid: profileUuid }));
+    }, [dispatch, profileUuid]);
+
+    useEffect(() => {
+        if (!profileUuid || !connectorUuid || !family || !level) return;
+        dispatch(
+            signingProfileActions.listContentSigningProfileAttributes({ connectorUuid, family, level, signingProfileUuid: profileUuid }),
+        );
+    }, [dispatch, profileUuid, connectorUuid, family, level]);
+
+    // The editor seeds profile values and connector defaults with setValue, which leaves a field clean.
+    // An edit is a change event or a write that dirties the field, such as a picked file.
+    useEffect(() => {
+        const subscription = methods.watch((_values, { name, type }) => {
+            const edited = name && (type === 'change' || methods.getFieldState(name).isDirty) ? attributeNameOf(name) : undefined;
+            if (edited) setEditedNames((current) => (current.has(edited) ? current : new Set(current).add(edited)));
+        });
+        return () => subscription.unsubscribe();
+    }, [methods]);
+
+    // A document is chosen for one profile. Another profile starts from an empty page.
+    const chooseProfile = useCallback(
+        (uuid: string | undefined) => {
+            setProfileUuid(uuid);
+            setDocument(undefined);
+            setView(initialView);
+            setPageCount(0);
+            methods.reset({});
+            setEditedNames(new Set());
+            dispatch(nativeSigningActions.clearSignDocumentOutcome());
+        },
+        [dispatch, methods],
+    );
+
+    useEffect(() => {
+        chooseProfile(routeProfileUuid);
+    }, [chooseProfile, routeProfileUuid]);
+
+    // A placement measures a page of one document. The next document starts again from the profile's placement.
+    const chooseDocument = (chosen: ChosenDocument | undefined) => {
+        setDocument(chosen);
+        setView(initialView);
+        setPageCount(0);
+        for (const [name, value] of seededPlacementFields(signDocumentAttributesEditorId, allowedDescriptors, profileAttributes))
+            methods.resetField(name, { defaultValue: value });
+        setEditedNames(withoutPlacementNames);
+        dispatch(nativeSigningActions.clearSignDocumentOutcome());
+    };
+
+    const fillPlacement = useCallback(
+        (drawn: CoordinatePlacement) => {
+            for (const [name, value] of placementFieldValues(signDocumentAttributesEditorId, drawn)) {
+                methods.setValue(name, value, { shouldDirty: true });
+            }
+            setEditedNames((current) => new Set([...current, ...Object.values(placementAttributeNames)]));
+        },
+        [methods],
+    );
+
+    const profileOptions = signableProfiles.map((profile) => ({ value: profile.uuid, label: profile.name }));
+    const profileListed = profileOptions.some((option) => option.value === profileUuid);
+    const profileError = loadedProfile
+        ? unsignableReason(loadedProfile)
+        : profileUuid !== undefined && !isFetchingSignableProfiles && !profileListed
+          ? 'This profile is not available for signing documents.'
+          : undefined;
+    const canSign =
+        document !== undefined &&
+        loadedProfile !== undefined &&
+        profileError === undefined &&
+        descriptorsMatchWorkflow &&
+        signAvailability.available &&
+        !isSigningDocument;
+
+    const sign = methods.handleSubmit((values) => {
+        if (!canSign || !profileUuid) return;
+        setSignedDocumentName(document.name);
+        dispatch(
+            nativeSigningActions.signDocument({
+                signingProfileUuid: profileUuid,
+                request: signDocumentRequestOf(document, allowedDescriptors, { values, editedNames }),
+            }),
+        );
+    });
+
+    return (
+        <Container>
+            <FormProvider {...methods}>
+                <div className="grid gap-4 lg:grid-cols-[minmax(18rem,26rem)_minmax(0,1fr)] lg:grid-rows-[auto_1fr] 2xl:grid-cols-[minmax(18rem,26rem)_minmax(0,1fr)_minmax(0,1fr)] 2xl:grid-rows-[auto_auto_auto_1fr]">
+                    <Widget
+                        title="Sign Document"
+                        titleSize="large"
+                        className="lg:row-span-2 2xl:row-span-4"
+                        busy={isFetchingSignableProfiles || isSigningDocument}
+                        widgetExtraTopNode={
+                            <div className="flex items-center gap-2">
+                                {!signAvailability.available && !signAvailability.loading && signAvailability.reason && (
+                                    <p className="text-xs text-content-subtle">{signAvailability.reason}</p>
+                                )}
+                                <Button type="button" disabled={!canSign} onClick={() => void sign()}>
+                                    Sign
+                                </Button>
+                            </div>
+                        }
+                    >
+                        <div className="space-y-4">
+                            <Callout severity="warning" dataTestId="testing-tool-notice">
+                                This page is a testing tool for administrators and testers, and it may change between releases. Integrations
+                                sign through the native signing API.
+                            </Callout>
+                            <DocumentField key={profileUuid} document={document} disabled={isSigningDocument} onChange={chooseDocument} />
+                            <Select
+                                id="signingProfile"
+                                label="Signing Profile"
+                                placeholder="Select an enabled content-signing profile with ILM Native active"
+                                options={profileOptions}
+                                value={profileUuid ?? null}
+                                isDisabled={isSigningDocument}
+                                onChange={(selected) =>
+                                    void navigate(typeof selected === 'string' ? `/signdocument/${selected}` : '/signdocument', {
+                                        replace: true,
+                                    })
+                                }
+                                error={
+                                    failedSignableProfilesFetch
+                                        ? `Failed to list the signing profiles${failedSignableProfilesFetch.reason ? `: ${failedSignableProfilesFetch.reason}` : ''}`
+                                        : profileError
+                                }
+                            />
+                            {workflow && (
+                                <fieldset disabled={isSigningDocument} className="min-w-0">
+                                    <Widget title="Request Attributes" noBorder busy={isFetchingRequestAttributes}>
+                                        <RequestAttributesFields
+                                            failedFetch={failedRequestAttributesFetch}
+                                            descriptorsMatchWorkflow={descriptorsMatchWorkflow}
+                                            allowedDescriptors={allowedDescriptors}
+                                            profileAttributes={profileAttributes}
+                                        />
+                                    </Widget>
+                                </fieldset>
+                            )}
+                        </div>
+                    </Widget>
+                    {document && documentIsPdf && (
+                        <Widget title={document.name} className={levelWithOtherPage} innerContainerProps={childrenInGridRows}>
+                            <InputDocumentPane
+                                document={document}
+                                view={view}
+                                onPageCount={setPageCount}
+                                toolbar={<PageControls view={view} pageCount={pageCount} onChange={setView} />}
+                                drawingAllowed={drawingAllowed}
+                                drawingLocked={isSigningDocument}
+                                placement={placement}
+                                onPlacementDrawn={fillPlacement}
+                            />
+                        </Widget>
+                    )}
+                    {outcome && signedDocumentName && (
+                        <Widget
+                            title="Result"
+                            className={cn(
+                                'lg:col-start-2 lg:self-start 2xl:row-start-1',
+                                documentIsPdf ? '2xl:col-start-3' : '2xl:col-start-2',
+                                outcome.kind === 'signed' ? `${levelWithOtherPage} 2xl:self-stretch` : '2xl:row-span-4',
+                            )}
+                            innerContainerProps={childrenInGridRows}
+                        >
+                            <SignResultPane
+                                outcome={outcome}
+                                inputName={signedDocumentName}
+                                view={view}
+                                recordsSignings={loadedProfile?.recordPolicy?.recordingEnabled !== false}
+                            />
+                        </Widget>
+                    )}
+                </div>
+            </FormProvider>
+        </Container>
+    );
+}

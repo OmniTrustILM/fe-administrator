@@ -116,6 +116,7 @@ export function ContentSigningProfileDetailTestWrapper({
             <MemoryRouter initialEntries={[`/signingprofiles/detail/${core.profile.uuid}`]}>
                 <Routes>
                     <Route path="/signingprofiles/detail/:id" element={<SigningProfileDetail />} />
+                    <Route path="/signdocument/:id" element={<p>Sign document tool</p>} />
                 </Routes>
                 <Link to={otherProfileRoute}>Open another profile</Link>
             </MemoryRouter>

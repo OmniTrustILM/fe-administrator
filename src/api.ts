@@ -61,6 +61,7 @@ import {
     TimeQualityConfigurationManagementApi,
     TSPProfileManagementApi,
     TSPProfileBasicCredentialManagementApi,
+    NativeSigningApi,
     SigningProfileManagementApi,
     SigningRecordManagementApi,
 } from 'types/openapi';
@@ -157,6 +158,7 @@ export interface ApiClients {
     tspProfileBasicCredentials: TSPProfileBasicCredentialManagementApi;
     signingProfiles: SigningProfileManagementApi;
     signingRecords: SigningRecordManagementApi;
+    nativeSigning: NativeSigningApi;
 }
 
 type ApiClientKey = keyof ApiClients;
@@ -225,6 +227,7 @@ const factories: Partial<{ [K in ApiClientKey]: () => ApiClients[K] }> = {
     tspProfileBasicCredentials: () => new TSPProfileBasicCredentialManagementApi(configuration),
     signingProfiles: () => new SigningProfileManagementApi(configuration),
     signingRecords: () => new SigningRecordManagementApi(configuration),
+    nativeSigning: () => new NativeSigningApi(configuration),
 };
 
 const overrides: Partial<Record<ApiClientKey, unknown>> = Object.create(null);

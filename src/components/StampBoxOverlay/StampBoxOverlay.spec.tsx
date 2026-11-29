@@ -1,0 +1,172 @@
+import { expect, type Locator, type Page, test } from '../../../playwright/ct-test';
+import StampBoxOverlay from './index';
+
+const page = { width: 400, height: 500 };
+
+/** Mounts the overlay inside a page-sized frame, as a rendered PDF page holds it. */
+const frame = { position: 'relative' as const, width: page.width, height: page.height };
+
+/** Marks the overlay with the id of the pointer that starts a drag, so a test can interrupt that pointer. */
+const trackPointer = (overlay: Locator) =>
+    overlay.evaluate((element) =>
+        element.addEventListener('pointerdown', (event) => element.setAttribute('data-pointer', String(event.pointerId))),
+    );
+
+async function dragOver(browser: Page, overlay: Locator, from: [number, number], to: [number, number]) {
+    const bounds = (await overlay.boundingBox())!;
+    await browser.mouse.move(bounds.x + from[0], bounds.y + from[1]);
+    await browser.mouse.down();
+    await browser.mouse.move(bounds.x + to[0], bounds.y + to[1]);
+    await browser.mouse.up();
+}
+
+async function interruptedDrag(browser: Page, overlay: Locator, interrupt: () => Promise<unknown>) {
+    const bounds = (await overlay.boundingBox())!;
+    await browser.mouse.move(bounds.x + 20, bounds.y + 30);
+    await browser.mouse.down();
+    await browser.mouse.move(bounds.x + 200, bounds.y + 90);
+    await interrupt();
+    await browser.mouse.up();
+}
+
+test.describe('StampBoxOverlay', () => {
+    test('reports the box a drag draws, whichever way it went', async ({ mount, page: browser }) => {
+        const drawn: unknown[] = [];
+        const component = await mount(
+            <div style={frame}>
+                <StampBoxOverlay {...page} onBoxDrawn={(box) => drawn.push(box)} />
+            </div>,
+        );
+        const bounds = (await component.getByTestId('stamp-box-overlay').boundingBox())!;
+        await browser.mouse.move(bounds.x + 200, bounds.y + 90);
+        await browser.mouse.down();
+        await browser.mouse.move(bounds.x + 100, bounds.y + 60);
+        await browser.mouse.move(bounds.x + 20, bounds.y + 30);
+        await browser.mouse.up();
+
+        expect(drawn).toEqual([{ x: 20, y: 30, width: 180, height: 60 }]);
+    });
+
+    test('takes a click as no box', async ({ mount, page: browser }) => {
+        const drawn: unknown[] = [];
+        const component = await mount(
+            <div style={frame}>
+                <StampBoxOverlay {...page} onBoxDrawn={(box) => drawn.push(box)} />
+            </div>,
+        );
+        await component.getByTestId('stamp-box-overlay').click({ position: { x: 50, y: 50 } });
+
+        expect(drawn).toEqual([]);
+    });
+
+    test('drops a drag cancelled with Escape', async ({ mount, page: browser }) => {
+        const drawn: unknown[] = [];
+        const component = await mount(
+            <div style={frame}>
+                <StampBoxOverlay {...page} onBoxDrawn={(box) => drawn.push(box)} />
+            </div>,
+        );
+        const bounds = (await component.getByTestId('stamp-box-overlay').boundingBox())!;
+        await browser.mouse.move(bounds.x + 20, bounds.y + 30);
+        await browser.mouse.down();
+        await browser.mouse.move(bounds.x + 200, bounds.y + 90);
+        await browser.keyboard.press('Escape');
+        await browser.mouse.up();
+
+        expect(drawn).toEqual([]);
+        await expect(component.getByTestId('stamp-box')).toHaveCount(0);
+    });
+
+    test('drops a drag whose pointer is cancelled and draws the next one', async ({ mount, page: browser }) => {
+        const drawn: unknown[] = [];
+        const component = await mount(
+            <div style={frame}>
+                <StampBoxOverlay {...page} onBoxDrawn={(box) => drawn.push(box)} />
+            </div>,
+        );
+        const overlay = component.getByTestId('stamp-box-overlay');
+        await trackPointer(overlay);
+        await interruptedDrag(browser, overlay, () =>
+            overlay.evaluate((element) => {
+                const pointerId = Number(element.dataset.pointer);
+                element.dispatchEvent(new PointerEvent('pointercancel', { pointerId, bubbles: true }));
+            }),
+        );
+
+        expect(drawn).toEqual([]);
+        await expect(overlay.getByTestId('stamp-box')).toHaveCount(0);
+        await dragOver(browser, overlay, [40, 50], [140, 150]);
+        expect(drawn).toEqual([{ x: 40, y: 50, width: 100, height: 100 }]);
+    });
+
+    test('drops a drag that loses its pointer capture and draws the next one', async ({ mount, page: browser }) => {
+        const drawn: unknown[] = [];
+        const component = await mount(
+            <div style={frame}>
+                <StampBoxOverlay {...page} onBoxDrawn={(box) => drawn.push(box)} />
+            </div>,
+        );
+        const overlay = component.getByTestId('stamp-box-overlay');
+        await trackPointer(overlay);
+        await interruptedDrag(browser, overlay, () =>
+            overlay.evaluate((element) => element.releasePointerCapture(Number(element.dataset.pointer))),
+        );
+
+        expect(drawn).toEqual([]);
+        await expect(overlay.getByTestId('stamp-box')).toHaveCount(0);
+        await dragOver(browser, overlay, [40, 50], [140, 150]);
+        expect(drawn).toEqual([{ x: 40, y: 50, width: 100, height: 100 }]);
+    });
+
+    test('shows the box the form holds', async ({ mount }) => {
+        const component = await mount(
+            <div style={frame}>
+                <StampBoxOverlay {...page} box={{ x: 20, y: 30, width: 180, height: 60 }} onBoxDrawn={() => undefined} />
+            </div>,
+        );
+        const overlay = (await component.getByTestId('stamp-box-overlay').boundingBox())!;
+        const box = (await component.getByTestId('stamp-box').boundingBox())!;
+
+        expect({ x: box.x - overlay.x, y: box.y - overlay.y, width: box.width, height: box.height }).toEqual({
+            x: 20,
+            y: 30,
+            width: 180,
+            height: 60,
+        });
+    });
+
+    test('shows why drawing is blocked and takes no box', async ({ mount, page: browser }) => {
+        const drawn: unknown[] = [];
+        const component = await mount(
+            <div style={frame}>
+                <StampBoxOverlay {...page} blockedReason="This page sets a UserUnit." onBoxDrawn={(box) => drawn.push(box)} />
+            </div>,
+        );
+        await expect(component.getByRole('status')).toHaveText('This page sets a UserUnit.');
+        const bounds = (await component.getByTestId('stamp-box-overlay').boundingBox())!;
+        await browser.mouse.move(bounds.x + 20, bounds.y + 100);
+        await browser.mouse.down();
+        await browser.mouse.move(bounds.x + 200, bounds.y + 200);
+        await browser.mouse.up();
+
+        expect(drawn).toEqual([]);
+    });
+
+    test('takes no box while locked and shows no notice', async ({ mount, page: browser }) => {
+        const drawn: unknown[] = [];
+        const component = await mount(
+            <div style={frame}>
+                <StampBoxOverlay {...page} locked onBoxDrawn={(box) => drawn.push(box)} />
+            </div>,
+        );
+        await expect(component.getByTestId('stamp-box-overlay')).toHaveAttribute('aria-disabled', 'true');
+        const bounds = (await component.getByTestId('stamp-box-overlay').boundingBox())!;
+        await browser.mouse.move(bounds.x + 20, bounds.y + 100);
+        await browser.mouse.down();
+        await browser.mouse.move(bounds.x + 200, bounds.y + 200);
+        await browser.mouse.up();
+
+        expect(drawn).toEqual([]);
+        await expect(component.getByRole('status')).toHaveCount(0);
+    });
+});

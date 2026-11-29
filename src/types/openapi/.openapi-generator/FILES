@@ -40,6 +40,7 @@ apis/InternalNotificationApi.ts
 apis/ListViewApi.ts
 apis/LocalOperationsApi.ts
 apis/LocationManagementApi.ts
+apis/NativeSigningApi.ts
 apis/NotificationProfileInventoryApi.ts
 apis/OAuth2LoginManagementV2Api.ts
 apis/ProxyManagementApi.ts
@@ -684,10 +685,19 @@ models/SecretUpdateRequestDto.ts
 models/SecretVersionDto.ts
 models/SignDataRequestDto.ts
 models/SignDataResponseDto.ts
+models/SignDocumentItem.ts
+models/SignDocumentRequestBody.ts
+models/SignDocumentResponse.ts
+models/SignDocumentResult.ts
+models/SignRawItem.ts
+models/SignRawRequestBody.ts
+models/SignRawResponse.ts
+models/SignRawResult.ts
 models/SignatureAlgorithm.ts
 models/SignatureFamily.ts
 models/SignatureFamilyDeclaration.ts
 models/SignatureFamilyParameterGroups.ts
+models/SignatureInputMode.ts
 models/SignatureLevel.ts
 models/SignatureLevelDeclaration.ts
 models/SignatureParameterGroup.ts
