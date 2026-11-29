@@ -4,18 +4,16 @@ import { useDispatch } from 'react-redux';
 import Callout from 'components/Callout';
 import Dialog from 'components/Dialog';
 import { actions } from 'ducks/trusted-certificates';
-import { TrustedCertificatePurpose } from 'types/openapi';
+import type { TrustedCertificatePurpose } from 'types/openapi';
 import type { TrustedCertificateModel } from 'types/trusted-certificates';
 
-import PurposeFields from './PurposeFields';
+import PurposeFields, { PURPOSES } from './PurposeFields';
 
 type Props = {
     isOpen: boolean;
     onClose: () => void;
     rows: TrustedCertificateModel[];
 };
-
-const PURPOSES = [TrustedCertificatePurpose.Validation, TrustedCertificatePurpose.Platform];
 
 /** The purposes every given row has, so a mixed selection ticks only what they share. */
 const sharedPurposes = (rows: TrustedCertificateModel[]) =>

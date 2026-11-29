@@ -124,7 +124,7 @@ describe('trusted certificates epics', () => {
         expect(emitted.map((action) => action.type)).not.toContain(appRedirectActions.fetchError.type);
     });
 
-    test('listCandidates sends one search with the four filters and excludes a candidate that is already trusted', async () => {
+    test('listCandidates sends one search with the candidate filters and the subject, and excludes a candidate that is already trusted', async () => {
         const requests: any[] = [];
         const candidate = { uuid: 'cert-free', subjectDn: 'CN=Free Root' };
         const platformOnly = { uuid: 'cert-trusted', subjectDn: 'CN=Platform Only' };

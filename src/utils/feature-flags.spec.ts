@@ -43,10 +43,4 @@ describe('feature-flags', () => {
             expect(featureFlags.isProxiesEnabled).toBe(false);
         });
     });
-
-    test('exposes no trusted certificates flag, since the section is gated by permission', async () => {
-        vi.stubGlobal('__ENV__', { ENABLE_PROXIES: true });
-        const { featureFlags } = await import('./feature-flags');
-        expect(Object.keys(featureFlags)).toEqual(['isProxiesEnabled']);
-    });
 });

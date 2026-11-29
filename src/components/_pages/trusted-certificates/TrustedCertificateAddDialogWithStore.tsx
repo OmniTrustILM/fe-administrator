@@ -25,7 +25,7 @@ export type TrustedCertificateAddDialogWithStoreProps = Readonly<{
     simulatedResult?: TrustedCertificateBulkResultModel;
 }>;
 
-export const purposeEnum = {
+const purposeEnum = {
     validation: { code: 'validation', label: 'Validation' },
     platform: { code: 'platform', label: 'Platform' },
 };

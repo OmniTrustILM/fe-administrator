@@ -156,6 +156,8 @@ describe('trustedCertificates slice', () => {
             platform,
             platformUnavailable: true,
             candidates: [{ uuid: 'cert-9' } as CertificateListResponseModel],
+            candidatesTruncated: true,
+            preselectedCandidate: { uuid: 'cert-z' } as CertificateListResponseModel,
             checkedRows: ['tc-1'],
             lastResult: result,
             isFetchingList: true,
@@ -174,6 +176,8 @@ describe('trustedCertificates slice', () => {
         expect(selectors.candidates(appState)).toEqual(state.candidates);
         expect(selectors.checkedRows(appState)).toEqual(['tc-1']);
         expect(selectors.lastResult(appState)).toEqual(result);
+        expect(selectors.candidatesTruncated(appState)).toBe(true);
+        expect(selectors.preselectedCandidate(appState)).toEqual(state.preselectedCandidate);
         for (const flag of [
             'isFetchingList',
             'isFetchingPlatform',

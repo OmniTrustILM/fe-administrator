@@ -26,7 +26,7 @@ export type CertificateDetailsContentTestWrapperProps = Readonly<{
     registrationState?: CertificateRegistrationState;
     /** What the allowed-actions endpoint answered for the certificate; omitted means every action. */
     allowedActions?: ResourceAction[];
-    /** Fields that replace the test certificate's own, such as a pending state or a trusted flag. */
+    /** Fields that replace the test certificate's own, such as a pending state or its trust. */
     certificateOverrides?: Partial<CertificateDetailResponseModel>;
     /** The profile's grants on trusted certificates, which the trust row reads from the store. */
     trustActions?: ResourceAction[];

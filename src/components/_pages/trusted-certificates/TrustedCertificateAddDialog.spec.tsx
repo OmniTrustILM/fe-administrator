@@ -44,7 +44,7 @@ test.describe('TrustedCertificateAddDialog', () => {
         await expect(picker.getByText(/Expires/).first()).toBeVisible();
     });
 
-    test('keeps dialog open on partial failure', async ({ mount, page }) => {
+    test('lists each refused item with its certificate subject', async ({ mount, page }) => {
         await mount(
             <TrustedCertificateAddDialogWithStore
                 platform={saas}
@@ -65,7 +65,7 @@ test.describe('TrustedCertificateAddDialog', () => {
         await expect(page.getByTestId('trusted-certificates-add-result-cert-b')).toHaveCount(0);
     });
 
-    test('stays open on a refused item and keeps only the refused certificate selected', async ({ mount, page }) => {
+    test('keeps dialog open on partial failure', async ({ mount, page }) => {
         await mount(
             <TrustedCertificateAddDialogWithStore
                 platform={selfHosted}

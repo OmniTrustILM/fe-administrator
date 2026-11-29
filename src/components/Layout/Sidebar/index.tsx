@@ -419,7 +419,7 @@ function getAllowedMenuItems(allowedResources?: Resource[]): MenuItemMapping[] {
     // 1. It doesn't have children, and doesn't have associated resources array.
     // 2. It doesn't have children, and associated resources array contains item which is present in allowedResources.
     // 3. It has a child, which is shown based on rules 1 and 2.
-    // 4. The Proxies feature flag is enabled.
+    // 4. It is not the Proxies item while the Proxies feature flag is off.
     for (const mapping of menuItemMappings) {
         // Filter out Proxies if disabled
         if (mapping._key === '/proxies' && !isProxiesEnabled) {

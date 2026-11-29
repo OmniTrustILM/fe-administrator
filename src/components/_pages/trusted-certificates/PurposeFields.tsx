@@ -18,7 +18,7 @@ const CONSEQUENCES: Record<TrustedCertificatePurpose, string> = {
         'ILM services and connectors trust it when they connect to other systems. Certificates it issued are accepted for certificate sign-in. The platform applies the change as one deployment; the list shows when it is in effect.',
 };
 
-const PURPOSES = [TrustedCertificatePurpose.Validation, TrustedCertificatePurpose.Platform];
+export const PURPOSES = [TrustedCertificatePurpose.Validation, TrustedCertificatePurpose.Platform];
 
 export default function PurposeFields({ value, onChange, managed }: Readonly<Props>) {
     const purposeEnum = useSelector(enumSelectors.platformEnum(PlatformEnum.TrustedCertificatePurpose));

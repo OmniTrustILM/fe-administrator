@@ -38,7 +38,7 @@ export default function DeploymentBundleWidget({ certificates }: Readonly<Props>
 
     return (
         <Widget title="Trusted by the platform (deployment bundle)" titleSize="large" dataTestId="trusted-certificates-bundle">
-            <p className="text-sm text-content-subtle mb-3">Read-only. Change the bundle in your helm values or the Platform resource.</p>
+            <p className="text-sm text-content-subtle mb-3">Read-only. Change the bundle in your Helm values or the Platform resource.</p>
             <CustomTable headers={headers} data={data} hasPagination={false} />
             <p className="text-sm text-content-subtle mt-3">
                 Certificates issued under these CAs are also accepted for certificate sign-in.

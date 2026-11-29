@@ -402,7 +402,7 @@ export type TrustedCertificatesTestState = {
     isApplying: boolean;
 };
 
-export const trustedCertificatesTestInitialState: TrustedCertificatesTestState = {
+const trustedCertificatesTestInitialState: TrustedCertificatesTestState = {
     trustedCertificates: [],
     platformUnavailable: false,
     candidates: [],

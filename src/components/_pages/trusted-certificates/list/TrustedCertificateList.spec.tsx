@@ -101,7 +101,7 @@ test.describe('TrustedCertificatesList', () => {
         await expect(bundle).toContainText('Trusted by the platform (deployment bundle)');
         await expect(bundle.locator('tbody tr')).toHaveCount(2);
         await expect(bundle).toContainText('CN=Bundle Two');
-        await expect(bundle).toContainText('Change the bundle in your helm values or the Platform resource');
+        await expect(bundle).toContainText('Change the bundle in your Helm values or the Platform resource');
     });
 
     test('hides actions without permissions', async ({ mount, page }) => {

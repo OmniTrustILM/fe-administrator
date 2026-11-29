@@ -91,7 +91,7 @@ const listTrustedCertificates: AppEpic = (action$, _state$, deps) => {
     );
 };
 
-// A failed platform read never locks the page: it lists the trusted certificates as if the platform were unmanaged.
+// A failed platform read never locks the page or redirects: the list still loads and the page marks platform trust as unavailable.
 const getPlatformTrust: AppEpic = (action$, _state$, deps) => {
     return action$.pipe(
         filter(slice.actions.getPlatformTrust.match),
