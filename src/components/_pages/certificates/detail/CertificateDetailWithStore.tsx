@@ -33,6 +33,8 @@ type Props = Readonly<{
     certificateFields?: Partial<CertificateDetailResponseModel>;
     /** A validation result the store already holds, as one left by the certificate shown before. */
     storedValidationResult?: { resultStatus: CertificateValidationStatus };
+    /** A chain request the store still waits for, as one left by the certificate shown before. */
+    chainRequestPending?: boolean;
 }>;
 
 const certificate = {
@@ -86,6 +88,7 @@ export default function CertificateDetailWithStore({
     successorCertificates,
     certificateFields,
     storedValidationResult,
+    chainRequestPending,
 }: Props) {
     const preloadedState = useMemo(
         () => ({
@@ -95,6 +98,7 @@ export default function CertificateDetailWithStore({
                 ...testInitialState.certificates,
                 certificateDetail: certificateFields ? { ...certificate, ...certificateFields } : certificate,
                 ...(storedValidationResult && { validationResult: storedValidationResult }),
+                ...(chainRequestPending && { isFetchingCertificateChain: true }),
                 certificateLocations,
                 ...(successorCertificates && { certificateRelations: { predecessorCertificates: [], successorCertificates } }),
             },
@@ -125,6 +129,7 @@ export default function CertificateDetailWithStore({
             successorCertificates,
             certificateFields,
             storedValidationResult,
+            chainRequestPending,
         ],
     );
     const { store, dispatched } = useRecordingStore(preloadedState as never, recorded, reducer);

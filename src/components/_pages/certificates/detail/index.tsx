@@ -286,7 +286,8 @@ export default function CertificateDetail() {
             isRevoking ||
             isRenewing ||
             isRekeying ||
-            isFetchingCertificateChain ||
+            // a chain still being fetched for the certificate shown before is not this certificate's
+            (hasChain && isFetchingCertificateChain) ||
             isFetchingApprovals ||
             isArchiving,
         [
@@ -298,6 +299,7 @@ export default function CertificateDetail() {
             isRevoking,
             isRenewing,
             isRekeying,
+            hasChain,
             isFetchingCertificateChain,
             isFetchingApprovals,
             isArchiving,

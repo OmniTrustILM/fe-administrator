@@ -325,6 +325,27 @@ test.describe('CertificateDetail — parts by supported operation', () => {
         });
     }
 
+    const withPendingChainRequest = (operations: CertificateOperation[]) => (
+        <CertificateDetailWithStore
+            allowedListings={listings}
+            certificateFields={{ ...issued, supportedOperations: operations }}
+            chainRequestPending
+        />
+    );
+
+    test('stays busy while the chain of a type that has one is fetched', async ({ mount, page }) => {
+        await mount(withPendingChainRequest([CertificateOperation.ValidateChain]));
+
+        await expect(page.getByTestId('spinner').first()).toBeVisible();
+    });
+
+    test('is not kept busy by a pending chain request when its type has no chain', async ({ mount, page }) => {
+        await mount(withPendingChainRequest([]));
+
+        await expect(page.getByRole('tab', { name: 'Details' })).toBeVisible();
+        await expect(page.getByTestId('spinner')).toHaveCount(0);
+    });
+
     test('offers no push to a location for a type that cannot be pushed, and keeps Remove', async ({ mount, page }) => {
         await mount(
             <CertificateDetailWithStore
