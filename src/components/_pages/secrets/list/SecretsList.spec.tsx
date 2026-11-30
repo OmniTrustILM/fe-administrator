@@ -62,6 +62,7 @@ test.describe('SecretsList actions by permission', () => {
 
         await expect(component.getByTestId('plus-button')).toBeEnabled();
         // Enable waits for a selection, so it is disabled with its plain title rather than a missing permission.
+        await expect(component.getByTestId('check-button')).toBeDisabled();
         await component.getByTestId('check-button').locator('..').hover();
         await expect(page.getByRole('tooltip')).toHaveText('Enable selected Secrets');
     });

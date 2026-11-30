@@ -168,6 +168,18 @@ test.describe('Button', () => {
         await expect(component).toBeDisabled();
     });
 
+    test('should show its title on hover while its requirement loads', async ({ mount, page }) => {
+        const component = await mount(
+            <Button title="Edit secret" requires={{ available: false, hidden: false, loading: true }}>
+                Edit
+            </Button>,
+        );
+
+        await expect(component.getByRole('button', { name: 'Edit' })).toBeDisabled();
+        await component.locator('span.inline-flex').hover();
+        await expect(page.getByRole('tooltip')).toHaveText('Edit secret');
+    });
+
     test('should not dim a button while its requirement loads, so a permitted action does not flash disabled', async ({ mount }) => {
         const component = await mount(<Button requires={{ available: false, hidden: false, loading: true }}>Edit</Button>);
 
