@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, test } from '../../../../../playwright/ct-test';
+import { expectOffered } from 'components/_pages/test-utils/permissionScenarioAssertions';
 import { ResourceAction } from 'types/openapi';
 import { ContentSigningProfileDetailTestWrapper, type RecordedRequest } from './ContentSigningProfileDetailTestWrapper';
 import {
@@ -52,6 +53,31 @@ test.describe('Content-signing profile detail', () => {
         });
     });
 
+    test('names the allowed request attributes as the form does, with the saved name as the tooltip', async ({ mount, page }) => {
+        await mount(<ContentSigningProfileDetailTestWrapper core={detailCore} />);
+        await openTab(page, 'Content Signing Properties');
+
+        const allowed = row(page, 'Allowed Request Attributes');
+        await expect(allowed.getByText('Signature appearance', { exact: true })).toHaveAttribute('title', 'signature_appearance');
+        await expect(allowed.getByText('Timestamp policy', { exact: true })).toHaveAttribute('title', 'timestamp-policy');
+        expect(await requests(page)).toContainEqual({
+            type: 'listContentSigningProfileAttributes',
+            payload: { connectorUuid: 'c-pades', family: 'pades', level: 'timestamped', signingProfileUuid: 'sp-pades' },
+        });
+    });
+
+    test('shows the saved request attribute names when the connector’s attributes cannot be read', async ({ mount, page }) => {
+        await mount(
+            <ContentSigningProfileDetailTestWrapper core={{ ...detailCore, requestAttributes: { refusal: 'Connector is down' } }} />,
+        );
+        await openTab(page, 'Content Signing Properties');
+        await expect.poll(() => answers(page)).toContain('listContentSigningProfileAttributesFailure');
+
+        const allowed = row(page, 'Allowed Request Attributes');
+        await expect(allowed.getByText('signature_appearance', { exact: true })).not.toHaveAttribute('title');
+        await expect(allowed.getByText('timestamp-policy', { exact: true })).toBeVisible();
+    });
+
     test('falls back to the family code and level when the declarations cannot be read', async ({ mount, page }) => {
         await mount(<ContentSigningProfileDetailTestWrapper core={{ ...detailCore, declarations: { refusal: 'Connector is down' } }} />);
         await openTab(page, 'Content Signing Properties');
@@ -67,6 +93,7 @@ test.describe('Content-signing profile detail', () => {
 
         await expect(row(page, 'Timestamp Source')).toContainText('None');
         await expect(row(page, 'Required Extended Key Usages')).toContainText('Any');
+        await expect(row(page, 'Allowed Request Attributes')).toContainText('None');
     });
 
     test('offers ILM Native instead of the TSP protocol', async ({ mount, page }) => {
@@ -131,6 +158,43 @@ test.describe('Content-signing profile detail', () => {
 
         await expect(row(page, 'ILM Native')).toContainText('Disabled');
         await expect(row(page, 'ILM Native').getByRole('button', { name: 'Activate', exact: true })).toBeDisabled();
+    });
+
+    test('opens the document signing tool for an enabled profile with ILM Native active', async ({ mount, page }) => {
+        await mount(
+            <ContentSigningProfileDetailTestWrapper
+                core={{ ...detailCore, profile: ilmNativeProfile }}
+                allowedActions={[ResourceAction.Detail, ResourceAction.Sign]}
+            />,
+        );
+        await page.getByTestId('signDocument-button').click();
+
+        await expect(page.getByText('Sign document tool')).toBeVisible();
+    });
+
+    test('keeps the document signing tool off for a profile without ILM Native active', async ({ mount, page }) => {
+        await mount(
+            <ContentSigningProfileDetailTestWrapper core={detailCore} allowedActions={[ResourceAction.Detail, ResourceAction.Sign]} />,
+        );
+
+        await expect(page.getByTestId('signDocument-button')).toBeDisabled();
+    });
+
+    test('keeps the document signing tool off for a disabled profile', async ({ mount, page }) => {
+        await mount(
+            <ContentSigningProfileDetailTestWrapper
+                core={{ ...detailCore, profile: { ...ilmNativeProfile, enabled: false } }}
+                allowedActions={[ResourceAction.Detail, ResourceAction.Sign]}
+            />,
+        );
+
+        await expect(page.getByTestId('signDocument-button')).toBeDisabled();
+    });
+
+    test('withholds the document signing tool from a user who may not sign with the profile', async ({ mount, page }) => {
+        await mount(<ContentSigningProfileDetailTestWrapper core={{ ...detailCore, profile: ilmNativeProfile }} />);
+
+        await expectOffered(page.getByTestId('signDocument-button'), false);
     });
 
     test('refuses ILM Native for a profile that delegates signing', async ({ mount, page }) => {

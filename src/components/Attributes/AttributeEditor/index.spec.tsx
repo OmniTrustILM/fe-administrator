@@ -8,8 +8,9 @@ import type {
     InfoAttributeModel,
     AttributeDescriptorModel,
     GroupAttributeModel,
+    AttributeResponseModel,
 } from 'types/attributes';
-import { AttributeContentType, AttributeType } from 'types/openapi';
+import { AttributeContentType, AttributeType, AttributeVersion } from 'types/openapi';
 
 const editorId = 'testEditor';
 
@@ -82,6 +83,27 @@ test.describe('AttributeEditor', () => {
         await mount(<AttributeEditorTestWrapper id={editorId} attributeDescriptors={descriptors} />);
         await expect(page.getByText('My Group')).toBeVisible({ timeout: 10000 });
         await expect(page.getByPlaceholder('Enter Grouped')).toBeVisible();
+    });
+
+    test('names in a folded summary the fields that fail validation', async ({ mount, page }) => {
+        const stampPage = dataDescriptor({
+            name: 'stampPage',
+            uuid: 'stamp-page-uuid',
+            properties: {
+                label: 'Stamp page',
+                required: true,
+                readOnly: false,
+                visible: true,
+                list: false,
+                multiSelect: false,
+                group: 'appearance',
+            },
+        });
+        await mount(<AttributeEditorTestWrapper id={editorId} attributeDescriptors={[stampPage]} collapsibleGroups />);
+
+        await page.getByTestId('attribute-group-toggle-appearance').click();
+
+        await expect(page.getByTestId('attribute-group-summary-appearance')).toHaveText('Nothing set · Needs attention: Stamp page');
     });
 
     test('renders Info attribute', async ({ mount, page }) => {
@@ -476,6 +498,280 @@ test.describe('AttributeEditor', () => {
         const switchOrCheck = page.locator('button[role="switch"]').or(page.getByRole('checkbox'));
         await expect(switchOrCheck).toBeAttached({ timeout: 5000 });
         await expect(switchOrCheck).not.toBeChecked();
+    });
+
+    test('prefills a saved file from its content', async ({ mount, page }) => {
+        const pixel = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+        const descriptors = [
+            dataDescriptor({
+                name: 'stamp',
+                uuid: 'stamp-uuid',
+                contentType: AttributeContentType.File,
+                properties: { label: 'Stamp image', required: false, readOnly: false, visible: true, list: false, multiSelect: false },
+            }),
+        ];
+        const attributes = [
+            {
+                name: 'stamp',
+                uuid: 'stamp-uuid',
+                label: 'Stamp image',
+                type: AttributeType.Data,
+                contentType: AttributeContentType.File,
+                version: AttributeVersion.V3,
+                content: [
+                    { contentType: AttributeContentType.File, data: { content: pixel, fileName: 'stamp.png', mimeType: 'image/png' } },
+                ],
+            },
+        ] satisfies AttributeResponseModel[];
+        await mount(<AttributeEditorTestWrapper id={editorId} attributeDescriptors={descriptors} attributes={attributes} />);
+
+        await expect(page.getByRole('img', { name: 'Stamp image' })).toBeVisible();
+        await expect(page.locator('[id="__attributes__testEditor__.stamp-content"]')).toHaveValue(pixel);
+        await expect(page.locator('[id="__attributes__testEditor__.stamp-fileName"]')).toHaveValue('stamp.png');
+    });
+
+    test('prefills a saved secret with its text', async ({ mount, page }) => {
+        const descriptors = [
+            dataDescriptor({
+                name: 'pin',
+                uuid: 'pin-uuid',
+                contentType: AttributeContentType.Secret,
+                properties: { label: 'PIN', required: false, readOnly: false, visible: true, list: false, multiSelect: false },
+            }),
+        ];
+        const attributes = [
+            {
+                name: 'pin',
+                uuid: 'pin-uuid',
+                label: 'PIN',
+                type: AttributeType.Data,
+                contentType: AttributeContentType.Secret,
+                version: AttributeVersion.V2,
+                content: [{ contentType: AttributeContentType.Secret, data: { secret: '1234' } }],
+            },
+        ] satisfies AttributeResponseModel[];
+        await mount(<AttributeEditorTestWrapper id={editorId} attributeDescriptors={descriptors} attributes={attributes} />);
+
+        await expect(page.getByLabel('PIN', { exact: true })).toHaveValue('1234');
+    });
+
+    test('prefills a saved secret list selection', async ({ mount, page }) => {
+        const vaultSecret = { reference: 'vault-b', data: { secret: 'b' } };
+        const descriptors = [
+            dataDescriptor({
+                name: 'credential',
+                uuid: 'credential-uuid',
+                contentType: AttributeContentType.Secret,
+                properties: { label: 'Credential', required: false, readOnly: false, visible: true, list: true, multiSelect: false },
+                content: [{ reference: 'vault-a', data: { secret: 'a' } }, vaultSecret] as any,
+            }),
+        ];
+        const attributes = [
+            {
+                name: 'credential',
+                uuid: 'credential-uuid',
+                label: 'Credential',
+                type: AttributeType.Data,
+                contentType: AttributeContentType.Secret,
+                version: AttributeVersion.V2,
+                content: [{ contentType: AttributeContentType.Secret, ...vaultSecret }],
+            },
+        ] satisfies AttributeResponseModel[];
+        await mount(<AttributeEditorTestWrapper id={editorId} attributeDescriptors={descriptors} attributes={attributes} />);
+
+        await expect(page.getByTestId('select-__attributes__testEditor__.credentialSelect-trigger')).toHaveText('vault-b');
+    });
+
+    test('shows an empty file field for a file descriptor with an empty content list', async ({ mount, page }) => {
+        const descriptors = [
+            dataDescriptor({
+                name: 'stamp',
+                uuid: 'stamp-uuid',
+                contentType: AttributeContentType.File,
+                content: [],
+                properties: { label: 'Stamp image', required: false, readOnly: false, visible: true, list: false, multiSelect: false },
+            }),
+        ];
+        await mount(<AttributeEditorTestWrapper id={editorId} attributeDescriptors={descriptors} />);
+
+        await expect(page.getByText('Stamp image')).toBeVisible();
+        await expect(page.locator('[id="__attributes__testEditor__.stamp-content"]')).toHaveValue('');
+    });
+});
+
+test.describe('AttributeEditor file attributes', () => {
+    const fontFile = { content: 'Rm9udA==', fileName: 'caption.ttf', mimeType: 'font/ttf' };
+
+    const fontDescriptor = (overrides: Partial<DataAttributeModel> = {}) =>
+        dataDescriptor({
+            name: 'captionFont',
+            uuid: 'caption-font-uuid',
+            contentType: AttributeContentType.File,
+            properties: { ...dataDescriptor().properties, label: 'Caption font', required: false },
+            ...overrides,
+        });
+
+    const savedFont = () => [{ name: 'captionFont', uuid: 'caption-font-uuid', content: [{ data: fontFile }] }] as any[];
+
+    // The wrapper seeds the form's defaults from the saved attributes, so the field shows a saved file either way.
+    // These tests read the form values instead, because a save sends those.
+    const fontFormValue = async (page: Page) =>
+        JSON.parse((await page.getByTestId('form-values').textContent()) ?? '{}')[`__attributes__${editorId}__`]?.captionFont;
+
+    test('keeps the content of a saved file', async ({ mount, page }) => {
+        // given
+        const descriptors = [fontDescriptor()];
+
+        // when
+        await mount(
+            <AttributeEditorTestWrapper id={editorId} attributeDescriptors={descriptors} attributes={savedFont()} renderFormValues />,
+        );
+
+        // then
+        await expect.poll(() => fontFormValue(page), { timeout: 10000 }).toEqual(fontFile);
+    });
+
+    test('fills in the content of a default file', async ({ mount, page }) => {
+        // given
+        const descriptors = [fontDescriptor({ content: [{ data: fontFile }] as any })];
+
+        // when
+        await mount(<AttributeEditorTestWrapper id={editorId} attributeDescriptors={descriptors} renderFormValues />);
+
+        // then
+        await expect.poll(() => fontFormValue(page), { timeout: 10000 }).toEqual(fontFile);
+    });
+
+    test('prefers a saved file over a default file', async ({ mount, page }) => {
+        // given
+        const defaultFont = { content: 'RGVmYXVsdA==', fileName: 'default.ttf', mimeType: 'font/ttf' };
+        const descriptors = [fontDescriptor({ content: [{ data: defaultFont }] as any })];
+
+        // when
+        await mount(
+            <AttributeEditorTestWrapper id={editorId} attributeDescriptors={descriptors} attributes={savedFont()} renderFormValues />,
+        );
+
+        // then
+        await expect.poll(() => fontFormValue(page), { timeout: 10000 }).toEqual(fontFile);
+    });
+
+    test('offers to clear an optional saved file', async ({ mount, page }) => {
+        // when
+        await mount(<AttributeEditorTestWrapper id={editorId} attributeDescriptors={[fontDescriptor()]} attributes={savedFont()} />);
+
+        // then
+        await expect(page.getByRole('button', { name: 'Clear' })).toBeVisible({ timeout: 10000 });
+    });
+
+    test('offers to clear an optional saved zero-byte file', async ({ mount, page }) => {
+        // given
+        const emptyFont = [{ name: 'captionFont', uuid: 'caption-font-uuid', content: [{ data: { ...fontFile, content: '' } }] }] as any[];
+
+        // when
+        await mount(<AttributeEditorTestWrapper id={editorId} attributeDescriptors={[fontDescriptor()]} attributes={emptyFont} />);
+
+        // then
+        await expect(page.getByRole('button', { name: 'Clear' })).toBeVisible({ timeout: 10000 });
+    });
+
+    test('lets the same file be selected again', async ({ mount, page }) => {
+        // given
+        await mount(<AttributeEditorTestWrapper id={editorId} attributeDescriptors={[fontDescriptor()]} renderFormValues />);
+        const fileInput = page.locator('input[type="file"]');
+
+        // when
+        await fileInput.setInputFiles({ name: 'caption.ttf', mimeType: 'font/ttf', buffer: Buffer.from('Font') });
+
+        // then
+        await expect.poll(() => fontFormValue(page), { timeout: 10000 }).toMatchObject({ content: 'Rm9udA==', fileName: 'caption.ttf' });
+        await expect(fileInput).toHaveValue('');
+    });
+
+    test('empties the file when Clear is clicked', async ({ mount, page }) => {
+        // given
+        await mount(
+            <AttributeEditorTestWrapper
+                id={editorId}
+                attributeDescriptors={[fontDescriptor()]}
+                attributes={savedFont()}
+                renderFormValues
+            />,
+        );
+
+        // when
+        await page.getByRole('button', { name: 'Clear' }).click({ timeout: 10000 });
+
+        // then
+        await expect.poll(() => fontFormValue(page), { timeout: 10000 }).toEqual({ content: '', fileName: '', mimeType: '' });
+        await expect(page.getByRole('button', { name: 'Clear' })).toHaveCount(0);
+    });
+
+    test('keeps the file cleared when a read still in flight completes', async ({ mount, page }) => {
+        // given
+        await mount(
+            <AttributeEditorTestWrapper
+                id={editorId}
+                attributeDescriptors={[fontDescriptor()]}
+                attributes={savedFont()}
+                renderFormValues
+            />,
+        );
+        await expect(page.getByRole('button', { name: 'Clear' })).toBeVisible({ timeout: 10000 });
+
+        // when
+        // One browser task picks a file and then clicks Clear. The read is still in flight when Clear lands.
+        await page.evaluate(async () => {
+            const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
+            const transfer = new DataTransfer();
+            transfer.items.add(new File(['Other'], 'other.ttf', { type: 'font/ttf' }));
+            input.files = transfer.files;
+            input.dispatchEvent(new Event('change', { bubbles: true }));
+            document.querySelector<HTMLButtonElement>('button[aria-label="Clear Caption font"]')!.click();
+            await new Promise((resolve) => setTimeout(resolve, 200));
+        });
+
+        // then
+        expect(await fontFormValue(page)).toEqual({ content: '', fileName: '', mimeType: '' });
+    });
+
+    test('names the file on its Clear button', async ({ mount, page }) => {
+        // when
+        await mount(<AttributeEditorTestWrapper id={editorId} attributeDescriptors={[fontDescriptor()]} attributes={savedFont()} />);
+
+        // then
+        await expect(page.getByRole('button', { name: 'Clear Caption font', exact: true })).toBeVisible({ timeout: 10000 });
+    });
+
+    test('moves focus to the file content when Clear is clicked', async ({ mount, page }) => {
+        // given
+        await mount(<AttributeEditorTestWrapper id={editorId} attributeDescriptors={[fontDescriptor()]} attributes={savedFont()} />);
+
+        // when
+        await page.getByRole('button', { name: 'Clear' }).click({ timeout: 10000 });
+
+        // then
+        await expect(page.locator('input[id$=".captionFont-content"]')).toBeFocused();
+    });
+
+    test.describe('offers no Clear', () => {
+        const fileProperties = { ...dataDescriptor().properties, label: 'Caption font' };
+        const cases: [string, DataAttributeModel, any[] | undefined][] = [
+            ['for a required file', fontDescriptor({ properties: { ...fileProperties, required: true } }), savedFont()],
+            ['for a read-only file', fontDescriptor({ properties: { ...fileProperties, required: false, readOnly: true } }), savedFont()],
+            ['while no file is selected', fontDescriptor(), undefined],
+        ];
+
+        for (const [label, descriptor, attributes] of cases) {
+            test(label, async ({ mount, page }) => {
+                // when
+                await mount(<AttributeEditorTestWrapper id={editorId} attributeDescriptors={[descriptor]} attributes={attributes} />);
+
+                // then
+                await expect(page.getByText('Select file...')).toBeVisible({ timeout: 10000 });
+                await expect(page.getByRole('button', { name: 'Clear' })).toHaveCount(0);
+            });
+        }
     });
 });
 

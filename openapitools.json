@@ -13,6 +13,10 @@
                     "set": "Array",
                     "Date": "string"
                 },
+                "modelNameMappings": {
+                    "SignDocumentRequest": "SignDocumentRequestBody",
+                    "SignRawRequest": "SignRawRequestBody"
+                },
                 "additionalProperties": {
                     "withoutRuntimeChecks": true,
                     "supportsES6": true,
@@ -29,6 +33,10 @@
                 "typeMappings": {
                     "set": "Array",
                     "Date": "string"
+                },
+                "modelNameMappings": {
+                    "SignDocumentRequest": "SignDocumentRequestBody",
+                    "SignRawRequest": "SignRawRequestBody"
                 },
                 "additionalProperties": {
                     "withoutRuntimeChecks": true,

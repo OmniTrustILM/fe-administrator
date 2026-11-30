@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import {
+    asEditorAttributes,
     firstInjectedDescriptorOfEachName,
     getAttributeCopyValue,
     getAttributeContent,
@@ -247,6 +248,15 @@ describe('attributes utils', () => {
         test('truncates Integer numeric values from object data', () => {
             const result = getAttributeFormValue(AttributeContentType.Integer, undefined, { data: '12.9' });
             expect(result).toEqual({ data: 12 });
+        });
+
+        test('keeps a number field as typed when asked to', () => {
+            expect(getAttributeFormValue(AttributeContentType.Integer, undefined, '12.9', { keepNumbersAsTyped: true })).toEqual({
+                data: '12.9',
+            });
+            expect(getAttributeFormValue(AttributeContentType.Float, undefined, '1e3', { keepNumbersAsTyped: true })).toEqual({
+                data: '1e3',
+            });
         });
 
         test('keeps original value when Integer parsing fails', () => {
@@ -680,6 +690,44 @@ describe('attributes utils', () => {
             ).toEqual([]);
             expect(collectOmittingEmpty('bundle', AttributeContentType.File, zeroByteFile)).toEqual([[{ data: zeroByteFile }]]);
             expect(collectOmittingEmpty('bundle', AttributeContentType.File, selectedFile)).toEqual([[{ data: selectedFile }]]);
+        });
+
+        const collect = (name: string, contentType: AttributeContentType, value: unknown) =>
+            collectFormAttributes('id1', [optionalDescriptor(name, contentType)], { __attributes__id1__: { [name]: value } }).map(
+                (attribute) => attribute.content,
+            );
+
+        test.each([
+            ['cleared', { content: '', fileName: '', mimeType: '' }],
+            ['never selected', { content: undefined, fileName: undefined, mimeType: undefined }],
+        ])('leaves out a %s file from a form that keeps blank values', (_state, emptyFile) => {
+            // when
+            const result = collect('captionFont', AttributeContentType.File, emptyFile);
+
+            // then
+            expect(result).toEqual([]);
+        });
+
+        test('sends a named zero-byte file from a form that keeps blank values', () => {
+            // given
+            const zeroByteFile = { content: '', fileName: 'empty.ttf', mimeType: 'font/ttf' };
+
+            // when
+            const result = collect('captionFont', AttributeContentType.File, zeroByteFile);
+
+            // then
+            expect(result).toEqual([[{ data: zeroByteFile }]]);
+        });
+
+        test('sends a selected file from a form that keeps blank values', () => {
+            // given
+            const selectedFile = { content: btoa('font'), fileName: 'caption.ttf', mimeType: 'font/ttf' };
+
+            // when
+            const result = collect('captionFont', AttributeContentType.File, selectedFile);
+
+            // then
+            expect(result).toEqual([[{ data: selectedFile }]]);
         });
 
         test('omits a cleared date or datetime attribute instead of failing to normalise it', () => {
@@ -1239,5 +1287,33 @@ describe('firstInjectedDescriptorOfEachName', () => {
 
         // then
         expect(shown).toEqual([]);
+    });
+});
+
+describe('asEditorAttributes', () => {
+    const descriptors = [
+        {
+            type: AttributeType.Data,
+            name: 'reason',
+            uuid: 'u-reason',
+            contentType: AttributeContentType.String,
+            properties: { required: false, label: 'Signing Reason', readOnly: false, visible: true, list: false },
+        },
+    ] as AttributeDescriptorModel[];
+
+    test('labels each collected value as its descriptor does', () => {
+        const values = collectFormAttributes('draft', descriptors, { __attributes__draft__: { reason: 'Contract' } });
+
+        expect(asEditorAttributes(values, descriptors)).toEqual([
+            {
+                uuid: 'u-reason',
+                name: 'reason',
+                label: 'Signing Reason',
+                type: AttributeType.Data,
+                contentType: AttributeContentType.String,
+                version: AttributeVersion.V2,
+                content: [{ data: 'Contract' }],
+            },
+        ]);
     });
 });

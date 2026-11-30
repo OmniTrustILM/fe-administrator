@@ -492,7 +492,7 @@ describe('certificates epics', () => {
 
         expect(emitted.map((a) => a.type)).toEqual([
             certificatesActions.registerCertificateFailure.type,
-            appRedirectActions.fetchError.type,
+            appRedirectActions.setUnAuthorized.type,
         ]);
     });
 
@@ -542,8 +542,14 @@ describe('certificates epics', () => {
         const renewed = await runEpic(RENEW_EPIC_INDEX, renewAction, { renewCertificate: unauthorized });
         const rekeyed = await runEpic(REKEY_EPIC_INDEX, rekeyAction, { rekeyCertificate: unauthorized });
 
-        expect(renewed.map((a) => a.type)).toEqual([certificatesActions.renewCertificateFailure.type, appRedirectActions.fetchError.type]);
-        expect(rekeyed.map((a) => a.type)).toEqual([certificatesActions.rekeyCertificateFailure.type, appRedirectActions.fetchError.type]);
+        expect(renewed.map((a) => a.type)).toEqual([
+            certificatesActions.renewCertificateFailure.type,
+            appRedirectActions.setUnAuthorized.type,
+        ]);
+        expect(rekeyed.map((a) => a.type)).toEqual([
+            certificatesActions.rekeyCertificateFailure.type,
+            appRedirectActions.setUnAuthorized.type,
+        ]);
     });
 
     const completeRegisteredFailureAction = certificatesActions.completeRegisteredCertificate({
