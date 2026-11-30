@@ -1,6 +1,7 @@
 import cn from 'classnames';
 import Button, { type ButtonColor, type Props as ButtonProps } from 'components/Button';
 import Spinner from 'components/Spinner';
+import type { Availability } from 'utils/availability';
 
 type Props = {
     disabled?: boolean;
@@ -12,6 +13,8 @@ type Props = {
     type?: 'submit' | 'reset' | 'button';
     onClick?: () => void;
     dataTestId?: string;
+    disabledTooltip?: string;
+    requires?: Availability;
 };
 
 function ProgressButton({
@@ -23,6 +26,8 @@ function ProgressButton({
     type = 'submit',
     onClick,
     dataTestId,
+    disabledTooltip,
+    requires,
 }: Readonly<Props>) {
     const buttonProps: ButtonProps = {
         color,
@@ -31,6 +36,8 @@ function ProgressButton({
         className: cn('relative', { 'opacity-50': inProgress }),
         type,
         'data-testid': dataTestId || 'progress-button',
+        disabledTooltip,
+        requires,
     };
 
     return (

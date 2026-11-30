@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import reducer, { actions, initialState, selectors } from './resource';
+import { Resource, ResourceAction } from 'types/openapi';
+import reducer, { actions, initialState, objectKey, objectsKey, selectors } from './resource';
 
 const sampleResource = { name: 'CERTIFICATES', hasComplianceProfiles: true } as any;
 const sampleResourceNoCompliance = { name: 'KEYS', hasComplianceProfiles: false } as any;
@@ -142,5 +143,63 @@ describe('resource slice', () => {
             const s = { resource: { ...store.resource, resourcesList: [sampleResourceNoCompliance] } };
             expect(selectors.resourcesWithComplianceProfiles(s)).toEqual([]);
         });
+    });
+
+    test('listObjectAllowedActions marks every requested object as loading', () => {
+        const state = reducer(initialState, actions.listObjectAllowedActions({ resource: Resource.Secrets, uuids: ['uuid-1', 'uuid-2'] }));
+        expect(state.objectAllowedActions).toEqual({
+            [objectKey(Resource.Secrets, 'uuid-1')]: { status: 'loading' },
+            [objectKey(Resource.Secrets, 'uuid-2')]: { status: 'loading' },
+        });
+    });
+
+    test('listObjectAllowedActionsSuccess stores each object answer', () => {
+        const state = reducer(
+            initialState,
+            actions.listObjectAllowedActionsSuccess({
+                resource: Resource.Secrets,
+                answers: [
+                    { uuid: 'uuid-1', allowedActions: [ResourceAction.Update] },
+                    { uuid: 'uuid-2', allowedActions: undefined },
+                ],
+            }),
+        );
+        expect(state.objectAllowedActions).toEqual({
+            [objectKey(Resource.Secrets, 'uuid-1')]: { status: 'loaded', allowedActions: [ResourceAction.Update] },
+            [objectKey(Resource.Secrets, 'uuid-2')]: { status: 'loaded', allowedActions: undefined },
+        });
+    });
+
+    test('a refresh under a differently cased uuid replaces the same object answer', () => {
+        const loading = reducer(initialState, actions.listObjectAllowedActions({ resource: Resource.Secrets, uuids: ['ABC-1'] }));
+        const state = reducer(
+            loading,
+            actions.listObjectAllowedActionsSuccess({
+                resource: Resource.Secrets,
+                answers: [{ uuid: 'abc-1', allowedActions: [ResourceAction.Update] }],
+            }),
+        );
+        expect(state.objectAllowedActions).toEqual({
+            [objectKey(Resource.Secrets, 'ABC-1')]: { status: 'loaded', allowedActions: [ResourceAction.Update] },
+        });
+    });
+
+    test('listObjectAllowedActionsFailure marks every requested object as failed', () => {
+        const loading = reducer(
+            initialState,
+            actions.listObjectAllowedActions({ resource: Resource.Secrets, uuids: ['uuid-1', 'uuid-2'] }),
+        );
+        const state = reducer(
+            loading,
+            actions.listObjectAllowedActionsFailure({ resource: Resource.Secrets, uuids: ['uuid-1', 'uuid-2'] }),
+        );
+        expect(state.objectAllowedActions).toEqual({
+            [objectKey(Resource.Secrets, 'uuid-1')]: { status: 'failed' },
+            [objectKey(Resource.Secrets, 'uuid-2')]: { status: 'failed' },
+        });
+    });
+
+    test('objectsKey names the same set of objects regardless of order and case', () => {
+        expect(objectsKey(Resource.Secrets, ['B-2', 'a-1'])).toBe(objectsKey(Resource.Secrets, ['A-1', 'b-2']));
     });
 });

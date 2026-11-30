@@ -3,19 +3,22 @@ import FilterWidget from 'components/FilterWidget';
 import FilterWidgetRuleAction from 'components/FilterWidgetRuleAction';
 import { EntityType, actions as filterActions } from 'ducks/filters';
 import { actions as rulesActions, selectors as rulesSelectors } from 'ducks/rules';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useParams } from 'react-router';
 import type { Resource } from 'types/openapi';
+import type { Availability } from 'utils/availability';
 import { conditionGroupToFilter, filterToConditionItems } from 'utils/rules';
 type FormType = 'conditionItems' | 'executionItems';
 
 interface ConditionGroupFormFilterProps {
     resource: Resource;
     formType: FormType;
+    requires?: Availability;
 }
 
-const ConditionAndSetFieldExecutionItemsViewer = ({ resource, formType }: ConditionGroupFormFilterProps) => {
+const ConditionAndSetFieldExecutionItemsViewer = ({ resource, formType, requires }: ConditionGroupFormFilterProps) => {
+    const denied = !!requires && !requires.available;
     const { id } = useParams();
     const editMode = useMemo(() => !!id, [id]);
 
@@ -27,7 +30,8 @@ const ConditionAndSetFieldExecutionItemsViewer = ({ resource, formType }: Condit
     const isFetchingExecutionDetails = useSelector(rulesSelectors.isFetchingExecutionDetails);
     const isUpdatingExecution = useSelector(rulesSelectors.isUpdatingExecution);
 
-    const [hasEffectRun, setHasEffectRun] = useState(false);
+    // Each server copy rehydrates the editor, so a rejected save's refetch puts back what the save removed.
+    const hydratedFrom = useRef<typeof conditionDetails>(undefined);
 
     const dispatch = useDispatch();
 
@@ -49,20 +53,17 @@ const ConditionAndSetFieldExecutionItemsViewer = ({ resource, formType }: Condit
     }, [id, dispatch, formType, conditionDetails?.uuid, executionDetails?.uuid]);
 
     useEffect(() => {
-        if (!hasEffectRun && editMode && id) {
-            if (formType === 'conditionItems') {
-                if (conditionDetails?.uuid !== id) return;
-                const currentConditions = conditionDetails?.items ?? [];
-
-                const currentFilters = conditionGroupToFilter(currentConditions);
-                setHasEffectRun(true);
-                dispatch(filterActions.setCurrentFilters({ currentFilters: currentFilters, entity: EntityType.CONDITIONS }));
-            }
-        }
-    }, [editMode, conditionDetails, hasEffectRun, dispatch, formType, id]);
+        if (!editMode || !id || formType !== 'conditionItems') return;
+        if (conditionDetails?.uuid !== id || hydratedFrom.current === conditionDetails) return;
+        hydratedFrom.current = conditionDetails;
+        const currentFilters = conditionGroupToFilter(conditionDetails.items ?? []);
+        dispatch(filterActions.setCurrentFilters({ currentFilters, entity: EntityType.CONDITIONS }));
+    }, [editMode, conditionDetails, dispatch, formType, id]);
 
     useEffect(() => {
         return () => {
+            // The filters are cleared here, so a remount, StrictMode's replay included, must hydrate them again.
+            hydratedFrom.current = undefined;
             dispatch(filterActions.setCurrentFilters({ currentFilters: [], entity: EntityType.CONDITIONS }));
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -70,7 +71,7 @@ const ConditionAndSetFieldExecutionItemsViewer = ({ resource, formType }: Condit
 
     const renderFilterWidgetForConditionItems = useMemo(() => {
         if (formType !== 'conditionItems' || !id || !conditionDetails) return null;
-        const disableBadgeRemove = conditionDetails.items.length === 1 || isFetchingConditionDetails || isUpdatingCondition;
+        const disableBadgeRemove = denied || conditionDetails.items.length === 1 || isFetchingConditionDetails || isUpdatingCondition;
         const isBusy = isFetchingConditionDetails || isUpdatingCondition;
         return (
             <div>
@@ -84,6 +85,7 @@ const ConditionAndSetFieldExecutionItemsViewer = ({ resource, formType }: Condit
                         })
                     }
                     disableBadgeRemove={disableBadgeRemove}
+                    requires={requires}
                     onFilterUpdate={(currentFilters) => {
                         const currentCondition = filterToConditionItems(currentFilters);
                         dispatch(
@@ -99,11 +101,11 @@ const ConditionAndSetFieldExecutionItemsViewer = ({ resource, formType }: Condit
                 />
             </div>
         );
-    }, [resource, dispatch, formType, id, conditionDetails, isFetchingConditionDetails, isUpdatingCondition]);
+    }, [resource, dispatch, formType, id, conditionDetails, isFetchingConditionDetails, isUpdatingCondition, requires, denied]);
 
     const renderFilterWidgetForExecutionItems = useMemo(() => {
         if (formType !== 'executionItems' || !id || !executionDetails) return null;
-        const disableBadgeRemove = executionDetails.items.length === 1 || isFetchingExecutionDetails || isUpdatingExecution;
+        const disableBadgeRemove = denied || executionDetails.items.length === 1 || isFetchingExecutionDetails || isUpdatingExecution;
 
         const isBusy = isFetchingExecutionDetails || isUpdatingExecution;
         return (
@@ -115,6 +117,7 @@ const ConditionAndSetFieldExecutionItemsViewer = ({ resource, formType }: Condit
                         title="Execution Items"
                         busyBadges={isBusy}
                         disableBadgeRemove={disableBadgeRemove}
+                        requires={requires}
                         getAvailableFiltersApi={(apiClients: ApiClients) =>
                             apiClients.resources.listResourceRuleFilterFields({
                                 resource,
@@ -140,7 +143,7 @@ const ConditionAndSetFieldExecutionItemsViewer = ({ resource, formType }: Condit
                 }
             </div>
         );
-    }, [resource, dispatch, formType, id, executionDetails, isFetchingExecutionDetails, isUpdatingExecution]);
+    }, [resource, dispatch, formType, id, executionDetails, isFetchingExecutionDetails, isUpdatingExecution, requires, denied]);
 
     const renderWidgetConditionViewer = useMemo(() => {
         switch (formType) {

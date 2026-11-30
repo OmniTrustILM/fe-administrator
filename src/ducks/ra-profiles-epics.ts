@@ -14,11 +14,14 @@ import {
     transformRaProfileAcmeDetailResponseDtoToModel,
     transformRaProfileActivateAcmeRequestModelToDto,
     transformRaProfileActivateCmpRequestModelToDto,
+    transformRaProfileActivateEstRequestModelToDto,
     transformRaProfileActivateScepRequestModelToDto,
     transformRaProfileAddRequestModelToDto,
     transformRaProfileCertificateValidationSettingsUpdateModelToDto,
+    transformRaProfileRenewalSettingsUpdateModelToDto,
     transformRaProfileCmpDetailResponseDtoToModel,
     transformRaProfileEditRequestModelToDto,
+    transformRaProfileEstDetailResponseDtoToModel,
     transformRaProfileResponseDtoToModel,
     transformRaProfileScepDetailResponseDtoToModel,
 } from './transform/ra-profiles';
@@ -147,8 +150,8 @@ const updateRaProfile: AppEpic = (action$, state$, deps) => {
 
                     catchError((err) =>
                         of(
-                            (slice.actions.updateRaProfileFailure({ error: extractError(err, 'Failed to update profile') }),
-                            alertActions.error(extractError(err, 'Failed to update profile'))),
+                            slice.actions.updateRaProfileFailure({ error: extractError(err, 'Failed to update profile') }),
+                            alertActions.error(extractError(err, 'Failed to update profile')),
                         ),
                     ),
                 ),
@@ -179,10 +182,75 @@ const updateRaProfileCertificateValidation: AppEpic = (action$, state$, deps) =>
 
                     catchError((err) =>
                         of(
-                            (slice.actions.updateRaProfileCertificateValidationFailure({
+                            slice.actions.updateRaProfileCertificateValidationFailure({
                                 error: extractError(err, 'Failed to update profile validation settings'),
                             }),
-                            alertActions.error(extractError(err, 'Failed to update profile validation settings'))),
+                            alertActions.error(extractError(err, 'Failed to update profile validation settings')),
+                        ),
+                    ),
+                ),
+        ),
+    );
+};
+
+const updateRaProfileRenewalSettings: AppEpic = (action$, state$, deps) => {
+    return action$.pipe(
+        filter(slice.actions.updateRaProfileRenewalSettings.match),
+        switchMap((action) =>
+            deps.apiClients.raProfiles
+                .updateRaProfileRenewalSettings({
+                    raProfileUuid: action.payload.profileUuid,
+                    authorityUuid: action.payload.authorityInstanceUuid,
+                    raProfileRenewalSettingsUpdateDto: transformRaProfileRenewalSettingsUpdateModelToDto(action.payload.renewalSettings),
+                })
+                .pipe(
+                    mergeMap((raProfileDto) =>
+                        of(
+                            slice.actions.updateRaProfileRenewalSettingsSuccess({
+                                raProfile: transformRaProfileResponseDtoToModel(raProfileDto),
+                            }),
+                        ),
+                    ),
+
+                    catchError((err) =>
+                        of(
+                            slice.actions.updateRaProfileRenewalSettingsFailure({
+                                error: extractError(err, 'Failed to update renewal settings'),
+                            }),
+                            alertActions.error(extractError(err, 'Failed to update renewal settings')),
+                        ),
+                    ),
+                ),
+        ),
+    );
+};
+
+const requestRaProfileEarlyRenewal: AppEpic = (action$, state$, deps) => {
+    return action$.pipe(
+        filter(slice.actions.requestRaProfileEarlyRenewal.match),
+        switchMap((action) =>
+            deps.apiClients.raProfiles
+                .requestRaProfileEarlyRenewal({
+                    authorityUuid: action.payload.authorityUuid,
+                    raProfileUuid: action.payload.raProfileUuid,
+                    earlyRenewalRequestDto: action.payload.request,
+                })
+                .pipe(
+                    mergeMap(({ certificatesAffected }) =>
+                        of(
+                            slice.actions.requestRaProfileEarlyRenewalSuccess({ certificatesAffected }),
+                            alertActions.success(
+                                `Early renewal requested for ${certificatesAffected} ${certificatesAffected === 1 ? 'certificate' : 'certificates'}`,
+                            ),
+                        ),
+                    ),
+
+                    catchError((err) =>
+                        of(
+                            slice.actions.requestRaProfileEarlyRenewalFailure({
+                                error: extractError(err, 'Failed to request early renewal'),
+                            }),
+                            alertActions.error(extractError(err, 'Failed to request early renewal')),
                         ),
                     ),
                 ),
@@ -518,6 +586,81 @@ const getScepDetails: AppEpic = (action$, state$, deps) => {
     );
 };
 
+const activateEst: AppEpic = (action$, state$, deps) => {
+    return action$.pipe(
+        filter(slice.actions.activateEst.match),
+        switchMap((action) =>
+            deps.apiClients.raProfiles
+                .activateEstForRaProfile({
+                    authorityUuid: action.payload.authorityUuid,
+                    raProfileUuid: action.payload.uuid,
+                    estProfileUuid: action.payload.estProfileUuid,
+                    activateEstForRaProfileRequestDto: transformRaProfileActivateEstRequestModelToDto(
+                        action.payload.raProfileActivateEstRequest,
+                    ),
+                })
+                .pipe(
+                    map((raProfileEstDetailResponse) =>
+                        slice.actions.activateEstSuccess({
+                            raProfileEstDetailResponse: transformRaProfileEstDetailResponseDtoToModel(raProfileEstDetailResponse),
+                        }),
+                    ),
+
+                    catchError((err) =>
+                        of(
+                            slice.actions.activateEstFailure({ error: extractError(err, 'Failed to activate EST') }),
+                            appRedirectActions.fetchError({ error: err, message: 'Failed to activate EST' }),
+                        ),
+                    ),
+                ),
+        ),
+    );
+};
+
+const deactivateEst: AppEpic = (action$, state$, deps) => {
+    return action$.pipe(
+        filter(slice.actions.deactivateEst.match),
+        switchMap((action) =>
+            deps.apiClients.raProfiles
+                .deactivateEstForRaProfile({ authorityUuid: action.payload.authorityUuid, raProfileUuid: action.payload.uuid })
+                .pipe(
+                    map(() => slice.actions.deactivateEstSuccess({ uuid: action.payload.uuid })),
+
+                    catchError((err) =>
+                        of(
+                            slice.actions.deactivateEstFailure({ error: extractError(err, 'Failed to deactivate EST') }),
+                            appRedirectActions.fetchError({ error: err, message: 'Failed to deactivate EST' }),
+                        ),
+                    ),
+                ),
+        ),
+    );
+};
+
+const getEstDetails: AppEpic = (action$, state$, deps) => {
+    return action$.pipe(
+        filter(slice.actions.getEstDetails.match),
+        switchMap((action) =>
+            deps.apiClients.raProfiles
+                .getEstForRaProfile({ authorityUuid: action.payload.authorityUuid, raProfileUuid: action.payload.uuid })
+                .pipe(
+                    map((estDetails) =>
+                        slice.actions.getEstDetailsSuccess({
+                            raEstLink: transformRaProfileEstDetailResponseDtoToModel(estDetails),
+                        }),
+                    ),
+
+                    catchError((err) =>
+                        of(
+                            slice.actions.getEstDetailsFailure({ error: extractError(err, 'Failed to get EST details') }),
+                            appRedirectActions.fetchError({ error: err, message: 'Failed to get EST details' }),
+                        ),
+                    ),
+                ),
+        ),
+    );
+};
+
 const listIssuanceAttributeDescriptors: AppEpic = (action$, state$, deps) => {
     return action$.pipe(
         filter(slice.actions.listIssuanceAttributeDescriptors.match),
@@ -807,6 +950,8 @@ const epics = [
     createRaProfile,
     updateRaProfile,
     updateRaProfileCertificateValidation,
+    updateRaProfileRenewalSettings,
+    requestRaProfileEarlyRenewal,
     updateRaProfileRequestAttributes,
     enableRaProfile,
     disableRaProfile,
@@ -820,6 +965,9 @@ const epics = [
     activateScep,
     deactivateScep,
     getScepDetails,
+    activateEst,
+    deactivateEst,
+    getEstDetails,
     listIssuanceAttributeDescriptors,
     listRevocationAttributeDescriptors,
     bulkEnableProfiles,

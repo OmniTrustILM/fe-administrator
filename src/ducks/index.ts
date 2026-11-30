@@ -4,6 +4,7 @@ import { type Epic, combineEpics } from 'redux-observable';
 import acmeAccountsEpics from './acme-accounts-epics';
 import acmeProfilesEpics from './acme-profiles-epics';
 import cmpProfilesEpics from './cmp-profiles-epics';
+import estProfilesEpics from './est-profiles-epics';
 import scepProfilesEpics from './scep-profiles-epics';
 
 import appRedirectEpics from './app-redirect-epics';
@@ -49,6 +50,7 @@ import schedulerEpics from './scheduler-epics';
 import signingProfilesEpics from './signing-profiles-epics';
 import signingRecordsEpics from './signing-records-epics';
 import signingRecordsDashboardEpics from './signing-records-dashboard-epics';
+import nativeSigningEpics from './native-signing-epics';
 import cryptoAssetsDashboardEpics from './crypto-assets-dashboard-epics';
 import settingsEpics from './settings-epics';
 import raProfileRequestAttributesEpics from './raProfileRequestAttributes-epics';
@@ -106,6 +108,7 @@ export const epics = combineEpics(
     ...acmeAccountsEpics,
     ...acmeProfilesEpics,
     ...cmpProfilesEpics,
+    ...estProfilesEpics,
     ...scepProfilesEpics,
     ...complianceProfilesEpics,
     ...credentialsEpics,
@@ -122,6 +125,7 @@ export const epics = combineEpics(
     ...signingProfilesEpics,
     ...signingRecordsEpics,
     ...signingRecordsDashboardEpics,
+    ...nativeSigningEpics,
     ...cryptoAssetsDashboardEpics,
     ...profileApprovalEpics,
     ...approvalsEpic,

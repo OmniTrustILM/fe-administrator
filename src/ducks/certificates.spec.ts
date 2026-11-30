@@ -1,4 +1,5 @@
 import { describe, expect, test, vi } from 'vitest';
+import { BulkOperationResponseStatusEnum } from 'types/openapi';
 import reducer, { actions, initialState, selectors } from './certificates';
 
 vi.mock('utils/download', () => ({
@@ -28,6 +29,10 @@ describe('certificates slice', () => {
         ['bulkUpdateRaProfileSuccess', () => actions.bulkUpdateRaProfileSuccess({ uuids: ['c1'] })],
         ['importCertificatesSuccess', () => actions.importCertificatesSuccess({ results: [] })],
         ['bulkDeleteSuccess', () => actions.bulkDeleteSuccess({ response: {} as any })],
+        [
+            'bulkRequestEarlyRenewalSuccess',
+            () => actions.bulkRequestEarlyRenewalSuccess({ response: { status: BulkOperationResponseStatusEnum.Success } as any }),
+        ],
     ])('%s bumps listRefreshToken so the page refetches through the host', (_name, action) => {
         const next = reducer(initialState, action());
 
@@ -40,6 +45,16 @@ describe('certificates slice', () => {
         expect(next.listBackgroundRefreshToken).toBe(initialState.listBackgroundRefreshToken + 1);
         expect(next.listRefreshToken).toBe(initialState.listRefreshToken);
     });
+
+    test.each([BulkOperationResponseStatusEnum.Partial, BulkOperationResponseStatusEnum.Failed])(
+        'bulkRequestEarlyRenewalSuccess with %s keeps the selection and refreshes in the background',
+        (status) => {
+            const next = reducer(initialState, actions.bulkRequestEarlyRenewalSuccess({ response: { status } as any }));
+
+            expect(next.listRefreshToken).toBe(initialState.listRefreshToken);
+            expect(next.listBackgroundRefreshToken).toBe(initialState.listBackgroundRefreshToken + 1);
+        },
+    );
 
     test('a mutation that reports no success leaves listRefreshToken alone', () => {
         const next = reducer(initialState, actions.bulkUpdateGroupFailure({ error: 'nope' }));
@@ -83,13 +98,28 @@ describe('certificates slice', () => {
         expect(next.isFetchingDetail).toBe(true);
         expect(next.certificateDetail).toBeUndefined();
 
-        const cert = { uuid: 'cert-1', commonName: 'Test' } as any;
+        const cert = { uuid: 'cert-1', displayName: 'Test', commonName: 'Test' } as any;
         next = reducer(next, actions.getCertificateDetailSuccess({ certificate: cert }));
         expect(next.isFetchingDetail).toBe(false);
         expect(next.certificateDetail).toEqual(cert);
 
         next = reducer({ ...next, isFetchingDetail: true }, actions.getCertificateDetailFailure({ error: 'err' }));
         expect(next.isFetchingDetail).toBe(false);
+    });
+
+    test('getCertificateDetailSuccess updates the display name of the matching inventory row', () => {
+        const state = {
+            ...initialState,
+            certificates: [
+                { uuid: 'cert-1', displayName: 'old name', commonName: 'app.example' },
+                { uuid: 'cert-2', displayName: 'untouched', commonName: 'other.example' },
+            ] as any,
+        };
+        const cert = { uuid: 'cert-1', displayName: 'new name', commonName: 'app.example' } as any;
+
+        const next = reducer(state, actions.getCertificateDetailSuccess({ certificate: cert }));
+
+        expect(next.certificates.map((row) => row.displayName)).toEqual(['new name', 'untouched']);
     });
 
     test('getCertificateRelations / success / failure update relations flags and data', () => {
@@ -586,6 +616,20 @@ describe('certificates slice', () => {
 
         next = reducer({ ...next, isBulkUpdatingOwner: true }, actions.bulkDeleteOwnerFailure({ error: 'err' }));
         expect(next.isBulkUpdatingOwner).toBe(false);
+    });
+
+    test('bulkRequestEarlyRenewal / success / failure update isRequestingEarlyRenewal', () => {
+        let next = reducer(initialState, actions.bulkRequestEarlyRenewal({ uuids: ['c-1'], spreadSeconds: 3600 }));
+        expect(next.isRequestingEarlyRenewal).toBe(true);
+
+        next = reducer(
+            next,
+            actions.bulkRequestEarlyRenewalSuccess({ response: { status: BulkOperationResponseStatusEnum.Success } as any }),
+        );
+        expect(next.isRequestingEarlyRenewal).toBe(false);
+
+        next = reducer({ ...next, isRequestingEarlyRenewal: true }, actions.bulkRequestEarlyRenewalFailure({ error: 'err' }));
+        expect(next.isRequestingEarlyRenewal).toBe(false);
     });
 
     test('bulkDelete / success / failure update isBulkDeleting', () => {

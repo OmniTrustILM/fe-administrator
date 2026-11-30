@@ -1,5 +1,6 @@
 import { createSelector, createSlice, type PayloadAction } from '@reduxjs/toolkit';
-import type { Resource } from 'types/openapi';
+import type { Resource, ResourceAction } from 'types/openapi';
+import type { ObjectAllowedActionsAnswer } from 'utils/availability';
 import type { ResourceEventModel, ResourceModel } from 'types/resource';
 import { resetSliceState } from 'ducks/reducerUtils';
 import type { AppState } from 'ducks';
@@ -10,6 +11,7 @@ export type State = {
     resourceEvents: ResourceEventModel[];
     isFetchingResourcesList: boolean;
     isFetchingResourceEvents: boolean;
+    objectAllowedActions: Record<string, ObjectAllowedActionsAnswer>;
 };
 
 export const initialState: State = {
@@ -18,7 +20,17 @@ export const initialState: State = {
     resourceEvents: [],
     isFetchingResourcesList: false,
     isFetchingResourceEvents: false,
+    objectAllowedActions: {},
 };
+
+// Route UUIDs and server-returned UUIDs can differ in case, and both must address the same entry.
+export const objectKey = (resource: Resource, uuid: string): string => `${resource}/${uuid.toLowerCase()}`;
+
+export const objectsKey = (resource: Resource, uuids: readonly string[]): string =>
+    `${resource}/${uuids
+        .map((uuid) => uuid.toLowerCase())
+        .sort((a, b) => a.localeCompare(b))
+        .join(',')}`;
 
 export const slice = createSlice({
     name: 'resource',
@@ -69,6 +81,25 @@ export const slice = createSlice({
 
         listResourceEventsFailure(state, action: PayloadAction<{ error: string | undefined }>) {
             state.isFetchingResourceEvents = false;
+        },
+
+        listObjectAllowedActions: (state, action: PayloadAction<{ resource: Resource; uuids: string[] }>) => {
+            for (const uuid of action.payload.uuids)
+                state.objectAllowedActions[objectKey(action.payload.resource, uuid)] = { status: 'loading' };
+        },
+
+        listObjectAllowedActionsSuccess(
+            state,
+            action: PayloadAction<{ resource: Resource; answers: { uuid: string; allowedActions: ResourceAction[] | undefined }[] }>,
+        ) {
+            const { resource, answers } = action.payload;
+            for (const { uuid, allowedActions } of answers)
+                state.objectAllowedActions[objectKey(resource, uuid)] = { status: 'loaded', allowedActions };
+        },
+
+        listObjectAllowedActionsFailure(state, action: PayloadAction<{ resource: Resource; uuids: string[] }>) {
+            for (const uuid of action.payload.uuids)
+                state.objectAllowedActions[objectKey(action.payload.resource, uuid)] = { status: 'failed' };
         },
     },
 });

@@ -1,17 +1,19 @@
+import type { Action } from '@reduxjs/toolkit';
 import type { AppEpic } from 'ducks';
 import { EMPTY, merge, of, timer } from 'rxjs';
-import { AjaxError } from 'rxjs/ajax';
 import { catchError, endWith, filter, map, mergeMap, switchMap, takeUntil, takeWhile, tap, timeout } from 'rxjs/operators';
 import { extractError, withReadableResponse } from 'utils/net';
 import { extractComplianceErrors } from 'utils/raProfileValidation';
 import { fileNameFromContentDisposition, triggerBlobDownload } from 'utils/download';
 import { actions as alertActions } from './alerts';
-import { actions as appRedirectActions } from './app-redirect';
+import { actions as appRedirectActions, expiredSessionActions } from './app-redirect';
+import { actions as resourceActions } from './resource';
 
 import * as slice from './certificates';
 import { transformAttributeDescriptorDtoToModel, transformAttributeRequestModelToDto } from './transform/attributes';
 
 import { store } from '../App';
+import { BulkOperationResponseStatusEnum, Resource } from 'types/openapi';
 import { LockWidgetNameEnum } from 'types/user-interface';
 import { EntityType } from './filters';
 import { actions as pagingActions, selectors as pagingSelectors } from './paging';
@@ -257,11 +259,6 @@ const issueCertificateNew: AppEpic = (action$, state, deps) => {
     );
 };
 
-// A caller that shows its errors inline skips the global fetchError, but a 401 must still reach it: its reducer is
-// what sends an expired session to the login page, and for a 401 it shows no toast that would repeat the error.
-const expiredSession = (err: unknown, message: string) =>
-    err instanceof AjaxError && err.status === 401 ? [appRedirectActions.fetchError({ error: err, message })] : [];
-
 const registerCertificate: AppEpic = (action$, state, deps) => {
     return action$.pipe(
         filter(slice.actions.registerCertificate.match),
@@ -284,10 +281,7 @@ const registerCertificate: AppEpic = (action$, state, deps) => {
                         const error = extractError(err, 'Failed to register certificate');
                         const validationErrors = extractComplianceErrors(err);
                         if (action.payload.inlineErrors) {
-                            return of(
-                                slice.actions.registerCertificateFailure({ error, validationErrors }),
-                                ...expiredSession(err, 'Failed to register certificate'),
-                            );
+                            return of(slice.actions.registerCertificateFailure({ error, validationErrors }), ...expiredSessionActions(err));
                         }
                         if (validationErrors) {
                             return of(slice.actions.registerCertificateFailure({ error, validationErrors }));
@@ -405,7 +399,7 @@ const renewCertificate: AppEpic = (action$, state, deps) => {
                     catchError((err) =>
                         of(
                             slice.actions.renewCertificateFailure({ error: extractError(err, 'Failed to renew certificate') }),
-                            ...expiredSession(err, 'Failed to renew certificate'),
+                            ...expiredSessionActions(err),
                         ),
                     ),
                 ),
@@ -436,7 +430,7 @@ const rekeyCertificate: AppEpic = (action$, state, deps) => {
                     catchError((err) =>
                         of(
                             slice.actions.rekeyCertificateFailure({ error: extractError(err, 'Failed to rekey certificate') }),
-                            ...expiredSession(err, 'Failed to rekey certificate'),
+                            ...expiredSessionActions(err),
                         ),
                     ),
                 ),
@@ -630,6 +624,10 @@ const deleteCertificate: AppEpic = (action$, state, deps) => {
     );
 };
 
+// Core answers a certificate's allowed actions from its owner, groups and RA profile, so a change to them invalidates the answer.
+const refreshAllowedActions = (uuid: string) =>
+    resourceActions.listObjectAllowedActions({ resource: Resource.Certificates, uuids: [uuid] });
+
 const updateGroup: AppEpic = (action$, state, deps) => {
     return action$.pipe(
         filter(slice.actions.updateGroup.match),
@@ -646,6 +644,7 @@ const updateGroup: AppEpic = (action$, state, deps) => {
                                 uuid: action.payload.uuid,
                             }),
                             slice.actions.getCertificateHistory({ uuid: action.payload.uuid }),
+                            refreshAllowedActions(action.payload.uuid),
                             slice.actions.getCertificateDetail({ uuid: action.payload.uuid }),
                         ),
                     ),
@@ -677,6 +676,7 @@ const deleteGroups: AppEpic = (action$, state, deps) => {
                                 uuid: action.payload.uuid,
                             }),
                             slice.actions.getCertificateHistory({ uuid: action.payload.uuid }),
+                            refreshAllowedActions(action.payload.uuid),
                             slice.actions.getCertificateDetail({ uuid: action.payload.uuid }),
                         ),
                     ),
@@ -734,7 +734,10 @@ const updateRaProfile: AppEpic = (action$, state, deps) => {
                                     ),
                                 ),
                                 // The switch has already gone through, so the certificate is re-read even when the lookup fails.
-                                endWith(slice.actions.getCertificateDetail({ uuid: action.payload.uuid })),
+                                endWith(
+                                    slice.actions.getCertificateDetail({ uuid: action.payload.uuid }),
+                                    refreshAllowedActions(action.payload.uuid),
+                                ),
                             ),
                     ),
 
@@ -765,6 +768,7 @@ const deleteRaProfile: AppEpic = (action$, state, deps) => {
                                 uuid: action.payload.uuid,
                             }),
                             slice.actions.getCertificateHistory({ uuid: action.payload.uuid }),
+                            refreshAllowedActions(action.payload.uuid),
                         ),
                     ),
 
@@ -803,6 +807,7 @@ const updateOwner: AppEpic = (action$, state, deps) => {
                                 user: action.payload.user,
                             }),
                             slice.actions.getCertificateHistory({ uuid: action.payload.uuid }),
+                            refreshAllowedActions(action.payload.uuid),
                         ),
                     ),
 
@@ -833,6 +838,7 @@ const deleteOwner: AppEpic = (action$, state, deps) => {
                                 uuid: action.payload.uuid,
                             }),
                             slice.actions.getCertificateHistory({ uuid: action.payload.uuid }),
+                            refreshAllowedActions(action.payload.uuid),
                         ),
                     ),
 
@@ -1168,6 +1174,35 @@ const bulkDelete: AppEpic = (action$, state, deps) => {
                     }),
                 );
         }),
+    );
+};
+
+const BULK_EARLY_RENEWAL_ALERTS: Partial<Record<BulkOperationResponseStatusEnum, (message: string) => Action>> = {
+    [BulkOperationResponseStatusEnum.Success]: alertActions.success,
+    [BulkOperationResponseStatusEnum.Partial]: alertActions.info,
+    [BulkOperationResponseStatusEnum.Failed]: alertActions.error,
+};
+
+const bulkRequestEarlyRenewal: AppEpic = (action$, state, deps) => {
+    return action$.pipe(
+        filter(slice.actions.bulkRequestEarlyRenewal.match),
+        switchMap((action) =>
+            deps.apiClients.certificates.bulkRequestEarlyRenewal({ bulkEarlyRenewalRequestDto: action.payload }).pipe(
+                mergeMap((response) => {
+                    const message = `Early renewal ${response.status}, ${response.failedItem} failed: ${response.message}`;
+                    const alertAction = BULK_EARLY_RENEWAL_ALERTS[response.status] ?? alertActions.error;
+                    const alert = alertAction(message);
+                    return of(slice.actions.bulkRequestEarlyRenewalSuccess({ response }), alert);
+                }),
+
+                catchError((err) =>
+                    of(
+                        slice.actions.bulkRequestEarlyRenewalFailure({ error: extractError(err, 'Failed to request early renewal') }),
+                        alertActions.error(extractError(err, 'Failed to request early renewal')),
+                    ),
+                ),
+            ),
+        ),
     );
 };
 
@@ -1693,6 +1728,7 @@ const epics = [
     bulkUpdateRaProfile,
     bulkUpdateOwner,
     bulkDelete,
+    bulkRequestEarlyRenewal,
     uploadCertificate,
     getIssuanceAttributes,
     getRegisterAttributes,

@@ -6,26 +6,30 @@ import CustomTable, { type TableDataRow, type TableHeader } from 'components/Cus
 import RetryCallout from 'components/RetryCallout';
 import Select from 'components/Select';
 import TextInput from 'components/TextInput';
-import Tooltip from 'components/Tooltip';
+import Toggletip from 'components/Toggletip';
 import WizardSection from 'components/_pages/certificates/ImportWizard/WizardSection';
 import { actions as customAttributesActions, selectors as customAttributesSelectors } from 'ducks/customAttributes';
 import { getEnumLabel, selectors as enumSelectors } from 'ducks/enums';
 import { actions as tokenKeysActions, selectors as tokenKeysSelectors } from 'ducks/token-keys';
 import { actions as tokenProfilesActions, selectors as tokenProfilesSelectors } from 'ducks/token-profiles';
 import { transformAttributeRequestModelToDto } from 'ducks/transform/attributes';
-import { type ReactNode, useCallback, useEffect, useEffectEvent, useMemo, useState } from 'react';
+import { explanationOf, handleOf, isOnboarded } from 'ducks/transform/token-keys';
+import { type ReactNode, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { type FieldValues, FormProvider, useForm, useFormContext } from 'react-hook-form';
 import { useDispatch, useSelector } from 'react-redux';
 import {
+    type KeyAlgorithm,
     type MetadataAttribute,
     PlatformEnum,
     Resource,
     type TokenKeyDto,
+    TokenKeyOnboardingOutcome,
     type TokenKeyOnboardingResultDto,
     TokenKeyStatus,
     type TokenProfileDto,
 } from 'types/openapi';
 import { collectFormAttributes } from 'utils/attributes/attributes';
+import { keyLabel } from 'utils/keyLabel';
 
 type Props = Readonly<{
     onCancel: () => void;
@@ -34,11 +38,13 @@ type Props = Readonly<{
 
 /**
  * A selection keeps its pair as last listed, so a pair picked on another page still names its onboarding result.
- * The name is set once the user types one.
+ * The name is set once the user types one, and the name conflict holds the last onboarding's verdict on that name.
  */
-type Selection = Readonly<{ keyPairMeta: MetadataAttribute[]; listed: TokenKeyDto; name?: string }>;
+type Selection = Readonly<{ keyPairMeta: MetadataAttribute[]; listed: TokenKeyDto; name?: string; nameConflict?: string }>;
 
 type SelectionsByHandle = Record<string, Selection>;
+
+type NamesByHandle = Record<string, string | undefined>;
 
 type SelectionCells = [select: ReactNode, name: ReactNode];
 
@@ -50,8 +56,9 @@ const statusColors: Record<TokenKeyStatus, BadgeColor> = {
     [TokenKeyStatus.InInventory]: 'gray',
     [TokenKeyStatus.InInventoryWithoutToken]: 'warning',
     [TokenKeyStatus.ImportInProgress]: 'gray',
-    [TokenKeyStatus.NoPublicKey]: 'danger',
-    [TokenKeyStatus.NoUsableId]: 'danger',
+    [TokenKeyStatus.PublicKeyUnavailable]: 'danger',
+    [TokenKeyStatus.Unaddressable]: 'danger',
+    [TokenKeyStatus.Refused]: 'danger',
     [TokenKeyStatus.UnsupportedKeyType]: 'danger',
     [TokenKeyStatus.Unreadable]: 'danger',
     [TokenKeyStatus.Gone]: 'gray',
@@ -59,18 +66,11 @@ const statusColors: Record<TokenKeyStatus, BadgeColor> = {
 
 const headers: TableHeader[] = [
     { id: 'select', content: '', width: '5%' },
-    { id: 'label', content: 'Label' },
+    { id: 'storageName', content: 'Storage name' },
     { id: 'algorithm', content: 'Algorithm' },
-    { id: 'length', content: 'Length' },
     { id: 'status', content: 'Status' },
     { id: 'name', content: 'Onboard as' },
 ];
-
-/** The FE's own key for a pair across listings and in its onboarding result: each metadata name with its data, in name order. */
-function handleOf(keyPairMeta: readonly MetadataAttribute[]): string {
-    const dataByName = keyPairMeta.map((attribute) => [attribute.name, (attribute.content ?? []).map((item) => item.data)] as const);
-    return JSON.stringify([...dataByName].sort(([name], [other]) => (name < other ? -1 : 1)));
-}
 
 /** The prefixes keep a handle-less row's id apart from every handle's. */
 function rowId(handle: string | undefined, index: number): string {
@@ -79,37 +79,43 @@ function rowId(handle: string | undefined, index: number): string {
 
 const unselectableCells: SelectionCells = ['', ''];
 
-/** A label is optional in a key storage, so a pair without one goes by its fingerprint. */
+/** A storage name is optional. A pair without one goes by its fingerprint. */
 function captionOf(key: TokenKeyDto): string {
-    return key.label || key.fingerprint || '';
+    return key.storageName || key.fingerprint || '';
 }
 
-/** The fingerprint is muted, so that it does not read as the pair's label. */
-function labelCell(key: TokenKeyDto): ReactNode {
-    if (key.label) return key.label;
+/** The fingerprint is muted to set it apart from a storage name. */
+function storageNameCell(key: TokenKeyDto): ReactNode {
+    if (key.storageName) return key.storageName;
     if (!key.fingerprint) return '';
     return (
-        <span key="label" className="break-all text-content-muted">
+        <span key="fingerprint" className="break-all text-content-muted">
             {key.fingerprint}
         </span>
     );
 }
 
 /**
- * A pair's reason shows on hovering or focusing its status, so the column holds only statuses and the keys holding pairs.
- * The reason opens to the right, clear of the statuses below.
+ * A listed entry's explanation opens from its status on hover, tap or Enter, so the column holds only statuses and the keys holding pairs.
+ * The explanation opens to the right, clear of the statuses below.
  */
 function statusCell(key: TokenKeyDto, statusLabel: string): ReactNode {
     const badge = <Badge color={statusColors[key.status]}>{statusLabel}</Badge>;
+    const explanation = explanationOf(key);
     return (
         <span key="status" className="flex flex-wrap items-center gap-2">
-            {key.reason ? (
-                <Tooltip content={key.reason} placement="right">
-                    <button type="button" className="cursor-help">
-                        {badge}
-                        <span className="sr-only">{key.reason}</span>
-                    </button>
-                </Tooltip>
+            {explanation.length > 0 ? (
+                <Toggletip
+                    ariaLabel={[statusLabel, ...explanation].join(' ')}
+                    triggerContent={badge}
+                    triggerClassName="cursor-help"
+                    content={explanation.map((line) => (
+                        <span key={line} className="block">
+                            {line}
+                        </span>
+                    ))}
+                    placement="right"
+                />
             ) : (
                 badge
             )}
@@ -122,9 +128,31 @@ function isOnboardable(status: TokenKeyStatus): boolean {
     return status === TokenKeyStatus.Onboardable || status === TokenKeyStatus.OnboardableIntoKey;
 }
 
-function withoutOnboarded(selections: SelectionsByHandle, results: TokenKeyOnboardingResultDto[]): SelectionsByHandle {
-    const onboarded = new Set(results.filter((result) => result.onboarded).map((result) => handleOf(result.keyPairMeta)));
-    return Object.fromEntries(Object.entries(selections).filter(([handle]) => !onboarded.has(handle)));
+/** Every result except an onboarded one keeps its pair selected, with the name conflict that result implies. */
+function withOnboardingResults(
+    selections: SelectionsByHandle,
+    results: TokenKeyOnboardingResultDto[],
+    sentNames: NamesByHandle,
+): SelectionsByHandle {
+    const resultsByHandle = new Map(results.map((result) => [handleOf(result.keyPairMeta), result]));
+    const remaining: SelectionsByHandle = {};
+    for (const [handle, selection] of Object.entries(selections)) {
+        const result = resultsByHandle.get(handle);
+        if (result === undefined) {
+            remaining[handle] = selection;
+        } else if (!isOnboarded(result)) {
+            const holdsSentName = nameToSend(selection) === sentNames[handle];
+            remaining[handle] = { ...selection, nameConflict: holdsSentName ? nameConflictOf(result) : undefined };
+        }
+    }
+    return remaining;
+}
+
+const UNEXPLAINED_NAME_CONFLICT = 'Another key already has this name.';
+
+function nameConflictOf(result: TokenKeyOnboardingResultDto): string | undefined {
+    if (result.outcome !== TokenKeyOnboardingOutcome.NameTaken) return undefined;
+    return result.reason || UNEXPLAINED_NAME_CONFLICT;
 }
 
 function withRelisted(selections: SelectionsByHandle, keys: readonly TokenKeyDto[]): SelectionsByHandle {
@@ -147,12 +175,6 @@ function withRelisted(selections: SelectionsByHandle, keys: readonly TokenKeyDto
  */
 function nameToSend({ listed, name }: Selection): string | undefined {
     return listed.status === TokenKeyStatus.OnboardableIntoKey ? undefined : name;
-}
-
-function describeResult(result: TokenKeyOnboardingResultDto): string {
-    if (!result.onboarded) return result.reason ?? '';
-    if (!result.intoExistingKey) return `onboarded as ${result.keyName}`;
-    return result.keyName ? `private key added to key ${result.keyName}` : 'private key added to an existing key';
 }
 
 /** Onboards the key pairs a token already holds, picked from the listing of a profile whose connector lists keys. */
@@ -275,8 +297,8 @@ function ProfileOnboarding({ profile, onRetryKeyCustomAttributes, onCancel, onDo
     const [pageNumber, setPageNumber] = useState(1);
     const [itemsPerPage, setItemsPerPage] = useState(10);
     const [selections, setSelections] = useState<SelectionsByHandle>({});
-    // The results name their pairs from what was sent, since the onboarded pairs leave the selection.
-    const [sentSelections, setSentSelections] = useState<SelectionsByHandle>({});
+    // A name typed while the onboarding runs is a new attempt, so Core's verdict on the sent name leaves it unflagged.
+    const sentNames = useRef<NamesByHandle>({});
     const tokenInstanceUuid = profile.tokenInstanceUuid;
     const tokenProfileUuid = profile.uuid;
 
@@ -289,7 +311,7 @@ function ProfileOnboarding({ profile, onRetryKeyCustomAttributes, onCancel, onDo
     }, [listPage]);
 
     const onOnboardingFinished = useEffectEvent((finished: TokenKeyOnboardingResultDto[]) => {
-        setSelections((current) => withoutOnboarded(current, finished));
+        setSelections((current) => withOnboardingResults(current, finished, sentNames.current));
         listPage();
     });
 
@@ -319,7 +341,7 @@ function ProfileOnboarding({ profile, onRetryKeyCustomAttributes, onCancel, onDo
     const rename = useCallback((handle: string, name: string) => {
         setSelections((current) => {
             const selection = current[handle];
-            return selection === undefined ? current : { ...current, [handle]: { ...selection, name } };
+            return selection === undefined ? current : { ...current, [handle]: { ...selection, name, nameConflict: undefined } };
         });
     }, []);
 
@@ -332,13 +354,17 @@ function ProfileOnboarding({ profile, onRetryKeyCustomAttributes, onCancel, onDo
                 keyPairMeta: selection.keyPairMeta,
                 name: nameToSend(selection),
             }));
-            setSentSelections(selections);
-            dispatch(tokenKeysActions.onboardTokenKeys({ tokenInstanceUuid, tokenProfileUuid, keys, customAttributes }));
+            const captions = Object.fromEntries(Object.entries(selections).map(([handle, { listed }]) => [handle, captionOf(listed)]));
+            sentNames.current = Object.fromEntries(
+                Object.entries(selections).map(([handle, selection]) => [handle, nameToSend(selection)]),
+            );
+            dispatch(tokenKeysActions.onboardTokenKeys({ tokenInstanceUuid, tokenProfileUuid, keys, captions, customAttributes }));
         },
         [dispatch, selections, keyCustomAttributeDescriptors, tokenInstanceUuid, tokenProfileUuid],
     );
 
     const rows: TableDataRow[] = useMemo(() => {
+        const algorithmLabel = (algorithm: KeyAlgorithm) => getEnumLabel(algorithmEnum, algorithm);
         const nameCell = (key: TokenKeyDto, handle: string, shownLabel: string, selection: Selection): ReactNode => {
             if (key.status === TokenKeyStatus.OnboardableIntoKey) {
                 return <span className="text-sm">{`Into ${key.inventoryKeyName ?? 'the existing key'}`}</span>;
@@ -348,6 +374,8 @@ function ProfileOnboarding({ profile, onRetryKeyCustomAttributes, onCancel, onDo
                     key="name"
                     ariaLabel={`Name for ${shownLabel}`}
                     value={selection.name ?? key.suggestedName ?? ''}
+                    invalid={selection.nameConflict !== undefined}
+                    error={selection.nameConflict}
                     onChange={(newName) => rename(handle, newName)}
                 />
             );
@@ -379,9 +407,8 @@ function ProfileOnboarding({ profile, onRetryKeyCustomAttributes, onCancel, onDo
                 id: rowId(key.keyPairMeta && handleOf(key.keyPairMeta), index),
                 columns: [
                     select,
-                    labelCell(key),
-                    key.keyAlgorithm ? getEnumLabel(algorithmEnum, key.keyAlgorithm) : '',
-                    key.length?.toString() ?? '',
+                    storageNameCell(key),
+                    keyLabel({ algorithm: key.keyAlgorithm, parameterSet: key.parameterSet, length: key.length }, algorithmLabel),
                     statusCell(key, getEnumLabel(statusEnum, key.status)),
                     name,
                 ],
@@ -390,7 +417,7 @@ function ProfileOnboarding({ profile, onRetryKeyCustomAttributes, onCancel, onDo
     }, [tokenKeys, selections, statusEnum, algorithmEnum, toggle, rename]);
 
     const anySelected = Object.keys(selections).length > 0;
-    const anyOnboarded = (results ?? []).some((result) => result.onboarded);
+    const anyOnboarded = (results ?? []).some(isOnboarded);
     // A failed listing leaves required custom attributes unasked, so onboarding waits for it.
     const canOnboard = anySelected && !isOnboarding && !isListingKeyCustomAttributes && !keyCustomAttributesError;
 
@@ -426,21 +453,6 @@ function ProfileOnboarding({ profile, onRetryKeyCustomAttributes, onCancel, onDo
                         <AttributeEditor id={KEY_CUSTOM_ATTRIBUTES_ID} attributeDescriptors={keyCustomAttributeDescriptors} />
                     )}
                 </WizardSection>
-            )}
-            {results && results.length > 0 && (
-                <ul className="space-y-1 text-sm" aria-label="Onboarding results">
-                    {results.map((result, index) => {
-                        const handle = handleOf(result.keyPairMeta);
-                        const sent = sentSelections[handle];
-                        const caption = sent && captionOf(sent.listed);
-                        const outcome = describeResult(result);
-                        return (
-                            <li key={`${index}-${handle}`} className={result.onboarded ? 'text-content' : 'text-warning'}>
-                                {caption ? `${caption}: ${outcome}` : outcome}
-                            </li>
-                        );
-                    })}
-                </ul>
             )}
             <div className="flex justify-end gap-2">
                 <Button variant="outline" type="button" disabled={isOnboarding} onClick={onCancel}>

@@ -10,6 +10,7 @@ import {
     TRIGGER_CLASSES,
     TRIGGER_CLEARABLE_CLASSES,
     TRIGGER_DISABLED_CLASSES,
+    getToneClasses,
     PLACEHOLDER_CLASSES,
     TRIGGER_NO_OPTIONS_CLASSES,
     CHEVRON_CLASSES,
@@ -21,19 +22,30 @@ import {
     OPTION_CLASSES,
     OPTION_HIGHLIGHTED_CLASSES,
     OPTION_DISABLED_CLASSES,
-    OPTION_ADD_NEW_CLASSES,
     OPTION_LABEL_TRUNCATE_CLASSES,
     OPTION_LABEL_WRAP_CLASSES,
     CHIP_CLASSES,
     CHIP_REMOVE_CLASSES,
     CHIP_LABEL_CLASSES,
     SELECTED_ICON_CLASSES,
+    OPTION_MULTI_ROW_CLASSES,
+    OPTION_CHECKBOX_CLASSES,
+    OPTION_CHECKBOX_CHECKED_CLASSES,
+    OPTION_CHECKBOX_UNCHECKED_CLASSES,
     NO_OPTIONS_CLASSES,
+    FOOTER_CLASSES,
+    FOOTER_ACTION_CLASSES,
 } from './classes';
 
 export type SingleValue<T> = T | undefined;
 export type MultiValue<T> = T[] | undefined;
 export type OptionValue = string | number | object;
+
+export type SelectFooterAction = {
+    label: string;
+    onClick: () => void;
+    disabled?: boolean;
+};
 
 interface BaseProps {
     id: string;
@@ -53,6 +65,11 @@ interface BaseProps {
     isClearable?: boolean;
     required?: boolean;
     error?: string;
+    /** Defaults to whether `error` is set. */
+    invalid?: boolean;
+    /** Fires when focus leaves the control as a whole: trigger, chips and the open dropdown. */
+    onBlur?: () => void;
+    ariaDescribedBy?: string;
     isSearchable?: boolean;
     minWidth?: number;
     /** @deprecated Kept for API compatibility. The Radix-based implementation always portals; this prop is a no-op. */
@@ -62,6 +79,10 @@ interface BaseProps {
     colorizeVersionLabel?: boolean;
     showOptionDescriptionInDropdown?: boolean;
     showSelectedDescriptionAsHelp?: boolean;
+    /** An action pinned below the list, outside the options and their keyboard navigation. */
+    footerAction?: SelectFooterAction;
+    /** Text the trigger and the list show while the supplied list is empty; a search that matches nothing shows `No options`. */
+    noOptionsMessage?: string;
 }
 
 interface SingleSelectProps extends BaseProps {
@@ -158,7 +179,17 @@ const renderColorizedVersionLabel = (text: string): React.ReactNode => {
     );
 };
 
-const ADD_NEW_VALUES = new Set(['__add_new__', '__add_custom__']);
+function getErrorState(id: string, error: string | undefined, invalid: boolean | undefined, ariaDescribedBy: string | undefined) {
+    const errorId = `${id}-error`;
+    const describedBy = [ariaDescribedBy, error ? errorId : undefined].filter(Boolean).join(' ') || undefined;
+    return { isInvalid: invalid ?? !!error, errorId, describedBy };
+}
+
+const emptyListMessage = (optionCount: number, noOptionsMessage: string) => (optionCount === 0 ? noOptionsMessage : 'No options');
+
+function isInsideAny(target: Node | null, ...containers: Array<HTMLElement | null>): boolean {
+    return containers.some((container) => container?.contains(target));
+}
 
 function Select({
     id,
@@ -176,12 +207,17 @@ function Select({
     isClearable,
     isSearchable = false,
     error,
+    invalid,
+    onBlur,
+    ariaDescribedBy,
     minWidth,
     dropdownWidth,
     dataTestId,
     colorizeVersionLabel = false,
     showOptionDescriptionInDropdown = false,
     showSelectedDescriptionAsHelp = false,
+    footerAction,
+    noOptionsMessage = 'No options',
 }: Props) {
     const searchInputRef = useRef<HTMLInputElement>(null);
     const triggerRef = useRef<HTMLButtonElement>(null);
@@ -206,8 +242,8 @@ function Select({
         return Array.from(map.values());
     }, [optionsProp]);
 
-    const hasOptions = options.length > 0;
-    const triggerDisabled = !!isDisabled || !hasOptions;
+    const canOpen = options.length > 0 || !!footerAction;
+    const triggerDisabled = !!isDisabled || !canOpen;
     const hasSearch = isSearchable;
 
     // Unwrap { value, label } for single-mode value.
@@ -378,8 +414,8 @@ function Select({
         if (isMulti) {
             if (!multiValues || multiValues.length === 0) {
                 return (
-                    <span className={hasOptions ? PLACEHOLDER_CLASSES : TRIGGER_NO_OPTIONS_CLASSES}>
-                        {hasOptions ? placeholder : 'No options'}
+                    <span className={canOpen ? PLACEHOLDER_CLASSES : TRIGGER_NO_OPTIONS_CLASSES}>
+                        {canOpen ? placeholder : noOptionsMessage}
                     </span>
                 );
             }
@@ -398,6 +434,8 @@ function Select({
                                 onClick={(e) => {
                                     e.stopPropagation();
                                     toggleMulti(v.value, v.label);
+                                    // The chip unmounts with focus on it, which loses focus without a blur event.
+                                    triggerRef.current?.focus();
                                 }}
                                 onPointerDown={(e) => e.stopPropagation()}
                             >
@@ -411,8 +449,8 @@ function Select({
         // single
         if (singleRawValue == null || singleRawValue === '') {
             return (
-                <span className={hasOptions ? PLACEHOLDER_CLASSES : TRIGGER_NO_OPTIONS_CLASSES}>
-                    {hasOptions ? placeholder : 'No options'}
+                <span className={canOpen ? PLACEHOLDER_CLASSES : TRIGGER_NO_OPTIONS_CLASSES}>
+                    {canOpen ? placeholder : noOptionsMessage}
                 </span>
             );
         }
@@ -422,7 +460,7 @@ function Select({
             return <span>{renderColorizedVersionLabel(labelText)}</span>;
         }
         return <span title={labelText}>{labelText}</span>;
-    }, [isMulti, multiValues, singleRawValue, options, hasOptions, placeholder, colorizeVersionLabel, toggleMulti]);
+    }, [isMulti, multiValues, singleRawValue, options, canOpen, placeholder, noOptionsMessage, colorizeVersionLabel, toggleMulti]);
 
     // Build the listbox option nodes.
     const renderOptionLabel = (opt: (typeof options)[number]) => {
@@ -437,9 +475,8 @@ function Select({
         if (colorizeVersionLabel) {
             return <span className={OPTION_LABEL_TRUNCATE_CLASSES}>{renderColorizedVersionLabel(opt.label)}</span>;
         }
-        const isAddNew = ADD_NEW_VALUES.has(getOptionValueString(opt.value));
         return (
-            <span className={cn(OPTION_LABEL_TRUNCATE_CLASSES, isAddNew && OPTION_ADD_NEW_CLASSES)} title={opt.label}>
+            <span className={OPTION_LABEL_TRUNCATE_CLASSES} title={opt.label}>
                 {opt.label}
             </span>
         );
@@ -455,7 +492,12 @@ function Select({
     const clearableActive = effectiveClearable && hasValue;
     const multiBaseClass = clearableActive ? WRAPPER_CLEARABLE_CLASSES : WRAPPER_CLASSES;
     const singleBaseClass = clearableActive ? TRIGGER_CLEARABLE_CLASSES : TRIGGER_CLASSES;
-    const triggerClass = cn(isMulti ? multiBaseClass : singleBaseClass, triggerDisabled && TRIGGER_DISABLED_CLASSES);
+    const { isInvalid, errorId, describedBy } = getErrorState(id, error, invalid, ariaDescribedBy);
+    const triggerClass = cn(
+        isMulti ? multiBaseClass : singleBaseClass,
+        getToneClasses(isMulti, isInvalid),
+        triggerDisabled && TRIGGER_DISABLED_CLASSES,
+    );
 
     const listboxId = `${id}-listbox`;
     const getOptionDomId = (val: OptionValue) => `${id}-option-${getOptionValueString(val)}`;
@@ -472,7 +514,15 @@ function Select({
     return (
         <div data-testid={dataTestId ?? `select-${id}`}>
             {label && <Label htmlFor={id} title={label} required={required} labelTooltip={labelTooltip} />}
-            <div ref={wrapperRef} className={cn('relative', className)} style={minWidth ? { minWidth: `${minWidth}px` } : undefined}>
+            {/* biome-ignore lint/a11y/noStaticElementInteractions: tracks focus leaving the control; React bubbles focus events through the portal, so this also hears the open dropdown */}
+            <div
+                ref={wrapperRef}
+                className={cn('relative', className)}
+                style={minWidth ? { minWidth: `${minWidth}px` } : undefined}
+                onBlur={(e) => {
+                    if (!isInsideAny(e.relatedTarget as Node | null, wrapperRef.current, contentRef.current)) onBlur?.();
+                }}
+            >
                 <Popover.Root
                     modal={modal}
                     open={open}
@@ -490,6 +540,7 @@ function Select({
                             aria-haspopup="listbox"
                             aria-expanded={open}
                             aria-controls={open ? listboxId : undefined}
+                            aria-describedby={describedBy}
                             className={triggerClass}
                             data-testid={dataTestId ? `${dataTestId}-trigger` : `select-${id}-trigger`}
                         >
@@ -511,6 +562,10 @@ function Select({
                                 if (hasSearch) {
                                     e.preventDefault();
                                     requestAnimationFrame(() => searchInputRef.current?.focus());
+                                } else if (footerAction) {
+                                    // Keep focus on the list so Enter selects an option rather than activating the footer.
+                                    e.preventDefault();
+                                    contentRef.current?.focus();
                                 }
                             }}
                             onKeyDown={onListKeyDown}
@@ -535,6 +590,8 @@ function Select({
                                             aria-controls={listboxId}
                                             aria-expanded={open}
                                             aria-activedescendant={activeDescendantId}
+                                            aria-invalid={isInvalid || undefined}
+                                            aria-describedby={describedBy}
                                             onChange={(e) => {
                                                 const next = e.target.value;
                                                 setSearchTerm(next);
@@ -558,7 +615,7 @@ function Select({
                                 tabIndex={-1}
                             >
                                 {visibleOptions.length === 0 ? (
-                                    <div className={NO_OPTIONS_CLASSES}>No options</div>
+                                    <div className={NO_OPTIONS_CLASSES}>{emptyListMessage(options.length, noOptionsMessage)}</div>
                                 ) : (
                                     visibleOptions.map((opt, idx) => {
                                         const selected = isOptionSelected(opt);
@@ -581,13 +638,53 @@ function Select({
                                                 onMouseEnter={() => !opt.disabled && setHighlightedIndex(idx)}
                                                 onClick={() => handleOptionActivate(opt)}
                                             >
-                                                {renderOptionLabel(opt)}
-                                                {selected && <Check className={SELECTED_ICON_CLASSES} aria-hidden />}
+                                                {isMulti ? (
+                                                    <span className={OPTION_MULTI_ROW_CLASSES}>
+                                                        <span
+                                                            className={cn(
+                                                                OPTION_CHECKBOX_CLASSES,
+                                                                selected
+                                                                    ? OPTION_CHECKBOX_CHECKED_CLASSES
+                                                                    : OPTION_CHECKBOX_UNCHECKED_CLASSES,
+                                                            )}
+                                                            data-testid="select-option-checkbox"
+                                                            aria-hidden
+                                                        >
+                                                            {selected && <Check className="size-3" strokeWidth={3} />}
+                                                        </span>
+                                                        {renderOptionLabel(opt)}
+                                                    </span>
+                                                ) : (
+                                                    <>
+                                                        {renderOptionLabel(opt)}
+                                                        {selected && <Check className={SELECTED_ICON_CLASSES} aria-hidden />}
+                                                    </>
+                                                )}
                                             </div>
                                         );
                                     })
                                 )}
                             </div>
+                            {footerAction && (
+                                <div className={FOOTER_CLASSES}>
+                                    <button
+                                        type="button"
+                                        className={FOOTER_ACTION_CLASSES}
+                                        disabled={footerAction.disabled}
+                                        onKeyDown={(e) => {
+                                            // Enter belongs to the button here, not to the list's option selection.
+                                            if (e.key === 'Enter') e.stopPropagation();
+                                        }}
+                                        onClick={() => {
+                                            setOpen(false);
+                                            footerAction.onClick();
+                                        }}
+                                        data-testid={dataTestId ? `${dataTestId}-footer-action` : `select-${id}-footer-action`}
+                                    >
+                                        {footerAction.label}
+                                    </button>
+                                </div>
+                            )}
                         </Popover.Content>
                     </Popover.Portal>
                 </Popover.Root>
@@ -633,6 +730,7 @@ function Select({
                             } else {
                                 (onChange as SingleSelectProps['onChange'])('');
                             }
+                            triggerRef.current?.focus();
                         }}
                         aria-label="Clear selection"
                     >
@@ -640,7 +738,11 @@ function Select({
                     </Button>
                 )}
             </div>
-            {error && <div className="text-danger mt-1">{error}</div>}
+            {error && (
+                <div id={errorId} className="text-danger mt-1">
+                    {error}
+                </div>
+            )}
             {selectedDescription && (
                 <div
                     className="mt-2 rounded-r border-l-4 border-brand bg-brand-subtle px-3 py-2 text-sm text-content"

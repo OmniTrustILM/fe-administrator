@@ -38,10 +38,15 @@ import { actions as raProfilesActions, selectors as raProfilesSelectors } from '
 import Button from 'components/Button';
 import type { AttributeDescriptorModel, AttributeResponseModel } from 'types/attributes';
 import type { CertificateListResponseModel } from 'types/certificate';
-import { PlatformEnum, Resource } from 'types/openapi';
+import { PlatformEnum, Resource, ResourceAction } from 'types/openapi';
+import { selectors as authSelectors } from 'ducks/auth';
+import { actions as resourceActions } from 'ducks/resource';
+import type { Availability } from 'utils/availability';
+import { useActionAvailability } from 'utils/useActionAvailability';
 import { selectors as enumSelectors, getEnumLabel } from 'ducks/enums';
 import { collectFormAttributes } from 'utils/attributes/attributes';
 import { downloadFile, getCertificateStatusColor } from 'utils/certificate';
+import { certificateFileBaseName } from 'utils/download';
 import { resolveRelatedCertificateRelation } from 'utils/certificate-relation';
 
 import { dateFormatter } from 'utils/dateUtil';
@@ -80,6 +85,7 @@ type LocationPushFormProps = Readonly<{
     setGroupAttributesCallbackAttributes: React.Dispatch<React.SetStateAction<AttributeDescriptorModel[]>>;
     onCancel: () => void;
     isPushing: boolean;
+    requires: Availability;
 }>;
 
 function LocationPushForm({
@@ -93,6 +99,7 @@ function LocationPushForm({
     setGroupAttributesCallbackAttributes,
     onCancel,
     isPushing,
+    requires,
 }: LocationPushFormProps) {
     const methods = useForm({
         mode: 'onTouched',
@@ -160,6 +167,7 @@ function LocationPushForm({
                         inProgressTitle="Pushing..."
                         inProgress={isPushing}
                         disabled={selectLocationsCheckedRows.length === 0 || !formState.isValid}
+                        requires={requires}
                     />
                 </Container>
             </form>
@@ -184,9 +192,13 @@ export default function CertificateDetail() {
     const certificateDownloadContent = useSelector(selectors.certificateDownloadContent);
 
     const users = useSelector(userSelectors.users);
+    const can = useActionAvailability(Resource.Certificates, id);
+    const mayListLocations = useSelector(authSelectors.profile)?.permissions.allowedListings.includes(Resource.Locations) ?? false;
     const resourceEnum = useSelector(enumSelectors.platformEnum(PlatformEnum.Resource));
     const eventHistory = useSelector(selectors.certificateHistory);
     const certLocations = useSelector(selectors.certificateLocations);
+    const certLocationUuids = useMemo(() => certLocations?.map((location) => location.uuid) ?? [], [certLocations]);
+    const canOnLocations = useActionAvailability(Resource.Locations, certLocationUuids);
     const approvals = useSelector(selectors.approvals);
     const currentFilters = useSelector(filterSelectors.currentFilters(EntityType.CERTIFICATE));
 
@@ -226,7 +238,19 @@ export default function CertificateDetail() {
     const deviceType = useDeviceType();
     const [currentInfoId, setCurrentInfoId] = useState('');
 
-    const [locationsCheckedRows, setLocationsCheckedRows] = useState<string[]>([]);
+    const [checkedLocationRows, setCheckedLocationRows] = useState<string[]>([]);
+    // The table drops a removed location from its own selection without reporting it, so a location pushed back later
+    // would otherwise return to the page's selection while its checkbox stays clear.
+    useEffect(() => {
+        setCheckedLocationRows((rows) =>
+            rows.every((uuid) => certLocationUuids.includes(uuid)) ? rows : rows.filter((uuid) => certLocationUuids.includes(uuid)),
+        );
+    }, [certLocationUuids]);
+    // Derived in render so the commit that drops a location never hands a stale UUID to the availability check.
+    const locationsCheckedRows = useMemo(
+        () => checkedLocationRows.filter((uuid) => certLocationUuids.includes(uuid)),
+        [checkedLocationRows, certLocationUuids],
+    );
     const [selectLocationsCheckedRows, setSelectLocationsCheckedRows] = useState<string[]>([]);
 
     const [locationToEntityMap, setLocationToEntityMap] = useState<{ [key: string]: string }>({});
@@ -291,7 +315,7 @@ export default function CertificateDetail() {
         setCertificateEdges(edges);
     }, [certificate, users, certLocations, raProfileSelected, certificateChain]);
 
-    const fileNameToDownload = certificate?.commonName + '_' + certificate?.serialNumber;
+    const fileNameToDownload = certificateFileBaseName(certificate);
 
     useEffect(() => {
         if (!certificateChainDownloadContent || !chainDownloadSwitch.isDownloadTriggered) return;
@@ -352,10 +376,10 @@ export default function CertificateDetail() {
     }, [dispatch, id, isDeassociating, isAssociating]);
 
     const getFreshCertificateLocations = useCallback(() => {
-        if (!id || isPushingCertificate || isRemovingCertificate) return;
+        if (!id || !mayListLocations || isPushingCertificate || isRemovingCertificate) return;
 
         dispatch(actions.listCertificateLocations({ uuid: id }));
-    }, [dispatch, isPushingCertificate, isRemovingCertificate, id]);
+    }, [dispatch, isPushingCertificate, isRemovingCertificate, id, mayListLocations]);
 
     const getFreshApprovalList = useCallback(() => {
         if (!id) return;
@@ -385,6 +409,12 @@ export default function CertificateDetail() {
     useEffect(() => {
         getFreshCertificateDetail();
     }, [getFreshCertificateDetail, id]);
+
+    // The hook asks for the allowed actions once on mount; a later refetch has to ask again or the answer goes stale.
+    const refreshCertificateDetail = useCallback(() => {
+        getFreshCertificateDetail();
+        if (id) dispatch(resourceActions.listObjectAllowedActions({ resource: Resource.Certificates, uuids: [id] }));
+    }, [dispatch, id, getFreshCertificateDetail]);
 
     const getFreshCertificateValidations = useCallback(() => {
         if (!certificate) return;
@@ -479,6 +509,7 @@ export default function CertificateDetail() {
             {
                 icon: 'plus',
                 disabled: isCertificateArchived,
+                requires: canOnLocations(ResourceAction.Update, { onObjects: true, objects: [] }),
                 tooltip: 'Push to location',
                 onClick: () => {
                     dispatch(locationActions.listLocations({}));
@@ -489,13 +520,14 @@ export default function CertificateDetail() {
             {
                 icon: 'trash',
                 disabled: locationsCheckedRows.length === 0,
+                requires: canOnLocations(ResourceAction.Update, { onObjects: true, objects: locationsCheckedRows }),
                 tooltip: 'Remove',
                 onClick: () => {
                     setConfirmRemove(true);
                 },
             },
         ],
-        [locationsCheckedRows.length, isCertificateArchived, dispatch],
+        [locationsCheckedRows, isCertificateArchived, dispatch, canOnLocations],
     );
 
     const historyHeaders: TableHeader[] = useMemo(
@@ -617,7 +649,7 @@ export default function CertificateDetail() {
         () => [
             {
                 id: 'name',
-                content: 'Common Name',
+                content: 'Name',
             },
             {
                 id: 'relation',
@@ -738,7 +770,7 @@ export default function CertificateDetail() {
     const getRelatedCertificateName = useCallback(
         (uuid: string) => {
             if (!relatedCertificates) return '';
-            return relatedCertificates.find((c) => c.uuid === uuid)?.commonName;
+            return relatedCertificates.find((c) => c.uuid === uuid)?.displayName;
         },
         [relatedCertificates],
     );
@@ -750,7 +782,7 @@ export default function CertificateDetail() {
             id: `${c.uuid}`,
             columns: [
                 <Link key={`${c.uuid}-name`} to={`../../certificates/detail/${c.uuid}`}>
-                    {c.commonName}
+                    {c.displayName}
                 </Link>,
                 <div key={`${c.uuid}-relation`} style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
                     {c.relation === 'successor' && <span>{capitalize(c.relation)}</span>}
@@ -880,6 +912,7 @@ export default function CertificateDetail() {
                 id: 'add_related_certificate',
                 icon: 'plus',
                 disabled: isCertificateArchived,
+                requires: can(ResourceAction.Update),
                 tooltip: 'Add related certificate',
                 onClick: () => {
                     openAddRelatedCertificateDialog();
@@ -889,13 +922,14 @@ export default function CertificateDetail() {
                 id: 'remove_related_certificate',
                 icon: 'trash',
                 disabled: relatedCertificateCheckedRows.length === 0,
+                requires: can(ResourceAction.Update),
                 tooltip: 'Remove',
                 onClick: () => {
                     setConfirmDeleteRelatedCertificate(true);
                 },
             },
         ];
-    }, [isCertificateArchived, relatedCertificateCheckedRows.length, openAddRelatedCertificateDialog]);
+    }, [isCertificateArchived, relatedCertificateCheckedRows.length, openAddRelatedCertificateDialog, can]);
 
     useEffect(() => {
         if (!selectedCertificate) {
@@ -1115,6 +1149,12 @@ export default function CertificateDetail() {
         [certLocations, locations],
     );
 
+    const pushableLocationUuids = useMemo(
+        () => (addCertToLocation ? selectLocationsData.map((row) => String(row.id)) : []),
+        [addCertToLocation, selectLocationsData],
+    );
+    const canOnPushableLocations = useActionAvailability(Resource.Locations, pushableLocationUuids);
+
     const approvalsHeader: TableHeader[] = useMemo(
         () => [
             {
@@ -1197,7 +1237,7 @@ export default function CertificateDetail() {
             <Breadcrumb
                 items={[
                     { label: `${getEnumLabel(resourceEnum, Resource.Certificates)} Inventory`, href: '/certificates' },
-                    { label: certificate?.commonName || 'Certificate Details' },
+                    { label: certificate?.displayName || 'Certificate Details' },
                 ]}
             />
             <Widget widgetLockName={LockWidgetNameEnum.CertificateDetailsWidget} busy={isBusy} noBorder>
@@ -1211,7 +1251,8 @@ export default function CertificateDetail() {
                                     certificate={certificate}
                                     validationResult={validationResult}
                                     isBusy={isBusy}
-                                    getFreshCertificateDetail={getFreshCertificateDetail}
+                                    getFreshCertificateDetail={refreshCertificateDetail}
+                                    can={can}
                                 />
                             ),
                         },
@@ -1222,7 +1263,7 @@ export default function CertificateDetail() {
                                 <CertificateRequestContent
                                     certificate={certificate}
                                     isBusy={isBusy}
-                                    getFreshCertificateDetail={getFreshCertificateDetail}
+                                    getFreshCertificateDetail={refreshCertificateDetail}
                                     setSelectedAttributesInfo={setSelectedAttributesInfo}
                                 />
                             ),
@@ -1275,6 +1316,7 @@ export default function CertificateDetail() {
                                         <CustomAttributeWidget
                                             resource={Resource.Certificates}
                                             resourceUuid={certificate.uuid}
+                                            requires={can(ResourceAction.Update)}
                                             attributes={certificate.customAttributes}
                                         />
                                     )}
@@ -1328,6 +1370,7 @@ export default function CertificateDetail() {
                         },
                         {
                             title: 'Locations',
+                            hidden: !mayListLocations,
                             content: (
                                 <Widget
                                     title="Certificate Locations"
@@ -1341,7 +1384,7 @@ export default function CertificateDetail() {
                                         headers={locationsHeaders}
                                         data={locationsData}
                                         hasCheckboxes
-                                        onCheckedRowsChanged={(rows) => setLocationsCheckedRows(rows as string[])}
+                                        onCheckedRowsChanged={(rows) => setCheckedLocationRows(rows as string[])}
                                     />
                                 </Widget>
                             ),
@@ -1511,6 +1554,10 @@ export default function CertificateDetail() {
                             setGroupAttributesCallbackAttributes={setGroupAttributesCallbackAttributes}
                             onCancel={() => setAddCertToLocation(false)}
                             isPushing={isPushingCertificate || isFetchingLocationPushAttributeDescriptors}
+                            requires={canOnPushableLocations(ResourceAction.Update, {
+                                onObjects: true,
+                                objects: selectLocationsCheckedRows,
+                            })}
                         />
 
                         <Spinner active={isPushingCertificate || isFetchingLocationPushAttributeDescriptors} />

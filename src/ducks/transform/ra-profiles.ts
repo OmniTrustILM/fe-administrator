@@ -7,6 +7,8 @@ import type {
     RaProfileActivateAcmeRequestModel,
     RaProfileActivateCmpRequestDto,
     RaProfileActivateCmpRequestModel,
+    RaProfileActivateEstRequestDto,
+    RaProfileActivateEstRequestModel,
     RaProfileActivateScepRequestDto,
     RaProfileActivateScepRequestModel,
     RaProfileAddRequestDto,
@@ -17,6 +19,12 @@ import type {
     RaProfileCmpDetailResponseModel,
     RaProfileEditRequestDto,
     RaProfileEditRequestModel,
+    RaProfileEstDetailResponseDto,
+    RaProfileEstDetailResponseModel,
+    RaProfileRenewalSettingsDto,
+    RaProfileRenewalSettingsModel,
+    RaProfileRenewalSettingsUpdateDto,
+    RaProfileRenewalSettingsUpdateModel,
     RaProfileResponseDto,
     RaProfileResponseModel,
     RaProfileScepDetailResponseDto,
@@ -40,12 +48,30 @@ export function transformRaProfileCertificateValidationSettingsDtoToModel(
     };
 }
 
+export function transformRaProfileRenewalSettingsDtoToModel(renewalSettings: RaProfileRenewalSettingsDto): RaProfileRenewalSettingsModel {
+    return { ...renewalSettings };
+}
+
+export function transformRaProfileRenewalSettingsUpdateModelToDto(
+    renewalSettings: RaProfileRenewalSettingsUpdateModel,
+): RaProfileRenewalSettingsUpdateDto {
+    return {
+        windowEnabled: renewalSettings.windowEnabled,
+        windowStartPercent: renewalSettings.windowStartPercent,
+        windowEndPercent: renewalSettings.windowEndPercent,
+        useAuthorityRenewalInfo: renewalSettings.useAuthorityRenewalInfo,
+        autoRenewalEnabled: renewalSettings.autoRenewalEnabled,
+        autoRenewalMaxAttempts: renewalSettings.autoRenewalMaxAttempts,
+    };
+}
+
 export function transformRaProfileResponseDtoToModel(raResponse: RaProfileResponseDto): RaProfileResponseModel {
     return {
         ...raResponse,
         certificateValidationSettings: transformRaProfileCertificateValidationSettingsDtoToModel(raResponse.certificateValidationSettings),
         attributes: raResponse?.attributes?.length ? raResponse.attributes.map(transformAttributeResponseDtoToModel) : [],
         customAttributes: raResponse.customAttributes?.map(transformAttributeResponseDtoToModel),
+        renewalSettings: raResponse.renewalSettings ? transformRaProfileRenewalSettingsDtoToModel(raResponse.renewalSettings) : undefined,
     };
 }
 
@@ -114,6 +140,24 @@ export function transformRaProfileScepDetailResponseDtoToModel(
     return {
         ...raScepResponse,
         issueCertificateAttributes: raScepResponse.issueCertificateAttributes?.map(transformAttributeResponseDtoToModel),
+    };
+}
+
+export function transformRaProfileActivateEstRequestModelToDto(
+    raEstRequest: RaProfileActivateEstRequestModel,
+): RaProfileActivateEstRequestDto {
+    return {
+        ...raEstRequest,
+        issueCertificateAttributes: raEstRequest.issueCertificateAttributes.map(transformAttributeRequestModelToDto),
+    };
+}
+
+export function transformRaProfileEstDetailResponseDtoToModel(
+    raEstResponse: RaProfileEstDetailResponseDto,
+): RaProfileEstDetailResponseModel {
+    return {
+        ...raEstResponse,
+        issueCertificateAttributes: raEstResponse.issueCertificateAttributes?.map(transformAttributeResponseDtoToModel),
     };
 }
 

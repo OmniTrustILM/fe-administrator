@@ -205,19 +205,123 @@ test.describe('attributeHelpers', () => {
             expect(fn('abc')).toBeUndefined();
         });
 
-        test('Range constraint adds validator when from and to present', () => {
+        const withPattern = (data: string) => ({
+            ...minimalDataDescriptor(AttributeContentType.String, false),
+            constraints: [{ type: AttributeConstraintType.RegExp, data, errorMessage: 'Not blank' }],
+        });
+
+        test('reads a leading Java inline flag of a RegExp constraint as a RegExp flag', () => {
+            const fn = buildAttributeValidators(withPattern(String.raw`(?s)^(?=.*\S).{1,512}$`));
+            expect(fn('   ')).toBe('Not blank');
+            expect(fn('first line\nsecond line')).toBeUndefined();
+        });
+
+        test('matches a RegExp constraint against the whole value, as Java does', () => {
+            const fn = buildAttributeValidators(withPattern(String.raw`(?s)(?=.*\S).{1,512}`));
+            expect(fn('a'.repeat(512))).toBeUndefined();
+            expect(fn('a'.repeat(513))).toBe('Not blank');
+        });
+
+        test('enforces a RegExp constraint that escapes a character Unicode mode leaves unescaped', () => {
+            const fn = buildAttributeValidators(withPattern(String.raw`^\d{3}\-\d{4}$`));
+            expect(fn('123-4567')).toBeUndefined();
+            expect(fn('1234567')).toBe('Not blank');
+        });
+
+        test('leaves a RegExp constraint JavaScript cannot compile to the server', () => {
+            const fn = buildAttributeValidators(withPattern('^[a-z]++$'));
+            expect(fn('ABC')).toBeUndefined();
+        });
+
+        test('leaves a Java escape JavaScript reads as a literal to the server', () => {
+            const fn = buildAttributeValidators(withPattern('\\A[a-z]+\\z'));
+            expect(fn('abc')).toBeUndefined();
+        });
+
+        test('leaves a Java property class JavaScript lacks, such as XDigit, to the server', () => {
+            const fn = buildAttributeValidators(withPattern(String.raw`^\p{XDigit}{4}$`));
+            expect(fn('0A1F')).toBeUndefined();
+        });
+
+        test('leaves a Java class intersection to the server', () => {
+            const fn = buildAttributeValidators(withPattern('[a-z&&[^e]]'));
+            expect(fn('a')).toBeUndefined();
+        });
+
+        for (const [pattern, value] of [
+            [String.raw`^\v+$`, '\n'],
+            [String.raw`^\a$`, '\u0007'],
+            [String.raw`^\e$`, '\u001b'],
+        ]) {
+            test(`leaves the Java escape in ${pattern}, which JavaScript reads differently, to the server`, () => {
+                expect(buildAttributeValidators(withPattern(pattern))(value)).toBeUndefined();
+            });
+        }
+
+        test("names the connector's own pattern when the constraint has no message", () => {
             const d = {
-                ...minimalDataDescriptor(AttributeContentType.Integer, false),
-                constraints: [
-                    {
-                        type: AttributeConstraintType.Range,
-                        data: { from: 1, to: 10 },
-                        errorMessage: 'Between 1 and 10',
-                    },
-                ],
+                ...minimalDataDescriptor(AttributeContentType.String, false),
+                constraints: [{ type: AttributeConstraintType.RegExp, data: String.raw`^\d+$` }],
             };
-            const fn = buildAttributeValidators(d);
-            expect(typeof fn).toBe('function');
+            expect(buildAttributeValidators(d)('abc')).toBe(String.raw`Value must conform to /^\d+$/`);
+        });
+
+        test('enforces a Unicode property escape JavaScript reads as Java does', () => {
+            const fn = buildAttributeValidators(withPattern(String.raw`^\p{L}{3}$`));
+            expect(fn('abc')).toBeUndefined();
+            expect(fn('123')).toBe('Not blank');
+        });
+
+        const withRange = (data: Record<string, unknown>, properties: Record<string, unknown> = {}) => {
+            const d = minimalDataDescriptor(AttributeContentType.Integer, false);
+            return {
+                ...d,
+                properties: { ...d.properties, ...properties },
+                constraints: [{ type: AttributeConstraintType.Range, data, errorMessage: 'Out of range' }],
+            };
+        };
+
+        test('Range constraint forwards both bounds and the constraint message, after the integer check', () => {
+            const fn = buildAttributeValidators(withRange({ from: 1, to: 100 }));
+            expect(fn('1')).toBeUndefined();
+            expect(fn('100')).toBeUndefined();
+            expect(fn('0')).toBe('Out of range');
+            expect(fn('101')).toBe('Out of range');
+            expect(fn('1.5')).toBe('Value must be an integer');
+        });
+
+        test('Range constraint with a null or missing bound checks only the other one', () => {
+            const fn = buildAttributeValidators(withRange({ from: null, to: 10 }));
+            expect(fn('-50')).toBeUndefined();
+            expect(fn('11')).toBe('Out of range');
+            expect(buildAttributeValidators(withRange({ to: 10 }))('11')).toBe('Out of range');
+        });
+
+        test('Range constraint without bounds adds no validator', () => {
+            expect(buildAttributeValidators(withRange({}))('999')).toBeUndefined();
+            expect(buildAttributeValidators(withRange({ from: null, to: null }))('999')).toBeUndefined();
+        });
+
+        test('Range constraint is not applied to a list attribute with fixed options', () => {
+            const fn = buildAttributeValidators(withRange({ from: 1, to: 100 }, { list: true }));
+            expect(fn({ data: 101 })).toBeUndefined();
+        });
+
+        test('a list attribute with fixed options drops only the range constraint and keeps the others', () => {
+            const d = withRange({ from: 1, to: 100 }, { list: true });
+            const fn = buildAttributeValidators({
+                ...d,
+                constraints: [...d.constraints, { type: AttributeConstraintType.RegExp, data: '^\\d$', errorMessage: 'One digit' }],
+            });
+            expect(fn('5')).toBeUndefined();
+            expect(fn('101')).toBe('One digit');
+        });
+
+        test('Range constraint still applies to the custom values of an extensible list', () => {
+            const fn = buildAttributeValidators(withRange({ from: 1, to: 100 }, { list: true, extensibleList: true }));
+            expect(fn(101)).toBe('Out of range');
+            expect(fn([{ data: 50 }, 101])).toBe('Out of range');
+            expect(fn(100)).toBeUndefined();
         });
     });
 

@@ -1,14 +1,19 @@
 import type React from 'react';
-import { useCallback, useRef, useState } from 'react';
-import { Controller, useFormContext } from 'react-hook-form';
-import Select from 'components/Select';
+import { useState } from 'react';
+import { Controller, useFormContext, useFormState } from 'react-hook-form';
+import Select, { type SelectFooterAction } from 'components/Select';
 import Label from 'components/Label';
 import Button from 'components/Button';
 import { AddCustomValuePanel } from 'components/Input/DynamicContent/AddCustomValuePanel';
 import { Plus } from 'lucide-react';
 import type { CustomAttributeModel, DataAttributeModel } from 'types/attributes';
 import type { AttributeSelectOption } from 'utils/attributes/attributes';
-import { getSelectValueFromField, buildAttributeValidators, parseListValueByContentType } from './attributeHelpers';
+import {
+    getSelectValueFromField,
+    buildAttributeValidators,
+    parseListValueByContentType,
+    isAttributeErrorVisible,
+} from './attributeHelpers';
 
 type AttributeFieldSelectProps = {
     name: string;
@@ -16,10 +21,13 @@ type AttributeFieldSelectProps = {
     options?: AttributeSelectOption[];
     busy: boolean;
     deleteButton?: React.ReactNode;
-    addNewAttributeValue?: { label: string; value: string; disabled?: boolean };
+    createNewAction?: SelectFooterAction;
     onSelectChangeMulti: (fieldOnChange: (v: unknown) => void) => (newValue: unknown) => void;
     onSelectChangeSingle: (fieldOnChange: (v: unknown) => void) => (newValue: unknown) => void;
 };
+
+const acceptsCustomValues = (descriptor: DataAttributeModel | CustomAttributeModel) =>
+    descriptor.properties.extensibleList === true && !descriptor.properties.readOnly;
 
 export function AttributeFieldSelect({
     name,
@@ -27,29 +35,13 @@ export function AttributeFieldSelect({
     options = [],
     busy,
     deleteButton,
-    addNewAttributeValue,
+    createNewAction,
     onSelectChangeMulti,
     onSelectChangeSingle,
 }: Readonly<AttributeFieldSelectProps>): React.ReactNode {
     const { control } = useFormContext();
+    const { submitCount } = useFormState({ control });
     const [showAddCustom, setShowAddCustom] = useState(false);
-    const [singleSelectKey, setSingleSelectKey] = useState(0);
-    const fieldValueRef = useRef<unknown>(undefined);
-
-    const handleSingleSelectChange = useCallback(
-        (fieldOnChange: (v: unknown) => void) => (newValue: unknown) => {
-            if (newValue === '__add_new__') {
-                onSelectChangeSingle(fieldOnChange)(newValue);
-                if (!fieldValueRef.current) {
-                    fieldOnChange(undefined);
-                }
-                setSingleSelectKey((k) => k + 1);
-            } else {
-                onSelectChangeSingle(fieldOnChange)(newValue);
-            }
-        },
-        [onSelectChangeSingle],
-    );
 
     return (
         <Controller
@@ -57,9 +49,11 @@ export function AttributeFieldSelect({
             control={control}
             rules={{ validate: buildAttributeValidators(descriptor) }}
             render={({ field, fieldState }) => {
-                fieldValueRef.current = field.value;
                 const selectValue = getSelectValueFromField(field.value, descriptor.properties.multiSelect);
-                const invalidClass = fieldState.isTouched && fieldState.invalid ? 'border-danger' : '';
+                // While a custom value is being added the field is still being filled in, so its error waits.
+                const errorVisible = isAttributeErrorVisible(fieldState, submitCount) && !showAddCustom;
+                const errorId = `${name}-error`;
+                const describedBy = errorVisible && descriptor.properties.visible ? errorId : undefined;
 
                 const baseOptions = options;
                 let currentValues: unknown[];
@@ -75,17 +69,16 @@ export function AttributeFieldSelect({
                               .filter((v) => !seen.has(String(v)))
                               .map((v) => ({ label: String(v), value: v as AttributeSelectOption['value'] }))
                         : [];
-                const selectOptionsList = [...baseOptions, ...extra];
-                const selectOptions = addNewAttributeValue
-                    ? [
-                          ...selectOptionsList,
-                          {
-                              label: addNewAttributeValue.label,
-                              value: addNewAttributeValue.value,
-                              disabled: addNewAttributeValue.disabled ?? false,
-                          },
-                      ]
-                    : selectOptionsList;
+                const selectOptions = [...baseOptions, ...extra];
+                const noOptionsMessage = acceptsCustomValues(descriptor) ? 'No values yet: use Add custom value below' : undefined;
+                // Creating leaves the field as it was, so mark it touched or a cancelled create would hide its error.
+                const footerAction = createNewAction && {
+                    ...createNewAction,
+                    onClick: () => {
+                        field.onBlur();
+                        createNewAction.onClick();
+                    },
+                };
 
                 return (
                     <>
@@ -107,27 +100,34 @@ export function AttributeFieldSelect({
                                         isMulti={true}
                                         isClearable={!descriptor.properties.required}
                                         isSearchable
-                                        className={invalidClass}
+                                        invalid={errorVisible}
+                                        onBlur={field.onBlur}
+                                        ariaDescribedBy={describedBy}
+                                        footerAction={footerAction}
+                                        noOptionsMessage={noOptionsMessage}
                                     />
                                 ) : (
                                     <Select
-                                        key={singleSelectKey}
                                         id={`${name}Select`}
                                         value={selectValue}
-                                        onChange={handleSingleSelectChange(field.onChange)}
+                                        onChange={onSelectChangeSingle(field.onChange)}
                                         options={selectOptions}
                                         placeholder={`Select ${descriptor.properties.label}`}
                                         isDisabled={descriptor.properties.readOnly || busy || showAddCustom}
                                         isMulti={false}
                                         isClearable={!descriptor.properties.required}
                                         isSearchable
-                                        className={invalidClass}
+                                        invalid={errorVisible}
+                                        onBlur={field.onBlur}
+                                        ariaDescribedBy={describedBy}
+                                        footerAction={footerAction}
+                                        noOptionsMessage={noOptionsMessage}
                                     />
                                 )}
                             </div>
                             {deleteButton}
                         </div>
-                        {descriptor.properties.extensibleList === true && !descriptor.properties.readOnly && (
+                        {acceptsCustomValues(descriptor) && (
                             <>
                                 {!showAddCustom && (
                                     <Button
@@ -148,7 +148,10 @@ export function AttributeFieldSelect({
                                     multiSelect={descriptor.properties.multiSelect}
                                     readOnly={descriptor.properties.readOnly}
                                     fieldValue={field.value}
-                                    onFieldChange={field.onChange}
+                                    onFieldChange={(value) => {
+                                        field.onChange(value);
+                                        field.onBlur();
+                                    }}
                                     parseValue={(v) => parseListValueByContentType(descriptor.contentType, v) ?? v}
                                 />
                             </>
@@ -156,8 +159,8 @@ export function AttributeFieldSelect({
                         {descriptor.properties.visible && (
                             <>
                                 {descriptor.description && <p className="text-xs text-content-muted mt-1">{descriptor.description}</p>}
-                                {fieldState.isTouched && fieldState.invalid && (
-                                    <div className="mt-1 text-sm text-danger">
+                                {errorVisible && (
+                                    <div id={errorId} className="mt-1 text-sm text-danger">
                                         {typeof fieldState.error === 'string' ? fieldState.error : fieldState.error?.message}
                                     </div>
                                 )}

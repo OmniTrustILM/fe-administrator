@@ -20,12 +20,14 @@ import { actions as userAction, selectors as userSelectors } from 'ducks/users';
 import type { CertificateListResponseModel, SearchRequestModel } from 'types/certificate';
 import { LockWidgetNameEnum } from 'types/user-interface';
 import { dateFormatter } from 'utils/dateUtil';
-import { type CertificateState, PlatformEnum, Resource } from '../../../../types/openapi';
+import { type CertificateState, PlatformEnum, Resource, ResourceAction } from '../../../../types/openapi';
 import { getCertificateStatusColor } from 'utils/certificate';
 import { buildColumnHeaders } from 'utils/tableColumns';
+import { useActionAvailability } from 'utils/useActionAvailability';
 import CertificateGroupDialog from '../CertificateGroupDialog';
 import CertificateImportDialog from '../CertificateImportDialog';
 import CertificateOwnerDialog from '../CertificateOwnerDialog';
+import EarlyRenewalDialog from '../EarlyRenewalDialog';
 import CertificateRAProfileDialog from '../CertificateRAProfileDialog';
 import { ArrowDownToLine } from 'lucide-react';
 import Switch from 'components/Switch';
@@ -51,6 +53,7 @@ export default function CertificateList({
     isLinkDisabled = false,
 }: Props) {
     const dispatch = useDispatch();
+    const can = useActionAvailability(Resource.Certificates);
     const navigate = useNavigate();
 
     const certificates = useSelector(selectors.certificates);
@@ -70,6 +73,7 @@ export default function CertificateList({
     const isBulkUpdatingGroup = useSelector(selectors.isBulkUpdatingGroup);
     const isBulkUpdatingRaProfile = useSelector(selectors.isBulkUpdatingRaProfile);
     const isBulkUpdatingOwner = useSelector(selectors.isBulkUpdatingOwner);
+    const isRequestingEarlyRenewal = useSelector(selectors.isRequestingEarlyRenewal);
     const isImporting = useSelector(selectors.isImporting);
     const certificateTypeEnum = useSelector(enumSelectors.platformEnum(PlatformEnum.CertificateType));
     const isIncludeArchived = useSelector(selectors.isIncludeArchived);
@@ -77,6 +81,7 @@ export default function CertificateList({
     const [updateGroup, setUpdateGroup] = useState<boolean>(false);
     const [updateOwner, setUpdateOwner] = useState<boolean>(false);
     const [updateRaProfile, setUpdateRaProfile] = useState<boolean>(false);
+    const [earlyRenewal, setEarlyRenewal] = useState<boolean>(false);
     const [appliedFilters, setAppliedFilters] = useState<SearchRequestModel>();
     const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
 
@@ -91,7 +96,8 @@ export default function CertificateList({
         isUpdatingOwner ||
         isBulkUpdatingGroup ||
         isBulkUpdatingRaProfile ||
-        isBulkUpdatingOwner;
+        isBulkUpdatingOwner ||
+        isRequestingEarlyRenewal;
 
     useEffect(() => {
         dispatch(actions.clearDeleteErrorMessages());
@@ -150,6 +156,7 @@ export default function CertificateList({
                           icon: 'plus',
                           disabled: false,
                           tooltip: 'Create Certificate',
+                          requires: can(ResourceAction.Create),
                           onClick: (event) => {
                               event.preventDefault();
                               void navigate(`/${Resource.Certificates.toLowerCase()}/add`);
@@ -160,6 +167,7 @@ export default function CertificateList({
                           icon: 'upload',
                           disabled: false,
                           tooltip: 'Import certificates and keys',
+                          requires: can(ResourceAction.Create),
                           onClick: () => {
                               setUpload(true);
                           },
@@ -168,6 +176,7 @@ export default function CertificateList({
                           icon: 'group',
                           disabled: checkedRows.length === 0,
                           tooltip: 'Override Groups',
+                          requires: can(ResourceAction.Update, { onObjects: true }),
                           onClick: () => {
                               setUpdateGroup(true);
                           },
@@ -176,6 +185,7 @@ export default function CertificateList({
                           icon: 'user-check',
                           disabled: checkedRows.length === 0,
                           tooltip: 'Override Owner',
+                          requires: can(ResourceAction.Update, { onObjects: true }),
                           onClick: () => {
                               getUserList();
                               setUpdateOwner(true);
@@ -185,6 +195,7 @@ export default function CertificateList({
                           icon: 'shield-check',
                           disabled: checkedRows.length === 0,
                           tooltip: 'Override RA Profile',
+                          requires: can(ResourceAction.Update, { onObjects: true }),
                           onClick: () => {
                               setUpdateRaProfile(true);
                           },
@@ -197,19 +208,32 @@ export default function CertificateList({
                           onClick: () => {},
                       },
                       {
+                          id: 'early-renewal',
+                          icon: 'retweet',
+                          disabled: checkedRows.length === 0,
+                          tooltip: 'Request early renewal',
+                          'aria-label': 'Request early renewal',
+                          requires: can(ResourceAction.Renew, { onObjects: true }),
+                          onClick: () => {
+                              setEarlyRenewal(true);
+                          },
+                      },
+                      {
                           icon: 'archive',
                           disabled: checkedRows.length === 0,
                           tooltip: 'Archive',
+                          requires: can(ResourceAction.Archive, { onObjects: true }),
                           onClick: onArchiveClick,
                       },
                       {
                           icon: 'unarchive',
                           disabled: checkedRows.length === 0,
                           tooltip: 'Unarchive',
+                          requires: can(ResourceAction.Archive, { onObjects: true }),
                           onClick: onUnarchiveClick,
                       },
                   ],
-        [checkedRows.length, downloadDropDown, selectCertsOnly, getUserList, onArchiveClick, onUnarchiveClick, navigate],
+        [checkedRows.length, downloadDropDown, selectCertsOnly, getUserList, onArchiveClick, onUnarchiveClick, navigate, can],
     );
 
     const registry = useMemo(
@@ -288,6 +312,7 @@ export default function CertificateList({
                 onListCallback={onListCallback}
                 refreshToken={listRefreshToken}
                 backgroundRefreshToken={listBackgroundRefreshToken}
+                deleteRequires={can(ResourceAction.Delete, { onObjects: true })}
                 onDeleteCallback={(uuids, filters) => dispatch(actions.bulkDelete({ uuids, filters }))}
                 getAvailableFiltersApi={useCallback(
                     (apiClients: ApiClients) => apiClients.certificates.getCertificateSearchableFields(),
@@ -375,6 +400,21 @@ export default function CertificateList({
                 buttons={[]}
                 size="md"
                 icon="shield-check"
+            />
+
+            <Dialog
+                isOpen={earlyRenewal}
+                caption="Request early renewal"
+                body={
+                    <EarlyRenewalDialog
+                        target={{ kind: 'selection', uuids: checkedRows.map(String) }}
+                        onClose={() => setEarlyRenewal(false)}
+                    />
+                }
+                toggle={() => setEarlyRenewal(false)}
+                buttons={[]}
+                size="md"
+                icon="refresh"
             />
 
             <PendingActionDialogs action={pendingAction} onClose={() => setPendingAction(null)} />

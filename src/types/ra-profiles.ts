@@ -2,6 +2,7 @@ import type { AttributeRequestModel, AttributeResponseModel } from './attributes
 import type {
     ActivateAcmeForRaProfileRequestDto,
     ActivateCmpForRaProfileRequestDto,
+    ActivateEstForRaProfileRequestDto,
     ActivateScepForRaProfileRequestDto,
     AddRaProfileRequestDto,
     EditRaProfileRequestDto,
@@ -10,6 +11,9 @@ import type {
     RaProfileCertificateValidationSettingsUpdateDto,
     RaProfileCmpDetailResponseDto,
     RaProfileDto,
+    RaProfileEstDetailResponseDto,
+    RaProfileRenewalSettingsDto,
+    RaProfileRenewalSettingsUpdateDto,
     RaProfileScepDetailResponseDto,
 } from './openapi';
 
@@ -18,6 +22,8 @@ export type {
     RaProfileAcmeDetailResponseDto,
     ActivateCmpForRaProfileRequestDto as RaProfileActivateCmpRequestDto,
     RaProfileCmpDetailResponseDto,
+    ActivateEstForRaProfileRequestDto as RaProfileActivateEstRequestDto,
+    RaProfileEstDetailResponseDto,
     ActivateScepForRaProfileRequestDto as RaProfileActivateScepRequestDto,
     RaProfileScepDetailResponseDto,
     AddRaProfileRequestDto as RaProfileAddRequestDto,
@@ -26,6 +32,8 @@ export type {
     SimplifiedRaProfileDto as RaProfileSimplifiedDto,
     SimplifiedRaProfileDto as RaProfileSimplifiedModel,
     RaProfileCertificateValidationSettingsDto,
+    RaProfileRenewalSettingsDto,
+    RaProfileRenewalSettingsUpdateDto,
     RaProfileDto as RaProfileResponseDto,
     SimplifiedComplianceProfileDto as ComplianceProfileSimplifiedDto,
     SimplifiedComplianceProfileDto as ComplianceProfileSimplifiedModel,
@@ -57,6 +65,14 @@ export type RaProfileCmpDetailResponseModel = Omit<
     revokeCertificateAttributes?: Array<AttributeResponseModel>;
 };
 
+export type RaProfileActivateEstRequestModel = Omit<ActivateEstForRaProfileRequestDto, 'issueCertificateAttributes'> & {
+    issueCertificateAttributes: Array<AttributeRequestModel>;
+};
+
+export type RaProfileEstDetailResponseModel = Omit<RaProfileEstDetailResponseDto, 'issueCertificateAttributes'> & {
+    issueCertificateAttributes?: Array<AttributeResponseModel>;
+};
+
 export type RaProfileActivateScepRequestModel = Omit<ActivateScepForRaProfileRequestDto, 'issueCertificateAttributes'> & {
     issueCertificateAttributes: Array<AttributeRequestModel>;
 };
@@ -84,6 +100,10 @@ export type RaProfileCertificateValidationSettingsModel = Omit<RaProfileCertific
     usePlatformSettings: boolean;
     enabled: boolean;
 };
+
+export type RaProfileRenewalSettingsModel = RaProfileRenewalSettingsDto;
+
+export type RaProfileRenewalSettingsUpdateModel = Required<RaProfileRenewalSettingsUpdateDto>;
 
 export type RaProfileResponseModel = Omit<RaProfileDto, 'attributes' | 'customAttributes' | 'certificateValidationSettings'> & {
     attributes: Array<AttributeResponseModel>;

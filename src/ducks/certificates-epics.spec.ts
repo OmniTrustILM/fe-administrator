@@ -44,7 +44,7 @@ vi.mock('./transform/certificates', () => ({
 }));
 
 import { AjaxError } from 'rxjs/ajax';
-import { InspectedEntryKind } from 'types/openapi';
+import { InspectedEntryKind, Resource } from 'types/openapi';
 import { triggerBlobDownload } from 'utils/download';
 import { extractError } from 'utils/net';
 import { actions as certificatesActions } from './certificates';
@@ -52,6 +52,7 @@ import { actions as alertActions } from './alerts';
 import { actions as appRedirectActions } from './app-redirect';
 import { EntityType } from './filters';
 import { actions as pagingActions } from './paging';
+import { actions as resourceActions } from './resource';
 import certificatesEpics from './certificates-epics';
 
 // Resolve epics by function name rather than by position — inserting an epic anywhere in the array
@@ -107,6 +108,7 @@ async function runEpic(
 
     const minimalCert = {
         uuid: 'cert-1',
+        displayName: 'cn',
         commonName: 'cn',
         subjectDn: 'CN=cn',
         publicKeyAlgorithm: 'RSA',
@@ -490,7 +492,7 @@ describe('certificates epics', () => {
 
         expect(emitted.map((a) => a.type)).toEqual([
             certificatesActions.registerCertificateFailure.type,
-            appRedirectActions.fetchError.type,
+            appRedirectActions.setUnAuthorized.type,
         ]);
     });
 
@@ -540,8 +542,14 @@ describe('certificates epics', () => {
         const renewed = await runEpic(RENEW_EPIC_INDEX, renewAction, { renewCertificate: unauthorized });
         const rekeyed = await runEpic(REKEY_EPIC_INDEX, rekeyAction, { rekeyCertificate: unauthorized });
 
-        expect(renewed.map((a) => a.type)).toEqual([certificatesActions.renewCertificateFailure.type, appRedirectActions.fetchError.type]);
-        expect(rekeyed.map((a) => a.type)).toEqual([certificatesActions.rekeyCertificateFailure.type, appRedirectActions.fetchError.type]);
+        expect(renewed.map((a) => a.type)).toEqual([
+            certificatesActions.renewCertificateFailure.type,
+            appRedirectActions.setUnAuthorized.type,
+        ]);
+        expect(rekeyed.map((a) => a.type)).toEqual([
+            certificatesActions.rekeyCertificateFailure.type,
+            appRedirectActions.setUnAuthorized.type,
+        ]);
     });
 
     const completeRegisteredFailureAction = certificatesActions.completeRegisteredCertificate({
@@ -1206,6 +1214,7 @@ describe('certificates epics', () => {
                 certificatesActions.updateRaProfileSuccess.type,
                 certificatesActions.getCertificateHistory.type,
                 certificatesActions.getCertificateDetail.type,
+                resourceActions.listObjectAllowedActions.type,
             ]);
             expect(emitted[2]).toEqual(certificatesActions.getCertificateDetail({ uuid: 'cert-1' }));
         });
@@ -1217,7 +1226,28 @@ describe('certificates epics', () => {
                 certificatesActions.updateRaProfileFailure.type,
                 appRedirectActions.fetchError.type,
                 certificatesActions.getCertificateDetail.type,
+                resourceActions.listObjectAllowedActions.type,
             ]);
+        });
+    });
+
+    describe('certificate object changes re-request the allowed actions', () => {
+        const owner = { uuid: 'user-1', username: 'owner' } as never;
+        test.each([
+            ['updateGroup', certificatesActions.updateGroup({ uuid: 'cert-1', updateGroupRequest: { groupUuids: ['group-1'] } })],
+            ['deleteGroups', certificatesActions.deleteGroups({ uuid: 'cert-1' })],
+            ['deleteRaProfile', certificatesActions.deleteRaProfile({ uuid: 'cert-1' })],
+            ['updateOwner', certificatesActions.updateOwner({ uuid: 'cert-1', user: owner, updateOwnerRequest: { ownerUuid: 'user-1' } })],
+            ['deleteOwner', certificatesActions.deleteOwner({ uuid: 'cert-1' })],
+        ])('%s', async (epicName, action) => {
+            const epics = certificatesEpics as ((action$: any, state$: any, deps: any) => Observable<UnknownAction>)[];
+            const deps = { apiClients: { certificates: { updateCertificateObjects: () => of(undefined) } } };
+
+            const emitted = await firstValueFrom(epics[findEpicIndex(epicName)](of(action), of({}) as any, deps as any).pipe(toArray()));
+
+            expect(emitted).toContainEqual(
+                resourceActions.listObjectAllowedActions({ resource: Resource.Certificates, uuids: ['cert-1'] }),
+            );
         });
     });
 
@@ -1299,6 +1329,57 @@ describe('certificates epics', () => {
             expect(emitted[0]).toEqual(certificatesActions.downloadKeystoreFailure({ error: message }));
             const { error, message: headline } = (emitted[1] as ReturnType<typeof appRedirectActions.fetchError>).payload;
             expect(extractError(error as AjaxError, headline)).toBe(message);
+        });
+    });
+
+    describe('bulkRequestEarlyRenewal', () => {
+        const body = { uuids: ['c-1', 'c-2'], spreadSeconds: 7200, explanationUrl: 'https://example.com/why' };
+
+        async function run(bulkRequestEarlyRenewal: (args: any) => any) {
+            const epics = certificatesEpics as ((action$: any, state$: any, deps: any) => Observable<UnknownAction>)[];
+            const calls: any[] = [];
+            const deps = {
+                apiClients: {
+                    certificates: {
+                        bulkRequestEarlyRenewal: (args: any) => {
+                            calls.push(args);
+                            return bulkRequestEarlyRenewal(args);
+                        },
+                    },
+                },
+            };
+            const output$ = epics[findEpicIndex('bulkRequestEarlyRenewal')](
+                of(certificatesActions.bulkRequestEarlyRenewal(body)),
+                of({}) as any,
+                deps as any,
+            );
+            return { emitted: await firstValueFrom(output$.pipe(take(2), toArray())), calls };
+        }
+
+        test('sends the body and alerts success with the message', async () => {
+            const response = { status: 'SUCCESS', failedItem: 0, message: 'Done' };
+            const { emitted, calls } = await run(() => of(response));
+
+            expect(calls[0]).toEqual({ bulkEarlyRenewalRequestDto: body });
+            expect(emitted[0]).toEqual(certificatesActions.bulkRequestEarlyRenewalSuccess({ response: response as any }));
+            expect(emitted[1].type).toBe(alertActions.success.type);
+            expect((emitted[1] as any).payload).toBe('Early renewal SUCCESS, 0 failed: Done');
+        });
+
+        test('a partial result is reported as info and a failed one as error', async () => {
+            const partial = await run(() => of({ status: 'PARTIAL', failedItem: 1, message: 'Skipped' }));
+            expect(partial.emitted[1].type).toBe(alertActions.info.type);
+            expect((partial.emitted[1] as any).payload).toBe('Early renewal PARTIAL, 1 failed: Skipped');
+
+            const failed = await run(() => of({ status: 'FAILED', failedItem: 2, message: 'None eligible' }));
+            expect(failed.emitted[1].type).toBe(alertActions.error.type);
+        });
+
+        test('emits Failure and an error alert on API error', async () => {
+            const { emitted } = await run(() => throwError(() => coreError(422, { message: 'bad url' })));
+
+            expect(emitted[0].type).toBe(certificatesActions.bulkRequestEarlyRenewalFailure.type);
+            expect(emitted[1].type).toBe(alertActions.error.type);
         });
     });
 

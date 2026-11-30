@@ -1,10 +1,13 @@
 import type React from 'react';
-import { Controller, useFormContext } from 'react-hook-form';
+import { Controller, useFormContext, useFormState, useWatch } from 'react-hook-form';
 import Label from 'components/Label';
+import Button from 'components/Button';
 import TextInput from 'components/TextInput';
 import cn from 'classnames';
 import type { CustomAttributeModel, DataAttributeModel } from 'types/attributes';
-import { buildAttributeValidators } from './attributeHelpers';
+import { isBlankFile } from 'utils/attributes/attributes';
+import AttributeFileImagePreview from './AttributeFileImagePreview';
+import { buildAttributeValidators, isAttributeErrorVisible } from './attributeHelpers';
 
 type AttributeFieldFileProps = {
     name: string;
@@ -13,6 +16,7 @@ type AttributeFieldFileProps = {
     onFileDrop: (e: React.DragEvent<HTMLInputElement>) => void;
     onFileDragOver: (e: React.DragEvent<HTMLInputElement>) => void;
     onFileChanged: (e: React.ChangeEvent<HTMLInputElement>) => void;
+    onFileCleared: () => void;
 };
 
 export function AttributeFieldFile({
@@ -22,8 +26,12 @@ export function AttributeFieldFile({
     onFileDrop,
     onFileDragOver,
     onFileChanged,
+    onFileCleared,
 }: Readonly<AttributeFieldFileProps>): React.ReactNode {
     const { control } = useFormContext();
+    const { submitCount } = useFormState({ control });
+    const errorId = `${name}-content-error`;
+    const clearable = useIsClearable(name, descriptor);
 
     return (
         <>
@@ -49,30 +57,34 @@ export function AttributeFieldFile({
                             name={`${name}.content`}
                             control={control}
                             rules={{ validate: buildAttributeValidators(descriptor) }}
-                            render={({ field, fieldState }) => (
-                                <>
-                                    <input
-                                        {...field}
-                                        id={`${name}-content`}
-                                        type={descriptor.properties.visible ? 'text' : 'hidden'}
-                                        placeholder={`Select or drag & drop ${descriptor.properties.label} File`}
-                                        readOnly
-                                        className={cn(
-                                            'text-content py-2.5 sm:py-3 px-4 block w-full border-outline rounded-lg text-sm focus:border-brand focus:ring-brand disabled:opacity-50 disabled:pointer-events-none bg-surface-raised placeholder-content-subtle',
-                                            {
-                                                'border-danger focus:border-danger focus:ring-danger':
-                                                    fieldState.isTouched && fieldState.invalid,
-                                            },
-                                        )}
-                                    />
+                            render={({ field, fieldState }) => {
+                                const errorVisible = isAttributeErrorVisible(fieldState, submitCount);
+                                return (
+                                    <>
+                                        <input
+                                            {...field}
+                                            id={`${name}-content`}
+                                            type={descriptor.properties.visible ? 'text' : 'hidden'}
+                                            placeholder={`Select or drag & drop ${descriptor.properties.label} File`}
+                                            readOnly
+                                            aria-invalid={errorVisible || undefined}
+                                            aria-describedby={errorVisible ? errorId : undefined}
+                                            className={cn(
+                                                'text-content py-2.5 sm:py-3 px-4 block w-full rounded-lg text-sm disabled:opacity-50 disabled:pointer-events-none bg-surface-raised placeholder-content-subtle',
+                                                errorVisible
+                                                    ? 'border-danger focus:border-danger focus:ring-danger'
+                                                    : 'border-outline focus:border-brand focus:ring-brand',
+                                            )}
+                                        />
 
-                                    {fieldState.isTouched && fieldState.invalid && (
-                                        <div className="mt-1 text-sm text-danger">
-                                            {typeof fieldState.error === 'string' ? fieldState.error : fieldState.error?.message}
-                                        </div>
-                                    )}
-                                </>
-                            )}
+                                        {errorVisible && (
+                                            <div id={errorId} className="mt-1 text-sm text-danger">
+                                                {typeof fieldState.error === 'string' ? fieldState.error : fieldState.error?.message}
+                                            </div>
+                                        )}
+                                    </>
+                                );
+                            }}
                         />
 
                         {descriptor.description && <p className="text-xs text-content-muted mt-1">{descriptor.description}</p>}
@@ -123,12 +135,30 @@ export function AttributeFieldFile({
                             Select file...
                         </label>
                         <input id={name} type="file" className="hidden" onChange={onFileChanged} />
+                        {clearable && (
+                            <Button
+                                variant="outline"
+                                color="secondary"
+                                className="ml-2"
+                                aria-label={`Clear ${descriptor.properties.label}`}
+                                onClick={onFileCleared}
+                            >
+                                Clear
+                            </Button>
+                        )}
                     </div>
                     <div className="w-full h-0"></div>
                     <div className="text-sm text-content-subtle text-center w-full mt-4">Select or Drag &amp; Drop file to Drop Zone.</div>
+                    <AttributeFileImagePreview name={name} label={descriptor.properties.label} />
                     {deleteButton}
                 </section>
             )}
         </>
     );
+}
+
+function useIsClearable(name: string, descriptor: DataAttributeModel | CustomAttributeModel): boolean {
+    const file = useWatch({ name });
+    const { required, readOnly } = descriptor.properties;
+    return !required && !readOnly && !isBlankFile(file);
 }

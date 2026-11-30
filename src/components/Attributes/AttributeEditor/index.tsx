@@ -21,6 +21,7 @@ import {
     isDataAttributeModel,
     isGroupAttributeModel,
     isInfoAttributeModel,
+    type SecretAttributeContentDataModel,
 } from 'types/attributes';
 import type { CallbackAttributeModel } from 'types/connectors';
 import { AttributeContentType, AttributeValueTarget, type ConnectorVersion, type FunctionGroupCode, type Resource } from 'types/openapi';
@@ -32,6 +33,7 @@ import CustomAttributeAddSelect from 'components/Attributes/AttributeEditor/Cust
 import {
     type AttributeSelectOption,
     collectFormAttributes,
+    firstInjectedDescriptorOfEachName,
     isFreeTextContentType,
     mapAttributeContentToOptionValue,
 } from 'utils/attributes/attributes';
@@ -39,6 +41,7 @@ import { deepEqual } from 'utils/deep-equal';
 import { contentItemLabel } from 'utils/displayValue';
 import Button from 'components/Button';
 import RetryCallout from 'components/RetryCallout';
+import AttributeGroupPane from './AttributeGroupPane';
 import { Trash } from 'lucide-react';
 import {
     getAttributeEditorAttributeKey,
@@ -75,6 +78,24 @@ function cloneForCompare<T>(value: T): T {
 // !!! never modify the attributes field inside of the component !!!
 const emptyAttributes: AttributeResponseModel[] = [];
 const emptyGroupAttributesCallbackAttributes: AttributeDescriptorModel[] = [];
+const noDroppedNames: ReadonlySet<string> = new Set();
+
+/** Records the descriptors each changed callback answered with, by callbackId. */
+function rememberAnsweredDescriptors(
+    remembered: Record<string, AttributeDescriptorModel[]>,
+    callbackDataEntries: [string, unknown][],
+    previousCallbackData: Record<string, unknown>,
+) {
+    for (const [callbackId, data] of callbackDataEntries) {
+        if (data !== previousCallbackData[callbackId] && Array.isArray(data)) {
+            remembered[callbackId] = data.filter(isAttributeDescriptorModel);
+        }
+    }
+}
+
+/** Key of the untitled section holding the ungrouped attributes. */
+const untitledSectionKey = '__';
+const groupCodeAsTitle = (group: string) => group;
 
 /** Form changes are collected for this long before the change-driven callback pass runs. */
 export const CALLBACK_DEBOUNCE_MS = 600;
@@ -93,6 +114,16 @@ export type Props = {
     callbackResource?: Resource;
     callbackParentUuid?: string;
     withRemoveAction?: boolean;
+    /** Title of a group's section. Without one, the section shows the group code. */
+    groupTitle?: (group: string) => string;
+    /** Control shown in the header of a group's section. */
+    renderGroupControl?: (group: string) => React.ReactNode;
+    /** Control shown beside an attribute. */
+    renderAttributeControl?: (descriptor: DataAttributeModel | InfoAttributeModel | CustomAttributeModel) => React.ReactNode;
+    /** Shows each section in a bordered pane, and lets a titled group fold to a summary line. */
+    collapsibleGroups?: boolean;
+    /** Text a folded group's summary line adds after its values. */
+    groupSummaryNote?: (group: string) => string | undefined;
 };
 
 function AttributeEditorInner({
@@ -106,11 +137,24 @@ function AttributeEditorInner({
     interfaceUuid,
     callbackResource,
     callbackParentUuid,
-    groupAttributesCallbackAttributes = emptyGroupAttributesCallbackAttributes,
+    groupAttributesCallbackAttributes: injectedDescriptors = emptyGroupAttributesCallbackAttributes,
     setGroupAttributesCallbackAttributes = () => emptyGroupAttributesCallbackAttributes,
     withRemoveAction = true,
+    groupTitle = groupCodeAsTitle,
+    renderGroupControl,
+    renderAttributeControl,
+    collapsibleGroups = false,
+    groupSummaryNote,
 }: Readonly<Props>) {
     const dispatch = useDispatch();
+
+    // Group callbacks can inject the same field, or one of the form's own attributes, more than once; it is one form
+    // value, handled through its first descriptor as on submission. Every copy stays in the injected list, which
+    // records what each callback injected.
+    const groupAttributesCallbackAttributes = useMemo(() => {
+        const firstOfEachName = firstInjectedDescriptorOfEachName(injectedDescriptors, attributeDescriptors);
+        return firstOfEachName.length === injectedDescriptors.length ? injectedDescriptors : firstOfEachName;
+    }, [attributeDescriptors, injectedDescriptors]);
 
     const { setValue, watch } = useFormContext();
     const formValues = watch();
@@ -141,7 +185,9 @@ function AttributeEditorInner({
 
     const previousAttributesRef = useRef<Record<string, unknown>>({});
     // stores previous callback data in order to be possible to detect what data changed
-    const [previousCallbackData, setPreviousCallbackData] = useState<{ [callbackId: string]: unknown }>({});
+    // Starts from the callback data at mount: what is there was answered before this editor asked, such as by an editor
+    // of the same id on a page left before, and the editor clears it on mount.
+    const [previousCallbackData, setPreviousCallbackData] = useState<{ [callbackId: string]: unknown }>(callbackData);
 
     // used to store custom attributes which user has selected
     const [prevShownCustomAttributes, setPrevShownCustomAttributes] = useState<AttributeDescriptorModel[]>([]);
@@ -157,9 +203,10 @@ function AttributeEditorInner({
     // multiple effects can modify opts during single render call
     let opts: { [attributeName: string]: AttributeSelectOption[] } = {};
 
+    // The callback data of every attribute editor on a page shares one store; an editor clears only its own.
     useEffect(() => {
-        dispatch(connectorActions.clearCallbackData());
-    }, [dispatch]);
+        dispatch(connectorActions.clearCallbackDataWithPrefix({ prefix: getAttributeEditorAttributeKey(id, '') }));
+    }, [dispatch, id]);
     /**
      * Handles deletion of an attribute from the grouped attributes
      */
@@ -486,7 +533,7 @@ function AttributeEditorInner({
 
             orderedAttributeDescriptors.forEach((descriptor) => {
                 if (isDataAttributeModel(descriptor) || isInfoAttributeModel(descriptor) || isCustomAttributeModel(descriptor)) {
-                    const groupName = descriptor.properties.group || '__';
+                    const groupName = descriptor.properties.group || untitledSectionKey;
                     if (grouped[groupName]) {
                         grouped[groupName].push(descriptor);
                     } else {
@@ -511,7 +558,9 @@ function AttributeEditorInner({
         keysToClear.forEach((key) => {
             setValue(key, undefined, { shouldDirty: false, shouldValidate: false });
         });
-        dispatch(connectorActions.clearCallbackData());
+        dispatch(connectorActions.clearCallbackDataWithPrefix({ prefix: getAttributeEditorAttributeKey(id, '') }));
+        injectedChildNamesRef.current = {};
+        injectedDescriptorsRef.current = {};
     }, [descriptorsKey, attributesKey, dispatch, setValue, watch, id]);
 
     /**
@@ -554,27 +603,8 @@ function AttributeEditorInner({
             const appliedContent = shouldUseAttributeValues ? contentFromValues : undefined;
 
             function handleFileAttributeContentType() {
-                if (appliedContent) {
-                    setValue(`${formAttributeName}.content`, (appliedContent as FileAttributeContentModel[])[0].reference);
-                    setValue(
-                        `${formAttributeName}.fileName`,
-                        (appliedContent as FileAttributeContentModel[])[0].data.fileName || 'unknown',
-                    );
-                    setValue(
-                        `${formAttributeName}.mimeType`,
-                        (appliedContent as FileAttributeContentModel[])[0].data.mimeType || 'unknown',
-                    );
-                } else if (descriptor.content) {
-                    setValue(`${formAttributeName}.content`, (descriptor.content as FileAttributeContentModel[])[0].reference);
-                    setValue(
-                        `${formAttributeName}.fileName`,
-                        (descriptor.content as FileAttributeContentModel[])[0].data.fileName || 'unknown',
-                    );
-                    setValue(
-                        `${formAttributeName}.mimeType`,
-                        (descriptor.content as FileAttributeContentModel[])[0].data.mimeType || 'unknown',
-                    );
-                }
+                const savedOrDefaultFile = ((appliedContent ?? descriptor.content) as FileAttributeContentModel[] | undefined)?.[0];
+                if (savedOrDefaultFile) setValue(formAttributeName, savedOrDefaultFile.data);
             }
 
             if (descriptor.contentType === AttributeContentType.File) {
@@ -591,7 +621,7 @@ function AttributeEditorInner({
             }
 
             function setSelectListAttributeValue() {
-                if (appliedContent) {
+                if (appliedContent?.[0]) {
                     formAttributeValue = mapAttributeContentToOptionValue(appliedContent[0], descriptor);
                 } else {
                     formAttributeValue = undefined;
@@ -627,6 +657,15 @@ function AttributeEditorInner({
                 formAttributeValue = firstDescriptorContent?.data ?? firstDescriptorContent?.reference;
             }
 
+            if (
+                descriptor.contentType === AttributeContentType.Secret &&
+                !descriptor.properties.list &&
+                typeof formAttributeValue === 'object' &&
+                formAttributeValue !== null
+            ) {
+                formAttributeValue = (formAttributeValue as SecretAttributeContentDataModel).secret;
+            }
+
             if (descriptor.contentType === AttributeContentType.Codeblock && formAttributeValue !== undefined) {
                 if ((formAttributeValue as CodeBlockAttributeContentDataModel).code === undefined) {
                     formAttributeValue = {
@@ -652,6 +691,21 @@ function AttributeEditorInner({
     // Track which descriptors have already had their initial callback executed,
     // to avoid infinite callback loops when callback responses update descriptors/values.
     const initialCallbackRunRef = useRef<Set<string>>(new Set());
+
+    // Names of the descriptors each callback injected, by callbackId. Kept apart from callbackData,
+    // which a new request for the same callbackId clears while the injected fields stay on the form.
+    const injectedChildNamesRef = useRef<Record<string, string[]>>({});
+    // The descriptors each callback last answered with, by callbackId, for the same reason: another callback's answer
+    // rebuilds the injected fields while this one's request is in flight, and must not lose what it injected.
+    const injectedDescriptorsRef = useRef<Record<string, AttributeDescriptorModel[]>>({});
+
+    // A page resets what group callbacks injected by emptying the injected list; clearing the shared callback store
+    // alone does not, as a page with several editors clears it for one of them.
+    useEffect(() => {
+        if (injectedDescriptors.length > 0) return;
+        injectedChildNamesRef.current = {};
+        injectedDescriptorsRef.current = {};
+    }, [injectedDescriptors]);
 
     // NG descriptors whose dependsOn names no mounted attribute — warned once per descriptor.
     const warnedMissingDependsOnRef = useRef<Set<string>>(new Set());
@@ -701,6 +755,121 @@ function AttributeEditorInner({
             return { uuid: descriptor.uuid, name: descriptor.name, attributes: presentValues };
         },
         [attributeDescriptors, groupAttributesCallbackAttributes, formValues, id],
+    );
+
+    /** Lets a removed attribute's initial callback run again once it is injected anew. */
+    const forgetInitialCallbackRun = useCallback((formAttributeName: string) => {
+        for (const key of initialCallbackRunRef.current) {
+            if (key.endsWith(`:${formAttributeName}`)) initialCallbackRunRef.current.delete(key);
+        }
+    }, []);
+
+    /** Names of the descriptors this editor's callbacks inject, apart from those of the given callbacks. */
+    const collectNamesInjectedByThisEditor = useCallback(
+        (excludedCallbackIds: readonly string[]): ReadonlySet<string> =>
+            new Set(
+                Object.entries(injectedChildNamesRef.current)
+                    .filter(([callbackId]) => !excludedCallbackIds.includes(callbackId))
+                    .flatMap(([, childNames]) => childNames),
+            ),
+        [],
+    );
+
+    const isPendingCallback = useCallback(
+        (callbackId: string) => !!injectedChildNamesRef.current[callbackId] || !!isRunningCallback[callbackId],
+        [isRunningCallback],
+    );
+
+    /** Names a group's callback injected, those of the groups beneath it, and the callbacks they came from. */
+    const collectInjectedBelow = useCallback(
+        (groupFormAttributeName: string, keptNames: ReadonlySet<string>) => {
+            const names = new Set<string>();
+            const callbackIds = [groupFormAttributeName];
+            for (const callbackId of callbackIds) {
+                for (const childName of injectedChildNamesRef.current[callbackId] ?? []) {
+                    if (keptNames.has(childName)) continue;
+                    names.add(childName);
+                    const childFormAttributeName = getAttributeEditorAttributeKey(id, childName);
+                    // Each callback once: connector answers can make groups inject each other.
+                    if (isPendingCallback(childFormAttributeName) && !callbackIds.includes(childFormAttributeName)) {
+                        callbackIds.push(childFormAttributeName);
+                    }
+                }
+            }
+            return { names, callbackIds };
+        },
+        [id, isPendingCallback],
+    );
+
+    /**
+     * Names that stay when a group is dropped: the form's own attributes, what callbacks outside the group's subtree
+     * still inject, such as a field the parent group's new answer now carries itself, and what those kept groups inject.
+     * The dropped group passes nothing on, even while its parent still injects it.
+     */
+    const collectStillInjectedNames = useCallback(
+        (groupFormAttributeName: string): ReadonlySet<string> => {
+            const { callbackIds: callbackIdsBelow } = collectInjectedBelow(groupFormAttributeName, noDroppedNames);
+            const stillInjectedNames = new Set(collectNamesInjectedByThisEditor(callbackIdsBelow));
+            for (const descriptor of attributeDescriptors) stillInjectedNames.add(descriptor.name);
+            // The set grows while it is iterated, which visits the added names.
+            for (const keptName of stillInjectedNames) {
+                const keptCallbackId = getAttributeEditorAttributeKey(id, keptName);
+                if (keptCallbackId === groupFormAttributeName) continue;
+                for (const childName of injectedChildNamesRef.current[keptCallbackId] ?? []) stillInjectedNames.add(childName);
+            }
+            return stillInjectedNames;
+        },
+        [attributeDescriptors, collectInjectedBelow, collectNamesInjectedByThisEditor, id],
+    );
+
+    /**
+     * Removes what a group's callback injected — its child fields, those of injected child groups, and
+     * their values — along with the callback data they came from, which would otherwise restore them the
+     * next time any callback answers, and any of those callbacks still in flight. Their initial callbacks
+     * may run again once they are injected anew.
+     * Runs when a dependency of the group is cleared, as no callback fires then to replace them, and when the
+     * group's parent answers without it. Returns the names of the removed fields.
+     */
+    const dropInjectedGroupChildren = useCallback(
+        (groupFormAttributeName: string): ReadonlySet<string> => {
+            const injected = injectedChildNamesRef.current;
+            if (!isPendingCallback(groupFormAttributeName)) return noDroppedNames;
+
+            const stillInjectedNames = collectStillInjectedNames(groupFormAttributeName);
+            const { names: droppedNames, callbackIds } = collectInjectedBelow(groupFormAttributeName, stillInjectedNames);
+            const droppedDescriptors = new Set(callbackIds.flatMap((callbackId) => injectedDescriptorsRef.current[callbackId] ?? []));
+            for (const callbackId of callbackIds) {
+                dispatch(connectorActions.clearCallbackDataFor({ callbackId }));
+                delete injected[callbackId];
+                injectedDescriptorsRef.current[callbackId] = []; // kept in place: the order decides which copy is shown
+            }
+            setGroupAttributesCallbackAttributes((prev) =>
+                prev.filter((descriptor) => !droppedNames.has(descriptor.name) && !droppedDescriptors.has(descriptor)),
+            );
+            if (droppedNames.size === 0) return droppedNames;
+
+            const droppedFormAttributeNames = [...droppedNames].map((childName) => getAttributeEditorAttributeKey(id, childName));
+            setOptions((prev) => {
+                const next = { ...prev };
+                for (const childFormAttributeName of droppedFormAttributeNames) delete next[childFormAttributeName];
+                return next;
+            });
+            for (const childFormAttributeName of droppedFormAttributeNames) {
+                setValue(childFormAttributeName, undefined);
+                forgetInitialCallbackRun(childFormAttributeName);
+            }
+            return droppedNames;
+        },
+        [
+            collectInjectedBelow,
+            collectStillInjectedNames,
+            dispatch,
+            forgetInitialCallbackRun,
+            id,
+            isPendingCallback,
+            setGroupAttributesCallbackAttributes,
+            setValue,
+        ],
     );
 
     /* c8 ignore start */
@@ -763,21 +932,42 @@ function AttributeEditorInner({
      */
     useEffect(() => {
         // run this effect only when attribute descriptors or attributes changes
-        if (
-            attributeDescriptors === prevDescriptors &&
-            attributes === prevAttributes &&
-            groupAttributesCallbackAttributes === prevGroupDescriptors
-        )
+        if (attributeDescriptors === prevDescriptors && attributes === prevAttributes && injectedDescriptors === prevGroupDescriptors)
             return;
 
         let newOptions: { [attributeName: string]: AttributeSelectOption[] } = {};
 
-        const descriptorsToLoad =
-            attributeDescriptors === prevDescriptors && attributes === prevAttributes
-                ? (groupAttributesCallbackAttributes ?? [])
-                : [...attributeDescriptors, ...groupAttributesCallbackAttributes];
+        const onlyGroupDescriptorsChanged = attributeDescriptors === prevDescriptors && attributes === prevAttributes;
+        const descriptorsToLoad = onlyGroupDescriptorsChanged
+            ? (groupAttributesCallbackAttributes ?? [])
+            : [...attributeDescriptors, ...groupAttributesCallbackAttributes];
+        // A group callback answer must not reset the fields other callbacks injected before it. Their descriptors
+        // keep their identity; a descriptor its callback answered anew is initialised again.
+        const keptInjectedDescriptors = new Set(onlyGroupDescriptorsChanged ? (prevGroupDescriptors ?? []) : []);
+        // Where another copy of an injected field takes over, it starts as a field injected anew: its value is set up
+        // again, the previous copy's options and what its callback injected go, and its initial callback runs.
+        const previouslyFirstByName = new Map(
+            firstInjectedDescriptorOfEachName(prevGroupDescriptors ?? [], attributeDescriptors).map((descriptor) => [
+                descriptor.name,
+                descriptor,
+            ]),
+        );
+        const takenOverFormAttributeNames: string[] = [];
+        const droppedNames = new Set<string>();
+        for (const descriptor of groupAttributesCallbackAttributes) {
+            const previouslyFirst = previouslyFirstByName.get(descriptor.name);
+            if (previouslyFirst && previouslyFirst.uuid !== descriptor.uuid) {
+                const formAttributeName = getAttributeEditorAttributeKey(id, descriptor.name);
+                takenOverFormAttributeNames.push(formAttributeName);
+                keptInjectedDescriptors.delete(descriptor);
+                // Cleared first: setting up a value leaves a field without a default, such as a file, as it was.
+                setValue(formAttributeName, undefined);
+                for (const droppedName of dropInjectedGroupChildren(formAttributeName)) droppedNames.add(droppedName);
+                forgetInitialCallbackRun(formAttributeName);
+            }
+        }
 
-        setPrevGroupDescriptors(groupAttributesCallbackAttributes);
+        setPrevGroupDescriptors(injectedDescriptors);
         setPrevDescriptors(attributeDescriptors);
         setPrevAttributes(attributes);
         setShownCustomAttributes((prev) => {
@@ -794,8 +984,8 @@ function AttributeEditorInner({
             if (isDataAttributeModel(descriptor) || isGroupAttributeModel(descriptor) || isCustomAttributeModel(descriptor)) {
                 const formAttributeName = getAttributeEditorAttributeKey(id, descriptor.name);
 
-                // Skip if this attribute was deleted
-                if (deletedAttributes.includes(descriptor.name)) {
+                // Skip if this attribute was deleted, or a takeover above just dropped it
+                if (deletedAttributes.includes(descriptor.name) || droppedNames.has(descriptor.name)) {
                     return;
                 }
 
@@ -812,7 +1002,7 @@ function AttributeEditorInner({
                 };
 
                 // Set initial values from the attribute
-                if (isDataAttributeModel(descriptor) || isCustomAttributeModel(descriptor)) {
+                if ((isDataAttributeModel(descriptor) || isCustomAttributeModel(descriptor)) && !keptInjectedDescriptors.has(descriptor)) {
                     setAttributeFormValue(
                         descriptor,
                         attribute,
@@ -828,11 +1018,19 @@ function AttributeEditorInner({
         // multiple effects can modify opts during single render call
         // eslint-disable-next-line react-hooks/exhaustive-deps
         opts = { ...opts, ...newOptions };
-        setOptions({ ...options, ...opts });
+        const nextOptions = { ...options, ...opts };
+        const droppedFormAttributeNames = [...droppedNames].map((droppedName) => getAttributeEditorAttributeKey(id, droppedName));
+        for (const formAttributeName of [...takenOverFormAttributeNames, ...droppedFormAttributeNames]) {
+            if (newOptions[formAttributeName]) continue;
+            delete opts[formAttributeName];
+            delete nextOptions[formAttributeName];
+        }
+        setOptions(nextOptions);
     }, [
         id,
         attributeDescriptors,
         groupAttributesCallbackAttributes,
+        injectedDescriptors,
         attributes,
         options,
         dispatch,
@@ -840,7 +1038,10 @@ function AttributeEditorInner({
         prevAttributes,
         prevGroupDescriptors,
         buildCallbackMappings,
+        dropInjectedGroupChildren,
+        forgetInitialCallbackRun,
         setAttributeFormValue,
+        setValue,
         getAttributeStaticOptions,
         deletedAttributes,
         reAddedAttributes,
@@ -902,19 +1103,25 @@ function AttributeEditorInner({
      * stale discard drops the superseded response.
      */
     const applyNgChange = useCallback(
-        (descriptor: AttributeDescriptorModel, formAttributeName: string, dependsOn: string[], changedNames: Set<string>) => {
-            if (dependsOn.length === 0) return;
-            if (!dependsOn.some((name) => changedNames.has(name))) return;
+        (
+            descriptor: AttributeDescriptorModel,
+            formAttributeName: string,
+            dependsOn: string[],
+            changedNames: Set<string>,
+        ): ReadonlySet<string> => {
+            if (dependsOn.length === 0) return noDroppedNames;
+            if (!dependsOn.some((name) => changedNames.has(name))) return noDroppedNames;
 
             const payload = buildNgCallbackPayload(descriptor, dependsOn);
             if (payload) {
                 executeCallback(payload, descriptor, formAttributeName);
-            } else {
-                setValue(formAttributeName, undefined, { shouldValidate: true });
-                setOptions((prev) => ({ ...prev, [formAttributeName]: [] }));
+                return noDroppedNames;
             }
+            setValue(formAttributeName, undefined, { shouldValidate: true });
+            setOptions((prev) => ({ ...prev, [formAttributeName]: [] }));
+            return isGroupAttributeModel(descriptor) ? dropInjectedGroupChildren(formAttributeName) : noDroppedNames;
         },
-        [buildNgCallbackPayload, executeCallback, setValue],
+        [buildNgCallbackPayload, dropInjectedGroupChildren, executeCallback, setValue],
     );
 
     /** Legacy change handler: re-fires the mapping callback when any of its 'from' attributes changed. */
@@ -959,13 +1166,18 @@ function AttributeEditorInner({
         // per callbackId (the old global in-flight drop consumed edits without dispatching them):
         // NG re-dispatches even while its own callback is in flight; legacy skips while its own
         // callback runs, keeping the edit-mode storm suppression.
+        // Fields a cleared dependency removes earlier in this pass must not fire their callbacks after it.
+        const droppedInThisPass = new Set<string>();
         [...attributeDescriptors, ...groupAttributesCallbackAttributes].forEach((descriptor) => {
             if (!isDataAttributeModel(descriptor) && !isGroupAttributeModel(descriptor)) return;
+            if (droppedInThisPass.has(descriptor.name)) return;
             const formAttributeName = getAttributeEditorAttributeKey(id, descriptor.name);
 
             const dependsOn = getNgDependsOn(descriptor);
             if (dependsOn) {
-                applyNgChange(descriptor, formAttributeName, dependsOn, changedNames);
+                for (const droppedName of applyNgChange(descriptor, formAttributeName, dependsOn, changedNames)) {
+                    droppedInThisPass.add(droppedName);
+                }
             } else if (!isRunningCallback[formAttributeName]) {
                 applyLegacyChange(descriptor, formAttributeName, changedNames);
             }
@@ -1005,7 +1217,7 @@ function AttributeEditorInner({
         if (!initiateAttributeCallback) return;
 
         const descriptorsToLoad = [...attributeDescriptors, ...groupAttributesCallbackAttributes];
-        setPrevGroupDescriptors(groupAttributesCallbackAttributes);
+        setPrevGroupDescriptors(injectedDescriptors);
         setPrevDescriptors(attributeDescriptors);
         setPrevAttributes(attributes);
         descriptorsToLoad.forEach((descriptor) => {
@@ -1025,6 +1237,22 @@ function AttributeEditorInner({
         // This effect should only be called if the initiateAttributeCallback value is updated
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [initiateAttributeCallback]);
+
+    /**
+     * Drops the child groups a new answer no longer injects, which would keep their own callback data, and with it their
+     * fields, unless a group outside them still injects them.
+     */
+    const dropChildrenNoLongerInjected = useCallback(
+        (childNames: string[]) => {
+            for (const childName of childNames) {
+                const childCallbackId = getAttributeEditorAttributeKey(id, childName);
+                if (collectStillInjectedNames(childCallbackId).has(childName)) continue;
+                forgetInitialCallbackRun(childCallbackId);
+                dropInjectedGroupChildren(childCallbackId);
+            }
+        },
+        [collectStillInjectedNames, dropInjectedGroupChildren, forgetInitialCallbackRun, id],
+    );
 
     /**
      * Obtains values from attribute callbacks and updates the form values / options accordingly
@@ -1063,28 +1291,41 @@ function AttributeEditorInner({
             }
         }
 
-        for (const callbackId in callbackData) {
+        // The callback data of every attribute editor on the page shares one store; this editor reads only its own.
+        const ownCallbackIdPrefix = getAttributeEditorAttributeKey(id, '');
+        const ownCallbackData = Object.entries(callbackData).filter(([callbackId]) => callbackId.startsWith(ownCallbackIdPrefix));
+        rememberAnsweredDescriptors(injectedDescriptorsRef.current, ownCallbackData, previousCallbackData);
+        const ownInjectedDescriptors = Object.values(injectedDescriptorsRef.current).flat();
+        // Options come from the copy of a field that is shown, never from another copy or one named as the form's own.
+        const shownInjectedDescriptors = new Set(firstInjectedDescriptorOfEachName(ownInjectedDescriptors, attributeDescriptors));
+        const droppedChildNames: string[] = [];
+        for (const [callbackId] of ownCallbackData) {
             if (callbackData[callbackId] === previousCallbackData[callbackId]) continue;
             if (!callbackData[callbackId]) continue;
             if (!Array.isArray(callbackData[callbackId])) continue;
             const groupCallbackAttributes: AttributeDescriptorModel[] = callbackData[callbackId].filter(isAttributeDescriptorModel);
+            const previousChildNames = injectedChildNamesRef.current[callbackId] ?? [];
+            const childNames = groupCallbackAttributes.map((descriptor) => descriptor.name);
+            injectedChildNamesRef.current[callbackId] = childNames;
 
             const descriptors = [...attributeDescriptors, ...groupAttributesCallbackAttributes];
             const callbackDescriptor = descriptors.find((d) => getAttributeEditorAttributeKey(id, d.name) === callbackId);
 
-            const groupCallbackAttributesContentOpts = groupCallbackAttributes.reduce((acc, attr) => {
-                if (isDataAttributeModel(attr) || isInfoAttributeModel(attr)) {
-                    const formAttributeName = getAttributeEditorAttributeKey(id, attr.name);
-                    const optionsFromGroupCallback = attr.content?.map((value) => ({
-                        label: contentItemLabel(value),
-                        value,
-                    }));
-                    const callbackContentOpts = optionsFromGroupCallback ? { [formAttributeName]: optionsFromGroupCallback } : {};
-                    return { ...acc, ...callbackContentOpts };
-                }
+            const groupCallbackAttributesContentOpts = groupCallbackAttributes
+                .filter((descriptor) => shownInjectedDescriptors.has(descriptor))
+                .reduce((acc, attr) => {
+                    if (isDataAttributeModel(attr) || isInfoAttributeModel(attr)) {
+                        const formAttributeName = getAttributeEditorAttributeKey(id, attr.name);
+                        const optionsFromGroupCallback = attr.content?.map((value) => ({
+                            label: contentItemLabel(value),
+                            value,
+                        }));
+                        const callbackContentOpts = optionsFromGroupCallback ? { [formAttributeName]: optionsFromGroupCallback } : {};
+                        return { ...acc, ...callbackContentOpts };
+                    }
 
-                return { ...acc };
-            }, {});
+                    return { ...acc };
+                }, {});
 
             // Only update options for callbackId when the callback returned actual content values,
             // not just group attribute descriptors. An empty update would overwrite existing options with [].
@@ -1111,17 +1352,26 @@ function AttributeEditorInner({
 
             // Set groupAttributesCallbackDescriptors inside the loop, to only run this if the callbackData fields have actually been changed.
             if (callbackDescriptor) {
-                const newGroupCallbackDescriptors = Object.values(callbackData)
-                    .filter(Array.isArray)
-                    .flatMap((callbackDataArray) => callbackDataArray.filter(isAttributeDescriptorModel));
-
-                setGroupAttributesCallbackAttributes(newGroupCallbackDescriptors);
+                setGroupAttributesCallbackAttributes(ownInjectedDescriptors);
                 updateValueFromCallbackData(callbackId, callbackDescriptor);
+                droppedChildNames.push(...previousChildNames.filter((childName) => !childNames.includes(childName)));
             }
         }
 
+        // Dropped after the loop, as each answer above sets the fields and options from all callback data.
+        dropChildrenNoLongerInjected(droppedChildNames);
+
         setPreviousCallbackData(callbackData);
-    }, [callbackData, options, previousCallbackData, setValue, id, attributeDescriptors, groupAttributesCallbackAttributes]);
+    }, [
+        callbackData,
+        options,
+        previousCallbackData,
+        setValue,
+        id,
+        attributeDescriptors,
+        groupAttributesCallbackAttributes,
+        dropChildrenNoLongerInjected,
+    ]);
     /* c8 ignore stop */
 
     /*
@@ -1186,29 +1436,62 @@ function AttributeEditorInner({
         }
 
         groupedAttributesDescriptorsKeys.forEach((group, i, arr) => {
-            attrs.push(
-                <Widget noBorder key={group} title={group === '__' ? '' : group} busy={isRunningCb}>
-                    {groupedAttributesDescriptors[group].map((descriptor, index) => (
-                        <div key={descriptor.name} className="mb-4">
-                            <Attribute
-                                busy={isRunningCb}
-                                name={getAttributeEditorAttributeKey(id, descriptor.name)}
-                                descriptor={descriptor}
-                                options={options[getAttributeEditorAttributeKey(id, descriptor.name)]}
-                                userInteractedRef={userInteractedRef}
-                                deleteButton={
-                                    withRemoveAction && isCustomAttributeModel(descriptor) && !descriptor.properties.required
-                                        ? deleteButton(descriptor)
-                                        : undefined
-                                }
-                            />
+            const fields = (
+                <>
+                    {groupedAttributesDescriptors[group].map((descriptor) => (
+                        // Keyed by uuid too: another copy taking over an injected field starts afresh, local state included.
+                        <div key={`${descriptor.name}:${descriptor.uuid}`} className="mb-4 flex items-start gap-4">
+                            <div className="flex-1 min-w-0">
+                                <Attribute
+                                    busy={isRunningCb}
+                                    name={getAttributeEditorAttributeKey(id, descriptor.name)}
+                                    descriptor={descriptor}
+                                    options={options[getAttributeEditorAttributeKey(id, descriptor.name)]}
+                                    userInteractedRef={userInteractedRef}
+                                    deleteButton={
+                                        withRemoveAction && isCustomAttributeModel(descriptor) && !descriptor.properties.required
+                                            ? deleteButton(descriptor)
+                                            : undefined
+                                    }
+                                />
+                            </div>
+                            {renderAttributeControl?.(descriptor)}
                         </div>
                     ))}
                     {i === arr.length - 1 && notYetShownCustomAttributeDescriptors.length > 0 && attributeSelector}
+                </>
+            );
+            if (collapsibleGroups && group !== untitledSectionKey) {
+                attrs.push(
+                    <AttributeGroupPane
+                        key={group}
+                        editorId={id}
+                        group={group}
+                        title={groupTitle(group)}
+                        control={renderGroupControl?.(group)}
+                        descriptors={groupedAttributesDescriptors[group]}
+                        summaryNote={groupSummaryNote?.(group)}
+                        busy={isRunningCb}
+                    >
+                        {fields}
+                    </AttributeGroupPane>,
+                );
+                return;
+            }
+            attrs.push(
+                <Widget
+                    noBorder={!collapsibleGroups}
+                    key={group}
+                    title={group === untitledSectionKey ? '' : groupTitle(group)}
+                    widgetExtraTopNode={group === untitledSectionKey ? undefined : renderGroupControl?.(group)}
+                    busy={isRunningCb}
+                    innerContainerProps={collapsibleGroups ? { className: 'relative [&>div:last-child]:mb-0' } : undefined}
+                >
+                    {fields}
                 </Widget>,
             );
         });
-        return attrs;
+        return collapsibleGroups ? <div className="space-y-3">{attrs}</div> : attrs;
     }, [
         notYetShownCustomAttributeDescriptors,
         groupedAttributesDescriptors,
@@ -1217,6 +1500,11 @@ function AttributeEditorInner({
         options,
         withRemoveAction,
         deleteButton,
+        groupTitle,
+        renderGroupControl,
+        renderAttributeControl,
+        collapsibleGroups,
+        groupSummaryNote,
         setValue,
         formValues,
         deletedAttributes,

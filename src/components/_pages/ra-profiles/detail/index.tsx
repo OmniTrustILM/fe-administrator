@@ -19,7 +19,8 @@ import { useDispatch, useSelector } from 'react-redux';
 import { Link, useParams } from 'react-router';
 import RaProfileForm from '../form';
 import RaProfileRequestAttributesWidget from '../RaProfileRequestAttributesWidget';
-import { Resource } from 'types/openapi';
+import { Resource, ResourceAction } from 'types/openapi';
+import { useActionAvailability } from 'utils/useActionAvailability';
 import { renderProtocolDetail } from './renderProtocolDetail';
 import CustomAttributeWidget from '../../../Attributes/CustomAttributeWidget';
 
@@ -29,6 +30,8 @@ import AssociateComplianceProfileDialogBody from '../AssociateComplianceProfileD
 import ProtocolActivationDialogBody, { Protocol } from '../ProtocolActivationDialogBody';
 import TabLayout from 'components/Layout/TabLayout';
 import CertificateValidationDialogBody from 'components/_pages/ra-profiles/CertificateValidationDialogBody';
+import EarlyRenewalDialog from 'components/_pages/certificates/EarlyRenewalDialog';
+import RenewalSettingsDialogBody from 'components/_pages/ra-profiles/RenewalSettingsDialogBody';
 import RequestValidationDialogBody from 'components/_pages/ra-profiles/RequestValidationDialogBody';
 import { renderExpiringThresholdLabel, renderValidationFrequencyLabel } from 'utils/certificate-validation';
 import {
@@ -39,6 +42,7 @@ import {
 import EventsTable from 'components/_pages/notifications/events-settings/EventsTable';
 import { createWidgetDetailHeaders } from 'utils/widget';
 import Breadcrumb from 'components/Breadcrumb';
+import CopyUrlCell from 'components/CopyUrlCell';
 import Container from 'components/Container';
 import CommentPanel from 'components/CommentPanel';
 import Switch from 'components/Switch';
@@ -53,14 +57,22 @@ export default function RaProfileDetail() {
     const dispatch = useDispatch();
 
     const { id, authorityId } = useParams();
+    const can = useActionAvailability(Resource.RaProfiles, id);
+    const canOnComplianceProfiles = useActionAvailability(Resource.ComplianceProfiles);
+    const canOnApprovalProfiles = useActionAvailability(Resource.ApprovalProfiles);
 
     const raProfile = useSelector(raProfilesSelectors.raProfile);
 
     const routeAuthorityUuid = authorityId && authorityId !== 'unknown' && authorityId !== 'undefined' ? authorityId : undefined;
+    // Actions whose endpoint or loaded state uses the route's authority stay disabled on a route without one.
+    const routeWithoutAuthority = !routeAuthorityUuid;
+    // The validation dialogs submit the loaded profile's own authority, so they follow that profile instead of the route.
+    const profileWithoutAuthority = !raProfile?.authorityInstanceUuid;
     const requestAttributesAuthorityUuid = raProfile?.authorityInstanceUuid ?? routeAuthorityUuid;
     const acmeDetails = useSelector(raProfilesSelectors.acmeDetails);
     const scepDetails = useSelector(raProfilesSelectors.scepDetails);
     const cmpDetails = useSelector(raProfilesSelectors.cmpDetails);
+    const estDetails = useSelector(raProfilesSelectors.estDetails);
     const associatedComplianceProfiles = useSelector(complianceProfileSelectors.associatedComplianceProfiles);
     const associatedApprovalProfiles = useSelector(raProfilesSelectors.associatedApprovalProfiles);
     const isDissociatingApprovalProfile = useSelector(raProfilesSelectors.isDissociatingApprovalProfile);
@@ -69,6 +81,7 @@ export default function RaProfileDetail() {
     const isFetchingAcmeDetails = useSelector(raProfilesSelectors.isFetchingAcmeDetails);
     const isFetchingScepDetails = useSelector(raProfilesSelectors.isFetchingScepDetails);
     const isFetchingCmpDetails = useSelector(raProfilesSelectors.isFetchingCmpDetails);
+    const isFetchingEstDetails = useSelector(raProfilesSelectors.isFetchingEstDetails);
 
     const isDeleting = useSelector(raProfilesSelectors.isDeleting);
     const isEnabling = useSelector(raProfilesSelectors.isEnabling);
@@ -81,6 +94,8 @@ export default function RaProfileDetail() {
     const isDeactivatingCmp = useSelector(raProfilesSelectors.isDeactivatingCmp);
     const isActivatingScep = useSelector(raProfilesSelectors.isActivatingScep);
     const isDeactivatingScep = useSelector(raProfilesSelectors.isDeactivatingScep);
+    const isActivatingEst = useSelector(raProfilesSelectors.isActivatingEst);
+    const isDeactivatingEst = useSelector(raProfilesSelectors.isDeactivatingEst);
     const isFetchingAssociatedComplianceProfiles = useSelector(complianceProfileSelectors.isFetchingAssociatedComplianceProfiles);
 
     const platformSettings = useSelector(settingsSelectors.platformSettings);
@@ -90,10 +105,12 @@ export default function RaProfileDetail() {
     const [activateAcmeDialog, setActivateAcmeDialog] = useState(false);
     const [activateScepDialog, setActivateScepDialog] = useState(false);
     const [activateCmpDialog, setActivateCmpDialog] = useState(false);
+    const [activateEstDialog, setActivateEstDialog] = useState(false);
 
     const [confirmDeactivateAcme, setConfirmDeactivateAcme] = useState<boolean>(false);
     const [confirmDeactivateScep, setConfirmDeactivateScep] = useState<boolean>(false);
     const [confirmDeactivateCmp, setConfirmDeactivateCmp] = useState<boolean>(false);
+    const [confirmDeactivateEst, setConfirmDeactivateEst] = useState<boolean>(false);
 
     const [complianceCheck, setComplianceCheck] = useState<boolean>(false);
 
@@ -105,6 +122,8 @@ export default function RaProfileDetail() {
 
     const [certificateValidationDialog, setCertificateValidationDialog] = useState<boolean>(false);
     const [requestValidationDialog, setRequestValidationDialog] = useState<boolean>(false);
+    const [renewalSettingsDialog, setRenewalSettingsDialog] = useState<boolean>(false);
+    const [earlyRenewalDialog, setEarlyRenewalDialog] = useState<boolean>(false);
     const [isEditModalOpen, setIsEditModalOpen] = useState<boolean>(false);
 
     const isBusy = useMemo(
@@ -135,7 +154,10 @@ export default function RaProfileDetail() {
             isActivatingScep ||
             isDeactivatingScep ||
             isFetchingScepDetails ||
-            isFetchingCmpDetails,
+            isFetchingCmpDetails ||
+            isActivatingEst ||
+            isDeactivatingEst ||
+            isFetchingEstDetails,
         [
             isActivatingAcme,
             isDeactivatingAcme,
@@ -144,6 +166,9 @@ export default function RaProfileDetail() {
             isDeactivatingScep,
             isFetchingScepDetails,
             isFetchingCmpDetails,
+            isActivatingEst,
+            isDeactivatingEst,
+            isFetchingEstDetails,
         ],
     );
 
@@ -170,6 +195,7 @@ export default function RaProfileDetail() {
         dispatch(raProfilesActions.getAcmeDetails({ authorityUuid: authorityId, uuid: id }));
         dispatch(raProfilesActions.getScepDetails({ authorityUuid: authorityId, uuid: id }));
         dispatch(raProfilesActions.getCmpDetails({ authorityUuid: authorityId, uuid: id }));
+        dispatch(raProfilesActions.getEstDetails({ authorityUuid: authorityId, uuid: id }));
     }, [id, dispatch, authorityId]);
 
     const getFreshAssociatedApprovalProfiles = useCallback(() => {
@@ -295,6 +321,16 @@ export default function RaProfileDetail() {
         setConfirmDeactivateScep(false);
     }, [dispatch, raProfile]);
 
+    const onDeactivateEstConfirmed = useCallback(() => {
+        if (!raProfile) return;
+        dispatch(raProfilesActions.deactivateEst({ authorityUuid: raProfile.authorityInstanceUuid ?? 'unknown', uuid: raProfile.uuid }));
+        setConfirmDeactivateEst(false);
+    }, [dispatch, raProfile]);
+
+    const openEstActivationDialog = useCallback(() => {
+        setActivateEstDialog(true);
+    }, []);
+
     const onDissociateApprovalProfile = useCallback(
         (approvalProfileUuid: string) => {
             if (!raProfile || !authorityId) return;
@@ -342,7 +378,8 @@ export default function RaProfileDetail() {
             {
                 id: 'edit',
                 icon: 'pencil',
-                disabled: authorityId === 'unknown',
+                disabled: routeWithoutAuthority,
+                requires: can(ResourceAction.Update),
                 tooltip: 'Edit',
                 onClick: () => {
                     onEditClick();
@@ -352,6 +389,7 @@ export default function RaProfileDetail() {
                 id: 'delete',
                 icon: 'trash',
                 disabled: false,
+                requires: can(ResourceAction.Delete),
                 tooltip: 'Delete',
                 onClick: () => {
                     setConfirmDelete(true);
@@ -361,6 +399,7 @@ export default function RaProfileDetail() {
                 id: 'enable',
                 icon: 'check',
                 disabled: Boolean(raProfile?.enabled),
+                requires: can(ResourceAction.Enable),
                 tooltip: 'Enable',
                 onClick: () => {
                     onEnableClick();
@@ -370,6 +409,7 @@ export default function RaProfileDetail() {
                 id: 'disable',
                 icon: 'times',
                 disabled: !raProfile?.enabled,
+                requires: can(ResourceAction.Enable),
                 tooltip: 'Disable',
                 onClick: () => {
                     onDisableClick();
@@ -379,13 +419,14 @@ export default function RaProfileDetail() {
                 id: 'check-compliance',
                 icon: 'gavel',
                 disabled: !raProfile?.authorityInstanceUuid || false,
+                requires: canOnComplianceProfiles(ResourceAction.CheckCompliance),
                 tooltip: 'Check Compliance',
                 onClick: () => {
                     setComplianceCheck(true);
                 },
             },
         ],
-        [raProfile, onEditClick, onDisableClick, onEnableClick, authorityId],
+        [raProfile, onEditClick, onDisableClick, onEnableClick, routeWithoutAuthority, can, canOnComplianceProfiles],
     );
 
     const complianceProfileButtons: WidgetButtonProps[] = useMemo(
@@ -393,6 +434,7 @@ export default function RaProfileDetail() {
             {
                 icon: 'plus',
                 disabled: false,
+                requires: canOnComplianceProfiles(ResourceAction.Update, { onObjects: true }),
                 tooltip: 'Associate Compliance Profile',
                 onClick: () => {
                     setAssociateComplianceProfile(true);
@@ -400,7 +442,7 @@ export default function RaProfileDetail() {
                 id: 'associate-compliance-profile',
             },
         ],
-        [],
+        [canOnComplianceProfiles],
     );
 
     const approvalProfilesButtons: WidgetButtonProps[] = useMemo(
@@ -408,7 +450,8 @@ export default function RaProfileDetail() {
             {
                 id: 'add',
                 icon: 'plus',
-                disabled: false,
+                disabled: routeWithoutAuthority,
+                requires: canOnApprovalProfiles(ResourceAction.Update, { onObjects: true }),
                 tooltip: 'Associate Approval Profile',
                 onClick: () => {
                     setAssociateApprovalProfileDialog(true);
@@ -416,7 +459,7 @@ export default function RaProfileDetail() {
                 },
             },
         ],
-        [getFreshAllApprovalProfiles],
+        [getFreshAllApprovalProfiles, canOnApprovalProfiles, routeWithoutAuthority],
     );
 
     const certificateValidationButtons: WidgetButtonProps[] = useMemo(
@@ -424,14 +467,15 @@ export default function RaProfileDetail() {
             {
                 id: 'edit',
                 icon: 'pencil',
-                disabled: false,
+                disabled: profileWithoutAuthority,
+                requires: can(ResourceAction.Update),
                 tooltip: 'Edit Validation Settings',
                 onClick: () => {
                     setCertificateValidationDialog(true);
                 },
             },
         ],
-        [],
+        [can, profileWithoutAuthority],
     );
 
     const requestValidationButtons: WidgetButtonProps[] = useMemo(
@@ -439,14 +483,42 @@ export default function RaProfileDetail() {
             {
                 id: 'edit',
                 icon: 'pencil',
-                disabled: false,
+                disabled: profileWithoutAuthority,
+                requires: can(ResourceAction.Update),
                 tooltip: 'Edit Request Validation Settings',
                 onClick: () => {
                     setRequestValidationDialog(true);
                 },
             },
         ],
-        [],
+        [can, profileWithoutAuthority],
+    );
+
+    const renewalSettingsButtons: WidgetButtonProps[] = useMemo(
+        () => [
+            {
+                id: 'edit',
+                icon: 'pencil',
+                disabled: !raProfile?.authorityInstanceUuid,
+                requires: can(ResourceAction.Update),
+                tooltip: 'Edit Renewal Settings',
+                onClick: () => {
+                    setRenewalSettingsDialog(true);
+                },
+            },
+            {
+                id: 'early-renewal',
+                icon: 'retweet',
+                disabled: !raProfile?.authorityInstanceUuid,
+                requires: can(ResourceAction.Update),
+                tooltip: 'Request early renewal',
+                'aria-label': 'Request early renewal',
+                onClick: () => {
+                    setEarlyRenewalDialog(true);
+                },
+            },
+        ],
+        [can, raProfile?.authorityInstanceUuid],
     );
 
     const approvalProfilesHeaders: TableHeader[] = useMemo(
@@ -491,7 +563,8 @@ export default function RaProfileDetail() {
                                   {
                                       id: 'remove',
                                       icon: 'minus-square',
-                                      disabled: false,
+                                      disabled: routeWithoutAuthority,
+                                      requires: canOnApprovalProfiles(ResourceAction.Update, { onObjects: true }),
                                       tooltip: 'Remove',
                                       onClick: () => {
                                           setConfirmDeassociateApprovalProfileDialog({
@@ -506,7 +579,7 @@ export default function RaProfileDetail() {
                       ],
                   }))
                 : [],
-        [associatedApprovalProfiles],
+        [associatedApprovalProfiles, canOnApprovalProfiles, routeWithoutAuthority],
     );
 
     const complianceProfileHeaders: TableHeader[] = useMemo(
@@ -546,6 +619,7 @@ export default function RaProfileDetail() {
                                       id: 'ra' + profile.uuid,
                                       icon: 'minus-square',
                                       disabled: false,
+                                      requires: canOnComplianceProfiles(ResourceAction.Update, { onObjects: true }),
                                       tooltip: 'Remove',
                                       onClick: () => {
                                           onDissociateComplianceProfile(profile.uuid);
@@ -556,7 +630,7 @@ export default function RaProfileDetail() {
                       ],
                   }))
                 : [],
-        [associatedComplianceProfiles, onDissociateComplianceProfile],
+        [associatedComplianceProfiles, onDissociateComplianceProfile, canOnComplianceProfiles],
     );
 
     const detailHeaders: TableHeader[] = useMemo(() => createWidgetDetailHeaders(), []);
@@ -676,6 +750,36 @@ export default function RaProfileDetail() {
         [scepDetails],
     );
 
+    const estProfileData: TableDataRow[] = useMemo(
+        () =>
+            estDetails
+                ? [
+                      {
+                          id: 'uuid',
+                          columns: ['UUID', estDetails.uuid || ''],
+                      },
+                      {
+                          id: 'name',
+                          columns: ['Name', estDetails.name || ''],
+                      },
+                      {
+                          id: 'label',
+                          columns: ['Label', estDetails.label || ''],
+                      },
+                      {
+                          id: 'URL',
+                          columns: [
+                              'EST URL',
+                              <CopyUrlCell key="estUrl" label="EST URL">
+                                  {estDetails.estUrl}
+                              </CopyUrlCell>,
+                          ],
+                      },
+                  ]
+                : [],
+        [estDetails],
+    );
+
     const availableProtocolsHeaders: TableHeader[] = useMemo(
         () => [
             {
@@ -712,6 +816,8 @@ export default function RaProfileDetail() {
                     <ProgressButton
                         key="action"
                         type="button"
+                        disabled={routeWithoutAuthority}
+                        requires={can(ResourceAction.Update)}
                         title={acmeDetails?.acmeAvailable ? 'Deactivate' : 'Activate'}
                         inProgressTitle={acmeDetails?.acmeAvailable ? 'Deactivating...' : 'Activating...'}
                         inProgress={isActivatingAcme || isDeactivatingAcme}
@@ -740,6 +846,8 @@ export default function RaProfileDetail() {
                     <ProgressButton
                         key="action"
                         type="button"
+                        disabled={routeWithoutAuthority}
+                        requires={can(ResourceAction.Update)}
                         title={scepDetails?.scepAvailable ? 'Deactivate' : 'Activate'}
                         inProgressTitle={scepDetails?.scepAvailable ? 'Deactivating...' : 'Activating...'}
                         inProgress={isActivatingScep || isDeactivatingScep}
@@ -767,6 +875,8 @@ export default function RaProfileDetail() {
                     <ProgressButton
                         key="action"
                         type="button"
+                        disabled={routeWithoutAuthority}
+                        requires={can(ResourceAction.Update)}
                         title={cmpDetails?.cmpAvailable ? 'Deactivate' : 'Activate'}
                         inProgressTitle={cmpDetails?.cmpAvailable ? 'Deactivating...' : 'Activating...'}
                         inProgress={isActivatingCmp || isDeactivatingCmp}
@@ -787,24 +897,60 @@ export default function RaProfileDetail() {
                     ),
                 ],
             },
+            {
+                id: 'est',
+                columns: [
+                    'EST',
+                    <StatusBadge key="status" enabled={estDetails ? estDetails.estAvailable : false} />,
+                    <ProgressButton
+                        key="action"
+                        type="button"
+                        disabled={routeWithoutAuthority}
+                        requires={can(ResourceAction.Update)}
+                        title={estDetails?.estAvailable ? 'Deactivate' : 'Activate'}
+                        inProgressTitle={estDetails?.estAvailable ? 'Deactivating...' : 'Activating...'}
+                        inProgress={isActivatingEst || isDeactivatingEst}
+                        onClick={() => (estDetails?.estAvailable ? setConfirmDeactivateEst(true) : openEstActivationDialog())}
+                    />,
+                ],
+                detailColumns: [
+                    <></>,
+                    <></>,
+                    <></>,
+                    renderProtocolDetail(
+                        estDetails?.estAvailable,
+                        'EST is not active',
+                        protocolProfileHeaders,
+                        estProfileData,
+                        estDetails?.issueCertificateAttributes,
+                    ),
+                ],
+            },
         ],
         [
             acmeDetails,
             scepDetails,
             cmpDetails,
+            estDetails,
             isActivatingAcme,
             isDeactivatingAcme,
             isActivatingCmp,
             isDeactivatingCmp,
             isActivatingScep,
             isDeactivatingScep,
+            isActivatingEst,
+            isDeactivatingEst,
             protocolProfileHeaders,
             acmeProfileData,
             scepProfileData,
             cmpProfileData,
+            estProfileData,
             openAcmeActivationDialog,
             openScepActivationDialog,
             openCmpActivationDialog,
+            openEstActivationDialog,
+            can,
+            routeWithoutAuthority,
         ],
     );
 
@@ -933,6 +1079,72 @@ export default function RaProfileDetail() {
         ];
     }, [raProfile, platformSettings]);
 
+    const renewalSettingsData: TableDataRow[] = useMemo(() => {
+        const renewalSettings = raProfile?.renewalSettings;
+        if (!renewalSettings) return [];
+
+        const data: TableDataRow[] = [
+            {
+                id: 'windowEnabled',
+                columns: [
+                    'Renewal Window Enabled',
+                    <Switch
+                        onChange={() => {}}
+                        id="renewalWindowEnabled"
+                        key="renewalWindowEnabled"
+                        checked={renewalSettings.windowEnabled}
+                        disabled
+                    />,
+                ],
+            },
+        ];
+
+        if (renewalSettings.windowEnabled) {
+            data.push(
+                { id: 'windowStartPercent', columns: ['Window Start', `${renewalSettings.windowStartPercent} %`] },
+                { id: 'windowEndPercent', columns: ['Window End', `${renewalSettings.windowEndPercent} %`] },
+            );
+        }
+
+        data.push(
+            {
+                id: 'useAuthorityRenewalInfo',
+                columns: [
+                    'Use Authority Renewal Window',
+                    <span key="useAuthorityRenewalInfo" className="flex items-center gap-x-3">
+                        <Switch
+                            onChange={() => {}}
+                            id="useAuthorityRenewalInfo"
+                            checked={renewalSettings.useAuthorityRenewalInfo}
+                            disabled
+                        />
+                        {!renewalSettings.authorityRenewalInfoSupported && (
+                            <span className="text-content-subtle">Not supported by the authority</span>
+                        )}
+                    </span>,
+                ],
+            },
+            {
+                id: 'autoRenewalEnabled',
+                columns: [
+                    'Automatic Renewal Enabled',
+                    <Switch
+                        onChange={() => {}}
+                        id="autoRenewalEnabled"
+                        key="autoRenewalEnabled"
+                        checked={renewalSettings.autoRenewalEnabled}
+                        disabled
+                    />,
+                ],
+            },
+        );
+        if (renewalSettings.autoRenewalEnabled) {
+            data.push({ id: 'autoRenewalMaxAttempts', columns: ['Maximum Renewal Attempts', `${renewalSettings.autoRenewalMaxAttempts}`] });
+        }
+
+        return data;
+    }, [raProfile]);
+
     return (
         <div>
             {isFetchingProfile ? (
@@ -1032,6 +1244,7 @@ export default function RaProfileDetail() {
                                                         resource={Resource.RaProfiles}
                                                         resourceUuid={raProfile.uuid}
                                                         attributes={raProfile.customAttributes}
+                                                        requires={can(ResourceAction.Update)}
                                                         className="w-full md:w-1/2"
                                                     />
                                                 )}
@@ -1049,7 +1262,13 @@ export default function RaProfileDetail() {
                                                         authorityUuid={requestAttributesAuthorityUuid}
                                                         raProfileUuid={raProfile.uuid}
                                                         certificateRequestAttributes={raProfile.certificateRequestAttributes}
+                                                        disabled={!can(ResourceAction.Update).available}
                                                     />
+                                                    {can(ResourceAction.Update).reason && (
+                                                        <p className="mt-4 text-sm text-content-muted">
+                                                            {can(ResourceAction.Update).reason}
+                                                        </p>
+                                                    )}
                                                 </Widget>
                                             )}
                                         </Container>
@@ -1081,6 +1300,18 @@ export default function RaProfileDetail() {
                                                 dataTestId="request-validation-widget"
                                             >
                                                 <CustomTable headers={certificateValidationHeaders} data={requestValidationData} />
+                                            </Widget>
+                                            <Widget
+                                                title="Renewal"
+                                                widgetButtons={renewalSettingsButtons}
+                                                titleSize="large"
+                                                refreshAction={getFreshRaProfileDetail}
+                                                widgetLockName={LockWidgetNameEnum.PlatformSettings}
+                                                lockSize="large"
+                                                className="w-full lg:flex-1 lg:min-w-0"
+                                                dataTestId="renewal-settings-widget"
+                                            >
+                                                <CustomTable headers={certificateValidationHeaders} data={renewalSettingsData} />
                                             </Widget>
                                         </Container>
                                     ),
@@ -1169,6 +1400,17 @@ export default function RaProfileDetail() {
             />
 
             <Dialog
+                isOpen={confirmDeactivateEst}
+                caption="Deactivate EST"
+                body="You are about to deactivate EST protocol for the RA profile. Is this what you want to do?"
+                toggle={() => setConfirmDeactivateEst(false)}
+                buttons={[
+                    { color: 'secondary', variant: 'outline', onClick: () => setConfirmDeactivateEst(false), body: 'Cancel' },
+                    { color: 'danger', onClick: onDeactivateEstConfirmed, body: 'Yes, deactivate' },
+                ]}
+            />
+
+            <Dialog
                 isOpen={activateAcmeDialog}
                 caption="Activate ACME protocol"
                 body={ProtocolActivationDialogBody({
@@ -1209,6 +1451,21 @@ export default function RaProfileDetail() {
                     authorityInstanceUuid: raProfile?.authorityInstanceUuid,
                 })}
                 toggle={() => setActivateScepDialog(false)}
+                buttons={[]}
+                size="xl"
+            />
+
+            <Dialog
+                isOpen={activateEstDialog}
+                caption="Activate EST protocol"
+                body={ProtocolActivationDialogBody({
+                    protocol: Protocol.EST,
+                    visible: activateEstDialog,
+                    onClose: () => setActivateEstDialog(false),
+                    raProfileUuid: raProfile?.uuid,
+                    authorityInstanceUuid: raProfile?.authorityInstanceUuid,
+                })}
+                toggle={() => setActivateEstDialog(false)}
                 buttons={[]}
                 size="xl"
             />
@@ -1263,6 +1520,36 @@ export default function RaProfileDetail() {
                     />
                 }
                 toggle={() => setRequestValidationDialog(false)}
+                buttons={[]}
+                size="md"
+            />
+
+            <Dialog
+                isOpen={renewalSettingsDialog}
+                caption="Edit Renewal Settings"
+                body={<RenewalSettingsDialogBody onClose={() => setRenewalSettingsDialog(false)} raProfile={raProfile} />}
+                toggle={() => setRenewalSettingsDialog(false)}
+                buttons={[]}
+                size="md"
+            />
+
+            <Dialog
+                isOpen={earlyRenewalDialog}
+                caption="Request early renewal"
+                body={
+                    raProfile?.authorityInstanceUuid && (
+                        <EarlyRenewalDialog
+                            target={{
+                                kind: 'raProfile',
+                                authorityUuid: raProfile.authorityInstanceUuid,
+                                raProfileUuid: raProfile.uuid,
+                                name: raProfile.name,
+                            }}
+                            onClose={() => setEarlyRenewalDialog(false)}
+                        />
+                    )
+                }
+                toggle={() => setEarlyRenewalDialog(false)}
                 buttons={[]}
                 size="md"
             />

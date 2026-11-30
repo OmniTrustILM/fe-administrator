@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useFormContext } from 'react-hook-form';
 import { useDispatch, useSelector } from 'react-redux';
 import { AddNewAttributeList, type AddNewAttributeType } from 'types/user-interface';
@@ -11,12 +11,14 @@ import {
     isDataAttributeModel,
 } from 'types/attributes';
 import { AttributeContentType } from 'types/openapi';
+import { findAddNewAttribute } from '../../../../utils/attributes/secretPicker';
 import { actions as userInterfaceActions, selectors as userInterfaceSelectors } from '../../../../ducks/user-interface';
-import { type AttributeSelectOption, getAttributeContent } from '../../../../utils/attributes/attributes';
+import { type AttributeSelectOption, blankFile, getAttributeContent } from '../../../../utils/attributes/attributes';
 import { AttributeInfo } from './AttributeInfo';
 import { AttributeFieldSelect } from './AttributeFieldSelect';
 import { AttributeFieldFile } from './AttributeFieldFile';
 import { AttributeFieldInput } from './AttributeFieldInput';
+import { useCreatedOptions } from './useCreatedOptions';
 
 type Props = {
     name: string;
@@ -27,6 +29,11 @@ type Props = {
     deleteButton?: React.ReactNode;
 };
 
+/** Whether the element sits in a disabled fieldset, which blocks its form controls but not a drop on it. */
+function isInDisabledFieldset(element: Element): boolean {
+    return element.closest('fieldset:disabled') !== null;
+}
+
 export function Attribute({
     name,
     descriptor,
@@ -35,22 +42,32 @@ export function Attribute({
     userInteractedRef: userInteractionRef,
     deleteButton,
 }: Readonly<Props>): React.ReactNode {
-    const { setValue } = useFormContext();
+    const { setValue, setFocus } = useFormContext();
     const [addNewAttributeValue, setAddNewAttributeValue] = useState<AddNewAttributeType | undefined>();
+    const [isAddingNew, setIsAddingNew] = useState(false);
     const attributeCallbackValue = useSelector(userInterfaceSelectors.selectAttributeCallbackValue);
     const initiateAttributeCallback = useSelector(userInterfaceSelectors.selectInitiateAttributeCallback);
     const dispatch = useDispatch();
+    const { options: pickerOptions, select: selectCreated } = useCreatedOptions(
+        name,
+        !!descriptor && isDataAttributeModel(descriptor) && descriptor.properties.multiSelect,
+        options,
+    );
 
     useEffect(() => {
         if (descriptor?.name) {
-            const addNew = AddNewAttributeList.find((a) => a.contentType === descriptor.contentType);
-            setAddNewAttributeValue(addNew);
+            setAddNewAttributeValue(findAddNewAttribute(descriptor, AddNewAttributeList));
         }
     }, [descriptor]);
 
     /* c8 ignore start */
     const handleAddNew = useCallback(() => {
         if (!addNewAttributeValue) return;
+        // The picker may sit in a form shown in the global modal, which only a dialog of its own leaves in place.
+        if (typeof addNewAttributeValue.content === 'function') {
+            setIsAddingNew(true);
+            return;
+        }
         dispatch(
             userInterfaceActions.showGlobalModal({
                 content: addNewAttributeValue.content,
@@ -60,6 +77,8 @@ export function Attribute({
             }),
         );
     }, [dispatch, addNewAttributeValue]);
+
+    const closeAddNew = useCallback(() => setIsAddingNew(false), []);
 
     const onUserInteraction = useCallback(() => {
         if (userInteractionRef) {
@@ -80,27 +99,51 @@ export function Attribute({
         [setValue, name],
     );
 
-    const onFileChanged = useCallback(
-        (e: React.ChangeEvent<HTMLInputElement>) => {
-            if (!e.target.files || e.target.files.length === 0) return;
-            const fileName = e.target.files[0].name;
+    // Only the latest read writes the form. A read that Clear, a newer pick or the editor's unmount overtook is dropped.
+    const activeReaderRef = useRef<FileReader>(undefined);
+    useEffect(
+        () => () => {
+            activeReaderRef.current = undefined;
+        },
+        [],
+    );
+
+    const readFile = useCallback(
+        (file: File) => {
             const reader = new FileReader();
-            reader.readAsDataURL(e.target.files[0]);
-            reader.onload = (data) => onFileLoaded(data, fileName);
+            activeReaderRef.current = reader;
+            reader.onload = (data) => {
+                if (activeReaderRef.current === reader) onFileLoaded(data, file.name);
+            };
+            reader.readAsDataURL(file);
         },
         [onFileLoaded],
     );
 
+    const onFileChanged = useCallback(
+        (e: React.ChangeEvent<HTMLInputElement>) => {
+            if (!e.target.files || e.target.files.length === 0) return;
+            const file = e.target.files[0];
+            // The browser fires a change only when the selection differs. An empty input lets the same file be picked again after Clear.
+            e.target.value = '';
+            readFile(file);
+        },
+        [readFile],
+    );
+
+    const onFileCleared = useCallback(() => {
+        activeReaderRef.current = undefined;
+        setValue(name, blankFile, { shouldValidate: true, shouldDirty: true });
+        setFocus(`${name}.content`);
+    }, [setValue, setFocus, name]);
+
     const onFileDrop = useCallback(
         (e: React.DragEvent<HTMLInputElement>) => {
             e.preventDefault();
-            if (!e.dataTransfer?.files?.length) return;
-            const fileName = e.dataTransfer.files[0].name;
-            const reader = new FileReader();
-            reader.readAsDataURL(e.dataTransfer.files[0]);
-            reader.onload = (data) => onFileLoaded(data, fileName);
+            if (!e.dataTransfer?.files?.length || isInDisabledFieldset(e.currentTarget)) return;
+            readFile(e.dataTransfer.files[0]);
         },
-        [onFileLoaded],
+        [readFile],
     );
 
     const onFileDragOver = useCallback((e: React.DragEvent<HTMLInputElement>) => {
@@ -122,31 +165,29 @@ export function Attribute({
         (fieldOnChange: (v: unknown) => void) => (newValue: unknown) => {
             const selected: unknown[] = Array.isArray(newValue) ? newValue : [];
             const toRawValue = (v: unknown) => (v && typeof v === 'object' && 'value' in v ? (v as { value: unknown }).value : v);
-            if (selected.some((v) => toRawValue(v) === '__add_new__')) {
-                handleAddNew();
-                const filteredValue = selected.filter((v) => toRawValue(v) !== '__add_new__').map(toRawValue);
-                fieldOnChange(filteredValue.length > 0 ? filteredValue : undefined);
-                return;
-            }
             const rawValues = selected.map(toRawValue);
             fieldOnChange(rawValues.length > 0 ? rawValues : undefined);
             onUserInteraction();
         },
-        [handleAddNew, onUserInteraction],
+        [onUserInteraction],
     );
 
     const handleSelectChangeSingle = useCallback(
         (fieldOnChange: (v: unknown) => void) => (newValue: unknown) => {
-            if (newValue === '__add_new__') {
-                handleAddNew();
-                return;
-            }
             fieldOnChange(newValue);
             onUserInteraction();
         },
-        [handleAddNew, onUserInteraction],
+        [onUserInteraction],
     );
     /* c8 ignore stop */
+
+    const selectCreatedResource = useCallback(
+        (option: AttributeSelectOption) => {
+            onUserInteraction();
+            selectCreated(option);
+        },
+        [onUserInteraction, selectCreated],
+    );
 
     if (!descriptor) return <></>;
 
@@ -154,17 +195,24 @@ export function Attribute({
         const shouldRenderSelect = descriptor.properties.list || descriptor.contentType === AttributeContentType.Resource;
 
         if (shouldRenderSelect) {
+            const addNewContent = addNewAttributeValue?.content;
             return (
-                <AttributeFieldSelect
-                    name={name}
-                    descriptor={descriptor}
-                    options={options}
-                    busy={busy}
-                    deleteButton={deleteButton}
-                    addNewAttributeValue={addNewAttributeValue ? { label: '+ Create new', value: '__add_new__' } : undefined}
-                    onSelectChangeMulti={handleSelectChangeMulti}
-                    onSelectChangeSingle={handleSelectChangeSingle}
-                />
+                <>
+                    <AttributeFieldSelect
+                        name={name}
+                        descriptor={descriptor}
+                        options={pickerOptions}
+                        busy={busy}
+                        deleteButton={deleteButton}
+                        createNewAction={addNewAttributeValue ? { label: '+ Create new', onClick: handleAddNew } : undefined}
+                        onSelectChangeMulti={handleSelectChangeMulti}
+                        onSelectChangeSingle={handleSelectChangeSingle}
+                    />
+                    {isAddingNew &&
+                        typeof addNewContent === 'function' &&
+                        isDataAttributeModel(descriptor) &&
+                        addNewContent(descriptor, selectCreatedResource, closeAddNew)}
+                </>
             );
         }
         if (descriptor.contentType === AttributeContentType.File) {
@@ -176,6 +224,7 @@ export function Attribute({
                     onFileDrop={onFileDrop}
                     onFileDragOver={onFileDragOver}
                     onFileChanged={onFileChanged}
+                    onFileCleared={onFileCleared}
                 />
             );
         }

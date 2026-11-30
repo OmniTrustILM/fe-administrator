@@ -87,3 +87,97 @@ export function SearchableHarness() {
         </div>
     );
 }
+
+export function BlurHarness({ isSearchable = false, isMulti = false }: { isSearchable?: boolean; isMulti?: boolean }) {
+    const [single, setSingle] = useState<SingleValueState>('');
+    const [multi, setMulti] = useState<MultiOption[] | undefined>([BASE_OPTIONS[0], BASE_OPTIONS[1]]);
+    const [blurCount, setBlurCount] = useState(0);
+    const onBlur = () => setBlurCount((c) => c + 1);
+    return (
+        <div>
+            {isMulti ? (
+                <Select
+                    id="b"
+                    value={multi ?? []}
+                    onChange={(nv) => setMulti(nv)}
+                    onBlur={onBlur}
+                    options={BASE_OPTIONS}
+                    isMulti
+                    dataTestId="sel"
+                />
+            ) : (
+                <Select
+                    id="b"
+                    value={single}
+                    onChange={(nv) => setSingle(nv)}
+                    onBlur={onBlur}
+                    options={BASE_OPTIONS}
+                    isSearchable={isSearchable}
+                    dataTestId="sel"
+                />
+            )}
+            {/* An input, not a button: WebKit on macOS does not move Tab focus to buttons. */}
+            <input aria-label="Next field" />
+            <div data-testid="blur-count">{blurCount}</div>
+        </div>
+    );
+}
+
+export function ToneHarness() {
+    return (
+        <div>
+            <Select id="valid" value="" onChange={() => {}} options={BASE_OPTIONS} dataTestId="valid" />
+            <Select
+                id="invalid"
+                value=""
+                onChange={() => {}}
+                options={BASE_OPTIONS}
+                error="Required Field"
+                dataTestId="invalid"
+                isSearchable
+            />
+        </div>
+    );
+}
+
+type FooterActionHarnessProps = {
+    isMulti?: boolean;
+    isSearchable?: boolean;
+    disabled?: boolean;
+    options?: { value: string; label: string }[];
+};
+
+export function FooterActionHarness({ isMulti = false, isSearchable = false, disabled, options = BASE_OPTIONS }: FooterActionHarnessProps) {
+    const [single, setSingle] = useState<SingleValueState>('');
+    const [multi, setMulti] = useState<MultiOption[] | undefined>([]);
+    const [created, setCreated] = useState(0);
+    const footerAction = { label: '+ Create new', onClick: () => setCreated((c) => c + 1), disabled };
+    return (
+        <div>
+            {isMulti ? (
+                <Select
+                    id="f"
+                    value={multi ?? []}
+                    onChange={(nv) => setMulti(nv)}
+                    options={options}
+                    isMulti
+                    isSearchable={isSearchable}
+                    footerAction={footerAction}
+                    dataTestId="sel"
+                />
+            ) : (
+                <Select
+                    id="f"
+                    value={single}
+                    onChange={(nv) => setSingle(nv)}
+                    options={options}
+                    isSearchable={isSearchable}
+                    footerAction={footerAction}
+                    dataTestId="sel"
+                />
+            )}
+            <div data-testid="value-display">{JSON.stringify(isMulti ? (multi ?? null) : single)}</div>
+            <div data-testid="created-count">{created}</div>
+        </div>
+    );
+}

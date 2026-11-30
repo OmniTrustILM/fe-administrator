@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { isX509Certificate } from 'utils/certificate';
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link, useNavigate, useParams } from 'react-router';
 
@@ -15,6 +16,7 @@ import type { WidgetButtonProps } from 'components/WidgetButtons';
 import CustomAttributeWidget from 'components/Attributes/CustomAttributeWidget';
 import AttributeViewer from 'components/Attributes/AttributeViewer';
 import TabLayout from 'components/Layout/TabLayout';
+import ContentSigningWorkflowDetail from './ContentSigningWorkflowDetail';
 
 import { actions, selectors } from 'ducks/signing-profiles';
 import { selectors as enumSelectors, getEnumLabel } from 'ducks/enums';
@@ -26,6 +28,7 @@ import {
     ManagedSigningType,
     PlatformEnum,
     Resource,
+    ResourceAction,
     SigningProtocol,
     SigningRecordPersistenceMode,
     SigningScheme,
@@ -33,9 +36,11 @@ import {
     type StaticKeyManagedSigningDto,
     type TimestampingWorkflowDto,
 } from 'types/openapi';
-import { isStaticKeyManagedSigning, isTimestampingWorkflow } from 'utils/type-guards';
+import { isContentSigningWorkflow, isStaticKeyManagedSigning, isTimestampingWorkflow } from 'utils/type-guards';
 import { LockWidgetNameEnum } from 'types/user-interface';
 import { createWidgetDetailHeaders } from 'utils/widget';
+import { useActionAvailability } from 'utils/useActionAvailability';
+import { isEnabledWithIlmNative } from 'ducks/native-signing';
 
 // ─── Label Helpers ────────────────────────────────────────────────────────────
 
@@ -51,6 +56,7 @@ const workflowTypeLabels: Record<SigningWorkflowType, string> = {
 const protocolLabels: Record<SigningProtocol, string> = {
     [SigningProtocol.Tsp]: 'TSP (RFC 3161)',
     [SigningProtocol.CscApi]: 'CSC API v2',
+    [SigningProtocol.IlmNative]: 'ILM Native',
     [SigningProtocol.InternalTsa]: 'Internal TSA',
 };
 
@@ -76,6 +82,7 @@ export default function SigningProfileDetail() {
     const dispatch = useDispatch();
     const navigate = useNavigate();
     const { id } = useParams();
+    const can = useActionAvailability(Resource.SigningProfiles, id);
 
     // ── Selectors ──────────────────────────────────────────────────────────────
 
@@ -90,6 +97,8 @@ export default function SigningProfileDetail() {
     const isFetchingTspActivationDetails = useSelector(selectors.isFetchingTspActivationDetails);
     const isActivatingTsp = useSelector(selectors.isActivatingTsp);
     const isDeactivatingTsp = useSelector(selectors.isDeactivatingTsp);
+    const isActivatingIlmNative = useSelector(selectors.isActivatingIlmNative);
+    const isDeactivatingIlmNative = useSelector(selectors.isDeactivatingIlmNative);
 
     const tspProfiles = useSelector(tspProfileSelectors.tspProfiles);
 
@@ -99,6 +108,8 @@ export default function SigningProfileDetail() {
 
     const [confirmDelete, setConfirmDelete] = useState(false);
     const [confirmDeactivateTsp, setConfirmDeactivateTsp] = useState(false);
+    const [ilmNativeDeactivationTarget, setIlmNativeDeactivationTarget] = useState<string>();
+    if (ilmNativeDeactivationTarget !== undefined && ilmNativeDeactivationTarget !== id) setIlmNativeDeactivationTarget(undefined);
     const [activateTspDialog, setActivateTspDialog] = useState(false);
     const [selectedTspProfileUuid, setSelectedTspProfileUuid] = useState<string | undefined>(undefined);
 
@@ -109,15 +120,25 @@ export default function SigningProfileDetail() {
         [isFetchingDetail, isDeleting, isEnabling, isDisabling],
     );
 
-    const timestampingWorkflow = useMemo((): TimestampingWorkflowDto | undefined => {
-        if (!signingProfile || !isTimestampingWorkflow(signingProfile.workflow)) return undefined;
-        return signingProfile.workflow;
-    }, [signingProfile]);
+    const loadedProfile = signingProfile?.uuid === id ? signingProfile : undefined;
 
-    const workflowTabTitle = useMemo((): string => {
-        const type = signingProfile?.workflow?.type;
-        return type ? `${workflowTypeLabels[type] ?? 'Signing Workflow'} Properties` : 'Signing Workflow Properties';
-    }, [signingProfile]);
+    const timestampingWorkflow = useMemo((): TimestampingWorkflowDto | undefined => {
+        if (!loadedProfile || !isTimestampingWorkflow(loadedProfile.workflow)) return undefined;
+        return loadedProfile.workflow;
+    }, [loadedProfile]);
+
+    const workflowType = loadedProfile?.workflow?.type;
+    const ilmNativeEnabled = loadedProfile?.enabledProtocols?.includes(SigningProtocol.IlmNative) ?? false;
+    const canSignDocument =
+        workflowType === SigningWorkflowType.ContentSigning && loadedProfile !== undefined && isEnabledWithIlmNative(loadedProfile);
+    const ilmNativeRefused = !ilmNativeEnabled && loadedProfile?.signingScheme?.signingScheme === SigningScheme.Delegated;
+    const supportedProtocolList = useMemo(() => selectors.supportedProtocolListFor(workflowType), [workflowType]);
+    const { protocols: supportedProtocols, failure: failedSupportedProtocolsFetch } = useSelector(supportedProtocolList);
+    const isFetchingSupportedProtocols = useSelector(selectors.isFetchingSupportedProtocols);
+
+    const workflowTabTitle = workflowType
+        ? `${workflowTypeLabels[workflowType] ?? 'Signing Workflow'} Properties`
+        : 'Signing Workflow Properties';
 
     const staticKeyScheme = useMemo((): StaticKeyManagedSigningDto | undefined => {
         if (!signingProfile || !isStaticKeyManagedSigning(signingProfile.signingScheme)) return undefined;
@@ -126,15 +147,28 @@ export default function SigningProfileDetail() {
 
     // ── Data fetching ──────────────────────────────────────────────────────────
 
-    const getFreshData = useCallback(() => {
-        if (!id) return;
-        dispatch(actions.getSigningProfile({ uuid: id }));
-        dispatch(actions.getTspActivationDetails({ uuid: id }));
+    const getProtocols = useCallback(() => {
+        if (!id || !workflowType) return;
+        if (workflowType === SigningWorkflowType.Timestamping) dispatch(actions.getTspActivationDetails({ uuid: id }));
+        dispatch(actions.listSupportedProtocols({ workflowType }));
+    }, [dispatch, id, workflowType]);
+
+    const getProfile = useCallback(() => {
+        if (id) dispatch(actions.getSigningProfile({ uuid: id }));
     }, [dispatch, id]);
 
+    const getFreshData = useCallback(() => {
+        getProfile();
+        getProtocols();
+    }, [getProfile, getProtocols]);
+
     useEffect(() => {
-        getFreshData();
-    }, [getFreshData]);
+        getProfile();
+    }, [getProfile]);
+
+    useEffect(() => {
+        getProtocols();
+    }, [getProtocols]);
 
     // ── Actions ────────────────────────────────────────────────────────────────
 
@@ -153,6 +187,11 @@ export default function SigningProfileDetail() {
         dispatch(actions.disableSigningProfile({ uuid: signingProfile.uuid }));
     }, [signingProfile, dispatch]);
 
+    const onSignDocumentClick = useCallback(() => {
+        if (!signingProfile) return;
+        void navigate(`/signdocument/${signingProfile.uuid}`);
+    }, [signingProfile, navigate]);
+
     const onDeleteConfirmed = useCallback(() => {
         if (!signingProfile) return;
         dispatch(actions.deleteSigningProfile({ uuid: signingProfile.uuid }));
@@ -167,6 +206,7 @@ export default function SigningProfileDetail() {
                 id: 'edit',
                 icon: 'pencil',
                 disabled: false,
+                requires: can(ResourceAction.Update),
                 tooltip: 'Edit',
                 onClick: onEditClick,
             },
@@ -174,6 +214,7 @@ export default function SigningProfileDetail() {
                 id: 'delete',
                 icon: 'trash',
                 disabled: false,
+                requires: can(ResourceAction.Delete),
                 tooltip: 'Delete',
                 onClick: () => setConfirmDelete(true),
             },
@@ -181,6 +222,7 @@ export default function SigningProfileDetail() {
                 id: 'enable',
                 icon: 'check',
                 disabled: signingProfile?.enabled ?? true,
+                requires: can(ResourceAction.Enable),
                 tooltip: 'Enable',
                 onClick: onEnableClick,
             },
@@ -188,11 +230,21 @@ export default function SigningProfileDetail() {
                 id: 'disable',
                 icon: 'times',
                 disabled: !(signingProfile?.enabled ?? false),
+                requires: can(ResourceAction.Enable),
                 tooltip: 'Disable',
                 onClick: onDisableClick,
             },
+            {
+                id: 'signDocument',
+                icon: 'sign',
+                disabled: !canSignDocument,
+                requires: can(ResourceAction.Sign),
+                tooltip: 'Sign document',
+                'aria-label': 'Sign document',
+                onClick: onSignDocumentClick,
+            },
         ],
-        [signingProfile, onEditClick, onEnableClick, onDisableClick],
+        [signingProfile, onEditClick, onEnableClick, onDisableClick, canSignDocument, onSignDocumentClick, can],
     );
 
     // ── Table headers ──────────────────────────────────────────────────────────
@@ -262,7 +314,7 @@ export default function SigningProfileDetail() {
             {
                 id: 'connectorName',
                 columns: [
-                    'Signature Formatting Connector',
+                    'Timestamp Formatting Connector',
                     timestampingWorkflow.signatureFormattingConnector ? (
                         <Link
                             key="value"
@@ -280,7 +332,7 @@ export default function SigningProfileDetail() {
             {
                 id: 'connectorUuid',
                 columns: [
-                    'Signature Formatting Connector UUID',
+                    'Timestamp Formatting Connector UUID',
                     timestampingWorkflow.signatureFormattingConnector?.uuid ?? (
                         <span key="value" className="text-content-subtle text-sm">
                             —
@@ -416,7 +468,7 @@ export default function SigningProfileDetail() {
                     'Certificate',
                     cert ? (
                         <Link key="value" to={`/${Resource.Certificates.toLowerCase()}/detail/${cert.uuid}`}>
-                            {cert.commonName || cert.uuid}
+                            {isX509Certificate(cert) && !cert.commonName ? cert.uuid : cert.displayName}
                             {cert.serialNumber ? <span className="ml-2 text-content-subtle text-xs">SN: {cert.serialNumber}</span> : null}
                         </Link>
                     ) : (
@@ -533,55 +585,113 @@ export default function SigningProfileDetail() {
         [],
     );
 
-    const availableProtocolsData: TableDataRow[] = useMemo(
-        () => [
-            {
-                id: 'tsp',
-                columns: [
-                    'Timestamping Protocol (TSA)',
-                    <StatusBadge key="status" enabled={tspActivationDetails?.available ?? false} />,
-                    <ProgressButton
-                        key="actions"
-                        type="button"
-                        title={tspActivationDetails?.available ? 'Deactivate' : 'Activate'}
-                        inProgressTitle={tspActivationDetails?.available ? 'Deactivating...' : 'Activating...'}
-                        inProgress={isActivatingTsp || isDeactivatingTsp}
-                        onClick={() => {
-                            if (tspActivationDetails?.available) {
-                                setConfirmDeactivateTsp(true);
-                            } else {
-                                setSelectedTspProfileUuid(undefined);
-                                dispatch(tspProfileActions.listTspProfiles());
-                                setActivateTspDialog(true);
-                            }
-                        }}
-                    />,
-                ],
-                detailColumns: [
-                    <></>,
-                    <></>,
-                    <></>,
-                    tspActivationDetails?.available ? (
-                        <>
-                            <b>Protocol settings</b>
-                            <br />
-                            <br />
-                            <CustomTable hasHeader={false} headers={detailHeaders} data={tspActivationData} />
-                        </>
-                    ) : (
-                        <>Timestamping Protocol is not activated on this profile.</>
-                    ),
-                ],
-            },
-        ],
-        [tspActivationDetails?.available, isActivatingTsp, isDeactivatingTsp, detailHeaders, tspActivationData, dispatch],
+    const tspRow: TableDataRow = useMemo(
+        () => ({
+            id: 'tsp',
+            columns: [
+                'Timestamping Protocol (TSA)',
+                <StatusBadge key="status" enabled={tspActivationDetails?.available ?? false} />,
+                <ProgressButton
+                    key="actions"
+                    type="button"
+                    requires={can(ResourceAction.Update)}
+                    title={tspActivationDetails?.available ? 'Deactivate' : 'Activate'}
+                    inProgressTitle={tspActivationDetails?.available ? 'Deactivating...' : 'Activating...'}
+                    inProgress={isActivatingTsp || isDeactivatingTsp}
+                    onClick={() => {
+                        if (tspActivationDetails?.available) {
+                            setConfirmDeactivateTsp(true);
+                        } else {
+                            setSelectedTspProfileUuid(undefined);
+                            dispatch(tspProfileActions.listTspProfiles());
+                            setActivateTspDialog(true);
+                        }
+                    }}
+                />,
+            ],
+            detailColumns: [
+                <></>,
+                <></>,
+                <></>,
+                tspActivationDetails?.available ? (
+                    <>
+                        <b>Protocol settings</b>
+                        <br />
+                        <br />
+                        <CustomTable hasHeader={false} headers={detailHeaders} data={tspActivationData} />
+                    </>
+                ) : (
+                    <>Timestamping Protocol is not activated on this profile.</>
+                ),
+            ],
+        }),
+        [tspActivationDetails?.available, isActivatingTsp, isDeactivatingTsp, detailHeaders, tspActivationData, dispatch, can],
     );
+
+    const ilmNativeRow: TableDataRow = useMemo(
+        () => ({
+            id: 'ilmNative',
+            columns: [
+                protocolLabels[SigningProtocol.IlmNative],
+                <StatusBadge key="status" enabled={ilmNativeEnabled} />,
+                <ProgressButton
+                    key="actions"
+                    type="button"
+                    requires={can(ResourceAction.Update)}
+                    title={ilmNativeEnabled ? 'Deactivate' : 'Activate'}
+                    inProgressTitle={ilmNativeEnabled ? 'Deactivating...' : 'Activating...'}
+                    inProgress={isActivatingIlmNative || isDeactivatingIlmNative}
+                    disabled={isFetchingDetail || ilmNativeRefused}
+                    disabledTooltip={ilmNativeRefused ? 'ILM Native needs a key ILM manages. This profile delegates signing.' : undefined}
+                    onClick={() => {
+                        if (ilmNativeEnabled) setIlmNativeDeactivationTarget(id);
+                        else if (id) dispatch(actions.activateIlmNative({ uuid: id }));
+                    }}
+                />,
+            ],
+        }),
+        [ilmNativeEnabled, ilmNativeRefused, isFetchingDetail, isActivatingIlmNative, isDeactivatingIlmNative, id, dispatch, can],
+    );
+
+    const availableProtocolsData: TableDataRow[] = useMemo(() => {
+        const rows: TableDataRow[] = [];
+        if (supportedProtocols.includes(SigningProtocol.Tsp)) rows.push(tspRow);
+        if (supportedProtocols.includes(SigningProtocol.IlmNative)) rows.push(ilmNativeRow);
+        return rows;
+    }, [supportedProtocols, tspRow, ilmNativeRow]);
 
     // ─────────────────────────────────────────────────────────────────────────
     // Render
     // ─────────────────────────────────────────────────────────────────────────
 
     const pageTitle = signingProfile?.name || 'Signing Profile Details';
+
+    const workflowTabContent = (): ReactNode => {
+        if (timestampingWorkflow) {
+            return (
+                <>
+                    <Widget title="Timestamping Workflow Configuration" titleSize="large">
+                        <CustomTable headers={detailHeaders} data={workflowData} />
+                    </Widget>
+                    {timestampingWorkflow.signatureFormattingConnector &&
+                        timestampingWorkflow.signatureFormattingConnectorAttributes &&
+                        timestampingWorkflow.signatureFormattingConnectorAttributes.length > 0 && (
+                            <Widget title="Timestamp Formatting Connector Attributes" titleSize="large">
+                                <AttributeViewer attributes={timestampingWorkflow.signatureFormattingConnectorAttributes} />
+                            </Widget>
+                        )}
+                </>
+            );
+        }
+        if (loadedProfile && isContentSigningWorkflow(loadedProfile.workflow)) {
+            return <ContentSigningWorkflowDetail workflow={loadedProfile.workflow} signingProfileUuid={loadedProfile.uuid} />;
+        }
+        return (
+            <Widget title="Signing Workflow Configuration" titleSize="large">
+                <p className="text-content-subtle text-sm">No workflow configuration available.</p>
+            </Widget>
+        );
+    };
 
     return (
         <div>
@@ -621,6 +731,7 @@ export default function SigningProfileDetail() {
                                                 resource={Resource.SigningProfiles}
                                                 resourceUuid={signingProfile.uuid}
                                                 attributes={signingProfile.customAttributes}
+                                                requires={can(ResourceAction.Update)}
                                             />
                                         )}
                                     </Container>
@@ -632,24 +743,7 @@ export default function SigningProfileDetail() {
                             // otherwise change the URL slug and break links captured before load.
                             tabKey: 'workflow',
                             title: workflowTabTitle,
-                            content: (
-                                <>
-                                    <Widget title="Timestamping Workflow Configuration" titleSize="large">
-                                        {workflowData.length > 0 ? (
-                                            <CustomTable headers={detailHeaders} data={workflowData} />
-                                        ) : (
-                                            <p className="text-content-subtle text-sm">No workflow configuration available.</p>
-                                        )}
-                                    </Widget>
-                                    {timestampingWorkflow?.signatureFormattingConnector &&
-                                        timestampingWorkflow.signatureFormattingConnectorAttributes &&
-                                        timestampingWorkflow.signatureFormattingConnectorAttributes.length > 0 && (
-                                            <Widget title="Signature Formatting Connector Attributes" titleSize="large">
-                                                <AttributeViewer attributes={timestampingWorkflow.signatureFormattingConnectorAttributes} />
-                                            </Widget>
-                                        )}
-                                </>
-                            ),
+                            content: workflowTabContent(),
                         },
                         {
                             tabKey: 'signing-scheme',
@@ -686,10 +780,23 @@ export default function SigningProfileDetail() {
                             content: (
                                 <Widget
                                     title="Available Protocols"
-                                    busy={isFetchingTspActivationDetails || isActivatingTsp || isDeactivatingTsp}
+                                    busy={
+                                        isFetchingSupportedProtocols ||
+                                        isFetchingTspActivationDetails ||
+                                        isActivatingTsp ||
+                                        isDeactivatingTsp ||
+                                        isActivatingIlmNative ||
+                                        isDeactivatingIlmNative
+                                    }
                                     titleSize="large"
                                     refreshAction={getFreshData}
                                 >
+                                    {failedSupportedProtocolsFetch && (
+                                        <p className="mb-3 text-sm text-danger">
+                                            Failed to list the supported protocols
+                                            {failedSupportedProtocolsFetch.reason ? `: ${failedSupportedProtocolsFetch.reason}` : ''}
+                                        </p>
+                                    )}
                                     <CustomTable hasDetails={true} headers={availableProtocolsHeaders} data={availableProtocolsData} />
                                 </Widget>
                             ),
@@ -756,6 +863,25 @@ export default function SigningProfileDetail() {
                         body: 'Deactivate',
                     },
                     { color: 'secondary', variant: 'outline', onClick: () => setConfirmDeactivateTsp(false), body: 'Cancel' },
+                ]}
+            />
+
+            <Dialog
+                isOpen={ilmNativeDeactivationTarget !== undefined}
+                caption="Deactivate ILM Native Protocol"
+                body="Are you sure you want to deactivate the ILM Native Protocol on this Signing Profile?"
+                toggle={() => setIlmNativeDeactivationTarget(undefined)}
+                icon="warning"
+                buttons={[
+                    {
+                        color: 'danger',
+                        onClick: () => {
+                            if (ilmNativeDeactivationTarget) dispatch(actions.deactivateIlmNative({ uuid: ilmNativeDeactivationTarget }));
+                            setIlmNativeDeactivationTarget(undefined);
+                        },
+                        body: 'Deactivate',
+                    },
+                    { color: 'secondary', variant: 'outline', onClick: () => setIlmNativeDeactivationTarget(undefined), body: 'Cancel' },
                 ]}
             />
 

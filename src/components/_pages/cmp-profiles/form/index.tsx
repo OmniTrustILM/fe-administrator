@@ -141,7 +141,7 @@ export default function CmpProfileForm({ cmpProfileId, onCancel, onSuccess }: Cm
         () =>
             cmpSigningCertificates?.map((certificate) => ({
                 value: certificate.uuid,
-                label: `${certificate.commonName} (${certificate.serialNumber})`,
+                label: `${certificate.displayName} (${certificate.serialNumber})`,
             })),
         [cmpSigningCertificates],
     );
@@ -553,7 +553,7 @@ export default function CmpProfileForm({ cmpProfileId, onCancel, onSuccess }: Cm
     }, [raProfileIssuanceAttrDescs, cmpProfile?.issueCertificateAttributes, issueGroupAttributesCallbackAttributes]);
 
     const renderCertificateAssociatedAttributesEditor = useAttributeEditor({
-        isBusy,
+        isLoading: isFetchingDetail,
         id: 'certificateAssociatedAttributes',
         resourceKey: Resource.Certificates,
         attributes: cmpProfile?.certificateAssociations?.customAttributes,

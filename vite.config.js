@@ -69,6 +69,9 @@ export default defineConfig(async ({ mode }) => {
             outDir: 'build',
             rolldownOptions: {
                 output: {
+                    // Stock nginx serves .mjs as application/octet-stream, which a browser refuses for a module worker.
+                    assetFileNames: (asset) =>
+                        asset.names?.some((name) => name.endsWith('.mjs')) ? 'assets/[name]-[hash].js' : 'assets/[name]-[hash][extname]',
                     advancedChunks: {
                         groups: [
                             { name: 'react-vendor', test: /[\\/]node_modules[\\/](react|react-dom|react-router|scheduler)[\\/]/ },
@@ -84,6 +87,10 @@ export default defineConfig(async ({ mode }) => {
                             },
                             { name: 'cron-vendor', test: /[\\/]node_modules[\\/](cron-parser|cronstrue|cron-expression-validator)[\\/]/ },
                             { name: 'form-vendor', test: /[\\/]node_modules[\\/](react-hook-form|regexp-tree)[\\/]/ },
+                            {
+                                name: 'pdf-vendor',
+                                test: /[\\/]node_modules[\\/](pdfjs-dist|@cantoo[\\/]pdf-lib|culori|fflate|node-html-better-parser|html-entities)[\\/]/,
+                            },
                             { name: 'vendor', test: /[\\/]node_modules[\\/]/ },
                         ],
                     },

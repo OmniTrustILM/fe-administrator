@@ -27,6 +27,7 @@ import {
     CustomAttributesApi,
     CustomOIDManagementApi,
     DiscoveryManagementApi,
+    ESTProfileManagementApi,
     EntityManagementApi,
     EnumsApi,
     ExternalNotificationManagementApi,
@@ -60,6 +61,7 @@ import {
     TimeQualityConfigurationManagementApi,
     TSPProfileManagementApi,
     TSPProfileBasicCredentialManagementApi,
+    NativeSigningApi,
     SigningProfileManagementApi,
     SigningRecordManagementApi,
 } from 'types/openapi';
@@ -118,6 +120,7 @@ export interface ApiClients {
     acmeProfiles: ACMEProfileManagementApi;
     scepProfiles: SCEPProfileManagementApi;
     cmpProfiles: CMPProfileManagementApi;
+    estProfiles: ESTProfileManagementApi;
     certificateGroups: GroupManagementApi;
     clientOperations: ClientOperationsV2Api;
     discoveries: DiscoveryManagementApi;
@@ -155,6 +158,7 @@ export interface ApiClients {
     tspProfileBasicCredentials: TSPProfileBasicCredentialManagementApi;
     signingProfiles: SigningProfileManagementApi;
     signingRecords: SigningRecordManagementApi;
+    nativeSigning: NativeSigningApi;
 }
 
 type ApiClientKey = keyof ApiClients;
@@ -189,6 +193,7 @@ const factories: Partial<{ [K in ApiClientKey]: () => ApiClients[K] }> = {
     acmeProfiles: () => new ACMEProfileManagementApi(configuration),
     scepProfiles: () => new SCEPProfileManagementApi(configuration),
     cmpProfiles: () => new CMPProfileManagementApi(configuration),
+    estProfiles: () => new ESTProfileManagementApi(configuration),
     certificateGroups: () => new GroupManagementApi(configuration),
     clientOperations: () => new ClientOperationsV2Api(configuration),
     discoveries: () => new DiscoveryManagementApi(configuration),
@@ -222,6 +227,7 @@ const factories: Partial<{ [K in ApiClientKey]: () => ApiClients[K] }> = {
     tspProfileBasicCredentials: () => new TSPProfileBasicCredentialManagementApi(configuration),
     signingProfiles: () => new SigningProfileManagementApi(configuration),
     signingRecords: () => new SigningRecordManagementApi(configuration),
+    nativeSigning: () => new NativeSigningApi(configuration),
 };
 
 const overrides: Partial<Record<ApiClientKey, unknown>> = Object.create(null);

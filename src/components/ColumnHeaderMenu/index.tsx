@@ -68,11 +68,15 @@ function MenuItem({ icon, label, disabled, dataTestId, describedBy, onSelect }: 
 type Props = Readonly<{
     /** The column this control belongs to, keyed the way the table's header ids are. */
     columnKey: string;
-    /** The column's heading, which is what names the control and the menu. */
+    /** The column's name, which is what names the control and the menu. Never blank, unlike the heading. */
     label: string;
+    /** The heading the column shows, which an operator may have cleared. Defaults to `label`. */
+    heading?: string;
     /** Every displayed column key in display order: the column's own position, and how far a move can send it. */
     columnKeys: readonly string[];
     sortable: boolean;
+    /** Whether the column can be moved, renamed or removed yet. */
+    canEdit?: boolean;
     /**
      * Whether the catalogue read failed. Distinguishes "the catalogue says no" from "the read failed",
      * which read identically on the column itself.
@@ -111,8 +115,10 @@ type Props = Readonly<{
 export default function ColumnHeaderMenu({
     columnKey,
     label,
+    heading = label,
     columnKeys,
     sortable,
+    canEdit = true,
     hasCatalogueFailed = false,
     onSort,
     onMove,
@@ -132,11 +138,9 @@ export default function ColumnHeaderMenu({
     const isRenaming = renaming !== undefined;
 
     const commitRename = useCallback(() => {
-        // An emptied field is the same request Reset heading makes: the heading the page ships, which
-        // is not always what the catalogue calls the field.
-        onRename?.(renaming?.trim() ? renaming : defaultHeading);
+        onRename?.(renaming);
         setRenaming(undefined);
-    }, [onRename, renaming, defaultHeading]);
+    }, [onRename, renaming]);
 
     // The dialog opens focused on its own container, so without this the operator has to click into the
     // field before typing. Deferred a frame, because the dialog's own focus handling runs first.
@@ -147,7 +151,7 @@ export default function ColumnHeaderMenu({
         );
         return () => cancelAnimationFrame(frame);
     }, [isRenaming, dataTestId]);
-    const hasOverride = defaultHeading !== undefined && label !== defaultHeading;
+    const hasOverride = defaultHeading !== undefined && heading !== defaultHeading;
 
     const move = useCallback(
         (kind: ColumnMove) => {
@@ -157,7 +161,7 @@ export default function ColumnHeaderMenu({
         [index, total, onMove],
     );
 
-    const isMoveUnavailable = (kind: ColumnMove) => getMoveTarget(kind, index, total) === undefined;
+    const isMoveUnavailable = (kind: ColumnMove) => !canEdit || getMoveTarget(kind, index, total) === undefined;
 
     return (
         <DropdownMenu.Root open={isOpen} onOpenChange={setIsOpen}>
@@ -253,14 +257,14 @@ export default function ColumnHeaderMenu({
                             <MenuItem
                                 icon={<Pencil className={ICON_CLASS} aria-hidden="true" />}
                                 label="Rename…"
-                                disabled={false}
+                                disabled={!canEdit}
                                 dataTestId={`${dataTestId}-rename`}
-                                onSelect={() => setRenaming(label)}
+                                onSelect={() => setRenaming(heading)}
                             />
                             <MenuItem
                                 icon={<RotateCcw className={ICON_CLASS} aria-hidden="true" />}
                                 label="Reset heading"
-                                disabled={!hasOverride}
+                                disabled={!canEdit || !hasOverride}
                                 dataTestId={`${dataTestId}-reset-heading`}
                                 onSelect={() => onRename(defaultHeading)}
                             />
@@ -274,7 +278,7 @@ export default function ColumnHeaderMenu({
                             <MenuItem
                                 icon={<EyeOff className={ICON_CLASS} aria-hidden="true" />}
                                 label="Remove column"
-                                disabled={isLastColumn}
+                                disabled={!canEdit || isLastColumn}
                                 describedBy={isLastColumn ? lastColumnId : undefined}
                                 dataTestId={`${dataTestId}-remove`}
                                 onSelect={onRemove}
@@ -314,7 +318,6 @@ export default function ColumnHeaderMenu({
                                 label="Heading"
                                 value={renaming ?? ''}
                                 onChange={setRenaming}
-                                placeholder={defaultHeading}
                                 dataTestId={`${dataTestId}-rename-field`}
                             />
                         </form>

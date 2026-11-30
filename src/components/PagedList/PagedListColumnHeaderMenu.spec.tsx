@@ -407,6 +407,233 @@ test.describe('PagedList · column header menu', () => {
         );
     });
 
+    test('reads the catalogue again from the refresh beside the title, once, and unlocks the columns when it answers', async ({
+        mount,
+        page,
+    }) => {
+        await mount(
+            <PagedListColumnsWithStore
+                rows={rows}
+                standardColumns={standardColumns}
+                catalogue={catalogue}
+                withheldCatalogue
+                withCatalogueFailureControl
+                withCatalogueControl
+                holdsCatalogueReads
+            />,
+        );
+        await expect.poll(() => headings(page)).toHaveLength(3);
+
+        await page.getByTestId('fail-catalogue').click();
+        await expect(page.getByTestId('paged-list-catalogue-failed')).toHaveText(/Fields failed to load/);
+        const readsBefore = Number(await page.getByTestId('catalogue-reads').textContent());
+        const requestsBefore = await requestCount(page);
+
+        await page.getByTestId('refresh-icon').click();
+        await expect(page.getByTestId('catalogue-reads')).toHaveText(String(readsBefore + 1));
+        await expect.poll(() => requestCount(page)).toBe(requestsBefore + 1);
+
+        await page.getByTestId('refresh-icon').click();
+        await expect.poll(() => requestCount(page)).toBe(requestsBefore + 2);
+        await expect(page.getByTestId('catalogue-reads')).toHaveText(String(readsBefore + 1));
+
+        await page.getByTestId('land-catalogue').click();
+        await expect(page.getByTestId('paged-list-catalogue-failed')).toHaveCount(0);
+        await expect(grip(page, NOT_AFTER)).toBeVisible();
+        await expect(page.getByTestId('paged-list-catalogue-status')).toHaveText(/Columns and sorting can be changed again/);
+    });
+
+    test('locks the columns again when a reread fails after the strip opened', async ({ mount, page }) => {
+        await mount(
+            <PagedListColumnsWithStore rows={rows} standardColumns={standardColumns} catalogue={catalogue} withCatalogueFailureControl />,
+        );
+        await expect(grip(page, NOT_AFTER)).toBeVisible();
+
+        await page.getByTestId('fail-catalogue').click();
+
+        await expect(page.getByTestId('paged-list-catalogue-failed')).toBeVisible();
+        await expect(grip(page, NOT_AFTER)).toHaveCount(0);
+        await page.getByTestId('add-column-menu-trigger').click();
+        await expect(page.getByTestId(`add-column-menu-field-${COMMON_NAME}`)).toBeDisabled();
+        await expect(page.getByTestId('add-column-menu-reset')).toHaveCount(0);
+    });
+
+    test('announces the columns coming back while the rows are still locked', async ({ mount, page }) => {
+        await mount(
+            <PagedListColumnsWithStore
+                rows={rows}
+                standardColumns={standardColumns}
+                catalogue={catalogue}
+                failsCatalogueOnMount
+                withCatalogueControl
+                holdsCatalogueReads
+                lockedRows
+            />,
+        );
+        await expect(page.getByTestId('paged-list-catalogue-failed')).toBeVisible();
+
+        await expect(page.getByTestId('refresh-icon')).toBeEnabled();
+        await page.getByTestId('refresh-icon').click();
+        await page.getByTestId('land-catalogue').click();
+
+        await expect(page.getByTestId('paged-list-catalogue-status')).toHaveText(/Columns and sorting can be changed again/);
+    });
+
+    test('reloads only the rows on a page turn after the catalogue read failed', async ({ mount, page }) => {
+        await mount(
+            <PagedListColumnsWithStore
+                rows={rows}
+                standardColumns={standardColumns}
+                catalogue={catalogue}
+                withheldCatalogue
+                withCatalogueFailureControl
+                withPagingControl
+            />,
+        );
+        await expect.poll(() => headings(page)).toHaveLength(3);
+
+        await page.getByTestId('fail-catalogue').click();
+        await expect(page.getByTestId('paged-list-catalogue-failed')).toBeVisible();
+        const readsBefore = Number(await page.getByTestId('catalogue-reads').textContent());
+
+        await page.getByTestId('go-to-page-two').click();
+
+        await expect.poll(async () => (await lastRequest(page))?.pageNumber).toBe(2);
+        await expect(page.getByTestId('catalogue-reads')).toHaveText(String(readsBefore));
+    });
+
+    test('reads no catalogue from the refresh after a read that succeeded', async ({ mount, page }) => {
+        await mount(<PagedListColumnsWithStore rows={rows} standardColumns={standardColumns} catalogue={catalogue} />);
+        await expect.poll(() => headings(page)).toHaveLength(3);
+        const readsBefore = Number(await page.getByTestId('catalogue-reads').textContent());
+        const requestsBefore = await requestCount(page);
+
+        await page.getByTestId('refresh-icon').click();
+
+        await expect.poll(() => requestCount(page)).toBe(requestsBefore + 1);
+        await expect(page.getByTestId('catalogue-reads')).toHaveText(String(readsBefore));
+    });
+
+    test('reads no catalogue from the refresh before the first read has answered', async ({ mount, page }) => {
+        await mount(<PagedListColumnsWithStore rows={rows} standardColumns={standardColumns} catalogue={catalogue} withheldCatalogue />);
+        await expect.poll(() => headings(page)).toHaveLength(3);
+        const readsBefore = Number(await page.getByTestId('catalogue-reads').textContent());
+        const requestsBefore = await requestCount(page);
+
+        await page.getByTestId('refresh-icon').click();
+
+        await expect.poll(() => requestCount(page)).toBe(requestsBefore + 1);
+        await expect(page.getByTestId('catalogue-reads')).toHaveText(String(readsBefore));
+    });
+
+    test('reads no catalogue from the refresh on a page with no catalogue API', async ({ mount, page }) => {
+        await mount(
+            <PagedListColumnsWithStore
+                rows={rows}
+                standardColumns={standardColumns}
+                catalogue={catalogue}
+                failedCatalogue
+                withoutCatalogueApi
+            />,
+        );
+        await expect.poll(() => headings(page)).toHaveLength(3);
+        const requestsBefore = await requestCount(page);
+
+        await page.getByTestId('refresh-icon').click();
+
+        await expect.poll(() => requestCount(page)).toBe(requestsBefore + 1);
+        await expect(page.getByTestId('catalogue-reads')).toHaveText('0');
+    });
+
+    test('locks the add-column menu after a failed read and names the refresh that retries it', async ({ mount, page }) => {
+        await mount(
+            <PagedListColumnsWithStore
+                rows={rows}
+                standardColumns={standardColumns}
+                catalogue={catalogue}
+                failsCatalogueOnMount
+                withCatalogueControl
+            />,
+        );
+        await expect.poll(() => headings(page)).toHaveLength(3);
+        await expect(page.getByTestId('paged-list-catalogue-failed')).toBeVisible();
+
+        await page.getByTestId('add-column-menu-trigger').click();
+        await expect(page.getByTestId(`add-column-menu-field-${COMMON_NAME}`)).toBeDisabled();
+        await expect(page.getByTestId('add-column-menu-hint')).toHaveText(/Refresh to try again/);
+        await expect(page.getByTestId('add-column-menu-reset')).toHaveCount(0);
+    });
+
+    test('keeps the columns uneditable until the catalogue answers, so the opening view cannot wipe an edit', async ({ mount, page }) => {
+        await mount(
+            <PagedListColumnsWithStore
+                rows={rows}
+                standardColumns={standardColumns}
+                catalogue={catalogue}
+                withheldCatalogue
+                withCatalogueFailureControl
+                withCatalogueControl
+            />,
+        );
+        await expect.poll(() => headings(page)).toHaveLength(3);
+
+        await page.getByTestId('fail-catalogue').click();
+        await expect(trigger(page, NOT_AFTER)).toBeVisible();
+        await expect(grip(page, NOT_AFTER)).toHaveCount(0);
+
+        await expect(page.getByTestId('paged-list-catalogue-failed')).toBeVisible();
+        await openMenu(page, NOT_AFTER);
+        for (const entry of ['move-start', 'rename', 'remove']) {
+            await expect(page.getByTestId(`column-header-menu-${NOT_AFTER}-${entry}`)).toHaveAttribute('aria-disabled', 'true');
+        }
+        await page.keyboard.press('Escape');
+
+        await page.getByTestId('land-catalogue').click();
+        await expect(grip(page, NOT_AFTER)).toBeVisible();
+        await openMenu(page, NOT_AFTER);
+        for (const entry of ['move-start', 'rename', 'remove']) {
+            await expect(page.getByTestId(`column-header-menu-${NOT_AFTER}-${entry}`)).not.toHaveAttribute('aria-disabled', 'true');
+        }
+    });
+
+    test('keeps the columns uneditable on a return visit whose catalogue read fails before the strip opens', async ({ mount, page }) => {
+        await mount(
+            <PagedListColumnsWithStore
+                rows={rows}
+                standardColumns={standardColumns}
+                catalogue={catalogue}
+                failsCatalogueOnMount
+                withCatalogueControl
+            />,
+        );
+        await expect.poll(() => headings(page)).toHaveLength(3);
+        await expect(trigger(page, NOT_AFTER)).toBeVisible();
+
+        await expect(grip(page, NOT_AFTER)).toHaveCount(0);
+        await expect(page.getByRole('button', { name: 'Expires At', exact: true })).toHaveCount(0);
+        await openMenu(page, NOT_AFTER);
+        for (const entry of ['sort-asc', 'move-start', 'rename', 'remove']) {
+            await expect(page.getByTestId(`column-header-menu-${NOT_AFTER}-${entry}`)).toHaveAttribute('aria-disabled', 'true');
+        }
+        await page.keyboard.press('Escape');
+
+        await page.getByTestId('land-catalogue').click();
+        await expect(grip(page, NOT_AFTER)).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Expires At', exact: true })).toBeVisible();
+    });
+
+    test('shows no catalogue warning when the catalogue answered', async ({ mount, page }) => {
+        await mount(<PagedListColumnsWithStore rows={rows} standardColumns={standardColumns} catalogue={catalogue} />);
+        await expect.poll(() => headings(page)).toHaveLength(3);
+
+        await openMenu(page, DEPARTMENT);
+
+        await expect(page.getByTestId(`column-header-menu-${DEPARTMENT}-sort-unavailable`)).toHaveText(
+            'This field cannot be used for ordering.',
+        );
+        await expect(page.getByTestId('paged-list-catalogue-failed')).toHaveCount(0);
+    });
+
     test('closes again when the control is pressed a second time', async ({ mount, page }) => {
         await mount(<PagedListColumnsWithStore rows={rows} standardColumns={standardColumns} catalogue={catalogue} />);
         await expect.poll(() => headings(page)).toHaveLength(3);
@@ -464,18 +691,86 @@ test.describe('PagedList · column header menu', () => {
         await expect(page.getByRole('button', { name: 'Common Name', exact: true })).toHaveCount(0);
     });
 
-    test('falls back to the shipped heading when the rename field is emptied', async ({ mount, page }) => {
+    test('clears the heading when the rename field is emptied, still naming the column by its catalogue label', async ({ mount, page }) => {
         await mount(<PagedListColumnsWithStore rows={rows} standardColumns={abbreviatedColumns} catalogue={catalogue} />);
         await expect(page.getByRole('button', { name: 'Host', exact: true })).toBeVisible();
 
         await openMenu(page, COMMON_NAME);
         await page.getByTestId(`column-header-menu-${COMMON_NAME}-rename`).click();
-        const field = page.getByTestId(`column-header-menu-${COMMON_NAME}-rename-field`);
-        await field.fill('');
+        await page.getByTestId(`column-header-menu-${COMMON_NAME}-rename-field`).fill('');
         await page.getByRole('button', { name: 'Rename', exact: true }).click();
 
+        const cell = page.locator(`thead th[data-id="${COMMON_NAME}"]`);
+        await expect(cell.getByText('Host', { exact: true })).toHaveCount(0);
+        await expect(cell.getByText('Common Name', { exact: true })).toHaveClass('sr-only');
+        await expect(cell).toHaveAccessibleName('Common Name');
+        await expect(page.getByRole('button', { name: 'Common Name', exact: true })).toBeVisible();
+        await expect(trigger(page, COMMON_NAME)).toHaveAccessibleName('Column options for Common Name');
+        await expect(grip(page, COMMON_NAME)).toHaveAttribute('title', 'Reorder Common Name');
+    });
+
+    test('keeps the source in the name of a cleared attribute heading', async ({ mount, page }) => {
+        await mount(<PagedListColumnsWithStore rows={rows} standardColumns={standardColumns} catalogue={catalogue} />);
+        await expect.poll(() => headings(page)).toHaveLength(3);
+
+        await openMenu(page, DEPARTMENT);
+        await page.getByTestId(`column-header-menu-${DEPARTMENT}-rename`).click();
+        await page.getByTestId(`column-header-menu-${DEPARTMENT}-rename-field`).fill('');
+        await page.getByRole('button', { name: 'Rename', exact: true }).click();
+
+        const cell = page.locator(`thead th[data-id="${DEPARTMENT}"]`);
+        await expect(cell).toHaveAccessibleName('Custom attribute Department');
+        await expect(cell.locator('span.sr-only').filter({ has: page.getByTestId('source-badge') })).toHaveCount(1);
+        await expect(cell.getByText('Department', { exact: true })).toHaveCount(0);
+        await expect(trigger(page, DEPARTMENT)).toHaveAccessibleName('Column options for Department');
+    });
+
+    test('resets a cleared heading to the one the page ships', async ({ mount, page }) => {
+        await mount(<PagedListColumnsWithStore rows={rows} standardColumns={abbreviatedColumns} catalogue={catalogue} />);
         await expect(page.getByRole('button', { name: 'Host', exact: true })).toBeVisible();
-        await expect(page.getByRole('button', { name: 'Common Name', exact: true })).toHaveCount(0);
+
+        await openMenu(page, COMMON_NAME);
+        await page.getByTestId(`column-header-menu-${COMMON_NAME}-rename`).click();
+        await page.getByTestId(`column-header-menu-${COMMON_NAME}-rename-field`).fill('');
+        await page.getByRole('button', { name: 'Rename', exact: true }).click();
+        await expect(page.getByRole('button', { name: 'Common Name', exact: true })).toBeVisible();
+
+        await openMenu(page, COMMON_NAME);
+        await page.getByTestId(`column-header-menu-${COMMON_NAME}-reset-heading`).click();
+
+        await expect(page.getByRole('button', { name: 'Host', exact: true })).toBeVisible();
+        await expect(page.getByTestId('view-tabs-summary-unsaved')).toHaveCount(0);
+    });
+
+    test('opens a view holding a cleared heading as saved, and saves a newly cleared one empty', async ({ mount, page }) => {
+        const cleared: ListViewModel = {
+            ...expiryWatch,
+            columns: [{ ...expiryWatch.columns[0], label: '' }, expiryWatch.columns[1], expiryWatch.columns[2]],
+        };
+        await mount(<PagedListColumnsWithStore rows={rows} standardColumns={standardColumns} catalogue={catalogue} views={[cleared]} />);
+        await expect(page.getByTestId('view-tabs-tab-view-1')).toBeVisible();
+        await expect.poll(() => headings(page)).toHaveLength(3);
+
+        await expect(page.locator(`thead th[data-id="${COMMON_NAME}"]`)).toHaveAccessibleName('Common Name');
+        await expect(page.locator(`thead th[data-id="${COMMON_NAME}"]`).getByText('Common Name')).toHaveClass('sr-only');
+        await expect(page.getByTestId('view-tabs-summary-unsaved')).toHaveCount(0);
+
+        await openMenu(page, NOT_AFTER);
+        await page.getByTestId(`column-header-menu-${NOT_AFTER}-rename`).click();
+        await page.getByTestId(`column-header-menu-${NOT_AFTER}-rename-field`).fill('');
+        await page.getByRole('button', { name: 'Rename', exact: true }).click();
+        await page.getByTestId('view-tabs-summary-save').click();
+
+        const updates = async () =>
+            (
+                JSON.parse((await page.getByTestId('dispatched').textContent()) ?? '[]') as Array<{
+                    type: string;
+                    payload: { view: { columns?: ListViewModel['columns'] } };
+                }>
+            ).filter((action) => action.type === 'listViews/updateView');
+        await expect
+            .poll(async () => (await updates()).at(-1)?.payload.view.columns?.map((column) => column.label))
+            .toEqual(['', '', undefined]);
     });
 
     test('opens the rename dialog with the field focused, and commits on Enter', async ({ mount, page }) => {

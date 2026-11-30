@@ -36,6 +36,9 @@ const AcmeAccountsList = lazyWithRetry(() => import('./_pages/acme-accounts/list
 const AcmeProfileDetail = lazyWithRetry(() => import('./_pages/acme-profiles/detail'));
 const AcmeProfilesList = lazyWithRetry(() => import('./_pages/acme-profiles/list'));
 
+const EstProfileDetail = lazyWithRetry(() => import('./_pages/est-profiles/detail'));
+const EstProfilesList = lazyWithRetry(() => import('./_pages/est-profiles/list'));
+
 const AuthorityDetail = lazyWithRetry(() => import('./_pages/authorities/detail'));
 const AuthoritiesList = lazyWithRetry(() => import('./_pages/authorities/list'));
 const AuthorityForm = lazyWithRetry(() => import('./_pages/authorities/form'));
@@ -115,6 +118,7 @@ const SigningProfileForm = lazyWithRetry(() => import('./_pages/signing-profiles
 const SigningProfileDetail = lazyWithRetry(() => import('./_pages/signing-profiles/detail/SigningProfileDetail'));
 const SigningRecordsList = lazyWithRetry(() => import('./_pages/signing-records/list'));
 const SigningRecordDetail = lazyWithRetry(() => import('./_pages/signing-records/detail'));
+const SignDocumentPage = lazyWithRetry(() => import('./_pages/sign-document'));
 
 const GroupDetail = lazyWithRetry(() => import('./_pages/group/detail'));
 const GroupList = lazyWithRetry(() => import('./_pages/group/list'));
@@ -301,6 +305,13 @@ export default function AppRouter() {
                     />
                     <Route path={`/${Resource.ScepProfiles.toLowerCase()}/detail/:id`} element={<ScepProfileDetail />} />
 
+                    <Route path={`/${Resource.EstProfiles.toLowerCase()}`} element={<EstProfilesList />} />
+                    <Route
+                        path={`/${Resource.EstProfiles.toLowerCase()}/list`}
+                        element={<Navigate to={`/${Resource.EstProfiles.toLowerCase()}`} />}
+                    />
+                    <Route path={`/${Resource.EstProfiles.toLowerCase()}/detail/:id`} element={<EstProfileDetail />} />
+
                     <Route path={`/${Resource.CmpProfiles.toLowerCase()}`} element={<CmpProfilesList />} />
                     <Route
                         path={`/${Resource.CmpProfiles.toLowerCase()}/list`}
@@ -347,6 +358,7 @@ export default function AppRouter() {
                         element={<Navigate to={`/${Resource.SigningRecords.toLowerCase()}`} />}
                     />
                     <Route path={`/${Resource.SigningRecords.toLowerCase()}/detail/:id`} element={<SigningRecordDetail />} />
+                    <Route path="/signdocument/:id?" element={<SignDocumentPage />} />
 
                     <Route path={`/${Resource.Groups.toLowerCase()}`} element={<GroupList />} />
                     <Route

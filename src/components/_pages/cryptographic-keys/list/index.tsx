@@ -11,15 +11,18 @@ import { selectors as enumSelectors, getEnumLabel } from 'ducks/enums';
 import { EntityType, actions as filterActions } from 'ducks/filters';
 import { actions as pagingActions, selectors as pagingSelectors } from 'ducks/paging';
 import { selectors as tokenKeysSelectors } from 'ducks/token-keys';
+import { isOnboarded } from 'ducks/transform/token-keys';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import Select from 'components/Select';
 import type { SearchRequestModel } from 'types/certificate';
 import type { CryptographicKeyResponseModel } from 'types/cryptographic-keys';
-import { KeyCompromiseReason, type KeyUsage, PlatformEnum, Resource } from 'types/openapi';
+import { KeyCompromiseReason, type KeyUsage, PlatformEnum, Resource, ResourceAction } from 'types/openapi';
 import { LockWidgetNameEnum } from 'types/user-interface';
 import { useRunOnSuccessfulFinish } from 'utils/common-hooks';
 import { dateFormatter } from 'utils/dateUtil';
+import { requireAny } from 'utils/availability';
+import { useActionAvailability } from 'utils/useActionAvailability';
 import KeyUsageSelect from '../KeyUsageSelect';
 import { buildKeyCellRegistry, KEY_COLUMNS } from '../keyTableHelpers';
 import { EnumColumnDescription } from 'components/EnumDescription';
@@ -46,6 +49,7 @@ function removabilityOfCheckedKeys(items: CryptographicKeyResponseModel[], check
 
 function CryptographicKeyList() {
     const dispatch = useDispatch();
+    const can = useActionAvailability(Resource.Keys);
 
     const checkedRows = useSelector(pagingSelectors.checkedRows(EntityType.KEY));
     const cryptographicKeys = useSelector(selectors.cryptographicKeys);
@@ -140,6 +144,7 @@ function CryptographicKeyList() {
         {
             icon: 'plus',
             tooltip: 'Create Key',
+            requires: requireAny(can(ResourceAction.Create), can(ResourceAction.ImportKey)),
             disabled: false,
             onClick: () => {
                 setIsAddDialogWide(false);
@@ -150,6 +155,7 @@ function CryptographicKeyList() {
             icon: 'check',
             disabled: checkedRows.length === 0,
             tooltip: 'Enable',
+            requires: can(ResourceAction.Enable),
             onClick: () => {
                 onEnableClick();
             },
@@ -158,6 +164,7 @@ function CryptographicKeyList() {
             icon: 'times',
             disabled: checkedRows.length === 0,
             tooltip: 'Disable',
+            requires: can(ResourceAction.Enable),
             onClick: () => {
                 onDisableClick();
             },
@@ -166,6 +173,7 @@ function CryptographicKeyList() {
             icon: 'key',
             disabled: checkedRows.length === 0,
             tooltip: 'Update Key Usage',
+            requires: can(ResourceAction.Update),
             onClick: () => {
                 setKeyUsageUpdate(true);
             },
@@ -174,6 +182,7 @@ function CryptographicKeyList() {
             icon: 'compromise',
             disabled: checkedRows.length === 0,
             tooltip: 'Compromise',
+            requires: can(ResourceAction.Update),
             onClick: () => {
                 setConfirmCompromise(true);
             },
@@ -182,6 +191,7 @@ function CryptographicKeyList() {
             icon: 'destroy',
             disabled: checkedRows.length === 0,
             tooltip: 'Destroy',
+            requires: can(ResourceAction.Delete),
             onClick: () => {
                 setConfirmDestroy(true);
             },
@@ -190,6 +200,7 @@ function CryptographicKeyList() {
             icon: 'package-minus',
             disabled: isBusy || removableKeyUuids.length === 0,
             tooltip: 'Remove from inventory',
+            requires: can(ResourceAction.Delete),
             disabledTooltip: removableKeyUuids.length === 0 ? 'Select at least one key that can be removed from the inventory' : undefined,
             'aria-label': 'Remove from inventory',
             onClick: () => {
@@ -253,7 +264,7 @@ function CryptographicKeyList() {
 
     // An import or an onboarding from the Create Key dialog is listed as soon as it succeeds, however the dialog is closed after it.
     useRunOnSuccessfulFinish(isImporting, !!importResults, refreshList);
-    useRunOnSuccessfulFinish(isOnboarding, !!onboardingResults?.some((result) => result.onboarded), refreshList);
+    useRunOnSuccessfulFinish(isOnboarding, !!onboardingResults?.some(isOnboarded), refreshList);
 
     const failedRemovalRows: TableDataRow[] = useMemo(
         () => (failedRemovals ?? []).map((failure) => ({ id: failure.uuid, columns: [failure.name, failure.message] })),
@@ -272,6 +283,7 @@ function CryptographicKeyList() {
             <PagedList
                 entity={EntityType.KEY}
                 onListCallback={onListCallback}
+                deleteRequires={can(ResourceAction.Delete)}
                 onDeleteCallback={(uuids) => dispatch(actions.bulkDeleteCryptographicKeyItems({ uuids }))}
                 getAvailableFiltersApi={useCallback(
                     (apiClients: ApiClients) => apiClients.cryptographicKeys.getCryptographicKeySearchableFields(),

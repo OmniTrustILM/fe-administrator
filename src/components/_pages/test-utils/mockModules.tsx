@@ -7,6 +7,7 @@ type MockButton = {
     icon?: string;
     onClick?: () => void;
     disabled?: boolean;
+    requires?: { available: boolean };
 };
 
 type MockDialogButton = {
@@ -34,6 +35,12 @@ export const badgeMockModule = () => ({
 
 export const containerMockModule = () => ({
     default: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+});
+
+export const switchMockModule = () => ({
+    default: ({ id, checked, onChange }: { id: string; checked?: boolean; onChange: (checked: boolean) => void }) => (
+        <input type="checkbox" data-testid={`switch-${id}`} checked={!!checked} onChange={(e) => onChange(e.target.checked)} />
+    ),
 });
 
 export const widgetMockModule = () => ({
@@ -64,7 +71,7 @@ export const widgetMockModule = () => ({
                     key={button.tooltip ?? button.icon}
                     title={button.tooltip}
                     onClick={button.onClick}
-                    disabled={button.disabled}
+                    disabled={button.disabled || button.requires?.available === false}
                 >
                     {button.icon}
                 </button>
@@ -197,4 +204,9 @@ export const optionListSelectMockModule = () => ({
             select
         </button>
     ),
+});
+
+/** Offers every action, for a page test about something other than permissions. */
+export const actionAvailabilityMockModule = () => ({
+    useActionAvailability: () => () => ({ available: true, hidden: false, loading: false }),
 });

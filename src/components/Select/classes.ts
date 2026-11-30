@@ -1,16 +1,28 @@
 const WRAPPER_BASE =
-    'relative ps-2 min-h-11 flex items-center flex-wrap w-full bg-surface-raised border border-outline rounded-lg text-start text-sm hover:bg-surface-hover focus-within:ring-2 focus-within:ring-brand focus-within:border-brand text-content';
+    'relative ps-2 min-h-11 flex items-center flex-wrap w-full bg-surface-raised border rounded-lg text-start text-sm hover:bg-surface-hover focus-within:ring-2 text-content';
 
 export const WRAPPER_CLASSES = `${WRAPPER_BASE} pe-9`;
 export const WRAPPER_CLEARABLE_CLASSES = `${WRAPPER_BASE} pe-14`;
 
 export const TRIGGER_CLASSES =
-    'text-content relative py-3 ps-4 pe-9 flex gap-x-2 w-full cursor-pointer bg-surface-raised border border-outline rounded-lg text-start text-sm focus:outline-hidden focus:ring-2 dark:focus:ring-1 focus:ring-brand dark:focus:outline-hidden overflow-hidden [&>span]:truncate [&>span]:block [&>span]:min-w-0';
+    'text-content relative py-3 ps-4 pe-9 flex gap-x-2 w-full cursor-pointer bg-surface-raised border rounded-lg text-start text-sm focus:outline-hidden focus:ring-2 dark:focus:ring-1 dark:focus:outline-hidden overflow-hidden [&>span]:truncate [&>span]:block [&>span]:min-w-0';
 
 export const TRIGGER_CLEARABLE_CLASSES =
-    'text-content relative py-3 ps-4 pe-14 flex gap-x-2 w-full cursor-pointer bg-surface-raised border border-outline rounded-lg text-start text-sm focus:outline-hidden focus:ring-2 dark:focus:ring-1 focus:ring-brand dark:focus:outline-hidden overflow-hidden [&>span]:truncate [&>span]:block [&>span]:min-w-0';
+    'text-content relative py-3 ps-4 pe-14 flex gap-x-2 w-full cursor-pointer bg-surface-raised border rounded-lg text-start text-sm focus:outline-hidden focus:ring-2 dark:focus:ring-1 dark:focus:outline-hidden overflow-hidden [&>span]:truncate [&>span]:block [&>span]:min-w-0';
 
 export const TRIGGER_DISABLED_CLASSES = 'pointer-events-none opacity-50';
+
+// Border and ring colours live apart from the base classes: stacking two colour utilities on one element lets
+// the stylesheet order, not the class order, decide which one shows.
+const TRIGGER_TONE_CLASSES = 'border-outline focus:ring-brand';
+const TRIGGER_TONE_INVALID_CLASSES = 'border-danger focus:ring-danger';
+const WRAPPER_TONE_CLASSES = 'border-outline focus-within:ring-brand focus-within:border-brand';
+const WRAPPER_TONE_INVALID_CLASSES = 'border-danger focus-within:ring-danger';
+
+export function getToneClasses(isMulti: boolean, isInvalid: boolean): string {
+    if (isMulti) return isInvalid ? WRAPPER_TONE_INVALID_CLASSES : WRAPPER_TONE_CLASSES;
+    return isInvalid ? TRIGGER_TONE_INVALID_CLASSES : TRIGGER_TONE_CLASSES;
+}
 
 export const PLACEHOLDER_CLASSES = 'text-content-hint';
 
@@ -36,7 +48,6 @@ export const OPTION_CLASSES =
 
 export const OPTION_HIGHLIGHTED_CLASSES = 'bg-surface-hover';
 export const OPTION_DISABLED_CLASSES = 'pointer-events-none opacity-50';
-export const OPTION_ADD_NEW_CLASSES = 'text-brand-hover font-medium';
 
 export const OPTION_LABEL_TRUNCATE_CLASSES = 'truncate block min-w-0';
 export const OPTION_LABEL_WRAP_CLASSES = 'whitespace-normal block min-w-0';
@@ -50,5 +61,14 @@ export const CHIP_REMOVE_CLASSES =
 export const CHIP_LABEL_CLASSES = 'truncate min-w-0 cursor-default block';
 
 export const SELECTED_ICON_CLASSES = 'shrink-0 size-3.5 text-brand ml-2';
+export const OPTION_MULTI_ROW_CLASSES = 'flex items-center gap-x-2 min-w-0';
+export const OPTION_CHECKBOX_CLASSES = 'shrink-0 size-4 inline-flex items-center justify-center rounded-sm border text-content-on-brand';
+export const OPTION_CHECKBOX_UNCHECKED_CLASSES = 'border-outline bg-surface-raised';
+export const OPTION_CHECKBOX_CHECKED_CLASSES = 'border-brand-solid bg-brand-solid';
 
 export const NO_OPTIONS_CLASSES = 'py-2 px-3 text-sm text-content-subtle';
+
+export const FOOTER_CLASSES = 'sticky bottom-0 z-10 bg-surface-raised border-t border-divider p-1';
+
+export const FOOTER_ACTION_CLASSES =
+    'block w-full py-2 px-3 text-start text-sm rounded-lg cursor-pointer text-brand-hover font-medium hover:bg-surface-hover focus:outline-hidden focus-visible:bg-surface-hover disabled:pointer-events-none disabled:opacity-50';
