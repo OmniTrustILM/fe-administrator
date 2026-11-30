@@ -19,7 +19,7 @@ import {
 } from './signingProfileFormTestHelpers';
 
 const SIGNATURE_ALGORITHM_NOTE =
-    "Integrators submit digests through the ILM Native API. The signature algorithm, and with it the digest algorithm each request must name, follows the certificate's key and the Signing Operation Attributes on the Signing Scheme tab.";
+    "Integrators sign through the ILM Native API. The certificate's key and the Signing Operation Attributes on the Signing Scheme tab set the signature algorithm, and each request must name the digest algorithm that goes with it.";
 
 const ILM_NATIVE_WARNING = 'Saving under the Timestamping workflow deactivates ILM Native on this profile.';
 const TSP_WARNING = 'Saving under this workflow deactivates TSP on this profile.';
