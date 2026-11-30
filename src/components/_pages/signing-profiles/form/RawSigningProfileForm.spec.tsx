@@ -165,9 +165,13 @@ test.describe('SigningProfileForm - raw signing workflow', () => {
         await expect(page.locator('#signingProfileName')).toHaveValue('RawSigning');
     });
 
-    test('filters the certificates by the saved raw-signing certificate purpose', async ({ mount, page }) => {
+    test('shows the saved raw-signing certificate purpose and filters the certificates by it', async ({ mount, page }) => {
         await mount(<ContentSigningProfileFormTestWrapper core={{ ...core, editedProfile: rawSigningProfile }} />);
+        await expect(page.locator('#signingProfileName')).toHaveValue('RawSigning');
 
+        await page.getByRole('tab', { name: TAB_RAW_SIGNING }).click();
+        await expect(page.locator('#requireNonRepudiation')).toBeChecked();
+        await expect(page.getByTestId('hostname-list-tags-requiredExtendedKeyUsageOidInput')).toContainText(DOCUMENT_SIGNING_EKU);
         await expect
             .poll(() => lastCertificateQuery(page))
             .toEqual({
