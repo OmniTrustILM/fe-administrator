@@ -11,6 +11,7 @@ import Asn1Dialog from '../Asn1Dialog/Asn1Dialog';
 import CertificateRAProfileDialog from '../CertificateRAProfileDialog';
 import { LockWidgetNameEnum } from 'types/user-interface';
 import { createWidgetDetailHeaders } from 'utils/widget';
+import { isX509Certificate } from 'utils/certificate';
 import { dateFormatter } from 'utils/dateUtil';
 import { actions, selectors } from 'ducks/certificates';
 import { selectors as enumSelectors, getEnumLabel } from 'ducks/enums';
@@ -55,6 +56,7 @@ export default function CertificateDetailsContent({ certificate, validationResul
     const users = useSelector(userSelectors.users);
     const certificateKeyUsageEnum = useSelector(enumSelectors.platformEnum(PlatformEnum.CertificateKeyUsage));
     const qcTypeEnum = useSelector(enumSelectors.platformEnum(PlatformEnum.QcType));
+    const renewalWindowSourceEnum = useSelector(enumSelectors.platformEnum(PlatformEnum.RenewalWindowSource));
     const certificateProtocol = useSelector(enumSelectors.platformEnum(PlatformEnum.CertificateProtocol));
     const isUpdatingTrustedStatus = useSelector(selectors.isUpdatingTrustedStatus);
     const isUpdatingGroup = useSelector(selectors.isUpdatingGroup);
@@ -166,7 +168,7 @@ export default function CertificateDetailsContent({ certificate, validationResul
                   certificate,
                   validationResult,
                   isCertificateArchived,
-                  { certificateKeyUsage: certificateKeyUsageEnum, qcType: qcTypeEnum },
+                  { certificateKeyUsage: certificateKeyUsageEnum, qcType: qcTypeEnum, renewalWindowSource: renewalWindowSourceEnum },
                   dateFormatter,
                   getEnumLabel,
                   setPendingAction,
@@ -174,7 +176,7 @@ export default function CertificateDetailsContent({ certificate, validationResul
               )
             : [];
 
-        if (certificate?.state !== CertStatus.Requested) {
+        if (isX509Certificate(certificate) && certificate?.state !== CertStatus.Requested) {
             certDetail.push({
                 id: 'asn1structure',
                 columns: [
@@ -219,6 +221,7 @@ export default function CertificateDetailsContent({ certificate, validationResul
         validationResult,
         isCertificateArchived,
         certificateKeyUsageEnum,
+        renewalWindowSourceEnum,
         isUpdatingTrustedStatus,
         switchCallback,
         canUpdate,
@@ -462,9 +465,11 @@ export default function CertificateDetailsContent({ certificate, validationResul
                     <CustomTable hasPagination={false} headers={detailHeaders} data={detailData} />
                 </Widget>
                 <Container>
-                    <Widget title="Subject Alternative Names" busy={isBusy} titleSize="large">
-                        <CustomTable headers={detailHeaders} data={sanData} />
-                    </Widget>
+                    {isX509Certificate(certificate) && (
+                        <Widget title="Subject Alternative Names" busy={isBusy} titleSize="large">
+                            <CustomTable headers={detailHeaders} data={sanData} />
+                        </Widget>
+                    )}
                     {certificate?.protocolInfo && (
                         <Widget title="Protocol" busy={isBusy} titleSize="large">
                             <CustomTable headers={protocolHeader} data={protocolData} />

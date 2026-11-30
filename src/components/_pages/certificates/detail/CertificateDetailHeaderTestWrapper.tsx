@@ -26,6 +26,7 @@ export type CertificateDetailHeaderTestWrapperProps = Readonly<{
 const testCertificate = (registrationState: CertificateRegistrationState | undefined): CertificateDetailResponseModel =>
     ({
         uuid: 'source-uuid',
+        displayName: 'app.example',
         commonName: 'app.example',
         subjectDn: 'CN=app.example',
         state: CertificateState.Issued,
@@ -86,7 +87,7 @@ export function CertificateDetailHeaderTestWrapper({
             <MemoryRouter>
                 <CertificateDetailHeader
                     certificate={certificate}
-                    breadcrumbs={[{ label: 'Certificates', href: '/certificates' }, { label: certificate.commonName }]}
+                    breadcrumbs={[{ label: 'Certificates', href: '/certificates' }, { label: certificate.displayName }]}
                     getFreshCertificateDetail={() => setRefetches((count) => count + 1)}
                     can={can}
                 />

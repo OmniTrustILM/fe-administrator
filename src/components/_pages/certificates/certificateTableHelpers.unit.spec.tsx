@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';
 
 import { setupReactActEnvironment } from '../test-utils/reactActEnvironment';
-import { CertificateState, CertificateValidationStatus } from 'types/openapi';
+import { AutoRenewalMode, CertificateState, CertificateType, CertificateValidationStatus, RenewalWindowSource } from 'types/openapi';
+import type { EnumItemModel } from 'types/enums';
 import type { CertificateDetailResponseModel } from 'types/certificate';
 
 setupReactActEnvironment();
@@ -29,7 +30,13 @@ const { buildCertificateDetailBaseRows } = await import('./certificateTableHelpe
 
 function buildRows(state: CertificateState, resultStatus?: CertificateValidationStatus) {
     return buildCertificateDetailBaseRows(
-        { uuid: 'cert-1', commonName: 'cert.example.com', subjectDn: 'CN=cert', state } as CertificateDetailResponseModel,
+        {
+            uuid: 'cert-1',
+            displayName: 'cert.example.com',
+            commonName: 'cert.example.com',
+            subjectDn: 'CN=cert',
+            state,
+        } as CertificateDetailResponseModel,
         resultStatus ? { resultStatus } : undefined,
         false,
         { certificateKeyUsage: {}, qcType: {} },
@@ -85,6 +92,22 @@ describe('buildCertificateDetailBaseRows - validation status', () => {
 });
 
 describe('buildCertificateCellRegistry', () => {
+    let container: HTMLDivElement;
+    let root: Root;
+
+    beforeEach(() => {
+        container = document.createElement('div');
+        document.body.appendChild(container);
+        root = createRoot(container);
+    });
+
+    afterEach(() => {
+        act(() => {
+            root.unmount();
+        });
+        container.remove();
+    });
+
     const opts = {
         isLinkDisabled: true,
         selectCertsOnly: false,
@@ -121,12 +144,25 @@ describe('buildCertificateCellRegistry', () => {
                 'property:PRIVATE_KEY',
                 'property:PUBLIC_KEY_ALGORITHM',
                 'property:RA_PROFILE_NAME',
+                'property:RENEWAL_WINDOW_START',
                 'property:SERIAL_NUMBER',
                 'property:SIGNATURE_ALGORITHM',
                 'property:SUBJECTDN',
                 'property:TRUSTED_CA',
             ].sort(),
         );
+    });
+
+    it('renders the renewal window start as a date, and nothing without one', async () => {
+        const { buildCertificateCellRegistry } = await import('./certificateTableHelpers');
+        const render = buildCertificateCellRegistry(opts)['property:RENEWAL_WINDOW_START'];
+
+        await act(async () => {
+            root.render(<>{render({ renewalWindowStart: '2026-05-01T00:00:00.000Z' } as any)}</>);
+        });
+        expect(container.textContent).toBe('2026-05-01T00:00:00.000Z');
+
+        expect(render({} as any)).toBeNull();
     });
 
     it.each([
@@ -157,5 +193,211 @@ describe('buildCertificateCellRegistry', () => {
         for (const column of CERTIFICATE_COLUMNS) {
             expect(registry[`${column.fieldSource}:${column.fieldIdentifier}`], column.fieldIdentifier).toBeDefined();
         }
+    });
+});
+
+describe('buildCertificateDetailBaseRows - renewal rows', () => {
+    const renewalIds = ['renewalWindow', 'renewalWindowSource', 'renewalExplanation', 'renewalWindowUpdatedAt', 'renewalDue'];
+    const baseCertificate = { uuid: 'cert-1', displayName: 'cert.example.com', commonName: 'cert.example.com', subjectDn: 'CN=cert' };
+    const renewalInfo = {
+        windowStart: '2026-05-01T00:00:00.000Z',
+        windowEnd: '2026-05-10T00:00:00.000Z',
+        explanationUrl: 'https://ca.example.com/why',
+        source: RenewalWindowSource.Authority,
+        updatedAt: '2026-04-01T00:00:00.000Z',
+        due: true,
+    };
+    const sourceEnum: Record<string, EnumItemModel> = { authority: { label: 'Authority' } as EnumItemModel };
+
+    let container: HTMLDivElement;
+    let root: Root;
+
+    beforeEach(() => {
+        container = document.createElement('div');
+        document.body.appendChild(container);
+        root = createRoot(container);
+    });
+
+    afterEach(() => {
+        act(() => {
+            root.unmount();
+        });
+        container.remove();
+    });
+
+    function buildRows(certificate: object) {
+        return buildCertificateDetailBaseRows(
+            certificate as CertificateDetailResponseModel,
+            undefined,
+            false,
+            { certificateKeyUsage: {}, qcType: {}, renewalWindowSource: sourceEnum },
+            (d: Date) => d.toISOString(),
+            (enumMap, key: string) => enumMap?.[key]?.label ?? key,
+            () => undefined,
+        );
+    }
+
+    async function renderValue(rows: ReturnType<typeof buildRows>, id: string) {
+        await act(async () => {
+            root.render(<>{rows.find((r) => r.id === id)?.columns[1]}</>);
+        });
+    }
+
+    it('adds no renewal rows without renewalInfo', () => {
+        const rowIds = buildRows(baseCertificate).map((r) => r.id);
+
+        for (const id of renewalIds) expect(rowIds).not.toContain(id);
+    });
+
+    it('adds the renewal rows right after Expires At when renewalInfo is present', async () => {
+        const rows = buildRows({ ...baseCertificate, renewalInfo });
+        const rowIds = rows.map((r) => r.id);
+        const expiresAt = rowIds.indexOf('expiresAt');
+
+        expect(rowIds.slice(expiresAt + 1, expiresAt + 1 + renewalIds.length)).toEqual(renewalIds);
+
+        await renderValue(rows, 'renewalWindow');
+        expect(container.textContent).toBe('2026-05-01T00:00:00.000Z - 2026-05-10T00:00:00.000Z');
+        await renderValue(rows, 'renewalWindowSource');
+        expect(container.textContent).toBe('Authority');
+        await renderValue(rows, 'renewalExplanation');
+        expect(container.querySelector('a')?.getAttribute('href')).toBe('https://ca.example.com/why');
+        await renderValue(rows, 'renewalDue');
+        expect(container.textContent).toBe('Renewal due');
+    });
+
+    it('shows no badge and no explanation when the window is not due and has no explanation url', async () => {
+        const rows = buildRows({ ...baseCertificate, renewalInfo: { ...renewalInfo, due: false, explanationUrl: undefined } });
+
+        await renderValue(rows, 'renewalDue');
+        expect(container.textContent).toBe('');
+        expect(rows.find((r) => r.id === 'renewalExplanation')?.columns[1]).toBe('');
+    });
+
+    it.each(['javascript:alert(1)', 'not a url'])('shows the explanation %s as plain text, not as a link', async (explanationUrl) => {
+        const rows = buildRows({ ...baseCertificate, renewalInfo: { ...renewalInfo, explanationUrl } });
+
+        await renderValue(rows, 'renewalExplanation');
+        expect(container.querySelector('a')).toBeNull();
+        expect(container.textContent).toBe(explanationUrl);
+    });
+
+    it('adds no automatic renewal row when renewalInfo carries no automatic renewal', () => {
+        const rowIds = buildRows({ ...baseCertificate, renewalInfo }).map((r) => r.id);
+
+        expect(rowIds).not.toContain('autoRenewal');
+    });
+
+    it.each([
+        [AutoRenewalMode.Location, 'Per location'],
+        [AutoRenewalMode.IlmKey, 'With the key held by ILM'],
+    ])('shows the %s automatic renewal mode as "%s"', async (mode, label) => {
+        const rows = buildRows({ ...baseCertificate, renewalInfo: { ...renewalInfo, autoRenewal: { mode } } });
+        const rowIds = rows.map((r) => r.id);
+
+        expect(rowIds.indexOf('autoRenewal')).toBe(rowIds.indexOf('renewalDue') + 1);
+        expect(rows.find((r) => r.id === 'autoRenewal')?.columns[0]).toBe('Automatic Renewal');
+        await renderValue(rows, 'autoRenewal');
+        expect(container.textContent).toBe(label);
+    });
+
+    it('shows the blocked reason when automatic renewal is not possible', async () => {
+        const autoRenewal = { mode: AutoRenewalMode.None, blockedReason: 'No location generates the key and ILM does not hold it' };
+        const rows = buildRows({ ...baseCertificate, renewalInfo: { ...renewalInfo, autoRenewal } });
+
+        await renderValue(rows, 'autoRenewal');
+        expect(container.textContent).toBe(autoRenewal.blockedReason);
+    });
+
+    it('shows the raw mode when the backend sends an unknown automatic renewal mode', async () => {
+        const rows = buildRows({
+            ...baseCertificate,
+            renewalInfo: { ...renewalInfo, autoRenewal: { mode: 'FUTURE_MODE' as AutoRenewalMode } },
+        });
+
+        await renderValue(rows, 'autoRenewal');
+        expect(container.textContent).toBe('FUTURE_MODE');
+    });
+
+    it('falls back to the mode label when automatic renewal is not possible and no reason is given', async () => {
+        const rows = buildRows({ ...baseCertificate, renewalInfo: { ...renewalInfo, autoRenewal: { mode: AutoRenewalMode.None } } });
+
+        await renderValue(rows, 'autoRenewal');
+        expect(container.textContent).toBe('Not possible');
+    });
+});
+
+describe('buildCertificateDetailBaseRows - certificate type', () => {
+    const x509Only = ['issuerDN', 'keyUsage', 'extendedKeyUsage', 'subjectType'];
+    const sharedOptional = ['commonName', 'subjectDN', 'publicKeyAlgorithm', 'keySize'];
+
+    function rowIdsOf(certificate: Partial<CertificateDetailResponseModel>) {
+        return buildCertificateDetailBaseRows(
+            { uuid: 'cert-1', displayName: 'cert-1', state: CertificateState.Issued, ...certificate } as CertificateDetailResponseModel,
+            undefined,
+            false,
+            { certificateKeyUsage: {}, qcType: {}, renewalWindowSource: {} },
+            (d: Date) => d.toISOString(),
+            (_enumMap, key: string) => key,
+            () => undefined,
+        ).map((row) => row.id);
+    }
+
+    it('shows every X.509 row for an X.509 certificate, also the ones without a value', () => {
+        const ids = rowIdsOf({ certificateType: CertificateType.X509 });
+
+        expect(ids).toEqual(expect.arrayContaining([...x509Only, ...sharedOptional]));
+    });
+
+    it('shows the qualified certificate statements of an X.509 certificate', () => {
+        const withStatements = rowIdsOf({ certificateType: CertificateType.X509, qcStatements: { qcCompliance: true } });
+        const withoutStatements = rowIdsOf({ certificateType: CertificateType.X509 });
+
+        expect(withStatements.length).toBeGreaterThan(withoutStatements.length);
+    });
+
+    it.each([
+        ['another known type', CertificateType.Ssh],
+        ['a type this version does not know', 'FUTURE' as CertificateType],
+    ])('shows no X.509 row for %s', (_name, certificateType) => {
+        const ids = rowIdsOf({
+            certificateType,
+            keyUsage: [],
+            extendedKeyUsage: ['1.3.6.1.5.5.7.3.1'],
+            issuerDn: 'CN=Issuer',
+            qcStatements: { qcCompliance: true },
+        });
+
+        for (const id of x509Only) {
+            expect(ids).not.toContain(id);
+        }
+        expect(ids).toEqual(rowIdsOf({ certificateType }));
+    });
+
+    it('shows the alternative key rows of a hybrid certificate only for X.509', () => {
+        const alternative = ['altKey', 'altKeySize'];
+
+        const x509 = rowIdsOf({ certificateType: CertificateType.X509, hybridCertificate: true });
+        const future = rowIdsOf({ certificateType: 'FUTURE' as CertificateType, hybridCertificate: true });
+
+        expect(x509).toEqual(expect.arrayContaining(alternative));
+        expect(future.filter((id) => id.startsWith('alt'))).toEqual([]);
+    });
+
+    it('shows a shared property of another type only when the certificate has it', () => {
+        const without = rowIdsOf({ certificateType: CertificateType.Ssh });
+        const withValues = rowIdsOf({
+            certificateType: CertificateType.Ssh,
+            commonName: 'host.example',
+            subjectDn: 'CN=host.example',
+            publicKeyAlgorithm: 'Ed25519',
+            keySize: 256,
+        });
+
+        for (const id of sharedOptional) {
+            expect(without).not.toContain(id);
+            expect(withValues).toContain(id);
+        }
+        expect(without).toEqual(expect.arrayContaining(['serialNumber', 'certState', 'fingerprint', 'archivationStatus']));
     });
 });

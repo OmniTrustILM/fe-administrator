@@ -27,6 +27,7 @@ import { useActionAvailability } from 'utils/useActionAvailability';
 import CertificateGroupDialog from '../CertificateGroupDialog';
 import CertificateImportDialog from '../CertificateImportDialog';
 import CertificateOwnerDialog from '../CertificateOwnerDialog';
+import EarlyRenewalDialog from '../EarlyRenewalDialog';
 import CertificateRAProfileDialog from '../CertificateRAProfileDialog';
 import Switch from 'components/Switch';
 import { CERTIFICATE_COLUMNS, buildCertificateCellRegistry } from '../certificateTableHelpers';
@@ -71,6 +72,7 @@ export default function CertificateList({
     const isBulkUpdatingGroup = useSelector(selectors.isBulkUpdatingGroup);
     const isBulkUpdatingRaProfile = useSelector(selectors.isBulkUpdatingRaProfile);
     const isBulkUpdatingOwner = useSelector(selectors.isBulkUpdatingOwner);
+    const isRequestingEarlyRenewal = useSelector(selectors.isRequestingEarlyRenewal);
     const isImporting = useSelector(selectors.isImporting);
     const certificateTypeEnum = useSelector(enumSelectors.platformEnum(PlatformEnum.CertificateType));
     const resourceEnum = useSelector(enumSelectors.platformEnum(PlatformEnum.Resource));
@@ -79,6 +81,7 @@ export default function CertificateList({
     const [updateGroup, setUpdateGroup] = useState<boolean>(false);
     const [updateOwner, setUpdateOwner] = useState<boolean>(false);
     const [updateRaProfile, setUpdateRaProfile] = useState<boolean>(false);
+    const [earlyRenewal, setEarlyRenewal] = useState<boolean>(false);
     const [appliedFilters, setAppliedFilters] = useState<SearchRequestModel>();
     const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
 
@@ -93,7 +96,8 @@ export default function CertificateList({
         isUpdatingOwner ||
         isBulkUpdatingGroup ||
         isBulkUpdatingRaProfile ||
-        isBulkUpdatingOwner;
+        isBulkUpdatingOwner ||
+        isRequestingEarlyRenewal;
 
     useEffect(() => {
         dispatch(actions.clearDeleteErrorMessages());
@@ -165,6 +169,14 @@ export default function CertificateList({
                       icon: 'download',
                       ...bulk,
                       onClick: () => dispatch(actions.getCertificateContents({ uuids: checkedRows, format: 'cer' })),
+                  },
+                  {
+                      id: 'early-renewal',
+                      label: 'Request early renewal',
+                      icon: 'retweet',
+                      ...bulk,
+                      requires: can(ResourceAction.Renew, { onObjects: true }),
+                      onClick: () => setEarlyRenewal(true),
                   },
                   { id: 'archive', label: 'Archive', icon: 'archive', ...archiveSelected, onClick: onArchiveClick },
                   { id: 'unarchive', label: 'Unarchive', icon: 'unarchive', ...archiveSelected, onClick: onUnarchiveClick },
@@ -360,6 +372,21 @@ export default function CertificateList({
                 buttons={[]}
                 size="md"
                 icon="shield-check"
+            />
+
+            <Dialog
+                isOpen={earlyRenewal}
+                caption="Request early renewal"
+                body={
+                    <EarlyRenewalDialog
+                        target={{ kind: 'selection', uuids: checkedRows.map(String) }}
+                        onClose={() => setEarlyRenewal(false)}
+                    />
+                }
+                toggle={() => setEarlyRenewal(false)}
+                buttons={[]}
+                size="md"
+                icon="refresh"
             />
 
             <PendingActionDialogs action={pendingAction} onClose={() => setPendingAction(null)} />
