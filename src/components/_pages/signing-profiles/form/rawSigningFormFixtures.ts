@@ -8,11 +8,11 @@ export const rawIlmNativeProfile: SigningProfileDto = { ...rawSigningProfile, en
 export const rawProfileWithoutPurpose: SigningProfileDto = {
     ...rawSigningProfile,
     workflow: { type: SigningWorkflowType.RawSigning },
-} as SigningProfileDto;
+};
 
 export const tspTimestampingProfile: SigningProfileDto = {
     ...rawSigningProfile,
     name: 'Timestamping',
     workflow: { type: SigningWorkflowType.Timestamping, signatureFormattingConnector: { uuid: 'c-tsp', name: 'Timestamp Connector' } },
     enabledProtocols: [SigningProtocol.Tsp],
-} as SigningProfileDto;
+};
