@@ -13,11 +13,11 @@ test.describe('Raw-signing profile detail', () => {
         await expect(row(page, 'Signature Family')).toHaveCount(0);
     });
 
-    test('accepts any extended key usage when the profile requires none', async ({ mount, page }) => {
+    test('requires no extended key usage when the profile sets none', async ({ mount, page }) => {
         await mount(<ContentSigningProfileDetailTestWrapper core={rawWithoutPurposeDetailCore} />);
         await openTab(page, 'Raw Signing Properties');
 
-        await expect(row(page, 'Required Extended Key Usages')).toContainText('Any');
+        await expect(row(page, 'Required Extended Key Usages')).toContainText('None required');
         await expect(row(page, 'Require Non-Repudiation')).toContainText('Disabled');
     });
 

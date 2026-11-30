@@ -47,9 +47,7 @@ export default function CertificatePurposeFields(): ReactElement {
                     invalid={!!ekuOidsState.error}
                 />
                 {ekuOidsState.error && <p className="text-xs text-danger mt-0.5">{ekuOidsState.error.message}</p>}
-                {ekuOids.value.length === 0 && (
-                    <p className="text-xs text-content-subtle">A certificate with any extended key usage qualifies.</p>
-                )}
+                {ekuOids.value.length === 0 && <p className="text-xs text-content-subtle">No extended key usage OIDs required</p>}
             </div>
         </>
     );

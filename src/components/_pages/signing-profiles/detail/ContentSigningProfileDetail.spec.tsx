@@ -77,12 +77,12 @@ test.describe('Content-signing profile detail', () => {
         await expect(row(page, 'Signature Level')).toContainText('timestamped');
     });
 
-    test('names no timestamp source and accepts any extended key usage at the SIGNED level', async ({ mount, page }) => {
+    test('names no timestamp source and requires no extended key usage at the SIGNED level', async ({ mount, page }) => {
         await mount(<ContentSigningProfileDetailTestWrapper core={{ ...detailCore, profile: signedProfile }} />);
         await openTab(page, 'Content Signing Properties');
 
         await expect(row(page, 'Timestamp Source')).toContainText('None');
-        await expect(row(page, 'Required Extended Key Usages')).toContainText('Any');
+        await expect(row(page, 'Required Extended Key Usages')).toContainText('None required');
         await expect(row(page, 'Allowed Request Attributes')).toContainText('None');
     });
 

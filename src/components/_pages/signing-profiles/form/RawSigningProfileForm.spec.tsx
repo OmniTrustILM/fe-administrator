@@ -48,6 +48,7 @@ test.describe('SigningProfileForm - raw signing workflow', () => {
         await expect(page.locator('label[for="requireNonRepudiation"]').first()).toBeVisible();
         await expect(page.getByTestId('hostname-list-input-requiredExtendedKeyUsageOidInput')).toBeVisible();
         await expect(page.getByText(SIGNATURE_ALGORITHM_NOTE)).toBeVisible();
+        await expect(page.getByText('No extended key usage OIDs required')).toBeVisible();
         await expect(page.getByTestId('select-contentSigningFormattingConnector-trigger')).toHaveCount(0);
         const connectorQueries = (await requests(page, 'listSignatureFormattingConnectors')) as { workflowType: SigningWorkflowType }[];
         expect(connectorQueries.filter((query) => query.workflowType === SigningWorkflowType.RawSigning)).toEqual([]);

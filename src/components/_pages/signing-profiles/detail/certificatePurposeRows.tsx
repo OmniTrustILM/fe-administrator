@@ -38,7 +38,7 @@ export function certificatePurposeRows(purpose: CertificatePurpose): TableDataRo
         },
         {
             id: 'requiredExtendedKeyUsages',
-            columns: ['Required Extended Key Usages', extendedKeyUsages.length > 0 ? chips(extendedKeyUsages) : absent('Any')],
+            columns: ['Required Extended Key Usages', extendedKeyUsages.length > 0 ? chips(extendedKeyUsages) : absent('None required')],
         },
     ];
 }
