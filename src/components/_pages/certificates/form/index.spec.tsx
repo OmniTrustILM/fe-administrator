@@ -1156,7 +1156,8 @@ test.describe('CertificateForm — certificate type', () => {
 
         await chooseSsh(page);
 
-        await expect.poll(() => ofType(dispatched, 'certificates/clearIssueErrors').length).toBe(clearedBefore + 1);
+        await expect.poll(() => ofType(dispatched, 'certificates/clearIssueErrors').length).toBeGreaterThan(clearedBefore);
+        expect(ofType(dispatched, 'certificates/clearIssueErrors')).toHaveLength(clearedBefore + 1);
     });
 
     test('does not preview a file whose reading ends after the type stopped being X.509', async ({ mount, page }) => {
