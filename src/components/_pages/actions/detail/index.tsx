@@ -186,7 +186,8 @@ const RuleDetails = () => {
     );
 
     const executionsData: TableDataRow[] = useMemo(() => {
-        const isDeleteDisabled = actionDetails?.executions.length === 1 || isFetchingActionDetails || isUpdatingAction;
+        const isLastExecution = actionDetails?.executions.length === 1;
+        const isDeleteDisabled = isLastExecution || isFetchingActionDetails || isUpdatingAction;
         const conditionGroupData = actionDetails?.executions.length
             ? actionDetails?.executions.map((conditionGroup) => {
                   return {
@@ -201,10 +202,11 @@ const RuleDetails = () => {
                               key="delete"
                               variant="transparent"
                               color="danger"
-                              title={
-                                  isDeleteDisabled
+                              title="Delete Condition Group"
+                              disabledTooltip={
+                                  isLastExecution
                                       ? 'Cannot delete this execution as there are no other executions in the action'
-                                      : 'Delete Condition Group'
+                                      : undefined
                               }
                               requires={can(ResourceAction.Update)}
                               onClick={() => {

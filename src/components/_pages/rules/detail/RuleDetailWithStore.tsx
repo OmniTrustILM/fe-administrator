@@ -9,6 +9,8 @@ import RuleDetail from './index';
 type Props = Readonly<{
     /** The actions the user's profile grants on rules. */
     rulesActions: ResourceAction[];
+    conditionCount?: number;
+    isUpdatingRule?: boolean;
 }>;
 
 const ruleDetails = {
@@ -16,19 +18,32 @@ const ruleDetails = {
     name: 'Rule',
     description: '',
     resource: Resource.Certificates,
-    conditions: [],
 };
+
+const ruleCondition = (index: number) => ({
+    uuid: `rule-condition-${index}`,
+    name: `Rule condition ${index}`,
+    resource: Resource.Certificates,
+    items: [],
+});
 
 const conditions = [{ uuid: 'condition-1', name: 'Condition', resource: Resource.Certificates, items: [] }];
 
-export default function RuleDetailWithStore({ rulesActions }: Props) {
+export default function RuleDetailWithStore({ rulesActions, conditionCount = 0, isUpdatingRule = false }: Props) {
     const [store] = useState(() =>
         createObjectPermissionStore({
             resource: Resource.Rules,
             uuid: ruleDetails.uuid,
             allowedActions: [],
             resourceGrants: [{ resource: Resource.Rules, actions: rulesActions }],
-            preloadedState: { rules: { ...testInitialState.rules, ruleDetails, conditions } },
+            preloadedState: {
+                rules: {
+                    ...testInitialState.rules,
+                    ruleDetails: { ...ruleDetails, conditions: Array.from({ length: conditionCount }, (_, i) => ruleCondition(i + 1)) },
+                    conditions,
+                    isUpdatingRule,
+                },
+            },
         }),
     );
 
