@@ -29,6 +29,11 @@ type Props = {
     deleteButton?: React.ReactNode;
 };
 
+/** Whether the element sits in a disabled fieldset, which blocks its form controls but not a drop on it. */
+function isInDisabledFieldset(element: Element): boolean {
+    return element.closest('fieldset:disabled') !== null;
+}
+
 export function Attribute({
     name,
     descriptor,
@@ -94,8 +99,14 @@ export function Attribute({
         [setValue, name],
     );
 
-    // Only the latest read writes the form. A read that Clear or a newer pick overtook is dropped.
+    // Only the latest read writes the form. A read that Clear, a newer pick or the editor's unmount overtook is dropped.
     const activeReaderRef = useRef<FileReader>(undefined);
+    useEffect(
+        () => () => {
+            activeReaderRef.current = undefined;
+        },
+        [],
+    );
 
     const readFile = useCallback(
         (file: File) => {
@@ -129,7 +140,7 @@ export function Attribute({
     const onFileDrop = useCallback(
         (e: React.DragEvent<HTMLInputElement>) => {
             e.preventDefault();
-            if (!e.dataTransfer?.files?.length) return;
+            if (!e.dataTransfer?.files?.length || isInDisabledFieldset(e.currentTarget)) return;
             readFile(e.dataTransfer.files[0]);
         },
         [readFile],

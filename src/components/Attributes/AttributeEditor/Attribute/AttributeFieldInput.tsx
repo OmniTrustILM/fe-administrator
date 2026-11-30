@@ -62,7 +62,7 @@ function StandardInputControl({
     multiline = false,
 }: Readonly<StandardInputControlProps>): React.ReactNode {
     const transformed = transformInputValueForDescriptor(field.value, descriptor);
-    const textValue = transformed ? String(transformed) : '';
+    const textValue = transformed === undefined || transformed === null ? '' : String(transformed);
     const errorVisible = isAttributeErrorVisible(fieldState, submitCount);
     const inputClassName = cn(inputBaseClassName, {
         'border-danger focus:border-danger focus:ring-danger': errorVisible,
