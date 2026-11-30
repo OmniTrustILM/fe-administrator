@@ -13,6 +13,15 @@ export const labelOf = (descriptor: BaseAttributeDto): string =>
 /** The name a profile allows a request attribute by: its group, or its own name when it has none. */
 const permissionName = (descriptor: BaseAttributeDto): string => groupOf(descriptor) ?? descriptor.name;
 
+/** The request attributes a profile allows, by their group or, without one, by their own name. */
+export function allowedRequestAttributeDescriptorsOf<T extends BaseAttributeDto>(
+    requestAttributeDescriptors: T[],
+    allowedNames: string[],
+): T[] {
+    const allowed = new Set(allowedNames);
+    return requestAttributeDescriptors.filter((descriptor) => allowed.has(permissionName(descriptor)));
+}
+
 /** Names a profile can allow, one per request-attribute group and per ungrouped request attribute. */
 export function permissionNamesOf(requestAttributeDescriptors: BaseAttributeDto[]): Set<string> {
     return new Set(requestAttributeDescriptors.map(permissionName));
