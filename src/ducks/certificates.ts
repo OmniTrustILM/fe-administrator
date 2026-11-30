@@ -289,7 +289,6 @@ export const slice = createSlice({
 
         clearCertificateDetail: (state, action: PayloadAction<void>) => {
             state.certificateDetail = undefined;
-            // the chain is the one of the certificate cleared
             state.certificateChain = undefined;
         },
 
@@ -1049,6 +1048,10 @@ export const slice = createSlice({
 
         listSupportedCertificateTypesFailure: (state, action: PayloadAction<{ raProfileUuid: string; error: string | undefined }>) => {
             delete state.supportedCertificateTypes[action.payload.raProfileUuid];
+            delete state.isFetchingSupportedCertificateTypes[action.payload.raProfileUuid];
+        },
+
+        cancelListSupportedCertificateTypes: (state, action: PayloadAction<{ raProfileUuid: string }>) => {
             delete state.isFetchingSupportedCertificateTypes[action.payload.raProfileUuid];
         },
 

@@ -74,6 +74,14 @@ describe('certificates slice', () => {
         expect(next.certificateDetail).toBeUndefined();
     });
 
+    test('cancelListSupportedCertificateTypes stops waiting for the types of the RA profile', () => {
+        const waiting = { ...initialState, isFetchingSupportedCertificateTypes: { 'ra-1': true } };
+
+        const next = reducer(waiting, actions.cancelListSupportedCertificateTypes({ raProfileUuid: 'ra-1' }));
+
+        expect(next.isFetchingSupportedCertificateTypes).toEqual({});
+    });
+
     test('clearCertificateDetail clears the chain of the certificate with it', () => {
         const state = { ...initialState, certificateChain: { completeChain: true, certificates: [] } as any };
 

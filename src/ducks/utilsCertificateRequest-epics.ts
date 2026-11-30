@@ -22,7 +22,6 @@ const parseCertificateRequest: AppEpic = (action$, state$, deps) => {
                         },
                     })
                     .pipe(
-                        // A reset drops the request being parsed, so its answer must not come back after it.
                         takeUntil(action$.pipe(filter(slice.actions.reset.match))),
                         map((request) => slice.actions.parseCertificateRequestSuccess(request)),
                         catchError((err) =>

@@ -1028,6 +1028,23 @@ describe('certificates epics', () => {
             );
         });
 
+        test('drops the answer of a lookup that was cancelled, with its outcome', () => {
+            const epics = certificatesEpics as ((action$: any, state$: any, deps: any) => Observable<UnknownAction>)[];
+            const action$ = new Subject<UnknownAction>();
+            const answer$ = new Subject<any>();
+            const deps = { apiClients: { clientOperations: { listSupportedCertificateTypes: () => answer$ } } };
+            const emitted: UnknownAction[] = [];
+            epics[LIST_SUPPORTED_CERTIFICATE_TYPES_EPIC_INDEX](action$, of({}) as any, deps as any).subscribe((action) =>
+                emitted.push(action),
+            );
+            action$.next(certificatesActions.listSupportedCertificateTypes({ raProfileUuid: 'ra-1', authorityUuid: 'auth-1' }));
+            action$.next(certificatesActions.cancelListSupportedCertificateTypes({ raProfileUuid: 'ra-1' }));
+
+            answer$.error(coreError(502, { message: 'connector unavailable' }));
+
+            expect(emitted).toEqual([]);
+        });
+
         test('still reports an expired session, which leads to the login', async () => {
             const { emitted } = await runListSupportedCertificateTypesEpic(() => throwError(() => coreError(401, {})));
 

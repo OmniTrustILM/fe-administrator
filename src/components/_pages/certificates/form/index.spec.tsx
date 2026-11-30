@@ -1053,6 +1053,79 @@ test.describe('CertificateForm — certificate type', () => {
         });
     });
 
+    test('does not ask for the types of an RA profile when pre-registering', async ({ mount, page }) => {
+        const dispatched: DispatchedAction[] = [];
+        await mount(<CertificateFormTestWrapper onAction={(action) => dispatched.push(action)} preloadedState={withTypes()} />);
+        await page.getByTestId('requestType-register').click();
+
+        await selectRaProfile(page);
+
+        await expect.poll(() => ofType(dispatched, 'certificates/getRegisterAttributes')).toHaveLength(1);
+        expect(ofType(dispatched, 'certificates/listSupportedCertificateTypes')).toHaveLength(0);
+    });
+
+    test('asks for the types of the selected RA profile when the mode becomes Request now', async ({ mount, page }) => {
+        const dispatched: DispatchedAction[] = [];
+        await mount(<CertificateFormTestWrapper onAction={(action) => dispatched.push(action)} preloadedState={withTypes()} />);
+        await page.getByTestId('requestType-register').click();
+        await selectRaProfile(page);
+
+        await page.getByTestId('requestType-issue').click();
+
+        await expect.poll(() => ofType(dispatched, 'certificates/listSupportedCertificateTypes')).toHaveLength(1);
+        expect(ofType(dispatched, 'certificates/listSupportedCertificateTypes')[0].payload.raProfileUuid).toBe('ra-1');
+    });
+
+    test('drops a pending lookup of the types when the mode becomes Pre-register', async ({ mount, page }) => {
+        const dispatched: DispatchedAction[] = [];
+        await mount(
+            <CertificateFormTestWrapper
+                onAction={(action) => dispatched.push(action)}
+                preloadedState={withTypes()}
+                awaitsCertificateTypes
+            />,
+        );
+        await selectRaProfile(page);
+        await expect(page.getByRole('status').filter({ hasText: typesLoading })).toBeVisible();
+
+        await page.getByTestId('requestType-register').click();
+
+        await expect.poll(() => ofType(dispatched, 'certificates/cancelListSupportedCertificateTypes')).toHaveLength(1);
+        expect(ofType(dispatched, 'certificates/cancelListSupportedCertificateTypes')[0].payload).toEqual({ raProfileUuid: 'ra-1' });
+    });
+
+    for (const [name, answeredTypes, parsesAfterTheAnswer] of [
+        ['previews it once the types make the request an X.509 one', [CertificateType.X509], 1],
+        ['never previews it when the types make the request an SSH one', [CertificateType.Ssh], 0],
+    ] as const) {
+        test(`holds the preview of a request uploaded while the types are loading, and ${name}`, async ({ mount, page }) => {
+            const dispatched: DispatchedAction[] = [];
+            const parses = () => ofType(dispatched, 'utilsCertificateRequest/parseCertificateRequest').length;
+            await mount(
+                <CertificateFormTestWrapper
+                    onAction={(action) => dispatched.push(action)}
+                    preloadedState={{ ...withTypes(), utilsActuator: { health: {} } as never }}
+                    reloadedCertificateTypes={[...answeredTypes]}
+                    awaitsCertificateTypes
+                />,
+            );
+            await selectRaProfile(page);
+            await page.getByTestId('keySource-trigger').click({ position: { x: 8, y: 8 } });
+            await page.getByRole('option', { name: 'External', exact: true }).click();
+            await page
+                .locator('input[type="file"]')
+                .setInputFiles({ name: 'request', mimeType: 'text/plain', buffer: Buffer.from('request') });
+            await expect(page.getByLabel('File content')).not.toHaveValue('');
+            const parsesWhileLoading = parses();
+
+            await page.getByTestId('simulate-types-reload').click();
+
+            await expect(page.getByTestId('certificateType-trigger')).toBeVisible();
+            expect(parsesWhileLoading).toBe(0);
+            await expect.poll(parses).toBe(parsesAfterTheAnswer);
+        });
+    }
+
     test('says that the types are loading until the lookup is answered', async ({ mount, page }) => {
         await mount(
             <CertificateFormTestWrapper

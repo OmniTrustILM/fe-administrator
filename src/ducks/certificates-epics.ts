@@ -1302,6 +1302,7 @@ const listSupportedCertificateTypes: AppEpic = (action$, state, deps) => {
                     raProfileUuid: action.payload.raProfileUuid,
                 })
                 .pipe(
+                    takeUntil(action$.pipe(filter(slice.actions.cancelListSupportedCertificateTypes.match))),
                     map((types) =>
                         slice.actions.listSupportedCertificateTypesSuccess({
                             raProfileUuid: action.payload.raProfileUuid,

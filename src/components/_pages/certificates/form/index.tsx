@@ -316,8 +316,6 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
     const altTokenProfileUuid = useWatch({ control, name: 'altTokenProfileUuid' });
     const requestType = useWatch({ control, name: 'requestType' });
     const chosenCertificateType = useWatch({ control, name: 'certificateType' });
-    // The preview parses a PKCS#10 request, the request of an X.509 certificate and of a request that names no type.
-    const previewsRequest = !chosenCertificateType || chosenCertificateType === CertificateType.X509;
     const isRegister = requestType === 'register';
     const authorizationSecret = useWatch({ control, name: 'authorizationSecret' });
     // Core decides with String.isBlank(), so an all-whitespace value creates no authorization row —
@@ -329,6 +327,11 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
     // Until the types of the chosen RA profile are known, an issue request would name no type and be taken for X.509.
     const isFetchingCertificateTypes =
         !isRegister && !!selectedRaProfileUuid && !!fetchingSupportedCertificateTypes?.[selectedRaProfileUuid];
+    // The preview parses a PKCS#10 request, the request of an X.509 certificate and of a request that names no type
+    // because its RA profile reports none. While the types are loading, or are known and none is chosen yet, the
+    // request may still turn out to be of another type, so nothing is previewed.
+    const namesNoType = !chosenCertificateType && !raProfileCertificateTypes?.length;
+    const previewsRequest = !isFetchingCertificateTypes && (chosenCertificateType === CertificateType.X509 || namesNoType);
     const certificateTypeOptions = useMemo(
         () => (raProfileCertificateTypes ?? []).map((type) => ({ value: type, label: getEnumLabel(certificateTypeEnum, type) })),
         [raProfileCertificateTypes, certificateTypeEnum],
@@ -433,12 +436,6 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
                     authorityUuid: profile.authorityInstanceUuid,
                 }),
             );
-            dispatch(
-                certificateActions.listSupportedCertificateTypes({
-                    raProfileUuid: profile.uuid,
-                    authorityUuid: profile.authorityInstanceUuid,
-                }),
-            );
         },
         [
             dispatch,
@@ -448,6 +445,22 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
             setRegisterAttributesCallbackAttributes,
         ],
     );
+
+    // Only a request made now names a certificate type, so the types are looked up for it alone; a lookup still
+    // pending when the profile or the mode changes is dropped with its outcome.
+    const selectedAuthorityUuid = selectedRaProfile?.authorityInstanceUuid;
+    useEffect(() => {
+        if (isRegister || !selectedRaProfileUuid || !selectedAuthorityUuid) return;
+        dispatch(
+            certificateActions.listSupportedCertificateTypes({
+                raProfileUuid: selectedRaProfileUuid,
+                authorityUuid: selectedAuthorityUuid,
+            }),
+        );
+        return () => {
+            dispatch(certificateActions.cancelListSupportedCertificateTypes({ raProfileUuid: selectedRaProfileUuid }));
+        };
+    }, [dispatch, isRegister, selectedRaProfileUuid, selectedAuthorityUuid]);
 
     const raProfileOptions = useMemo(
         () =>
@@ -739,10 +752,7 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
                                 )}
 
                                 {!isRegister && (
-                                    <output
-                                        className={isFetchingCertificateTypes ? 'block text-sm text-content-subtle' : 'sr-only'}
-                                        data-testid="certificateType-status"
-                                    >
+                                    <output className={isFetchingCertificateTypes ? 'block text-sm text-content-subtle' : 'sr-only'}>
                                         {isFetchingCertificateTypes ? 'Loading the certificate types of the RA profile…' : ''}
                                     </output>
                                 )}

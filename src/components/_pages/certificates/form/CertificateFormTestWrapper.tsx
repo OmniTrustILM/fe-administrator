@@ -36,6 +36,7 @@ const withTypeLookupAnswers = overlaySliceReducer('certificates', certificatesRe
 // No epic answers the request here, so it is left out unless the test answers it.
 const withTypeLookup = overlaySliceReducer('certificates', certificatesReducer, [
     certificateActions.listSupportedCertificateTypes,
+    certificateActions.cancelListSupportedCertificateTypes,
     ...typeLookupAnswers,
 ]);
 
