@@ -335,7 +335,8 @@ Follow the rules of Robert C. Martin's *Clean Code* and *Clean Architecture* in 
 - Meaningful distinctions.
 - Pronounceable and searchable.
 - Named constants instead of magic numbers.
-- No encodings, prefixes or type information.
+- No encodings, prefixes or type information. A parameter a signature requires but the body
+  ignores keeps its `_` prefix (see Code Style).
 
 **Functions**
 
@@ -350,7 +351,7 @@ Follow the rules of Robert C. Martin's *Clean Code* and *Clean Architecture* in 
 
 - Explain yourself in code, not in comments.
 - No redundant or obvious comments, no closing-brace comments, no commented-out code.
-- Use a comment only to explain intent, clarify, or warn of consequences.
+- Use a comment only to explain intent or warn of consequences, never to restate what the code does.
 
 **Source structure**
 
