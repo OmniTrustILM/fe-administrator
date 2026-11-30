@@ -1,7 +1,13 @@
 import type { AttributeDescriptorModel } from 'types/attributes';
 import type { BaseAttributeDto } from 'types/openapi';
 import { describe, expect, it } from 'vitest';
-import { permissionTitleOf, readableGroupTitle, withPanesByKind, withPermission } from './requestAttributePermissions';
+import {
+    allowedRequestAttributeDescriptorsOf,
+    permissionTitleOf,
+    readableGroupTitle,
+    withPanesByKind,
+    withPermission,
+} from './requestAttributePermissions';
 
 describe('readableGroupTitle', () => {
     it('reads a snake_case group code as a sentence', () => {
@@ -96,5 +102,28 @@ describe('withPanesByKind', () => {
 
     it('keeps a group that holds only profile attributes in one pane', () => {
         expect(panes(withPanesByKind([descriptor('font', 'appearance')], []))).toEqual([['font', 'appearance']]);
+    });
+});
+
+describe('allowedRequestAttributeDescriptorsOf', () => {
+    const descriptor = (name: string, group?: string) => ({ name, properties: { label: name, group } }) as unknown as BaseAttributeDto;
+    const names = (descriptors: BaseAttributeDto[]) => descriptors.map((allowed) => allowed.name);
+
+    it('keeps every attribute of an allowed group', () => {
+        const descriptors = [
+            descriptor('placementPage', 'placement'),
+            descriptor('placementWidth', 'placement'),
+            descriptor('reason', 'context'),
+        ];
+        expect(names(allowedRequestAttributeDescriptorsOf(descriptors, ['placement']))).toEqual(['placementPage', 'placementWidth']);
+    });
+
+    it('keeps an attribute without a group that is allowed by its own name', () => {
+        const descriptors = [descriptor('visibleSignature'), descriptor('location')];
+        expect(names(allowedRequestAttributeDescriptorsOf(descriptors, ['location']))).toEqual(['location']);
+    });
+
+    it('drops a grouped attribute allowed only by its own name', () => {
+        expect(allowedRequestAttributeDescriptorsOf([descriptor('reason', 'context')], ['reason'])).toEqual([]);
     });
 });

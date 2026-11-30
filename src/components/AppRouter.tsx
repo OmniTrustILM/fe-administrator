@@ -118,6 +118,7 @@ const SigningProfileForm = lazyWithRetry(() => import('./_pages/signing-profiles
 const SigningProfileDetail = lazyWithRetry(() => import('./_pages/signing-profiles/detail/SigningProfileDetail'));
 const SigningRecordsList = lazyWithRetry(() => import('./_pages/signing-records/list'));
 const SigningRecordDetail = lazyWithRetry(() => import('./_pages/signing-records/detail'));
+const SignDocumentPage = lazyWithRetry(() => import('./_pages/sign-document'));
 
 const GroupDetail = lazyWithRetry(() => import('./_pages/group/detail'));
 const GroupList = lazyWithRetry(() => import('./_pages/group/list'));
@@ -357,6 +358,7 @@ export default function AppRouter() {
                         element={<Navigate to={`/${Resource.SigningRecords.toLowerCase()}`} />}
                     />
                     <Route path={`/${Resource.SigningRecords.toLowerCase()}/detail/:id`} element={<SigningRecordDetail />} />
+                    <Route path="/signdocument/:id?" element={<SignDocumentPage />} />
 
                     <Route path={`/${Resource.Groups.toLowerCase()}`} element={<GroupList />} />
                     <Route

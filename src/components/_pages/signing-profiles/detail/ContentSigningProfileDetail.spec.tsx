@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '../../../../../playwright/ct-test';
+import { expectOffered } from 'components/_pages/test-utils/permissionScenarioAssertions';
 import { ResourceAction } from 'types/openapi';
 import { ContentSigningProfileDetailTestWrapper } from './ContentSigningProfileDetailTestWrapper';
 import {
@@ -147,6 +148,43 @@ test.describe('Content-signing profile detail', () => {
 
         await expect(row(page, 'ILM Native')).toContainText('Disabled');
         await expect(row(page, 'ILM Native').getByRole('button', { name: 'Activate', exact: true })).toBeDisabled();
+    });
+
+    test('opens the document signing tool for an enabled profile with ILM Native active', async ({ mount, page }) => {
+        await mount(
+            <ContentSigningProfileDetailTestWrapper
+                core={{ ...detailCore, profile: ilmNativeProfile }}
+                allowedActions={[ResourceAction.Detail, ResourceAction.Sign]}
+            />,
+        );
+        await page.getByTestId('signDocument-button').click();
+
+        await expect(page.getByText('Sign document tool')).toBeVisible();
+    });
+
+    test('keeps the document signing tool off for a profile without ILM Native active', async ({ mount, page }) => {
+        await mount(
+            <ContentSigningProfileDetailTestWrapper core={detailCore} allowedActions={[ResourceAction.Detail, ResourceAction.Sign]} />,
+        );
+
+        await expect(page.getByTestId('signDocument-button')).toBeDisabled();
+    });
+
+    test('keeps the document signing tool off for a disabled profile', async ({ mount, page }) => {
+        await mount(
+            <ContentSigningProfileDetailTestWrapper
+                core={{ ...detailCore, profile: { ...ilmNativeProfile, enabled: false } }}
+                allowedActions={[ResourceAction.Detail, ResourceAction.Sign]}
+            />,
+        );
+
+        await expect(page.getByTestId('signDocument-button')).toBeDisabled();
+    });
+
+    test('withholds the document signing tool from a user who may not sign with the profile', async ({ mount, page }) => {
+        await mount(<ContentSigningProfileDetailTestWrapper core={{ ...detailCore, profile: ilmNativeProfile }} />);
+
+        await expectOffered(page.getByTestId('signDocument-button'), false);
     });
 
     test('refuses ILM Native for a profile that delegates signing', async ({ mount, page }) => {

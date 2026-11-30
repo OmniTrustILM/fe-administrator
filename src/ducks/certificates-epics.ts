@@ -1,13 +1,12 @@
 import type { Action } from '@reduxjs/toolkit';
 import type { AppEpic } from 'ducks';
 import { EMPTY, merge, of, timer } from 'rxjs';
-import { AjaxError } from 'rxjs/ajax';
 import { catchError, endWith, filter, map, mergeMap, switchMap, takeUntil, takeWhile, tap, timeout } from 'rxjs/operators';
 import { extractError, withReadableResponse } from 'utils/net';
 import { extractComplianceErrors } from 'utils/raProfileValidation';
 import { fileNameFromContentDisposition, triggerBlobDownload } from 'utils/download';
 import { actions as alertActions } from './alerts';
-import { actions as appRedirectActions } from './app-redirect';
+import { actions as appRedirectActions, expiredSessionActions } from './app-redirect';
 import { actions as resourceActions } from './resource';
 
 import * as slice from './certificates';
@@ -260,11 +259,6 @@ const issueCertificateNew: AppEpic = (action$, state, deps) => {
     );
 };
 
-// A caller that shows its errors inline skips the global fetchError, but a 401 must still reach it: its reducer is
-// what sends an expired session to the login page, and for a 401 it shows no toast that would repeat the error.
-const expiredSession = (err: unknown, message: string) =>
-    err instanceof AjaxError && err.status === 401 ? [appRedirectActions.fetchError({ error: err, message })] : [];
-
 const registerCertificate: AppEpic = (action$, state, deps) => {
     return action$.pipe(
         filter(slice.actions.registerCertificate.match),
@@ -287,10 +281,7 @@ const registerCertificate: AppEpic = (action$, state, deps) => {
                         const error = extractError(err, 'Failed to register certificate');
                         const validationErrors = extractComplianceErrors(err);
                         if (action.payload.inlineErrors) {
-                            return of(
-                                slice.actions.registerCertificateFailure({ error, validationErrors }),
-                                ...expiredSession(err, 'Failed to register certificate'),
-                            );
+                            return of(slice.actions.registerCertificateFailure({ error, validationErrors }), ...expiredSessionActions(err));
                         }
                         if (validationErrors) {
                             return of(slice.actions.registerCertificateFailure({ error, validationErrors }));
@@ -408,7 +399,7 @@ const renewCertificate: AppEpic = (action$, state, deps) => {
                     catchError((err) =>
                         of(
                             slice.actions.renewCertificateFailure({ error: extractError(err, 'Failed to renew certificate') }),
-                            ...expiredSession(err, 'Failed to renew certificate'),
+                            ...expiredSessionActions(err),
                         ),
                     ),
                 ),
@@ -439,7 +430,7 @@ const rekeyCertificate: AppEpic = (action$, state, deps) => {
                     catchError((err) =>
                         of(
                             slice.actions.rekeyCertificateFailure({ error: extractError(err, 'Failed to rekey certificate') }),
-                            ...expiredSession(err, 'Failed to rekey certificate'),
+                            ...expiredSessionActions(err),
                         ),
                     ),
                 ),
