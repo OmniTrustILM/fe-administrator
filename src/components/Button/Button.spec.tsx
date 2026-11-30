@@ -190,6 +190,26 @@ test.describe('Button', () => {
         expect(clicks).toBe(0);
     });
 
+    test('should keep a click on a button disabled for a reason from reaching its ancestors', async ({ mount }) => {
+        let rowClicks = 0;
+        const component = await mount(
+            // biome-ignore lint/a11y/noStaticElementInteractions: stands in for a clickable table row
+            <div onClick={() => rowClicks++} onKeyDown={() => {}}>
+                <Button disabled disabledTooltip="Already running">
+                    Run
+                </Button>
+            </div>,
+        );
+
+        const button = component.getByRole('button', { name: 'Run' });
+        await button.click({ force: true });
+        await button.focus();
+        await button.press('Enter');
+        await button.press('Space');
+
+        expect(rowClicks).toBe(0);
+    });
+
     test('should not submit its form when a submit button is disabled for a reason', async ({ mount }) => {
         let submits = 0;
         const component = await mount(

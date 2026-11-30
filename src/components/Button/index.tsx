@@ -99,6 +99,7 @@ function Button({
                 reasoned
                     ? (event: React.MouseEvent) => {
                           event.preventDefault();
+                          event.stopPropagation();
                       }
                     : onClick
             }
