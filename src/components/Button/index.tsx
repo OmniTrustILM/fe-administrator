@@ -116,7 +116,18 @@ function Button({
     );
 
     const tooltipContent = reasoned ? disabledReason : title;
-    return tooltipContent ? <Tooltip content={tooltipContent}>{buttonElement}</Tooltip> : buttonElement;
+    if (!tooltipContent) return buttonElement;
+
+    // A natively disabled button swallows the hover and leaves the focus order, so the Radix trigger merged onto it
+    // never fires. A wrapper is the trigger instead -- the pointer passes through the button onto it.
+    if (isDisabled && !reasoned) {
+        return (
+            <Tooltip content={tooltipContent}>
+                <span className="inline-flex">{buttonElement}</span>
+            </Tooltip>
+        );
+    }
+    return <Tooltip content={tooltipContent}>{buttonElement}</Tooltip>;
 }
 
 export default Button;

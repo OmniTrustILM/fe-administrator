@@ -7,7 +7,13 @@ import locationsReducer, { actions as locationActions, initialState as locations
 import { testInitialState, testReducers } from 'ducks/test-reducers';
 import type { CertificateDetailResponseModel } from 'types/certificate';
 import type { LocationResponseModel } from 'types/locations';
-import { type CertificateSimpleDto, CertificateState, Resource, type ResourceAction } from 'types/openapi';
+import {
+    type CertificateSimpleDto,
+    CertificateState,
+    type CertificateValidationStatus,
+    Resource,
+    type ResourceAction,
+} from 'types/openapi';
 import { useRecordingStore } from 'utils/test-helpers';
 import CertificateDetail from './index';
 
@@ -23,6 +29,12 @@ type Props = Readonly<{
     refreshedLocations?: LocationResponseModel[];
     /** Certificates that succeed the shown one. */
     successorCertificates?: CertificateSimpleDto[];
+    /** Fields the certificate has beside the fixture's. */
+    certificateFields?: Partial<CertificateDetailResponseModel>;
+    /** A validation result the store already holds, as one left by the certificate shown before. */
+    storedValidationResult?: { resultStatus: CertificateValidationStatus };
+    /** A chain request the store still waits for, as one left by the certificate shown before. */
+    chainRequestPending?: boolean;
 }>;
 
 const certificate = {
@@ -37,9 +49,13 @@ const NO_ANSWERS: Record<string, ResourceAction[]> = {};
 
 const recorded = {
     match: (action: unknown) =>
-        ['certificates/getCertificateDetail', 'certificates/listCertificateLocations', 'resource/listObjectAllowedActions'].includes(
-            (action as { type: string }).type,
-        ),
+        [
+            'certificates/getCertificateDetail',
+            'certificates/getCertificateChain',
+            'certificates/getCertificateValidationResult',
+            'certificates/listCertificateLocations',
+            'resource/listObjectAllowedActions',
+        ].includes((action as { type: string }).type),
 };
 
 type HarnessState = ReturnType<typeof testReducers> & { locations?: typeof locationsInitialState };
@@ -70,6 +86,9 @@ export default function CertificateDetailWithStore({
     locationAnswers = NO_ANSWERS,
     refreshedLocations,
     successorCertificates,
+    certificateFields,
+    storedValidationResult,
+    chainRequestPending,
 }: Props) {
     const preloadedState = useMemo(
         () => ({
@@ -77,7 +96,9 @@ export default function CertificateDetailWithStore({
             certificates: {
                 ...certificatesInitialState,
                 ...testInitialState.certificates,
-                certificateDetail: certificate,
+                certificateDetail: certificateFields ? { ...certificate, ...certificateFields } : certificate,
+                ...(storedValidationResult && { validationResult: storedValidationResult }),
+                ...(chainRequestPending && { isFetchingCertificateChain: true }),
                 certificateLocations,
                 ...(successorCertificates && { certificateRelations: { predecessorCertificates: [], successorCertificates } }),
             },
@@ -99,7 +120,17 @@ export default function CertificateDetailWithStore({
                 },
             },
         }),
-        [allowedListings, allowedActions, certificateLocations, pushableLocations, locationAnswers, successorCertificates],
+        [
+            allowedListings,
+            allowedActions,
+            certificateLocations,
+            pushableLocations,
+            locationAnswers,
+            successorCertificates,
+            certificateFields,
+            storedValidationResult,
+            chainRequestPending,
+        ],
     );
     const { store, dispatched } = useRecordingStore(preloadedState as never, recorded, reducer);
 

@@ -19,6 +19,7 @@ export const slice = createSlice({
         reset: (state) => {
             state.parsedCertificateRequest = undefined;
             state.parseError = undefined;
+            state.isFetchingDetail = false;
         },
         parseCertificateRequest: (
             state,

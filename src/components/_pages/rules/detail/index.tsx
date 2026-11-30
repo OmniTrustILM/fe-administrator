@@ -191,7 +191,8 @@ const RuleDetails = () => {
     );
 
     const conditionsData: TableDataRow[] = useMemo(() => {
-        const isDeleteDisabled = ruleDetails?.conditions.length === 1 || isFetchingRuleDetails || isUpdatingRule;
+        const isLastCondition = ruleDetails?.conditions.length === 1;
+        const isDeleteDisabled = isLastCondition || isFetchingRuleDetails || isUpdatingRule;
         const conditionsData = ruleDetails?.conditions.length
             ? ruleDetails?.conditions.map((condition) => {
                   return {
@@ -206,10 +207,9 @@ const RuleDetails = () => {
                               key="delete"
                               variant="transparent"
                               color="danger"
-                              title={
-                                  isDeleteDisabled
-                                      ? 'Cannot delete this condition as there are no other conditions in the rule'
-                                      : 'Delete Condition'
+                              title="Delete Condition"
+                              disabledTooltip={
+                                  isLastCondition ? 'Cannot delete this condition as there are no other conditions in the rule' : undefined
                               }
                               requires={can(ResourceAction.Update)}
                               onClick={() => {
