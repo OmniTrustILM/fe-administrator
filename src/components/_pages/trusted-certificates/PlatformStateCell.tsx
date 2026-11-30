@@ -12,12 +12,8 @@ type Props = {
 };
 
 const REAPPLY_STATES = new Set([TrustedCertificatePlatformState.Failed, TrustedCertificatePlatformState.Missing]);
-const MESSAGE_STATES = new Set([
-    TrustedCertificatePlatformState.Failed,
-    TrustedCertificatePlatformState.Missing,
-    TrustedCertificatePlatformState.RemovalFailed,
-    TrustedCertificatePlatformState.Unknown,
-]);
+// A failure's reason is shown on the row, so it reads on touch and the table search finds it. An unknown state is no
+// failure: the page banner explains it, and its message stays on hover.
 const PROBLEM_STATES = new Set([
     TrustedCertificatePlatformState.Failed,
     TrustedCertificatePlatformState.Missing,
@@ -51,17 +47,30 @@ export default function PlatformStateCell({ row, canUpdate }: Readonly<Props>) {
         </button>
     );
 
+    const problem = PROBLEM_STATES.has(state);
+    const reason = problem ? row.platformStateMessage : undefined;
+
     return (
-        <span className="whitespace-nowrap">
-            <span
-                data-testid={`trusted-certificates-platform-state-${row.uuid}`}
-                title={MESSAGE_STATES.has(state) ? row.platformStateMessage : undefined}
-                className={PROBLEM_STATES.has(state) ? 'text-danger' : undefined}
-            >
-                {getEnumLabel(platformStateEnum, state)}
+        <div>
+            <span className="whitespace-nowrap">
+                <span
+                    data-testid={`trusted-certificates-platform-state-${row.uuid}`}
+                    title={state === TrustedCertificatePlatformState.Unknown ? row.platformStateMessage : undefined}
+                    className={problem ? 'text-danger' : undefined}
+                >
+                    {getEnumLabel(platformStateEnum, state)}
+                </span>
+                {canUpdate && REAPPLY_STATES.has(state) && link('reapply', 'Re-apply')}
+                {canUpdate && state === TrustedCertificatePlatformState.RemovalFailed && link('retry', 'Retry')}
             </span>
-            {canUpdate && REAPPLY_STATES.has(state) && link('reapply', 'Re-apply')}
-            {canUpdate && state === TrustedCertificatePlatformState.RemovalFailed && link('retry', 'Retry')}
-        </span>
+            {reason && (
+                <p
+                    className="mt-0.5 max-w-56 whitespace-normal break-words text-xs font-normal text-content-subtle"
+                    data-testid={`trusted-certificates-platform-reason-${row.uuid}`}
+                >
+                    {reason}
+                </p>
+            )}
+        </div>
     );
 }

@@ -159,7 +159,7 @@ test.describe('TrustedCertificatesList', () => {
         await mount(<TrustedCertificateListWithStore platform={saas} rows={[removalFailed]} trustActions={[ResourceAction.Update]} />);
 
         await expect(page.locator('tr[data-id="tc-1"]')).toContainText('Removal failed');
-        await expect(page.getByTestId('trusted-certificates-platform-state-tc-1')).toHaveAttribute('title', 'The platform removal failed');
+        await expect(page.getByTestId('trusted-certificates-platform-reason-tc-1')).toHaveText('The platform removal failed');
         await page.getByTestId('trusted-certificates-retry-tc-1').click();
 
         expect(await dispatchedOf(page, 'applyTrustedCertificates')).toEqual([{ request: { uuids: ['tc-1'] } }]);
@@ -186,6 +186,41 @@ test.describe('TrustedCertificatesList', () => {
         await page.getByTestId('trusted-certificates-reapply-tc-1').click();
 
         expect(await dispatchedOf(page, 'applyTrustedCertificates')).toEqual([{ request: { uuids: ['tc-1'] } }]);
+    });
+
+    test('shows the platform failure reason on the row, with or without the right to re-apply', async ({ mount, page }) => {
+        const failed = row('tc-1', {
+            purposes: [TrustedCertificatePurpose.Platform],
+            platformState: TrustedCertificatePlatformState.Failed,
+            platformStateMessage: 'Deployment 42 failed: the trust bundle was rejected',
+        });
+        const missing = row('tc-2', {
+            purposes: [TrustedCertificatePurpose.Platform],
+            platformState: TrustedCertificatePlatformState.Missing,
+            platformStateMessage: 'The platform no longer lists the certificate',
+        });
+        const unknown = row('tc-3', {
+            purposes: [TrustedCertificatePurpose.Platform],
+            platformState: TrustedCertificatePlatformState.Unknown,
+            platformStateMessage: 'The platform reports no state',
+        });
+        await mount(
+            <TrustedCertificateListWithStore platform={saas} rows={[failed, missing, unknown]} trustActions={[ResourceAction.List]} />,
+        );
+
+        await expect(page.getByTestId('trusted-certificates-platform-reason-tc-1')).toHaveText(
+            'Deployment 42 failed: the trust bundle was rejected',
+        );
+        await expect(page.getByTestId('trusted-certificates-platform-reason-tc-2')).toHaveText(
+            'The platform no longer lists the certificate',
+        );
+        await expect(page.getByTestId('trusted-certificates-reapply-tc-1')).toHaveCount(0);
+        // An unknown state is no failure: the banner says why, and its message stays on hover.
+        await expect(page.getByTestId('trusted-certificates-platform-reason-tc-3')).toHaveCount(0);
+        await expect(page.getByTestId('trusted-certificates-platform-state-tc-3')).toHaveAttribute(
+            'title',
+            'The platform reports no state',
+        );
     });
 
     test('says the platform reports no state', async ({ mount, page }) => {
