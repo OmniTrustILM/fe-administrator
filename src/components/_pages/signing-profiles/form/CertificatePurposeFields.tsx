@@ -5,7 +5,7 @@ import Switch from 'components/Switch';
 import { validateOid } from 'utils/validators';
 import { buildValidationRules } from 'utils/validators-helper';
 
-/** Form values of the certificate purpose a signing workflow requires of its signing certificate. */
+/** The certificate-purpose part of the form, shared by the content-signing and raw-signing tabs. */
 export interface CertificatePurposeFormValues {
     requireNonRepudiation: boolean;
     requiredExtendedKeyUsageOids: string[];

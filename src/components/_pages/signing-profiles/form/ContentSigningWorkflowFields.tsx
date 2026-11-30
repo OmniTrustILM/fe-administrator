@@ -29,7 +29,7 @@ import {
 } from 'utils/attributes/attributes';
 import { validateRequired } from 'utils/validators';
 import { buildValidationRules } from 'utils/validators-helper';
-import CertificatePurposeFields, { type CertificatePurposeFormValues, emptyCertificatePurposeFormValues } from './CertificatePurposeFields';
+import CertificatePurposeFields, { type CertificatePurposeFormValues } from './CertificatePurposeFields';
 import ContentSigningFormattingFields, { type ContentSigningFormattingDraft } from './ContentSigningFormattingFields';
 import AllowedRequestAttributeSwitch from './AllowedRequestAttributeSwitch';
 import {
@@ -88,10 +88,12 @@ export interface ContentSigningFormValues extends CertificatePurposeFormValues {
     allowedRequestAttributes: string[];
 }
 
-export const emptyContentSigningFormValues: Omit<ContentSigningFormValues, 'signatureFormattingConnectorUuid'> = {
+export const emptyContentSigningFormValues: Omit<
+    ContentSigningFormValues,
+    'signatureFormattingConnectorUuid' | keyof CertificatePurposeFormValues
+> = {
     signatureFamilyCode: '',
     signatureLevel: '',
-    ...emptyCertificatePurposeFormValues,
     timestampSourceProfileUuid: '',
     allowedRequestAttributes: [],
 };

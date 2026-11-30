@@ -18,7 +18,7 @@ import {
 } from 'types/openapi';
 import { mapProfileAttribute, transformAttributes } from 'utils/attributes/attributes';
 import { isContentSigningWorkflow, isRawSigningWorkflow, isStaticKeyManagedSigning, isTimestampingWorkflow } from 'utils/type-guards';
-import type { CertificatePurposeFormValues } from './CertificatePurposeFields';
+import { type CertificatePurposeFormValues, emptyCertificatePurposeFormValues } from './CertificatePurposeFields';
 import { type ContentSigningFormValues, contentSigningFormValuesOf, emptyContentSigningFormValues } from './ContentSigningWorkflowFields';
 
 /** Ids of the attribute editors, which prefix the form values `collectFormAttributes` reads. */
@@ -65,6 +65,7 @@ export const workflowSpecificDefaults = {
     allowedPolicyIds: [],
     allowedDigestAlgorithms: [],
     ...emptyContentSigningFormValues,
+    ...emptyCertificatePurposeFormValues,
     certificateUuid: '',
 } satisfies Partial<SigningProfileFormValues>;
 

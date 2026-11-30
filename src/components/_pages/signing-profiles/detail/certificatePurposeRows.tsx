@@ -28,7 +28,7 @@ interface CertificatePurpose {
     requiredExtendedKeyUsageOids?: string[];
 }
 
-/** Detail rows of the certificate purpose a signing workflow requires of its signing certificate. */
+/** The certificate-purpose rows of both signing workflows' detail pages, so raw and content signing show them alike. */
 export function certificatePurposeRows(purpose: CertificatePurpose): TableDataRow[] {
     const extendedKeyUsages = purpose.requiredExtendedKeyUsageOids ?? [];
     return [
