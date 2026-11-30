@@ -17,7 +17,7 @@ export type SignDocumentOutcome =
 
 const firstServerError = 500;
 
-/** Tells whether Core refused the request itself, rather than failing to sign it. */
+/** Tells whether the request was refused before anything was signed, so its outcome is a failure rather than unknown. */
 export const isRefusal = (status: number) => status < firstServerError;
 
 /** A signing request for one document, so its outcome is the one result Core returns. */

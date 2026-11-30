@@ -1,4 +1,14 @@
-import { PDFDocument } from '@cantoo/pdf-lib';
+import {
+    concatTransformationMatrix,
+    degrees,
+    drawObject,
+    PDFDocument,
+    PDFName,
+    PDFNumber,
+    popGraphicsState,
+    pushGraphicsState,
+    rgb,
+} from '@cantoo/pdf-lib';
 import { usePdfDocument } from 'components/_pages/sign-document/usePdfDocument';
 import { useEffect, useState } from 'react';
 import PdfPageView, { type RenderedPage } from './index';
@@ -24,9 +34,6 @@ const redJpeg2000 = Uint8Array.from(
 
 /** Builds a PDF of the given pages in the browser. A test then controls each page's boxes and rotation. */
 export async function testPdf(pages: TestPage[]): Promise<Uint8Array<ArrayBuffer>> {
-    const { concatTransformationMatrix, degrees, drawObject, PDFName, PDFNumber, popGraphicsState, pushGraphicsState, rgb } = await import(
-        '@cantoo/pdf-lib'
-    );
     const document = await PDFDocument.create();
     for (const { size, rotate, cropBox, userUnit, mark, jpeg2000Mark } of pages) {
         const page = document.addPage(size);

@@ -396,6 +396,7 @@ test.describe('SignDocumentPage', () => {
         await chooseDocument(component, 'contract.pdf', await pdfBytes());
         await expect(component.getByLabel('Stamp Left')).toBeVisible();
         await chooseProfile(browser, component, 'Timestamped PAdES');
+        await chooseDocument(component, 'contract.pdf', await pdfBytes());
 
         await expect(component.getByLabel('Stamp Left')).toHaveCount(0);
         await expect(component.getByRole('button', { name: 'Sign', exact: true })).toBeDisabled();
@@ -418,6 +419,7 @@ test.describe('SignDocumentPage', () => {
         await chooseDocument(component, 'contract.pdf', await pdfBytes());
         await component.getByRole('button', { name: 'Sign', exact: true }).click();
         await expect(component.getByTestId('select-signingProfile-trigger')).toBeDisabled();
+        await holdFileReads(browser);
 
         const dataTransfer = await browser.evaluateHandle(() => {
             const transfer = new DataTransfer();
@@ -426,7 +428,8 @@ test.describe('SignDocumentPage', () => {
         });
         await component.getByRole('region', { name: 'File drop zone' }).dispatchEvent('drop', { dataTransfer });
 
-        await expect(component.locator('input[value="stamp.png"]')).toHaveCount(0);
+        // The drop started no read, so there is none to complete.
+        await expect(completeFileRead(browser, 0)).rejects.toThrow();
     });
 
     test('shows a zero the editor filled in', async ({ mount }) => {

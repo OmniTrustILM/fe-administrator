@@ -47,7 +47,7 @@ test.describe('StampBoxOverlay', () => {
         expect(drawn).toEqual([{ x: 20, y: 30, width: 180, height: 60 }]);
     });
 
-    test('takes a click as no box', async ({ mount, page: browser }) => {
+    test('takes a click as no box', async ({ mount }) => {
         const drawn: unknown[] = [];
         const component = await mount(
             <div style={frame}>
