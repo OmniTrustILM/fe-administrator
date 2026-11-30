@@ -145,7 +145,7 @@ test.describe('CertificateDetailsContent — operations by permission', () => {
         }
         await expect(page.getByRole('button', { name: 'Update Owner' })).toBeDisabled();
 
-        await page.getByTestId('minus-square-button').locator('..').hover();
+        await page.getByTestId('minus-square-button').hover();
         await expect(page.getByRole('tooltip')).toHaveText('You need the revoke permission on Certificates.');
     });
 
