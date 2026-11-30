@@ -21,6 +21,9 @@ import {
 const SIGNATURE_ALGORITHM_NOTE =
     "Integrators sign through the ILM Native API. The certificate's key and the Signing Operation Attributes on the Signing Scheme tab set the signature algorithm, and each request must name the digest algorithm that goes with it.";
 
+const RAW_SIGNING_CERTIFICATES_HINT =
+    'Raw signing lists only certificates whose RSA or ECDSA key is on a cryptography provider registered through a v2 connector that supports data digest signing.';
+
 const ILM_NATIVE_WARNING = 'Saving under the Timestamping workflow deactivates ILM Native on this profile.';
 const TSP_WARNING = 'Saving under this workflow deactivates TSP on this profile.';
 
@@ -87,6 +90,28 @@ test.describe('SigningProfileForm - raw signing workflow', () => {
                 requireNonRepudiation: true,
                 requiredExtendedKeyUsageOids: [DOCUMENT_SIGNING_EKU],
             });
+    });
+
+    test('says which certificates the raw-signing list holds', async ({ mount, page }) => {
+        await mount(<ContentSigningProfileFormTestWrapper core={core} />);
+
+        await chooseWorkflow(page, 'Raw Signing');
+        await page.getByRole('tab', { name: TAB_SIGNING_SCHEME }).click();
+
+        await expect(page.getByText(RAW_SIGNING_CERTIFICATES_HINT)).toBeVisible();
+    });
+
+    test('gives the raw-signing certificate hint for no other workflow', async ({ mount, page }) => {
+        await mount(<ContentSigningProfileFormTestWrapper core={core} />);
+
+        for (const workflow of ['Content Signing', 'Timestamping']) {
+            await page.getByRole('tab', { name: TAB_GENERAL }).click();
+            await chooseWorkflow(page, workflow);
+            await page.getByRole('tab', { name: TAB_SIGNING_SCHEME }).click();
+
+            await expect(page.getByTestId('select-certificateUuid-trigger')).toBeVisible();
+            await expect(page.getByText(RAW_SIGNING_CERTIFICATES_HINT)).toHaveCount(0);
+        }
     });
 
     test('resets the certificate purpose and certificate once the workflow changes from content signing', async ({ mount, page }) => {
