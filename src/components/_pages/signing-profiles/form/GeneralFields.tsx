@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react';
 import { Controller, useFormContext, useWatch } from 'react-hook-form';
 import TextInput from 'components/TextInput';
-import { SigningWorkflowType } from 'types/openapi';
+import { SigningProtocol, SigningWorkflowType } from 'types/openapi';
 import { validateAlphaNumericWithoutAccents, validateLength, validateRequired } from 'utils/validators';
 import { buildValidationRules, getFieldErrorMessage } from 'utils/validators-helper';
 import OptionCards from './OptionCards';
@@ -20,11 +20,11 @@ const workflowTypeOptions = [SigningWorkflowType.Timestamping, SigningWorkflowTy
 );
 
 interface Props {
-    /** Whether the edited profile has ILM Native active, which Core turns off when the profile is saved under Timestamping. */
-    ilmNativeEnabled: boolean;
+    /** Protocols the edited profile has active. Core turns off each one the chosen workflow cannot carry when the profile is saved. */
+    enabledProtocols: SigningProtocol[];
 }
 
-export default function GeneralFields({ ilmNativeEnabled }: Readonly<Props>): ReactElement {
+export default function GeneralFields({ enabledProtocols }: Readonly<Props>): ReactElement {
     const { control, setValue } = useFormContext<SigningProfileFormValues>();
     const workflowType = useWatch({ control, name: 'workflowType' });
 
@@ -75,9 +75,14 @@ export default function GeneralFields({ ilmNativeEnabled }: Readonly<Props>): Re
                 selected={workflowType}
                 onSelect={switchWorkflow}
             />
-            {ilmNativeEnabled && workflowType === SigningWorkflowType.Timestamping && (
-                <p className="text-xs text-warning">Saving under the Timestamping workflow deactivates ILM Native on this profile.</p>
-            )}
+            <div aria-live="polite" data-testid="protocol-warnings">
+                {enabledProtocols.includes(SigningProtocol.IlmNative) && workflowType === SigningWorkflowType.Timestamping && (
+                    <p className="text-xs text-warning">Saving under the Timestamping workflow deactivates ILM Native on this profile.</p>
+                )}
+                {enabledProtocols.includes(SigningProtocol.Tsp) && workflowType !== SigningWorkflowType.Timestamping && (
+                    <p className="text-xs text-warning">Saving under this workflow deactivates TSP on this profile.</p>
+                )}
+            </div>
         </div>
     );
 }

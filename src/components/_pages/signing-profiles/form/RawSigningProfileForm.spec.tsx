@@ -3,7 +3,7 @@ import { test, expect } from 'playwright/ct-test';
 import { type SigningProfileRequestDto, SigningWorkflowType } from 'types/openapi';
 import { ContentSigningProfileFormTestWrapper } from './ContentSigningProfileFormTestWrapper';
 import { core, DOCUMENT_SIGNING_EKU, rawSigningProfile } from './contentSigningFormFixtures';
-import { rawIlmNativeProfile, rawProfileWithoutPurpose } from './rawSigningFormFixtures';
+import { rawIlmNativeProfile, rawProfileWithoutPurpose, tspTimestampingProfile } from './rawSigningFormFixtures';
 import {
     addExtendedKeyUsage,
     choose,
@@ -22,6 +22,7 @@ const SIGNATURE_ALGORITHM_NOTE =
     "Integrators submit digests through the ILM Native API. The signature algorithm, and with it the digest algorithm each request must name, follows the certificate's key and the Signing Operation Attributes on the Signing Scheme tab.";
 
 const ILM_NATIVE_WARNING = 'Saving under the Timestamping workflow deactivates ILM Native on this profile.';
+const TSP_WARNING = 'Saving under this workflow deactivates TSP on this profile.';
 
 const lastCertificateQuery = async (page: Page) => (await requests(page, 'listSigningCertificates')).at(-1);
 
@@ -182,7 +183,7 @@ test.describe('SigningProfileForm - raw signing workflow', () => {
     });
 });
 
-test.describe('SigningProfileForm - ILM Native warning', () => {
+test.describe('SigningProfileForm - protocol warnings', () => {
     test('warns that saving under Timestamping deactivates ILM Native', async ({ mount, page }) => {
         await mount(<ContentSigningProfileFormTestWrapper core={{ ...core, editedProfile: rawIlmNativeProfile }} />);
         await expect(page.locator('#signingProfileName')).toHaveValue('RawSigning');
@@ -212,5 +213,27 @@ test.describe('SigningProfileForm - ILM Native warning', () => {
 
         await expect(page.getByRole('radio', { name: 'Timestamping' })).toBeChecked();
         await expect(page.getByText(ILM_NATIVE_WARNING)).toHaveCount(0);
+    });
+
+    test('warns that saving under another workflow deactivates TSP', async ({ mount, page }) => {
+        await mount(<ContentSigningProfileFormTestWrapper core={{ ...core, editedProfile: tspTimestampingProfile }} />);
+        await expect(page.locator('#signingProfileName')).toHaveValue('Timestamping');
+
+        await chooseWorkflow(page, 'Raw Signing');
+        await expect(page.getByText(TSP_WARNING)).toBeVisible();
+
+        await chooseWorkflow(page, 'Timestamping');
+        await expect(page.getByText(TSP_WARNING)).toHaveCount(0);
+    });
+
+    test('announces the protocol warnings in a live region', async ({ mount, page }) => {
+        await mount(<ContentSigningProfileFormTestWrapper core={{ ...core, editedProfile: rawIlmNativeProfile }} />);
+        await expect(page.locator('#signingProfileName')).toHaveValue('RawSigning');
+        const liveRegion = page.getByTestId('protocol-warnings');
+        await expect(liveRegion).toHaveAttribute('aria-live', 'polite');
+
+        await chooseWorkflow(page, 'Timestamping');
+
+        await expect(liveRegion).toContainText(ILM_NATIVE_WARNING);
     });
 });
