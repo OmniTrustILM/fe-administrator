@@ -5,6 +5,8 @@ import { map, take, toArray } from 'rxjs/operators';
 
 import { actions as alertActions } from './alerts';
 import { actions as appRedirectActions } from './app-redirect';
+import { EntityType } from './filters';
+import { actions as pagingActions } from './paging';
 import { actions as trustedCertificatesActions, initialState } from './trusted-certificates';
 import { actions as userInterfaceActions } from './user-interface';
 import {
@@ -12,6 +14,7 @@ import {
     CertificateType,
     FilterConditionOperator,
     FilterFieldSource,
+    SortDirection,
     TrustedCertificatePlatformSource,
     TrustedCertificatePurpose,
 } from 'types/openapi';
@@ -20,7 +23,7 @@ import { LockWidgetNameEnum } from 'types/user-interface';
 type EpicDeps = {
     apiClients: {
         trustedCertificates: {
-            listTrustedCertificatesV2: () => any;
+            listTrustedCertificatesV2: (args: any) => any;
             getPlatformTrustV2: () => any;
             addTrustedCertificatesV2: (args: any) => any;
             updateTrustedCertificatesV2: (args: any) => any;
@@ -37,7 +40,6 @@ type EpicDeps = {
 const listedRow = {
     uuid: 'tc-1',
     certificateUuid: 'cert-trusted',
-    certificateContent: 'BASE64',
     purposes: [TrustedCertificatePurpose.Platform],
     expiring: false,
     archived: false,
@@ -51,7 +53,7 @@ function createDeps(overrides: { [K in keyof EpicDeps['apiClients']]?: Partial<E
     return {
         apiClients: {
             trustedCertificates: {
-                listTrustedCertificatesV2: () => of([listedRow]),
+                listTrustedCertificatesV2: () => of({ items: [listedRow], totalItems: 21, itemsPerPage: 10, pageNumber: 2, totalPages: 3 }),
                 getPlatformTrustV2: () => of(platform),
                 addTrustedCertificatesV2: () => of(bulkResult),
                 updateTrustedCertificatesV2: () => of(bulkResult),
@@ -84,25 +86,61 @@ async function runEpic(
 }
 
 describe('trusted certificates epics', () => {
-    test('listTrustedCertificates success emits listTrustedCertificatesSuccess and removeWidgetLock', async () => {
-        const emitted = await runEpic(0, trustedCertificatesActions.listTrustedCertificates(), {}, 2);
+    const listRequest = {
+        itemsPerPage: 10,
+        pageNumber: 2,
+        filters: [
+            {
+                fieldSource: FilterFieldSource.Property,
+                fieldIdentifier: 'TRUSTED_CERTIFICATE_ARCHIVED',
+                condition: FilterConditionOperator.Equals,
+                value: true,
+            },
+        ],
+        sort: { fieldSource: FilterFieldSource.Property, fieldIdentifier: 'TRUSTED_CERTIFICATE_EXPIRES', direction: SortDirection.Desc },
+    };
 
-        expect(emitted[0]).toEqual(trustedCertificatesActions.listTrustedCertificatesSuccess({ trustedCertificates: [listedRow] }));
-        expect(emitted[1]).toEqual(userInterfaceActions.removeWidgetLock(LockWidgetNameEnum.ListOfTrustedCertificates));
+    test('listTrustedCertificates sends the page, filters and order, then stores the page, its total and the platform read', async () => {
+        const sent: any[] = [];
+        const emitted = await runEpic(
+            0,
+            trustedCertificatesActions.listTrustedCertificates(listRequest),
+            {
+                trustedCertificates: {
+                    listTrustedCertificatesV2: (args: any) => {
+                        sent.push(args);
+                        return of({ items: [listedRow], totalItems: 21, itemsPerPage: 10, pageNumber: 2, totalPages: 3 });
+                    },
+                },
+            },
+            5,
+        );
+
+        expect(sent).toEqual([{ searchRequestDto: listRequest }]);
+        expect(emitted).toEqual([
+            pagingActions.list(EntityType.TRUSTED_CERTIFICATE),
+            trustedCertificatesActions.listTrustedCertificatesSuccess({ trustedCertificates: [listedRow] }),
+            pagingActions.listSuccess({ entity: EntityType.TRUSTED_CERTIFICATE, totalItems: 21 }),
+            userInterfaceActions.removeWidgetLock(LockWidgetNameEnum.ListOfTrustedCertificates),
+            // The list call settles rows that were mid-change, so the platform health is read after it.
+            trustedCertificatesActions.getPlatformTrust(),
+        ]);
     });
 
-    test('listTrustedCertificates failure emits listTrustedCertificatesFailure, insertWidgetLock and fetchError', async () => {
+    test('listTrustedCertificates failure emits listTrustedCertificatesFailure, the paging failure, insertWidgetLock and fetchError', async () => {
         const err = new Error('failed');
         const emitted = await runEpic(
             0,
-            trustedCertificatesActions.listTrustedCertificates(),
+            trustedCertificatesActions.listTrustedCertificates(listRequest),
             { trustedCertificates: { listTrustedCertificatesV2: () => throwError(() => err) } },
-            3,
+            5,
         );
 
-        expect(emitted[0].type).toBe(trustedCertificatesActions.listTrustedCertificatesFailure.type);
-        expect(emitted[1].type).toBe(userInterfaceActions.insertWidgetLock.type);
-        expect(emitted[2]).toEqual(appRedirectActions.fetchError({ error: err, message: 'Failed to get Trusted Certificate list' }));
+        expect(emitted[0]).toEqual(pagingActions.list(EntityType.TRUSTED_CERTIFICATE));
+        expect(emitted[1].type).toBe(trustedCertificatesActions.listTrustedCertificatesFailure.type);
+        expect(emitted[2]).toEqual(pagingActions.listFailure(EntityType.TRUSTED_CERTIFICATE));
+        expect(emitted[3].type).toBe(userInterfaceActions.insertWidgetLock.type);
+        expect(emitted[4]).toEqual(appRedirectActions.fetchError({ error: err, message: 'Failed to get Trusted Certificate list' }));
     });
 
     test('getPlatformTrust success dispatches getPlatformTrustSuccess', async () => {
@@ -124,29 +162,22 @@ describe('trusted certificates epics', () => {
         expect(emitted.map((action) => action.type)).not.toContain(appRedirectActions.fetchError.type);
     });
 
-    test('listCandidates sends one search with the candidate filters and the subject, and excludes a candidate that is already trusted', async () => {
+    test('listCandidates asks the inventory for one page of untrusted CA and self-signed certificates matching the subject', async () => {
         const requests: any[] = [];
         const candidate = { uuid: 'cert-free', subjectDn: 'CN=Free Root' };
-        const platformOnly = { uuid: 'cert-trusted', subjectDn: 'CN=Platform Only' };
-        const emitted = await runEpic(
-            2,
-            trustedCertificatesActions.listCandidates({ search: 'Root' }),
-            {
-                certificates: {
-                    listCertificates: (args: any) => {
-                        requests.push(args);
-                        return of({ certificates: [candidate, platformOnly], totalItems: 2 });
-                    },
+        const emitted = await runEpic(2, trustedCertificatesActions.listCandidates({ search: 'Root', pageNumber: 3 }), {
+            certificates: {
+                listCertificates: (args: any) => {
+                    requests.push(args);
+                    return of({ certificates: [candidate], totalItems: 41 });
                 },
             },
-            1,
-            { trustedCertificates: { ...initialState, trustedCertificates: [listedRow] } },
-        );
+        });
 
         expect(requests).toHaveLength(1);
         const { certificateSearchRequestDto } = requests[0];
-        expect(certificateSearchRequestDto.itemsPerPage).toBe(50);
-        expect(certificateSearchRequestDto.pageNumber).toBe(1);
+        expect(certificateSearchRequestDto.itemsPerPage).toBe(20);
+        expect(certificateSearchRequestDto.pageNumber).toBe(3);
         expect(certificateSearchRequestDto.filters).toEqual([
             {
                 fieldSource: FilterFieldSource.Property,
@@ -166,12 +197,8 @@ describe('trusted certificates epics', () => {
                 condition: FilterConditionOperator.Equals,
                 value: false,
             },
-            {
-                fieldSource: FilterFieldSource.Property,
-                fieldIdentifier: 'TRUSTED_CA',
-                condition: FilterConditionOperator.Equals,
-                value: false,
-            },
+            // Trusted for nothing: not trusted yet, or only waiting for the platform to drop it.
+            { fieldSource: FilterFieldSource.Property, fieldIdentifier: 'TRUSTED_FOR', condition: FilterConditionOperator.Empty },
             {
                 fieldSource: FilterFieldSource.Property,
                 fieldIdentifier: 'SUBJECTDN',
@@ -179,12 +206,12 @@ describe('trusted certificates epics', () => {
                 value: 'Root',
             },
         ]);
-        expect(emitted).toEqual([trustedCertificatesActions.listCandidatesSuccess({ candidates: [candidate as any], truncated: false })]);
+        expect(emitted).toEqual([trustedCertificatesActions.listCandidatesSuccess({ candidates: [candidate as any], totalItems: 41 })]);
     });
 
     test('listCandidates leaves out the subject filter for an empty search', async () => {
         const requests: any[] = [];
-        await runEpic(2, trustedCertificatesActions.listCandidates({ search: '  ' }), {
+        await runEpic(2, trustedCertificatesActions.listCandidates({ search: '  ', pageNumber: 1 }), {
             certificates: {
                 listCertificates: (args: any) => {
                     requests.push(args);
@@ -197,7 +224,7 @@ describe('trusted certificates epics', () => {
             'CERTIFICATE_TYPE',
             'SUBJECT_TYPE',
             'ARCHIVED',
-            'TRUSTED_CA',
+            'TRUSTED_FOR',
         ]);
     });
 
@@ -205,7 +232,7 @@ describe('trusted certificates epics', () => {
         const err = new Error('failed');
         const emitted = await runEpic(
             2,
-            trustedCertificatesActions.listCandidates({ search: '' }),
+            trustedCertificatesActions.listCandidates({ search: '', pageNumber: 1 }),
             { certificates: { listCertificates: () => throwError(() => err) } },
             2,
         );
@@ -214,7 +241,7 @@ describe('trusted certificates epics', () => {
         expect(emitted[1]).toEqual(appRedirectActions.fetchError({ error: err, message: 'Failed to get certificates to trust' }));
     });
 
-    test('addTrustedCertificates sends the request, then dispatches success and list', async () => {
+    test('addTrustedCertificates sends the request, then dispatches success', async () => {
         const request = { certificateUuids: ['cert-1'], purposes: [TrustedCertificatePurpose.Validation] };
         const sent: any[] = [];
         const emitted = await runEpic(
@@ -232,10 +259,8 @@ describe('trusted certificates epics', () => {
         );
 
         expect(sent).toEqual([{ trustedCertificateAddRequestDto: request }]);
-        expect(emitted).toEqual([
-            trustedCertificatesActions.addTrustedCertificatesSuccess({ result: bulkResult }),
-            trustedCertificatesActions.listTrustedCertificates(),
-        ]);
+        // The success bumps the list's refresh token, and the list re-sends its own paged request.
+        expect(emitted).toEqual([trustedCertificatesActions.addTrustedCertificatesSuccess({ result: bulkResult })]);
     });
 
     test('addTrustedCertificates failure emits addTrustedCertificatesFailure and fetchError', async () => {
@@ -282,7 +307,7 @@ describe('trusted certificates epics', () => {
             'Failed to apply Trusted Certificates',
         ],
     ] as const)(
-        'epic %i calls %s with %s, then success and list; errors go to fetchError',
+        'epic %i calls %s with %s, then success; errors go to fetchError',
         async (index, method, field, action, success, failureType, message) => {
             const sent: any[] = [];
             const emitted = await runEpic(
@@ -300,7 +325,7 @@ describe('trusted certificates epics', () => {
             );
 
             expect(sent).toEqual([{ [field]: (action.payload as { request: unknown }).request }]);
-            expect(emitted).toEqual([success, trustedCertificatesActions.listTrustedCertificates()]);
+            expect(emitted).toEqual([success]);
 
             const err = new Error('failed');
             const failed = await runEpic(index, action, { trustedCertificates: { [method]: () => throwError(() => err) } }, 2);
@@ -308,16 +333,6 @@ describe('trusted certificates epics', () => {
             expect(failed[1]).toEqual(appRedirectActions.fetchError({ error: err, message }));
         },
     );
-
-    test('listCandidates reports a search that matched more certificates than one page', async () => {
-        const emitted = await runEpic(2, trustedCertificatesActions.listCandidates({ search: '' }), {
-            certificates: { listCertificates: () => of({ certificates: [{ uuid: 'cert-1' }], totalItems: 51 }) },
-        });
-
-        expect(emitted).toEqual([
-            trustedCertificatesActions.listCandidatesSuccess({ candidates: [{ uuid: 'cert-1' } as any], truncated: true }),
-        ]);
-    });
 
     test('getPreselectedCandidate reads the certificate and keeps what the picker shows of it', async () => {
         const emitted = await runEpic(7, trustedCertificatesActions.getPreselectedCandidate({ uuid: 'cert-z' }));

@@ -50,6 +50,7 @@ export enum PlatformEnum {
     TrustedCertificatePurpose = 'TrustedCertificatePurpose',
     TrustedCertificatePlatformState = 'TrustedCertificatePlatformState',
     TrustedCertificatePlatformSource = 'TrustedCertificatePlatformSource',
+    TrustedCertificateApplyState = 'TrustedCertificateApplyState',
     OidCategory = 'OidCategory',
     KeyAlgorithm = 'KeyAlgorithm',
     KeyFormat = 'KeyFormat',

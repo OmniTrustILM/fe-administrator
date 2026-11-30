@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { TrustedCertificatePlatformSource, TrustedCertificatePurpose } from 'types/openapi';
+import { TrustedCertificateApplyState, TrustedCertificatePlatformSource, TrustedCertificatePurpose } from 'types/openapi';
 import {
     transformTrustedCertificateAddRequestModelToDto,
     transformTrustedCertificateApplyRequestModelToDto,
@@ -15,7 +15,6 @@ describe('trusted-certificates transforms', () => {
         const dto = {
             uuid: 'tc-1',
             certificateUuid: 'cert-1',
-            certificateContent: 'BASE64',
             purposes: [TrustedCertificatePurpose.Validation],
             expiring: true,
             archived: false,
@@ -45,6 +44,22 @@ describe('trusted-certificates transforms', () => {
         const result = transformTrustedCertificatePlatformDtoToModel(dto);
         expect(result).toEqual(dto);
         expect(result.certificates).not.toBe(dto.certificates);
+    });
+
+    test('transformTrustedCertificatePlatformDtoToModel copies the sync health and its last deployment', () => {
+        const dto = {
+            managed: true,
+            source: TrustedCertificatePlatformSource.Provisioning,
+            certificates: [],
+            sync: {
+                initialImportDone: true,
+                lastApply: { deploymentId: 'dep-7', state: TrustedCertificateApplyState.Failed, startedAt: '2026-11-30T10:00:00Z' },
+            },
+        };
+        const result = transformTrustedCertificatePlatformDtoToModel(dto);
+        expect(result).toEqual(dto);
+        expect(result.sync).not.toBe(dto.sync);
+        expect(result.sync?.lastApply).not.toBe(dto.sync.lastApply);
     });
 
     test('transformTrustedCertificateBulkResultDtoToModel copies every item', () => {

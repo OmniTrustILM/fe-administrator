@@ -389,10 +389,11 @@ export type TrustedCertificatesTestState = {
     platform?: TrustedCertificatePlatformModel;
     platformUnavailable: boolean;
     candidates: CertificateListResponseModel[];
-    candidatesTruncated: boolean;
+    candidatesTotal: number;
     preselectedCandidate?: CertificateListResponseModel;
-    checkedRows: string[];
     lastResult?: TrustedCertificateBulkResultModel;
+    listRefreshToken: number;
+    listBackgroundRefreshToken: number;
     isFetchingList: boolean;
     isFetchingPlatform: boolean;
     isFetchingCandidates: boolean;
@@ -406,8 +407,9 @@ const trustedCertificatesTestInitialState: TrustedCertificatesTestState = {
     trustedCertificates: [],
     platformUnavailable: false,
     candidates: [],
-    candidatesTruncated: false,
-    checkedRows: [],
+    candidatesTotal: 0,
+    listRefreshToken: 0,
+    listBackgroundRefreshToken: 0,
     isFetchingList: false,
     isFetchingPlatform: false,
     isFetchingCandidates: false,

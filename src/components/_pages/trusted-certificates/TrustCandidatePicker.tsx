@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 
+import Button from 'components/Button';
 import Checkbox from 'components/Checkbox';
 import Spinner from 'components/Spinner';
 import TextInput from 'components/TextInput';
-import { actions, selectors } from 'ducks/trusted-certificates';
+import { actions, selectors, TRUST_CANDIDATES_PAGE_SIZE } from 'ducks/trusted-certificates';
 import type { CertificateListResponseModel } from 'types/certificate';
 import { dateFormatter } from 'utils/dateUtil';
 
@@ -17,26 +18,36 @@ const SEARCH_DEBOUNCE_MS = 300;
 
 export default function TrustCandidatePicker({ selected, onChange }: Readonly<Props>) {
     const dispatch = useDispatch();
-    const candidates = useSelector(selectors.candidates);
-    const trustedCertificates = useSelector(selectors.trustedCertificates);
+    const shown = useSelector(selectors.candidates);
+    const total = useSelector(selectors.candidatesTotal);
     const isFetching = useSelector(selectors.isFetchingCandidates);
     const preselectedCandidate = useSelector(selectors.preselectedCandidate);
-    const truncated = useSelector(selectors.candidatesTruncated);
+    // Bumped by an add, after which a certificate it trusted no longer matches the search.
+    const refreshToken = useSelector(selectors.listRefreshToken);
     const [search, setSearch] = useState('');
+    const [query, setQuery] = useState({ search: '', pageNumber: 1 });
 
+    // A new search starts again from its first page.
     useEffect(() => {
-        const timer = setTimeout(() => dispatch(actions.listCandidates({ search })), SEARCH_DEBOUNCE_MS);
+        const timer = setTimeout(
+            () => setQuery((current) => (current.search === search ? current : { search, pageNumber: 1 })),
+            SEARCH_DEBOUNCE_MS,
+        );
         return () => clearTimeout(timer);
-    }, [dispatch, search]);
+    }, [search]);
 
-    // A certificate trusted since the search ran, by this dialog or meanwhile, is no longer a candidate.
-    const shown = useMemo(() => {
-        const trusted = new Set(trustedCertificates.map((row) => row.certificateUuid));
-        return candidates.filter((candidate) => !trusted.has(candidate.uuid));
-    }, [candidates, trustedCertificates]);
+    // Core searches the whole inventory, so every page holds only certificates not trusted yet, among those the user may see.
+    // biome-ignore lint/correctness/useExhaustiveDependencies: the token is read for its change alone, to search again
+    useEffect(() => {
+        dispatch(actions.listCandidates(query));
+    }, [dispatch, query, refreshToken]);
 
-    // A selected certificate the current search does not list, such as one preselected from its detail, stays visible,
-    // ticked or not, so it can be unticked and ticked again.
+    const firstShown = (query.pageNumber - 1) * TRUST_CANDIDATES_PAGE_SIZE + 1;
+    const lastShown = Math.min(query.pageNumber * TRUST_CANDIDATES_PAGE_SIZE, total);
+    const turnPage = (pageNumber: number) => setQuery((current) => ({ ...current, pageNumber }));
+
+    // A selected certificate the current page does not list, such as one preselected from its detail or ticked on another
+    // page, stays visible, ticked or not, so it can be unticked and ticked again.
     const [pinned, setPinned] = useState<string[]>([]);
     useEffect(() => {
         const missing = selected.filter((uuid) => !pinned.includes(uuid) && !shown.some((candidate) => candidate.uuid === uuid));
@@ -44,14 +55,14 @@ export default function TrustCandidatePicker({ selected, onChange }: Readonly<Pr
     }, [selected, shown, pinned]);
     const unlisted = pinned.filter((uuid) => !shown.some((candidate) => candidate.uuid === uuid));
 
-    // A pinned row is named from the last search that listed it, or from the preselected certificate's own read.
+    // A pinned row is named from the last page that listed it, or from the preselected certificate's own read.
     const [known, setKnown] = useState<Record<string, CertificateListResponseModel>>({});
     useEffect(() => {
-        const listed = [...candidates, ...(preselectedCandidate ? [preselectedCandidate] : [])];
+        const listed = [...shown, ...(preselectedCandidate ? [preselectedCandidate] : [])];
         if (listed.some((candidate) => known[candidate.uuid] !== candidate)) {
             setKnown((current) => ({ ...current, ...Object.fromEntries(listed.map((candidate) => [candidate.uuid, candidate])) }));
         }
-    }, [candidates, preselectedCandidate, known]);
+    }, [shown, preselectedCandidate, known]);
 
     const toggle = (uuid: string, checked: boolean) =>
         onChange(checked ? [...selected.filter((entry) => entry !== uuid), uuid] : selected.filter((entry) => entry !== uuid));
@@ -84,8 +95,8 @@ export default function TrustCandidatePicker({ selected, onChange }: Readonly<Pr
                         />
                         <p className="ml-6 text-xs text-content-subtle break-all">
                             {known[uuid]
-                                ? `Issuer: ${known[uuid].issuerDn || '-'} · Expires ${dateFormatter(known[uuid].notAfter)} · not listed by the current search`
-                                : 'Not listed by the current search.'}
+                                ? `Issuer: ${known[uuid].issuerDn || '-'} · Expires ${dateFormatter(known[uuid].notAfter)} · not on this page of the search`
+                                : 'Not on this page of the search.'}
                         </p>
                     </div>
                 ))}
@@ -112,10 +123,32 @@ export default function TrustCandidatePicker({ selected, onChange }: Readonly<Pr
                     <p className="p-3 text-sm text-content-subtle">No matching certificate.</p>
                 )}
             </div>
-            {truncated && (
-                <p className="text-xs text-warning" data-testid="trusted-certificates-candidates-truncated">
-                    More certificates match than are shown; refine the search by subject.
-                </p>
+            {total > TRUST_CANDIDATES_PAGE_SIZE && (
+                <div className="flex items-center justify-between gap-2 text-xs text-content-subtle">
+                    <span data-testid="trusted-certificates-candidates-range">
+                        {firstShown}–{lastShown} of {total}
+                    </span>
+                    <div className="flex gap-2">
+                        <Button
+                            variant="outline"
+                            color="secondary"
+                            disabled={query.pageNumber === 1 || isFetching}
+                            onClick={() => turnPage(query.pageNumber - 1)}
+                            data-testid="trusted-certificates-candidates-previous"
+                        >
+                            Previous
+                        </Button>
+                        <Button
+                            variant="outline"
+                            color="secondary"
+                            disabled={lastShown >= total || isFetching}
+                            onClick={() => turnPage(query.pageNumber + 1)}
+                            data-testid="trusted-certificates-candidates-next"
+                        >
+                            Next
+                        </Button>
+                    </div>
+                </div>
             )}
         </div>
     );

@@ -4,6 +4,7 @@ import { expectOnlyOffered } from 'components/_pages/test-utils/permissionScenar
 import type { CertificateListResponseModel } from 'types/certificate';
 import {
     ResourceAction,
+    TrustedCertificateApplyState,
     TrustedCertificatePlatformSource,
     TrustedCertificatePlatformState,
     TrustedCertificatePurpose,
@@ -16,7 +17,6 @@ const ALL = [ResourceAction.List, ResourceAction.Detail, ResourceAction.Create, 
 const row = (uuid: string, overrides: Partial<TrustedCertificateModel> = {}): TrustedCertificateModel => ({
     uuid,
     certificateUuid: `cert-${uuid}`,
-    certificateContent: 'BASE64',
     subject: `CN=${uuid}`,
     issuer: 'CN=Root',
     notAfter: '2030-01-01T00:00:00Z',
@@ -69,6 +69,8 @@ test.describe('TrustedCertificatesList', () => {
         await expect(page.getByTestId('trusted-certificates-subject-tc-1')).toHaveAttribute('href', '/certificates/detail/cert-tc-1');
         await expect(page.getByText(/Platform state checked/)).toBeVisible();
         await expect(page.getByText(/Serial number and fingerprint/)).toHaveCount(0);
+        await expect(page.getByText('Trusted Certificates Filter')).toBeVisible();
+        await expect(page.getByTestId('trusted-certificates-last-deployment')).toHaveCount(0);
 
         await expect(page.getByTestId('trusted-certificates-update-button')).toBeDisabled();
         await tick(page, 'tc-1');
@@ -432,15 +434,81 @@ test.describe('TrustedCertificatesList', () => {
         }
     });
 
-    test('pages and searches the list in the browser', async ({ mount, page }) => {
-        const rows = Array.from({ length: 12 }, (_, index) => row(`tc-${index + 1}`));
-        await mount(<TrustedCertificateListWithStore platform={saas} rows={rows} trustActions={ALL} />);
+    test('asks Core for each page in the order a header names, subject ascending first', async ({ mount, page }) => {
+        const rows = Array.from({ length: 10 }, (_, index) => row(`tc-${index + 1}`));
+        await mount(<TrustedCertificateListWithStore platform={saas} rows={rows} totalItems={25} trustActions={ALL} />);
 
         await expect(page.locator('tbody tr[data-id]')).toHaveCount(10);
-        await page.getByRole('textbox', { name: 'Search' }).fill('CN=tc-11');
-        await expect(page.locator('tbody tr[data-id]')).toHaveCount(1);
-        await expect(page.locator('tr[data-id="tc-11"]')).toBeVisible();
-        expect(await dispatchedOf(page, 'listTrustedCertificates')).toHaveLength(1);
+        // No search box: the filter widget filters through Core, across every page.
+        await expect(page.getByRole('textbox', { name: 'Search' })).toHaveCount(0);
+        const bySubject = { fieldSource: 'property', fieldIdentifier: 'TRUSTED_CERTIFICATE_SUBJECT_DN', direction: 'asc' };
+        expect(await dispatchedOf(page, 'listTrustedCertificates')).toEqual([
+            { itemsPerPage: 10, pageNumber: 1, filters: [], sort: bySubject },
+        ]);
+
+        await page.getByRole('button', { name: 'Next' }).click();
+        await expect
+            .poll(async () => (await dispatchedOf(page, 'listTrustedCertificates')).at(-1))
+            .toEqual({
+                itemsPerPage: 10,
+                pageNumber: 2,
+                filters: [],
+                sort: bySubject,
+            });
+
+        await page.getByRole('columnheader', { name: 'Expires' }).click();
+        await expect
+            .poll(async () => (await dispatchedOf(page, 'listTrustedCertificates')).at(-1))
+            .toEqual({
+                itemsPerPage: 10,
+                pageNumber: 1,
+                filters: [],
+                sort: { fieldSource: 'property', fieldIdentifier: 'TRUSTED_CERTIFICATE_EXPIRES', direction: 'asc' },
+            });
+    });
+
+    test('shows a failed last platform deployment above the list, with its ID, state and times', async ({ mount, page }) => {
+        const failedDeployment = {
+            ...saas,
+            sync: {
+                ...saas.sync,
+                lastApply: {
+                    deploymentId: 'dep-4711',
+                    state: TrustedCertificateApplyState.Failed,
+                    startedAt: '2026-11-30T10:00:00Z',
+                    finishedAt: '2026-11-30T10:05:00Z',
+                },
+            },
+        };
+        await mount(<TrustedCertificateListWithStore platform={failedDeployment} rows={[row('tc-1')]} trustActions={ALL} />);
+
+        const deployment = page.getByTestId('trusted-certificates-last-deployment');
+        await expect(deployment).toContainText('Last platform deployment dep-4711: Failed, started');
+        await expect(deployment).toContainText(', finished');
+        await expect(deployment).toContainText('Quote the deployment ID when you contact support.');
+        // Above the list, beside the platform banners rather than under the table.
+        const deploymentTop = (await deployment.boundingBox())?.y ?? 0;
+        const tableTop = (await page.locator('table').first().boundingBox())?.y ?? 0;
+        expect(deploymentTop).toBeLessThan(tableTop);
+    });
+
+    test('notes a running or succeeded last platform deployment under the list, and nothing without one', async ({ mount, page }) => {
+        const running = {
+            ...saas,
+            sync: {
+                ...saas.sync,
+                lastApply: { deploymentId: 'dep-4712', state: TrustedCertificateApplyState.InProgress, startedAt: '2026-11-30T10:00:00Z' },
+            },
+        };
+        const component = await mount(<TrustedCertificateListWithStore platform={running} rows={[row('tc-1')]} trustActions={ALL} />);
+
+        const deployment = page.getByTestId('trusted-certificates-last-deployment');
+        await expect(deployment).toContainText('Last platform deployment dep-4712: In Progress, started');
+        await expect(deployment).not.toContainText('finished');
+        await expect(deployment).not.toContainText('support');
+
+        await component.update(<TrustedCertificateListWithStore platform={selfHosted} rows={[row('tc-1')]} trustActions={ALL} />);
+        await expect(page.getByTestId('trusted-certificates-last-deployment')).toHaveCount(0);
     });
 
     test('offers no sorting on the Platform state column', async ({ mount, page }) => {
@@ -451,6 +519,9 @@ test.describe('TrustedCertificatesList', () => {
         await mount(<TrustedCertificateListWithStore platform={saas} rows={[applied]} trustActions={ALL} />);
 
         await expect(page.getByRole('columnheader', { name: 'Platform state' }).getByTestId('sort-indicator')).toHaveCount(0);
-        await expect(page.getByRole('columnheader', { name: 'Expires' }).getByTestId('sort-indicator')).toHaveCount(1);
+        await expect(page.getByRole('columnheader', { name: 'Purpose' }).getByTestId('sort-indicator')).toHaveCount(0);
+        for (const name of ['Subject DN', 'Issuer DN', 'Serial number', 'Expires']) {
+            await expect(page.getByRole('columnheader', { name }).getByTestId('sort-indicator')).toHaveCount(1);
+        }
     });
 });

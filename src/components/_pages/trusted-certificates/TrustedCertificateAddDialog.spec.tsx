@@ -89,6 +89,12 @@ test.describe('TrustedCertificateAddDialog', () => {
         await expect(page.getByTestId('trusted-certificates-add-result-cert-b')).toContainText('Expired');
         await expect(page.getByTestId('trusted-certificates-candidate-cert-a')).not.toBeChecked();
         await expect(page.getByTestId('trusted-certificates-candidate-cert-b')).toBeChecked();
+        // The added certificate is trusted now, so the inventory is searched again rather than filtered here.
+        const searches = async () =>
+            (JSON.parse((await page.getByTestId('dispatched').textContent()) ?? '[]') as { type: string }[]).filter(
+                (action) => action.type === 'trustedCertificates/listCandidates',
+            ).length;
+        await expect.poll(searches).toBe(2);
     });
 
     test('closes once every certificate is added', async ({ mount, page }) => {
@@ -181,7 +187,7 @@ test.describe('TrustedCertificateAddDialog', () => {
         await search.click();
         await search.fill('Issuing');
         await expect(page.getByTestId('dispatched')).toContainText(
-            '{"type":"trustedCertificates/listCandidates","payload":{"search":"Issuing"}}',
+            '{"type":"trustedCertificates/listCandidates","payload":{"search":"Issuing","pageNumber":1}}',
         );
     });
 
@@ -201,17 +207,37 @@ test.describe('TrustedCertificateAddDialog', () => {
         await expect(page.getByRole('button', { name: 'Add 0 certificates' })).toBeDisabled();
     });
 
-    test('says when more certificates match than the picker shows', async ({ mount, page }) => {
+    test('pages through every certificate the search matched', async ({ mount, page }) => {
         await mount(
             <TrustedCertificateAddDialogWithStore
                 platform={selfHosted}
                 candidates={candidates}
-                candidatesTruncated
+                candidatesTotal={45}
                 trustActions={[ResourceAction.Create]}
             />,
         );
 
-        await expect(page.getByTestId('trusted-certificates-candidates-truncated')).toContainText('refine the search');
+        const range = page.getByTestId('trusted-certificates-candidates-range');
+        await expect(range).toHaveText('1–20 of 45');
+        await expect(page.getByTestId('trusted-certificates-candidates-previous')).toBeDisabled();
+
+        await page.getByTestId('trusted-certificates-candidates-next').click();
+        await expect(range).toHaveText('21–40 of 45');
+        await expect(page.getByTestId('dispatched')).toContainText(
+            '{"type":"trustedCertificates/listCandidates","payload":{"search":"","pageNumber":2}}',
+        );
+        await page.getByTestId('trusted-certificates-candidates-next').click();
+        await expect(range).toHaveText('41–45 of 45');
+        await expect(page.getByTestId('trusted-certificates-candidates-next')).toBeDisabled();
+    });
+
+    test('shows no pages when one page holds every match', async ({ mount, page }) => {
+        await mount(
+            <TrustedCertificateAddDialogWithStore platform={selfHosted} candidates={candidates} trustActions={[ResourceAction.Create]} />,
+        );
+
+        await expect(page.getByTestId('trusted-certificates-candidate-cert-a')).toBeVisible();
+        await expect(page.getByTestId('trusted-certificates-candidates-range')).toHaveCount(0);
     });
 
     test('names a preselected certificate the search does not list', async ({ mount, page }) => {

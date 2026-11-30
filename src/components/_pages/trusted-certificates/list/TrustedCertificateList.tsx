@@ -7,12 +7,22 @@ import Breadcrumb from 'components/Breadcrumb';
 import Button from 'components/Button';
 import Callout from 'components/Callout';
 import Container from 'components/Container';
-import CustomTable, { type TableDataRow, type TableHeader } from 'components/CustomTable';
+import type { TableDataRow, TableHeader } from 'components/CustomTable';
 import Dialog from 'components/Dialog';
-import Widget from 'components/Widget';
+import PagedList from 'components/PagedList/PagedList';
 import type { WidgetButtonProps } from 'components/WidgetButtons';
+import { EntityType } from 'ducks/filters';
+import { selectors as pagingSelectors } from 'ducks/paging';
 import { actions, selectors } from 'ducks/trusted-certificates';
-import { Resource, ResourceAction, TrustedCertificatePlatformSource, TrustedCertificatePlatformState } from 'types/openapi';
+import type { ApiClients } from 'src/api';
+import type { SearchRequestModel } from 'types/certificate';
+import {
+    Resource,
+    ResourceAction,
+    TrustedCertificateApplyState,
+    TrustedCertificatePlatformSource,
+    TrustedCertificatePlatformState,
+} from 'types/openapi';
 import type { TrustedCertificateModel, TrustedCertificatePlatformModel } from 'types/trusted-certificates';
 import { LockWidgetNameEnum } from 'types/user-interface';
 import { dateFormatter, formatTimeAgo } from 'utils/dateUtil';
@@ -20,6 +30,7 @@ import { expiryBadge, formatTrustedCertificateValue } from 'utils/trusted-certif
 import { useActionAvailability } from 'utils/useActionAvailability';
 
 import DeploymentBundleWidget from '../DeploymentBundleWidget';
+import LastPlatformDeployment from '../LastPlatformDeployment';
 import PlatformStateCell from '../PlatformStateCell';
 import PurposeChips from '../PurposeChips';
 import SerialNumberCell from '../SerialNumberCell';
@@ -29,6 +40,16 @@ import TrustedCertificateUpdateDialog from '../TrustedCertificateUpdateDialog';
 const ADD_QUERY = 'add';
 const SUBJECT_MAX_WIDTH = 300;
 const ISSUER_MAX_WIDTH = 220;
+
+// The fields Core orders the list by; it refuses any other.
+const SORT_FIELDS: Readonly<Record<string, string>> = {
+    subject: 'TRUSTED_CERTIFICATE_SUBJECT_DN',
+    issuer: 'TRUSTED_CERTIFICATE_ISSUER_DN',
+    serialNumber: 'TRUSTED_CERTIFICATE_SERIAL_NUMBER',
+    notAfter: 'TRUSTED_CERTIFICATE_EXPIRES',
+};
+
+const listSearchableFields = (apiClients: ApiClients) => apiClients.trustedCertificates.listTrustedCertificateSearchableFieldsV2();
 
 /** The banner the platform's sync health calls for, if any. */
 function platformBanner(platform: TrustedCertificatePlatformModel | undefined, rows: TrustedCertificateModel[]): string | undefined {
@@ -76,10 +97,10 @@ export const TrustedCertificatesList = () => {
     const trustedCertificates = useSelector(selectors.trustedCertificates);
     const platform = useSelector(selectors.platform);
     const platformUnavailable = useSelector(selectors.platformUnavailable);
-    const checkedRows = useSelector(selectors.checkedRows);
+    const checkedRows = useSelector(pagingSelectors.checkedRows(EntityType.TRUSTED_CERTIFICATE));
     const lastResult = useSelector(selectors.lastResult);
-    const isFetchingList = useSelector(selectors.isFetchingList);
-    const isFetchingPlatform = useSelector(selectors.isFetchingPlatform);
+    const refreshToken = useSelector(selectors.listRefreshToken);
+    const backgroundRefreshToken = useSelector(selectors.listBackgroundRefreshToken);
     const isAdding = useSelector(selectors.isAdding);
     const isUpdating = useSelector(selectors.isUpdating);
     const isRemoving = useSelector(selectors.isRemoving);
@@ -101,15 +122,14 @@ export const TrustedCertificatesList = () => {
     const addFromQuery = searchParams.get(ADD_QUERY) ?? undefined;
     const showAdd = isAddOpen || (!!addFromQuery && canCreate.available);
 
-    const getFreshData = useCallback(() => {
-        dispatch(actions.getPlatformTrust());
-        dispatch(actions.listTrustedCertificates());
-    }, [dispatch]);
-
+    // The list asks for its own pages; each answer is followed by a fresh platform read. Read once here as well, so the
+    // platform state column is known as the first page arrives.
     useEffect(() => {
         dispatch(actions.resetState());
-        getFreshData();
-    }, [dispatch, getFreshData]);
+        dispatch(actions.getPlatformTrust());
+    }, [dispatch]);
+
+    const onListCallback = useCallback((request: SearchRequestModel) => dispatch(actions.listTrustedCertificates(request)), [dispatch]);
 
     const closeAdd = useCallback(() => {
         setAddOpen(false);
@@ -134,7 +154,7 @@ export const TrustedCertificatesList = () => {
             // Cells do not wrap, so a long DN is cut short with its full value on hover, leaving room for the other columns.
             { id: 'subject', content: 'Subject DN', sortable: true, sort: 'asc', maxWidth: SUBJECT_MAX_WIDTH },
             { id: 'issuer', content: 'Issuer DN', sortable: true, maxWidth: ISSUER_MAX_WIDTH },
-            { id: 'serialNumber', content: 'Serial number' },
+            { id: 'serialNumber', content: 'Serial number', sortable: true },
             // Core's table holds the purposes, so they are known even when the platform read fails.
             { id: 'purposes', content: 'Purpose' },
             { id: 'notAfter', content: 'Expires', sortable: true },
@@ -228,6 +248,8 @@ export const TrustedCertificatesList = () => {
 
     const banner = platformBanner(platform, trustedCertificates);
     const footer = footerNote(managed ? lastCheckedAt(trustedCertificates) : undefined, source);
+    const lastApply = managed ? platform?.sync?.lastApply : undefined;
+    const lastApplyFailed = lastApply?.state === TrustedCertificateApplyState.Failed;
     const refused = showAdd ? [] : (lastResult?.items.filter((item) => !item.success) ?? []);
     const subjectOf = (uuid: string) => trustedCertificates.find((row) => row.uuid === uuid)?.subject ?? uuid;
 
@@ -250,6 +272,7 @@ export const TrustedCertificatesList = () => {
                         {banner}
                     </Callout>
                 )}
+                {lastApply && lastApplyFailed && <LastPlatformDeployment lastApply={lastApply} />}
                 {refused.length > 0 && (
                     <Callout severity="warning" dataTestId="trusted-certificates-results">
                         <div className="flex items-start justify-between gap-4">
@@ -273,25 +296,31 @@ export const TrustedCertificatesList = () => {
                         </div>
                     </Callout>
                 )}
-                <Widget
+                <PagedList
+                    entity={EntityType.TRUSTED_CERTIFICATE}
                     title="Trusted Certificates"
-                    busy={isFetchingList || isFetchingPlatform || isAdding || isUpdating || isRemoving || isApplying}
-                    widgetLockName={LockWidgetNameEnum.ListOfTrustedCertificates}
-                    titleSize="large"
-                    refreshAction={getFreshData}
-                    widgetButtons={buttons}
-                >
-                    <CustomTable
-                        headers={headers}
-                        data={data}
-                        hasCheckboxes
-                        hasPagination
-                        canSearch
-                        checkedRows={checkedRows}
-                        onCheckedRowsChanged={(rows) => dispatch(actions.setCheckedRows({ checkedRows: rows.map(String) }))}
-                    />
-                    {footer && <p className="text-sm text-content-subtle mt-3">{footer}</p>}
-                </Widget>
+                    filterTitle="Trusted Certificates Filter"
+                    headers={headers}
+                    data={data}
+                    sortFields={SORT_FIELDS}
+                    onListCallback={onListCallback}
+                    getAvailableFiltersApi={listSearchableFields}
+                    isBusy={isAdding || isUpdating || isRemoving || isApplying}
+                    addHidden
+                    additionalButtons={buttons}
+                    pageWidgetLockName={LockWidgetNameEnum.ListOfTrustedCertificates}
+                    entityNameSingular="a Trusted Certificate"
+                    entityNamePlural="Trusted Certificates"
+                    emptyStateDescription="No trusted certificate matches."
+                    refreshToken={refreshToken}
+                    backgroundRefreshToken={backgroundRefreshToken}
+                />
+                {(footer || (lastApply && !lastApplyFailed)) && (
+                    <div className="space-y-1">
+                        {lastApply && !lastApplyFailed && <LastPlatformDeployment lastApply={lastApply} />}
+                        {footer && <p className="text-sm text-content-subtle">{footer}</p>}
+                    </div>
+                )}
                 {source === TrustedCertificatePlatformSource.Deployment && (
                     <DeploymentBundleWidget certificates={platform?.certificates ?? []} />
                 )}

@@ -12,7 +12,6 @@ import reducer, { actions, initialState, selectors } from './trusted-certificate
 const row = (uuid: string): TrustedCertificateModel => ({
     uuid,
     certificateUuid: `cert-${uuid}`,
-    certificateContent: 'BASE64',
     purposes: [TrustedCertificatePurpose.Validation],
     expiring: false,
     archived: false,
@@ -33,17 +32,17 @@ describe('trustedCertificates slice', () => {
     });
 
     test('resetState restores initialState', () => {
-        const dirty = { ...initialState, isFetchingList: true, checkedRows: ['tc-1'], trustedCertificates: [row('tc-1')] };
+        const dirty = { ...initialState, isFetchingList: true, trustedCertificates: [row('tc-1')] };
         expect(reducer(dirty, actions.resetState())).toEqual(initialState);
     });
 
-    test('setCheckedRows stores the selected rows', () => {
-        const next = reducer(initialState, actions.setCheckedRows({ checkedRows: ['tc-1', 'tc-2'] }));
-        expect(next.checkedRows).toEqual(['tc-1', 'tc-2']);
+    test('resetState keeps the refresh tokens, so a page opened again does not list twice', () => {
+        const dirty = { ...initialState, trustedCertificates: [row('tc-1')], listRefreshToken: 3, listBackgroundRefreshToken: 2 };
+        expect(reducer(dirty, actions.resetState())).toEqual({ ...initialState, listRefreshToken: 3, listBackgroundRefreshToken: 2 });
     });
 
     test('listTrustedCertificates / success / failure update flags and list', () => {
-        let next = reducer(initialState, actions.listTrustedCertificates());
+        let next = reducer(initialState, actions.listTrustedCertificates({ itemsPerPage: 10, pageNumber: 1, filters: [] }));
         expect(next.isFetchingList).toBe(true);
 
         next = reducer(next, actions.listTrustedCertificatesSuccess({ trustedCertificates: [row('tc-1')] }));
@@ -52,14 +51,6 @@ describe('trustedCertificates slice', () => {
 
         next = reducer({ ...next, isFetchingList: true }, actions.listTrustedCertificatesFailure({ error: 'failed' }));
         expect(next.isFetchingList).toBe(false);
-    });
-
-    test('listTrustedCertificatesSuccess drops selected rows that are no longer listed', () => {
-        const next = reducer(
-            { ...initialState, checkedRows: ['tc-1', 'tc-gone'] },
-            actions.listTrustedCertificatesSuccess({ trustedCertificates: [row('tc-1')] }),
-        );
-        expect(next.checkedRows).toEqual(['tc-1']);
     });
 
     test('getPlatformTrustSuccess stores the platform and clears platformUnavailable', () => {
@@ -79,40 +70,37 @@ describe('trustedCertificates slice', () => {
         expect(next.isFetchingPlatform).toBe(false);
     });
 
-    test('listCandidatesSuccess stores candidates', () => {
+    test('listCandidatesSuccess stores one page of candidates and how many matched', () => {
         const candidates = [{ uuid: 'cert-9', subjectDn: 'CN=Root' } as CertificateListResponseModel];
-        let next = reducer(initialState, actions.listCandidates({ search: 'Root' }));
+        let next = reducer(initialState, actions.listCandidates({ search: 'Root', pageNumber: 2 }));
         expect(next.isFetchingCandidates).toBe(true);
 
-        next = reducer(next, actions.listCandidatesSuccess({ candidates, truncated: true }));
+        next = reducer(next, actions.listCandidatesSuccess({ candidates, totalItems: 41 }));
         expect(next.candidates).toEqual(candidates);
-        expect(next.candidatesTruncated).toBe(true);
+        expect(next.candidatesTotal).toBe(41);
         expect(next.isFetchingCandidates).toBe(false);
 
         next = reducer({ ...next, isFetchingCandidates: true }, actions.listCandidatesFailure({ error: 'failed' }));
         expect(next.isFetchingCandidates).toBe(false);
     });
 
-    test('addTrustedCertificatesSuccess stores lastResult and clears checkedRows and isAdding', () => {
+    test('addTrustedCertificatesSuccess stores lastResult, clears isAdding and asks the list to list again', () => {
         let next = reducer(
-            { ...initialState, checkedRows: ['tc-1'] },
+            initialState,
             actions.addTrustedCertificates({ request: { certificateUuids: ['cert-1'], purposes: [TrustedCertificatePurpose.Validation] } }),
         );
         expect(next.isAdding).toBe(true);
 
         next = reducer(next, actions.addTrustedCertificatesSuccess({ result }));
         expect(next.lastResult).toEqual(result);
-        expect(next.checkedRows).toEqual([]);
         expect(next.isAdding).toBe(false);
+        expect(next.listRefreshToken).toBe(initialState.listRefreshToken + 1);
     });
 
-    test('addTrustedCertificatesFailure clears isAdding and keeps the selection', () => {
-        const next = reducer(
-            { ...initialState, isAdding: true, checkedRows: ['tc-1'] },
-            actions.addTrustedCertificatesFailure({ error: 'x' }),
-        );
+    test('addTrustedCertificatesFailure clears isAdding and lists nothing again', () => {
+        const next = reducer({ ...initialState, isAdding: true }, actions.addTrustedCertificatesFailure({ error: 'x' }));
         expect(next.isAdding).toBe(false);
-        expect(next.checkedRows).toEqual(['tc-1']);
+        expect(next.listRefreshToken).toBe(initialState.listRefreshToken);
     });
 
     test.each([
@@ -130,19 +118,22 @@ describe('trustedCertificates slice', () => {
             actions.removeTrustedCertificatesFailure({ error: 'x' }),
             'isRemoving',
         ],
-    ] as const)('%s / success / failure track the busy flag, lastResult and selection', (_name, start, success, failure, flag) => {
-        let next = reducer({ ...initialState, checkedRows: ['tc-1'] }, start);
-        expect(next[flag]).toBe(true);
+    ] as const)(
+        '%s / success / failure track the busy flag and lastResult, and list again after a success',
+        (_name, start, success, failure, flag) => {
+            let next = reducer(initialState, start);
+            expect(next[flag]).toBe(true);
 
-        next = reducer(next, success);
-        expect(next[flag]).toBe(false);
-        expect(next.lastResult).toEqual(result);
-        expect(next.checkedRows).toEqual([]);
+            next = reducer(next, success);
+            expect(next[flag]).toBe(false);
+            expect(next.lastResult).toEqual(result);
+            expect(next.listRefreshToken).toBe(initialState.listRefreshToken + 1);
 
-        next = reducer({ ...next, [flag]: true, checkedRows: ['tc-1'] }, failure);
-        expect(next[flag]).toBe(false);
-        expect(next.checkedRows).toEqual(['tc-1']);
-    });
+            next = reducer({ ...next, [flag]: true }, failure);
+            expect(next[flag]).toBe(false);
+            expect(next.listRefreshToken).toBe(initialState.listRefreshToken + 1);
+        },
+    );
 
     test('clearLastResult forgets the last bulk result', () => {
         const next = reducer({ ...initialState, lastResult: result }, actions.clearLastResult());
@@ -156,10 +147,11 @@ describe('trustedCertificates slice', () => {
             platform,
             platformUnavailable: true,
             candidates: [{ uuid: 'cert-9' } as CertificateListResponseModel],
-            candidatesTruncated: true,
+            candidatesTotal: 41,
             preselectedCandidate: { uuid: 'cert-z' } as CertificateListResponseModel,
-            checkedRows: ['tc-1'],
             lastResult: result,
+            listRefreshToken: 4,
+            listBackgroundRefreshToken: 5,
             isFetchingList: true,
             isFetchingPlatform: true,
             isFetchingCandidates: true,
@@ -174,9 +166,10 @@ describe('trustedCertificates slice', () => {
         expect(selectors.platform(appState)).toEqual(platform);
         expect(selectors.platformUnavailable(appState)).toBe(true);
         expect(selectors.candidates(appState)).toEqual(state.candidates);
-        expect(selectors.checkedRows(appState)).toEqual(['tc-1']);
         expect(selectors.lastResult(appState)).toEqual(result);
-        expect(selectors.candidatesTruncated(appState)).toBe(true);
+        expect(selectors.candidatesTotal(appState)).toBe(41);
+        expect(selectors.listRefreshToken(appState)).toBe(4);
+        expect(selectors.listBackgroundRefreshToken(appState)).toBe(5);
         expect(selectors.preselectedCandidate(appState)).toEqual(state.preselectedCandidate);
         for (const flag of [
             'isFetchingList',
@@ -191,14 +184,15 @@ describe('trustedCertificates slice', () => {
         }
     });
 
-    test('apply / success / failure track isApplying and lastResult, and keep the selection', () => {
-        let next = reducer({ ...initialState, checkedRows: ['tc-2'] }, actions.applyTrustedCertificates({ request: { uuids: ['tc-1'] } }));
+    test('apply / success / failure track isApplying and lastResult, and list again keeping the selection', () => {
+        let next = reducer(initialState, actions.applyTrustedCertificates({ request: { uuids: ['tc-1'] } }));
         expect(next.isApplying).toBe(true);
 
         next = reducer(next, actions.applyTrustedCertificatesSuccess({ result }));
         expect(next.isApplying).toBe(false);
         expect(next.lastResult).toEqual(result);
-        expect(next.checkedRows).toEqual(['tc-2']);
+        expect(next.listBackgroundRefreshToken).toBe(initialState.listBackgroundRefreshToken + 1);
+        expect(next.listRefreshToken).toBe(initialState.listRefreshToken);
 
         next = reducer({ ...next, isApplying: true }, actions.applyTrustedCertificatesFailure({ error: 'x' }));
         expect(next.isApplying).toBe(false);

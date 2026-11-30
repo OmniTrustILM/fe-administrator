@@ -1,7 +1,7 @@
 import type { UnknownAction } from '@reduxjs/toolkit';
 import type { AppEpic } from 'ducks';
-import { type Observable, of } from 'rxjs';
-import { catchError, filter, map, mergeMap, switchMap, withLatestFrom } from 'rxjs/operators';
+import { concat, type Observable, of } from 'rxjs';
+import { catchError, filter, map, mergeMap, switchMap } from 'rxjs/operators';
 import {
     CertificateSubjectType,
     CertificateType,
@@ -16,7 +16,10 @@ import { LockWidgetNameEnum } from 'types/user-interface';
 import { extractError } from 'utils/net';
 import { actions as alertActions } from './alerts';
 import { actions as appRedirectActions } from './app-redirect';
-import { slice } from './trusted-certificates';
+import { EntityType } from './filters';
+import { actions as pagingActions } from './paging';
+import { transformSearchRequestModelToDto } from './transform/certificates';
+import { slice, TRUST_CANDIDATES_PAGE_SIZE } from './trusted-certificates';
 import {
     transformTrustedCertificateAddRequestModelToDto,
     transformTrustedCertificateApplyRequestModelToDto,
@@ -28,10 +31,8 @@ import {
 } from './transform/trusted-certificates';
 import { actions as userInterfaceActions } from './user-interface';
 
-const CANDIDATES_PAGE_SIZE = 50;
-
-// X.509 CA and self-signed certificates that may be trusted: not archived and not trusted for validation yet. Rows trusted
-// for the platform only are left out client-side against the trusted list.
+// X.509 CA and self-signed certificates that may be trusted: not archived and trusted for nothing yet. A certificate whose
+// platform removal is still pending is trusted for nothing too, so it is offered again.
 const CANDIDATE_FILTERS: readonly SearchFilterRequestDto[] = [
     {
         fieldSource: FilterFieldSource.Property,
@@ -46,7 +47,7 @@ const CANDIDATE_FILTERS: readonly SearchFilterRequestDto[] = [
         value: [CertificateSubjectType.RootCa, CertificateSubjectType.IntermediateCa, CertificateSubjectType.SelfSignedEndEntity],
     },
     { fieldSource: FilterFieldSource.Property, fieldIdentifier: 'ARCHIVED', condition: FilterConditionOperator.Equals, value: false },
-    { fieldSource: FilterFieldSource.Property, fieldIdentifier: 'TRUSTED_CA', condition: FilterConditionOperator.Equals, value: false },
+    { fieldSource: FilterFieldSource.Property, fieldIdentifier: 'TRUSTED_FOR', condition: FilterConditionOperator.Empty },
 ];
 
 const candidateFilters = (search: string): SearchFilterRequestDto[] => {
@@ -64,28 +65,38 @@ const candidateFilters = (search: string): SearchFilterRequestDto[] => {
         : [...CANDIDATE_FILTERS];
 };
 
+// Core settles every row that is mid-change before it answers a list call, which can end a platform deployment, so the
+// platform health is read again after each list rather than beside it.
 const listTrustedCertificates: AppEpic = (action$, _state$, deps) => {
     return action$.pipe(
         filter(slice.actions.listTrustedCertificates.match),
-        switchMap(() =>
-            deps.apiClients.trustedCertificates.listTrustedCertificatesV2().pipe(
-                mergeMap((trustedCertificates) =>
-                    of(
-                        slice.actions.listTrustedCertificatesSuccess({
-                            trustedCertificates: trustedCertificates.map(transformTrustedCertificateDtoToModel),
-                        }),
-                        userInterfaceActions.removeWidgetLock(LockWidgetNameEnum.ListOfTrustedCertificates),
+        switchMap((action) =>
+            concat(
+                of(pagingActions.list(EntityType.TRUSTED_CERTIFICATE)),
+                deps.apiClients.trustedCertificates
+                    .listTrustedCertificatesV2({ searchRequestDto: transformSearchRequestModelToDto(action.payload) })
+                    .pipe(
+                        mergeMap((response) =>
+                            of(
+                                slice.actions.listTrustedCertificatesSuccess({
+                                    trustedCertificates: response.items.map(transformTrustedCertificateDtoToModel),
+                                }),
+                                pagingActions.listSuccess({ entity: EntityType.TRUSTED_CERTIFICATE, totalItems: response.totalItems }),
+                                userInterfaceActions.removeWidgetLock(LockWidgetNameEnum.ListOfTrustedCertificates),
+                                slice.actions.getPlatformTrust(),
+                            ),
+                        ),
+                        catchError((error) =>
+                            of(
+                                slice.actions.listTrustedCertificatesFailure({
+                                    error: extractError(error, 'Failed to get Trusted Certificate list'),
+                                }),
+                                pagingActions.listFailure(EntityType.TRUSTED_CERTIFICATE),
+                                userInterfaceActions.insertWidgetLock(error, LockWidgetNameEnum.ListOfTrustedCertificates),
+                                appRedirectActions.fetchError({ error, message: 'Failed to get Trusted Certificate list' }),
+                            ),
+                        ),
                     ),
-                ),
-                catchError((error) =>
-                    of(
-                        slice.actions.listTrustedCertificatesFailure({
-                            error: extractError(error, 'Failed to get Trusted Certificate list'),
-                        }),
-                        userInterfaceActions.insertWidgetLock(error, LockWidgetNameEnum.ListOfTrustedCertificates),
-                        appRedirectActions.fetchError({ error, message: 'Failed to get Trusted Certificate list' }),
-                    ),
-                ),
             ),
         ),
     );
@@ -111,27 +122,22 @@ const getPlatformTrust: AppEpic = (action$, _state$, deps) => {
     );
 };
 
-const listCandidates: AppEpic = (action$, state$, deps) => {
+const listCandidates: AppEpic = (action$, _state$, deps) => {
     return action$.pipe(
         filter(slice.actions.listCandidates.match),
-        withLatestFrom(state$),
-        switchMap(([action, state]) =>
+        switchMap((action) =>
             deps.apiClients.certificates
                 .listCertificates({
                     certificateSearchRequestDto: {
                         filters: candidateFilters(action.payload.search),
-                        itemsPerPage: CANDIDATES_PAGE_SIZE,
-                        pageNumber: 1,
+                        itemsPerPage: TRUST_CANDIDATES_PAGE_SIZE,
+                        pageNumber: action.payload.pageNumber,
                     },
                 })
                 .pipe(
-                    map((response) => {
-                        const trusted = new Set(state.trustedCertificates.trustedCertificates.map((row) => row.certificateUuid));
-                        return slice.actions.listCandidatesSuccess({
-                            candidates: response.certificates.filter((certificate) => !trusted.has(certificate.uuid)),
-                            truncated: response.totalItems > response.certificates.length,
-                        });
-                    }),
+                    map((response) =>
+                        slice.actions.listCandidatesSuccess({ candidates: response.certificates, totalItems: response.totalItems }),
+                    ),
                     catchError((error) =>
                         of(
                             slice.actions.listCandidatesFailure({ error: extractError(error, 'Failed to get certificates to trust') }),
@@ -144,7 +150,8 @@ const listCandidates: AppEpic = (action$, state$, deps) => {
 };
 
 // Item failures arrive inside a successful result; only a refused request goes to fetchError. The bulk epics merge
-// rather than switch: a write already sent is never dropped because the next one starts.
+// rather than switch: a write already sent is never dropped because the next one starts. A success bumps the list's
+// refresh token, so the list sends its own paged request again.
 const bulkOutcome = (
     call: Observable<TrustedCertificateBulkResultDto>,
     success: (result: TrustedCertificateBulkResultModel) => UnknownAction,
@@ -152,7 +159,7 @@ const bulkOutcome = (
     message: string,
 ): Observable<UnknownAction> =>
     call.pipe(
-        mergeMap((result) => of(success(transformTrustedCertificateBulkResultDtoToModel(result)), slice.actions.listTrustedCertificates())),
+        map((result) => success(transformTrustedCertificateBulkResultDtoToModel(result))),
         catchError((error) => of(failure(extractError(error, message)), appRedirectActions.fetchError({ error, message }))),
     );
 

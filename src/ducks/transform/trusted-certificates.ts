@@ -2,7 +2,7 @@ import type {
     TrustedCertificateAddRequestDto,
     TrustedCertificateApplyRequestDto,
     TrustedCertificateBulkResultDto,
-    TrustedCertificateDtoV2,
+    TrustedCertificateListDto,
     TrustedCertificatePlatformDto,
     TrustedCertificateRemoveRequestDto,
     TrustedCertificateUpdateRequestDto,
@@ -17,7 +17,7 @@ import type {
     TrustedCertificateUpdateRequestModel,
 } from 'types/trusted-certificates';
 
-export function transformTrustedCertificateDtoToModel(trustedCertificate: TrustedCertificateDtoV2): TrustedCertificateModel {
+export function transformTrustedCertificateDtoToModel(trustedCertificate: TrustedCertificateListDto): TrustedCertificateModel {
     return { ...trustedCertificate, purposes: [...trustedCertificate.purposes] };
 }
 
@@ -25,7 +25,9 @@ export function transformTrustedCertificatePlatformDtoToModel(platform: TrustedC
     return {
         ...platform,
         certificates: platform.certificates.map((certificate) => ({ ...certificate })),
-        sync: platform.sync ? { ...platform.sync } : undefined,
+        sync: platform.sync
+            ? { ...platform.sync, lastApply: platform.sync.lastApply ? { ...platform.sync.lastApply } : undefined }
+            : undefined,
     };
 }
 

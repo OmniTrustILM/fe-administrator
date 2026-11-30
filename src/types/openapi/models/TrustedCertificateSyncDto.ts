@@ -10,6 +10,8 @@
  * Do not edit the class manually.
  */
 
+import type { TrustedCertificateLastApplyDto } from './';
+
 /**
  * Health of the comparison between the trusted certificates and the platform
  * @export
@@ -34,4 +36,10 @@ export interface TrustedCertificateSyncDto {
      * @memberof TrustedCertificateSyncDto
      */
     lastError?: string;
+    /**
+     * The last deployment of the trusted certificates to the platform. Its deployment id is the reference to quote to support. Absent when ILM does not manage platform trust, before the first deployment, and when the platform does not report deployment status. The platform\'s own error text is never included.
+     * @type {TrustedCertificateLastApplyDto}
+     * @memberof TrustedCertificateSyncDto
+     */
+    lastApply?: TrustedCertificateLastApplyDto;
 }

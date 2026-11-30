@@ -566,6 +566,7 @@ models/PaginationResponseDtoSigningProfileListDto.ts
 models/PaginationResponseDtoSigningRecordListDto.ts
 models/PaginationResponseDtoTimeQualityConfigurationListDto.ts
 models/PaginationResponseDtoTriggerHistoryObjectSummaryDto.ts
+models/PaginationResponseDtoTrustedCertificateListDto.ts
 models/PaginationResponseDtoTspProfileListDto.ts
 models/PaginationResponseDtoVaultInstanceDto.ts
 models/PaginationResponseDtoVaultProfileDto.ts
@@ -766,10 +767,13 @@ models/TriggerRequestDto.ts
 models/TriggerType.ts
 models/TrustedCertificateAddRequestDto.ts
 models/TrustedCertificateApplyRequestDto.ts
+models/TrustedCertificateApplyState.ts
 models/TrustedCertificateBulkItemDto.ts
 models/TrustedCertificateBulkResultDto.ts
 models/TrustedCertificateDto.ts
 models/TrustedCertificateDtoV2.ts
+models/TrustedCertificateLastApplyDto.ts
+models/TrustedCertificateListDto.ts
 models/TrustedCertificatePlatformDto.ts
 models/TrustedCertificatePlatformSource.ts
 models/TrustedCertificatePlatformState.ts

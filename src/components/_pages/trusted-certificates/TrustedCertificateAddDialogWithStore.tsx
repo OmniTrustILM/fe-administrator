@@ -14,7 +14,8 @@ import TrustedCertificateAddDialog from './TrustedCertificateAddDialog';
 export type TrustedCertificateAddDialogWithStoreProps = Readonly<{
     platform?: TrustedCertificatePlatformModel;
     candidates?: CertificateListResponseModel[];
-    candidatesTruncated?: boolean;
+    /** How many candidates the search matched, across every page; the candidates passed by default. */
+    candidatesTotal?: number;
     preselectedCandidate?: CertificateListResponseModel;
     isAdding?: boolean;
     lastResult?: TrustedCertificateBulkResultModel;
@@ -40,7 +41,7 @@ const NONE: never[] = [];
 export default function TrustedCertificateAddDialogWithStore({
     platform,
     candidates = NONE,
-    candidatesTruncated = false,
+    candidatesTotal,
     preselectedCandidate,
     isAdding = false,
     lastResult,
@@ -55,7 +56,7 @@ export default function TrustedCertificateAddDialogWithStore({
                 ...testInitialState.trustedCertificates,
                 platform,
                 candidates,
-                candidatesTruncated,
+                candidatesTotal: candidatesTotal ?? candidates.length,
                 preselectedCandidate,
                 isAdding,
                 lastResult,
@@ -75,7 +76,7 @@ export default function TrustedCertificateAddDialogWithStore({
                 },
             },
         }),
-        [platform, candidates, candidatesTruncated, preselectedCandidate, isAdding, lastResult, trustActions, certificateActions],
+        [platform, candidates, candidatesTotal, preselectedCandidate, isAdding, lastResult, trustActions, certificateActions],
     );
     const { store, dispatched } = useRecordingStore(preloaded as never, 'trustedCertificates/', rootReducer);
     const [closed, setClosed] = useState(0);

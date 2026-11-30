@@ -2,15 +2,19 @@ import type {
     TrustedCertificateAddRequestDto,
     TrustedCertificateApplyRequestDto,
     TrustedCertificateBulkResultDto,
-    TrustedCertificateDtoV2,
+    TrustedCertificateLastApplyDto,
+    TrustedCertificateListDto,
     TrustedCertificatePlatformDto,
     TrustedCertificateRemoveRequestDto,
     TrustedCertificateUpdateRequestDto,
 } from './openapi';
 
-export type TrustedCertificateModel = TrustedCertificateDtoV2;
+/** A row of the trusted certificate list; the certificate content comes only with the detail. */
+export type TrustedCertificateModel = TrustedCertificateListDto;
 
 export type TrustedCertificatePlatformModel = TrustedCertificatePlatformDto;
+
+export type TrustedCertificateLastApplyModel = TrustedCertificateLastApplyDto;
 
 export type TrustedCertificateBulkResultModel = TrustedCertificateBulkResultDto;
 

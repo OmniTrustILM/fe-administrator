@@ -30,12 +30,6 @@ export interface TrustedCertificateDtoV2 {
      */
     certificateUuid: string;
     /**
-     * Raw certificate content serialized as Base64 String in JSON
-     * @type {string}
-     * @memberof TrustedCertificateDtoV2
-     */
-    certificateContent: string;
-    /**
      * Certificate issuer DN
      * @type {string}
      * @memberof TrustedCertificateDtoV2
@@ -102,7 +96,7 @@ export interface TrustedCertificateDtoV2 {
      */
     platformStateCheckedAt?: string;
     /**
-     * Expires within the validation expiring threshold, 30 days when not set
+     * The certificate has not expired and expires within the expiring threshold that applies to it: its RA profile\'s when the profile has validation settings, otherwise the platform validation threshold, 30 days when not set
      * @type {boolean}
      * @memberof TrustedCertificateDtoV2
      */
@@ -113,4 +107,10 @@ export interface TrustedCertificateDtoV2 {
      * @memberof TrustedCertificateDtoV2
      */
     archived: boolean;
+    /**
+     * Raw certificate content serialized as Base64 String in JSON
+     * @type {string}
+     * @memberof TrustedCertificateDtoV2
+     */
+    certificateContent: string;
 }

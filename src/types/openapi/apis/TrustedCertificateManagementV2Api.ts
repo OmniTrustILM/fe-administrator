@@ -17,6 +17,9 @@ import type { OperationOpts, HttpHeaders } from '../runtime';
 import type {
     AuthenticationServiceExceptionDto,
     ErrorMessageDto,
+    PaginationResponseDtoTrustedCertificateListDto,
+    SearchFieldDataByGroupDto,
+    SearchRequestDto,
     TrustedCertificateAddRequestDto,
     TrustedCertificateApplyRequestDto,
     TrustedCertificateBulkResultDto,
@@ -36,6 +39,10 @@ export interface ApplyTrustedCertificatesV2Request {
 
 export interface GetTrustedCertificateV2Request {
     uuid: string;
+}
+
+export interface ListTrustedCertificatesV2Request {
+    searchRequestDto: SearchRequestDto;
 }
 
 export interface RemoveTrustedCertificatesV2Request {
@@ -154,17 +161,50 @@ export class TrustedCertificateManagementV2Api extends BaseAPI {
     }
 
     /**
+     * Returns the fields the list operation filters and sorts by. Subject DN, issuer DN, serial number and SHA-256 fingerprint are text fields. Purpose (validation or platform) and platform state are lists, and archived is a boolean. Expires is the certificate\'s not-after date and also takes the in next and in past conditions. Expiring has no filter of its own, since its threshold depends on each certificate\'s RA profile; filter on the expiry date instead. Subject, issuer, serial number and expiry are sortable.
+     * List search filters for Trusted Certificates
+     */
+    listTrustedCertificateSearchableFieldsV2(): Observable<Array<SearchFieldDataByGroupDto>>;
+    listTrustedCertificateSearchableFieldsV2(opts?: OperationOpts): Observable<AjaxResponse<Array<SearchFieldDataByGroupDto>>>;
+    listTrustedCertificateSearchableFieldsV2(
+        opts?: OperationOpts,
+    ): Observable<Array<SearchFieldDataByGroupDto> | AjaxResponse<Array<SearchFieldDataByGroupDto>>> {
+        return this.request<Array<SearchFieldDataByGroupDto>>(
+            {
+                url: '/v2/trustedCertificates/search',
+                method: 'GET',
+            },
+            opts?.responseOpts,
+        );
+    }
+
+    /**
+     * Returns one page of the trusted certificates that match the filters, sorted by subject ascending unless the request names another order. Before reading, each call refreshes the platform state of every trusted certificate that is pending, applying or removing, not only those on the requested page. The certificate content is returned only by the detail operation.
      * List Trusted Certificates
      */
-    listTrustedCertificatesV2(): Observable<Array<TrustedCertificateDtoV2>>;
-    listTrustedCertificatesV2(opts?: OperationOpts): Observable<AjaxResponse<Array<TrustedCertificateDtoV2>>>;
+    listTrustedCertificatesV2({
+        searchRequestDto,
+    }: ListTrustedCertificatesV2Request): Observable<PaginationResponseDtoTrustedCertificateListDto>;
     listTrustedCertificatesV2(
+        { searchRequestDto }: ListTrustedCertificatesV2Request,
         opts?: OperationOpts,
-    ): Observable<Array<TrustedCertificateDtoV2> | AjaxResponse<Array<TrustedCertificateDtoV2>>> {
-        return this.request<Array<TrustedCertificateDtoV2>>(
+    ): Observable<AjaxResponse<PaginationResponseDtoTrustedCertificateListDto>>;
+    listTrustedCertificatesV2(
+        { searchRequestDto }: ListTrustedCertificatesV2Request,
+        opts?: OperationOpts,
+    ): Observable<PaginationResponseDtoTrustedCertificateListDto | AjaxResponse<PaginationResponseDtoTrustedCertificateListDto>> {
+        throwIfNullOrUndefined(searchRequestDto, 'searchRequestDto', 'listTrustedCertificatesV2');
+
+        const headers: HttpHeaders = {
+            'Content-Type': 'application/json',
+        };
+
+        return this.request<PaginationResponseDtoTrustedCertificateListDto>(
             {
-                url: '/v2/trustedCertificates',
-                method: 'GET',
+                url: '/v2/trustedCertificates/list',
+                method: 'POST',
+                headers,
+                body: searchRequestDto,
             },
             opts?.responseOpts,
         );

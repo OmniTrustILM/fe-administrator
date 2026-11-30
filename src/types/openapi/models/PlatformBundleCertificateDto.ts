@@ -53,7 +53,7 @@ export interface PlatformBundleCertificateDto {
      */
     notAfter: string;
     /**
-     * Expires within the validation expiring threshold, 30 days when not set
+     * The certificate has not expired and expires within the platform validation expiring threshold, 30 days when not set
      * @type {boolean}
      * @memberof PlatformBundleCertificateDto
      */

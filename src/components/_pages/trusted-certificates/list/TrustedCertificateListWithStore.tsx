@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { Provider } from 'react-redux';
 import { MemoryRouter } from 'react-router';
 
-import trustedCertificatesReducer, { actions as trustedCertificatesActions } from 'ducks/trusted-certificates';
+import { EntityType } from 'ducks/filters';
 import { testInitialState } from 'ducks/test-reducers';
 import type { CertificateListResponseModel } from 'types/certificate';
 import { PlatformEnum, Resource, type ResourceAction } from 'types/openapi';
@@ -11,7 +11,7 @@ import type {
     TrustedCertificateModel,
     TrustedCertificatePlatformModel,
 } from 'types/trusted-certificates';
-import { overlaySliceReducer, useRecordingStore } from 'utils/test-helpers';
+import { useRecordingStore } from 'utils/test-helpers';
 
 import { TrustedCertificatesList } from './TrustedCertificateList';
 
@@ -19,6 +19,8 @@ export type TrustedCertificateListWithStoreProps = Readonly<{
     platform?: TrustedCertificatePlatformModel;
     platformUnavailable?: boolean;
     rows?: TrustedCertificateModel[];
+    /** How many trusted certificates Core says match, across every page; the rows passed by default. */
+    totalItems?: number;
     candidates?: CertificateListResponseModel[];
     lastResult?: TrustedCertificateBulkResultModel;
     isApplying?: boolean;
@@ -43,15 +45,23 @@ const platformEnums = {
         missing: { code: 'missing', label: 'Missing on platform' },
         unknown: { code: 'unknown', label: 'Unknown' },
     },
+    [PlatformEnum.TrustedCertificateApplyState]: {
+        inProgress: { code: 'inProgress', label: 'In Progress' },
+        succeeded: { code: 'succeeded', label: 'Succeeded' },
+        failed: { code: 'failed', label: 'Failed' },
+    },
 };
 
-// The selection runs through the real reducer so ticking rows enables the buttons; every other action stays a no-op.
-const rootReducer = overlaySliceReducer('trustedCertificates', trustedCertificatesReducer, [trustedCertificatesActions.setCheckedRows]);
-
+/**
+ * The list over the test reducers: the paging reducer is a working one, so ticking rows enables the buttons and a header
+ * click or a page turn changes the request the list sends. No epic runs, so the rows passed stand for every answer and
+ * the requests are only recorded.
+ */
 export default function TrustedCertificateListWithStore({
     platform,
     platformUnavailable = false,
     rows = NONE,
+    totalItems,
     candidates = NONE,
     lastResult,
     isApplying = false,
@@ -69,6 +79,20 @@ export default function TrustedCertificateListWithStore({
                 lastResult,
                 isApplying,
             },
+            pagings: {
+                pagings: [
+                    {
+                        entity: EntityType.TRUSTED_CERTIFICATE,
+                        paging: {
+                            totalItems: totalItems ?? rows.length,
+                            checkedRows: [],
+                            isFetchingList: false,
+                            pageNumber: 1,
+                            pageSize: 10,
+                        },
+                    },
+                ],
+            },
             enums: { platformEnums },
             auth: {
                 ...testInitialState.auth,
@@ -81,9 +105,9 @@ export default function TrustedCertificateListWithStore({
                 },
             },
         }),
-        [platform, platformUnavailable, rows, candidates, lastResult, isApplying, trustActions],
+        [platform, platformUnavailable, rows, totalItems, candidates, lastResult, isApplying, trustActions],
     );
-    const { store, dispatched } = useRecordingStore(preloaded as never, 'trustedCertificates/', rootReducer);
+    const { store, dispatched } = useRecordingStore(preloaded as never, 'trustedCertificates/');
 
     return (
         <Provider store={store}>
