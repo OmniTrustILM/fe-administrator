@@ -26,7 +26,7 @@ import CatalogueFailedNotice, { useRetryFailedCatalogue } from './CatalogueFaile
 import type { ReactNode, RefObject } from 'react';
 import { selectors as listViewSelectors } from 'ducks/listViews';
 import type { ViewSlice } from 'types/listViews';
-import type { Resource } from 'types/openapi';
+import { FilterFieldSource, type Resource } from 'types/openapi';
 import type { ColumnDefinition, SourcedCatalogueField } from 'types/tableColumns';
 import { moveColumn, toCatalogueFields } from 'utils/columnPicker';
 import { storableColumnTest } from 'utils/listViews';
@@ -114,7 +114,20 @@ type Props<TRow extends object> = {
     refreshToken?: number;
     /** Like `refreshToken`, but for a refresh the user did not ask for, so the checked rows are kept. */
     backgroundRefreshToken?: number;
+    /**
+     * Orders a page that passes its own `headers` through the server: maps each sortable header's id to the property
+     * field the listing orders by, and the header declaring `sort` is the opening order. Without it the table sorts
+     * only the page it holds. A column-driven page takes its ordering from its columns instead.
+     */
+    sortFields?: Readonly<Record<string, string>>;
 };
+
+/** The ordering a page's headers declare, among the headers it can order the listing by. */
+function declaredHeaderSort(headers: TableHeader[] | undefined, sortFields: Readonly<Record<string, string>>): ColumnSort | undefined {
+    const header = headers?.find((candidate) => candidate.sortable && candidate.sort && sortFields[candidate.id]);
+    if (!header?.sort) return undefined;
+    return { fieldSource: FilterFieldSource.Property, fieldIdentifier: sortFields[header.id], direction: header.sort };
+}
 
 const EMPTY_HEADERS: TableHeader[] = [];
 const EMPTY_ROWS: TableDataRow[] = [];
@@ -175,6 +188,7 @@ function PagedList<TRow extends object>({
     emptyStateDescription,
     refreshToken,
     backgroundRefreshToken,
+    sortFields,
 }: Readonly<Props<TRow>>) {
     const dispatch = useDispatch();
     const store = useStore<AppState>();
@@ -272,6 +286,13 @@ function PagedList<TRow extends object>({
 
     const appliedSort = useMemo(() => toDisplayableSort(sortSelection, appliedColumns), [sortSelection, appliedColumns]);
     appliedSortRef.current = appliedSort;
+
+    // Taken from the headers once: a page re-derives them after every listing, and the table holds the arrow itself.
+    const [headerSort, setHeaderSort] = useState<ColumnSort | undefined>(() =>
+        sortFields && !isColumnDriven ? declaredHeaderSort(headers, sortFields) : undefined,
+    );
+    const isHeaderSorted = sortFields !== undefined && !isColumnDriven;
+    const requestSort = isColumnDriven ? appliedSort : headerSort;
 
     const catalogueFields = useMemo(() => toCatalogueFields(catalogue, renderableProperties), [catalogue, renderableProperties]);
 
@@ -405,9 +426,9 @@ function PagedList<TRow extends object>({
             buildListRequest(
                 { itemsPerPage: pageSize, pageNumber: effectivePageNumber, filters: currentFilters },
                 isColumnDriven ? appliedColumns : undefined,
-                appliedSort,
+                requestSort,
             ),
-        [currentFilters, pageSize, effectivePageNumber, isColumnDriven, appliedColumns, appliedSort],
+        [currentFilters, pageSize, effectivePageNumber, isColumnDriven, appliedColumns, requestSort],
     );
 
     /**
@@ -474,6 +495,21 @@ function PagedList<TRow extends object>({
             setCatalogueStatus('Fields loaded. Columns and sorting can be changed again.');
         }
     }, [canEditColumns, isCatalogueFailed]);
+
+    // Page 4 of one ordering is not page 4 of another, so a new ordering lists from the first page. The table also
+    // announces the ordering it opens on, which is the one already requested.
+    const onHeaderSortChanged = useCallback(
+        (headerId: string, direction: SortDirection) => {
+            const fieldIdentifier = sortFields?.[headerId];
+            if (!fieldIdentifier) return;
+            const next: ColumnSort = { fieldSource: FilterFieldSource.Property, fieldIdentifier, direction };
+            if (isSameSort(next, headerSort)) return;
+
+            setHeaderSort(next);
+            dispatch(actions.setPagination({ entity, pageSize, pageNumber: 1 }));
+        },
+        [sortFields, headerSort, dispatch, entity, pageSize],
+    );
 
     const onPageSizeChanged = useCallback(
         (pageSize: number) => {
@@ -888,6 +924,7 @@ function PagedList<TRow extends object>({
                     headers={columnHeaders}
                     data={columnRows}
                     {...(isColumnDriven ? { onSortChanged, persistSort: false, renderHeaderAction, renderHeaderLead } : {})}
+                    {...(isHeaderSorted ? { onSortChanged: onHeaderSortChanged, persistSort: false } : {})}
                     hasCheckboxes={hasCheckboxes}
                     hasDetails={hasDetails}
                     columnForDetail={columnForDetail}
