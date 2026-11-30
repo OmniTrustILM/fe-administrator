@@ -16,16 +16,19 @@ import { Resource, ResourceAction, TrustedCertificatePlatformSource, TrustedCert
 import type { TrustedCertificateModel, TrustedCertificatePlatformModel } from 'types/trusted-certificates';
 import { LockWidgetNameEnum } from 'types/user-interface';
 import { dateFormatter, formatTimeAgo } from 'utils/dateUtil';
-import { expiryWarning, formatTrustedCertificateValue } from 'utils/trusted-certificate';
+import { expiryBadge, formatTrustedCertificateValue } from 'utils/trusted-certificate';
 import { useActionAvailability } from 'utils/useActionAvailability';
 
 import DeploymentBundleWidget from '../DeploymentBundleWidget';
 import PlatformStateCell from '../PlatformStateCell';
 import PurposeChips from '../PurposeChips';
+import SerialNumberCell from '../SerialNumberCell';
 import TrustedCertificateAddDialog from '../TrustedCertificateAddDialog';
 import TrustedCertificateUpdateDialog from '../TrustedCertificateUpdateDialog';
 
 const ADD_QUERY = 'add';
+const SUBJECT_MAX_WIDTH = 300;
+const ISSUER_MAX_WIDTH = 220;
 
 /** The banner the platform's sync health calls for, if any. */
 function platformBanner(platform: TrustedCertificatePlatformModel | undefined, rows: TrustedCertificateModel[]): string | undefined {
@@ -43,6 +46,15 @@ function platformBanner(platform: TrustedCertificatePlatformModel | undefined, r
     }
     if (rows.some((row) => row.platformState === TrustedCertificatePlatformState.Unknown)) {
         return 'The platform does not report the state of trusted certificates yet.';
+    }
+    return undefined;
+}
+
+/** The line under the list: when the platform state was checked, or where platform trust comes from instead. */
+function footerNote(checkedAt: string | undefined, source: TrustedCertificatePlatformSource | undefined): string | undefined {
+    if (checkedAt) return `Platform state checked ${formatTimeAgo(checkedAt)}.`;
+    if (source === TrustedCertificatePlatformSource.Deployment) {
+        return 'Platform trust comes from the deployment bundle below and cannot be changed here.';
     }
     return undefined;
 }
@@ -119,10 +131,14 @@ export const TrustedCertificatesList = () => {
 
     const headers: TableHeader[] = useMemo(
         () => [
-            { id: 'subject', content: 'Subject DN', sortable: true, sort: 'asc' },
-            { id: 'issuer', content: 'Issuer DN', sortable: true },
-            ...(managed ? [{ id: 'purposes', content: 'Purpose' }] : []),
+            // Cells do not wrap, so a long DN is cut short with its full value on hover, leaving room for the other columns.
+            { id: 'subject', content: 'Subject DN', sortable: true, sort: 'asc', maxWidth: SUBJECT_MAX_WIDTH },
+            { id: 'issuer', content: 'Issuer DN', sortable: true, maxWidth: ISSUER_MAX_WIDTH },
+            { id: 'serialNumber', content: 'Serial number' },
+            // Core's table holds the purposes, so they are known even when the platform read fails.
+            { id: 'purposes', content: 'Purpose' },
             { id: 'notAfter', content: 'Expires', sortable: true },
+            { id: 'status', content: 'Status' },
             ...(managed ? [{ id: 'platformState', content: 'Platform state' }] : []),
         ],
         [managed],
@@ -131,31 +147,34 @@ export const TrustedCertificatesList = () => {
     const data: TableDataRow[] = useMemo(
         () =>
             trustedCertificates.map((row) => {
-                const warning = expiryWarning(row.notAfter ? new Date(row.notAfter) : undefined, row.expiring);
+                const expiry = expiryBadge(row.notAfter ? new Date(row.notAfter) : undefined, row.expiring);
                 return {
                     id: row.uuid,
                     columns: [
-                        <span key="subject" className="inline-flex items-center gap-2 flex-wrap">
-                            <Link
-                                to={`/certificates/detail/${row.certificateUuid}`}
-                                data-testid={`trusted-certificates-subject-${row.uuid}`}
-                            >
-                                {formatTrustedCertificateValue(row.subject, true)}
-                            </Link>
+                        <Link
+                            key="subject"
+                            to={`/certificates/detail/${row.certificateUuid}`}
+                            title={row.subject}
+                            data-testid={`trusted-certificates-subject-${row.uuid}`}
+                        >
+                            {formatTrustedCertificateValue(row.subject, true)}
+                        </Link>,
+                        <span key="issuer" title={row.issuer} data-testid={`trusted-certificates-issuer-${row.uuid}`}>
+                            {formatTrustedCertificateValue(row.issuer)}
+                        </span>,
+                        <SerialNumberCell key="serial" uuid={row.uuid} serialNumber={row.serialNumber} />,
+                        <PurposeChips key="purposes" purposes={row.purposes} />,
+                        row.notAfter ? dateFormatter(row.notAfter) : '-',
+                        <span key="status" className="inline-flex flex-wrap gap-1" data-testid={`trusted-certificates-status-${row.uuid}`}>
                             {row.archived && (
                                 <Badge color="gray" size="small" dataTestId={`trusted-certificates-archived-${row.uuid}`}>
                                     Archived
                                 </Badge>
                             )}
-                        </span>,
-                        formatTrustedCertificateValue(row.issuer),
-                        ...(managed ? [<PurposeChips key="purposes" purposes={row.purposes} />] : []),
-                        <span key="expires" className="whitespace-nowrap">
-                            {row.notAfter ? dateFormatter(row.notAfter) : '-'}
-                            {warning && (
-                                <span className="ml-2 text-warning" data-testid={`trusted-certificates-expiry-${row.uuid}`}>
-                                    {warning}
-                                </span>
+                            {expiry && (
+                                <Badge color={expiry.color} size="small" dataTestId={`trusted-certificates-expiry-${row.uuid}`}>
+                                    {expiry.label}
+                                </Badge>
                             )}
                         </span>,
                         ...(managed ? [<PlatformStateCell key="state" row={row} canUpdate={canUpdate.available} />] : []),
@@ -208,7 +227,7 @@ export const TrustedCertificatesList = () => {
     }, [dispatch, selectedRows]);
 
     const banner = platformBanner(platform, trustedCertificates);
-    const checkedAt = managed ? lastCheckedAt(trustedCertificates) : undefined;
+    const footer = footerNote(managed ? lastCheckedAt(trustedCertificates) : undefined, source);
     const refused = showAdd ? [] : (lastResult?.items.filter((item) => !item.success) ?? []);
     const subjectOf = (uuid: string) => trustedCertificates.find((row) => row.uuid === uuid)?.subject ?? uuid;
 
@@ -223,7 +242,7 @@ export const TrustedCertificatesList = () => {
             <Container>
                 {platformUnavailable && (
                     <Callout severity="warning" dataTestId="trusted-certificates-platform-unavailable">
-                        Platform trust state is unavailable. The trusted certificates are listed without their platform purpose and state.
+                        Platform trust state is unavailable. The trusted certificates are listed without their platform state.
                     </Callout>
                 )}
                 {banner && (
@@ -266,19 +285,12 @@ export const TrustedCertificatesList = () => {
                         headers={headers}
                         data={data}
                         hasCheckboxes
-                        hasPagination={false}
+                        hasPagination
+                        canSearch
                         checkedRows={checkedRows}
                         onCheckedRowsChanged={(rows) => dispatch(actions.setCheckedRows({ checkedRows: rows.map(String) }))}
                     />
-                    <p className="text-sm text-content-subtle mt-3">
-                        {managed || platformUnknown
-                            ? `${checkedAt ? `Platform state checked ${formatTimeAgo(checkedAt)}. ` : ''}Serial number and fingerprint are on the certificate detail.`
-                            : `Every certificate here is a validation trust anchor.${
-                                  source === TrustedCertificatePlatformSource.Deployment
-                                      ? ' Platform trust comes from the deployment bundle below and cannot be changed here.'
-                                      : ''
-                              }`}
-                    </p>
+                    {footer && <p className="text-sm text-content-subtle mt-3">{footer}</p>}
                 </Widget>
                 {source === TrustedCertificatePlatformSource.Deployment && (
                     <DeploymentBundleWidget certificates={platform?.certificates ?? []} />

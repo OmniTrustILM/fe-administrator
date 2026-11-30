@@ -52,7 +52,7 @@ async function dispatchedOf(page: Page, type: string) {
 }
 
 test.describe('TrustedCertificatesList', () => {
-    test('renders SaaS list with purpose and state columns and enabled actions', async ({ mount, page }) => {
+    test('renders SaaS list with purpose, serial, status and state columns and enabled actions', async ({ mount, page }) => {
         const applied = row('tc-1', {
             purposes: [TrustedCertificatePurpose.Validation, TrustedCertificatePurpose.Platform],
             platformState: TrustedCertificatePlatformState.Applied,
@@ -61,11 +61,14 @@ test.describe('TrustedCertificatesList', () => {
         await mount(<TrustedCertificateListWithStore platform={saas} rows={[applied]} trustActions={ALL} />);
 
         await expect(page.getByRole('columnheader', { name: 'Purpose' })).toBeVisible();
+        await expect(page.getByRole('columnheader', { name: 'Serial number' })).toBeVisible();
+        await expect(page.getByRole('columnheader', { name: 'Status' })).toBeVisible();
         await expect(page.getByRole('columnheader', { name: 'Platform state' })).toBeVisible();
         await expect(page.locator('tr[data-id="tc-1"]')).toContainText('Applied');
         await expect(page.locator('tr[data-id="tc-1"]')).toContainText('Validation');
         await expect(page.getByTestId('trusted-certificates-subject-tc-1')).toHaveAttribute('href', '/certificates/detail/cert-tc-1');
         await expect(page.getByText(/Platform state checked/)).toBeVisible();
+        await expect(page.getByText(/Serial number and fingerprint/)).toHaveCount(0);
 
         await expect(page.getByTestId('trusted-certificates-update-button')).toBeDisabled();
         await tick(page, 'tc-1');
@@ -82,8 +85,10 @@ test.describe('TrustedCertificatesList', () => {
         await mount(<TrustedCertificateListWithStore platform={selfHosted} rows={[row('tc-1')]} trustActions={ALL} />);
 
         await expect(page.getByRole('columnheader', { name: 'Expires' })).toBeVisible();
-        await expect(page.getByRole('columnheader', { name: 'Purpose' })).toHaveCount(0);
+        await expect(page.getByRole('columnheader', { name: 'Purpose' })).toBeVisible();
+        await expect(page.locator('tr[data-id="tc-1"]')).toContainText('Validation');
         await expect(page.getByRole('columnheader', { name: 'Platform state' })).toHaveCount(0);
+        await expect(page.getByText('Every certificate here is a validation trust anchor.')).toHaveCount(0);
         await expect(page.getByTestId('trusted-certificates-update-button')).toHaveCount(0);
         await expect(page.getByTestId('trusted-certificates-bundle')).toHaveCount(0);
         await expect(page.getByText(/Platform state checked/)).toHaveCount(0);
@@ -102,6 +107,7 @@ test.describe('TrustedCertificatesList', () => {
         await expect(bundle.locator('tbody tr')).toHaveCount(2);
         await expect(bundle).toContainText('CN=Bundle Two');
         await expect(bundle).toContainText('Change the bundle in your Helm values or the Platform resource');
+        await expect(page.getByText('Platform trust comes from the deployment bundle below and cannot be changed here.')).toBeVisible();
     });
 
     test('hides actions without permissions', async ({ mount, page }) => {
@@ -172,7 +178,9 @@ test.describe('TrustedCertificatesList', () => {
         });
         await mount(<TrustedCertificateListWithStore platform={saas} rows={[failed, missing]} trustActions={ALL} />);
 
-        await expect(page.getByTestId('trusted-certificates-expiry-tc-1')).toHaveText('expires in 10 days');
+        await expect(page.getByTestId('trusted-certificates-status-tc-1').getByTestId('trusted-certificates-expiry-tc-1')).toHaveText(
+            'Expires in 10 days',
+        );
         await expect(page.getByTestId('trusted-certificates-expiry-tc-2')).toHaveCount(0);
         await expect(page.getByTestId('trusted-certificates-reapply-tc-2')).toBeVisible();
         await page.getByTestId('trusted-certificates-reapply-tc-1').click();
@@ -192,12 +200,13 @@ test.describe('TrustedCertificatesList', () => {
         await expect(banner).not.toContainText('unreachable');
     });
 
-    test('warns and lists as unmanaged when the platform read failed', async ({ mount, page }) => {
+    test('warns and still lists the purposes when the platform read failed', async ({ mount, page }) => {
         await mount(<TrustedCertificateListWithStore platformUnavailable rows={[row('tc-1')]} trustActions={ALL} />);
 
         await expect(page.getByTestId('trusted-certificates-platform-unavailable')).toContainText('Platform trust state is unavailable');
-        await expect(page.locator('tr[data-id="tc-1"]')).toBeVisible();
-        await expect(page.getByRole('columnheader', { name: 'Purpose' })).toHaveCount(0);
+        await expect(page.getByRole('columnheader', { name: 'Purpose' })).toBeVisible();
+        await expect(page.locator('tr[data-id="tc-1"]')).toContainText('Validation');
+        await expect(page.getByRole('columnheader', { name: 'Platform state' })).toHaveCount(0);
     });
 
     test('marks an archived row', async ({ mount, page }) => {
@@ -209,7 +218,9 @@ test.describe('TrustedCertificatesList', () => {
             />,
         );
 
-        await expect(page.getByTestId('trusted-certificates-archived-tc-1')).toHaveText('Archived');
+        await expect(page.getByTestId('trusted-certificates-status-tc-1').getByTestId('trusted-certificates-archived-tc-1')).toHaveText(
+            'Archived',
+        );
         await tick(page, 'tc-1');
         await expect(page.getByTestId('trusted-certificates-remove-button')).toBeEnabled();
     });
@@ -339,6 +350,62 @@ test.describe('TrustedCertificatesList', () => {
 
         await expect(page.getByTestId('trusted-certificates-reapply-tc-1')).toBeDisabled();
         await expect(page.getByTestId('trusted-certificates-retry-tc-2')).toBeDisabled();
+    });
+
+    test('marks a passed expiry as expired though Core also flags it as expiring', async ({ mount, page }) => {
+        const expired = row('tc-1', { notAfter: new Date(Date.now() - 24 * 3600_000).toISOString(), expiring: true, archived: true });
+        await mount(<TrustedCertificateListWithStore platform={saas} rows={[expired]} trustActions={ALL} />);
+
+        const status = page.getByTestId('trusted-certificates-status-tc-1');
+        await expect(status.getByTestId('trusted-certificates-expiry-tc-1')).toHaveText('Expired');
+        await expect(status.getByTestId('trusted-certificates-archived-tc-1')).toHaveText('Archived');
+    });
+
+    test('shows the serial number shortened, with the full value on hover and copy', async ({ mount, page }) => {
+        const serial = '4f2a9c0b7d1e3a5f6b8c9d0e1f2a3b4c5d6e7f80';
+        await page.evaluate(() => {
+            const copied: string[] = [];
+            Object.assign(window, { copied });
+            navigator.clipboard.writeText = (text: string) => {
+                copied.push(text);
+                return Promise.resolve();
+            };
+        });
+        await mount(<TrustedCertificateListWithStore platform={saas} rows={[row('tc-1', { serialNumber: serial })]} trustActions={ALL} />);
+
+        const value = page.getByTestId('trusted-certificates-serial-tc-1');
+        await expect(value).toHaveText(serial);
+        await expect(value).toHaveAttribute('title', serial);
+        expect(await value.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
+
+        await page.getByTestId('trusted-certificates-serial-copy-tc-1').click();
+        expect(await page.evaluate(() => (window as unknown as { copied: string[] }).copied)).toEqual([serial]);
+    });
+
+    test('cuts long DNs short with the full value on hover', async ({ mount, page }) => {
+        const dn = 'CN=Example Issuing CA 2026,OU=PKI Operations,O=Example Organization,L=Prague,C=CZ';
+        await mount(
+            <TrustedCertificateListWithStore platform={saas} rows={[row('tc-1', { subject: dn, issuer: dn })]} trustActions={ALL} />,
+        );
+
+        for (const testId of ['trusted-certificates-subject-tc-1', 'trusted-certificates-issuer-tc-1']) {
+            const value = page.getByTestId(testId);
+            await expect(value).toHaveText(dn);
+            await expect(value).toHaveAttribute('title', dn);
+            const cell = value.locator('xpath=ancestor::td/div');
+            expect(await cell.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
+        }
+    });
+
+    test('pages and searches the list in the browser', async ({ mount, page }) => {
+        const rows = Array.from({ length: 12 }, (_, index) => row(`tc-${index + 1}`));
+        await mount(<TrustedCertificateListWithStore platform={saas} rows={rows} trustActions={ALL} />);
+
+        await expect(page.locator('tbody tr[data-id]')).toHaveCount(10);
+        await page.getByRole('textbox', { name: 'Search' }).fill('CN=tc-11');
+        await expect(page.locator('tbody tr[data-id]')).toHaveCount(1);
+        await expect(page.locator('tr[data-id="tc-11"]')).toBeVisible();
+        expect(await dispatchedOf(page, 'listTrustedCertificates')).toHaveLength(1);
     });
 
     test('offers no sorting on the Platform state column', async ({ mount, page }) => {
