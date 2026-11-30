@@ -1,6 +1,6 @@
 import * as RadixTooltip from '@radix-ui/react-tooltip';
 import cn from 'classnames';
-import { cloneElement, isValidElement, type ReactElement, type ReactNode, useState } from 'react';
+import { cloneElement, isValidElement, type ReactElement, type ReactNode, useEffect, useRef, useState } from 'react';
 
 export type TooltipPlacement = 'bottom' | 'right';
 
@@ -26,6 +26,24 @@ function Tooltip({
     suppress = false,
 }: Readonly<Props>) {
     const [open, setOpen] = useState(false);
+    const wrapperRef = useRef<HTMLSpanElement>(null);
+    const scrolling = useRef(false);
+    // Radix closes on any scroll, including the one that brings a focused trigger into view, so a keyboard user would
+    // never see the tooltip of an off-screen control. Registered on mount so it runs before Radix's own listener.
+    useEffect(() => {
+        const onScroll = () => {
+            scrolling.current = true;
+            setTimeout(() => {
+                scrolling.current = false;
+            });
+        };
+        window.addEventListener('scroll', onScroll, { capture: true });
+        return () => window.removeEventListener('scroll', onScroll, { capture: true });
+    }, []);
+    const onOpenChange = (next: boolean) => {
+        if (!next && scrolling.current && wrapperRef.current?.contains(document.activeElement)) return;
+        setOpen(next && !suppress);
+    };
     // Radix reports no close while the controlled value is already false, so a stored open would outlive suppression.
     if (suppress && open) {
         setOpen(false);
@@ -47,8 +65,8 @@ function Tooltip({
 
     return (
         <RadixTooltip.Provider delayDuration={400}>
-            <RadixTooltip.Root open={open} onOpenChange={(next) => setOpen(next && !suppress)}>
-                <span className={cn('relative inline-block', className)}>
+            <RadixTooltip.Root open={open} onOpenChange={onOpenChange}>
+                <span ref={wrapperRef} className={cn('relative inline-block', className)}>
                     <RadixTooltip.Trigger asChild>{triggerChild}</RadixTooltip.Trigger>
                     <RadixTooltip.Portal>
                         <RadixTooltip.Content

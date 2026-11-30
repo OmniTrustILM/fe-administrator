@@ -81,13 +81,29 @@ function Button({
     // A requirement still loading must not dim the button, or a permitted action flashes disabled before it settles.
     const settling = !!requires?.loading && !disabled;
 
+    // A stated reason has to be reachable by keyboard, so such a button stays focusable and refuses activation itself.
+    const reasoned = isDisabled && !!disabledReason;
+    const stateClasses = reasoned
+        ? colorClasses[variant][color]
+              .split(' ')
+              .filter((name) => !name.startsWith('hover:') && !name.startsWith('focus:'))
+              .concat('opacity-35 cursor-not-allowed')
+        : colorClasses[variant][color];
+
     const buttonElement = (
         <button
             type={type}
             id={id}
-            className={cn(baseButton, !settling && 'disabled:opacity-35', buttonClasses[variant], colorClasses[variant][color], className)}
-            onClick={onClick}
-            disabled={isDisabled}
+            className={cn(baseButton, !settling && 'disabled:opacity-35', buttonClasses[variant], stateClasses, className)}
+            onClick={
+                reasoned
+                    ? (event: React.MouseEvent) => {
+                          event.preventDefault();
+                      }
+                    : onClick
+            }
+            disabled={isDisabled && !reasoned}
+            aria-disabled={reasoned || undefined}
             aria-busy={settling || undefined}
             data-testid={dataTestId}
             aria-label={ariaLabel}
@@ -98,23 +114,8 @@ function Button({
         </button>
     );
 
-    const tooltipContent = isDisabled && disabledReason ? disabledReason : title;
-    if (tooltipContent) {
-        // `Tooltip` hands its Radix trigger to the child it is given. Merged onto a disabled button that trigger can
-        // never fire: `disabled:pointer-events-none` swallows the hover and the disabled attribute takes the button
-        // out of the focus order, so the reason for the disabled state would be unreachable. A wrapper is the trigger
-        // instead, and it does receive the hover -- the pointer passes through the button onto it.
-        if (isDisabled && disabledReason) {
-            return (
-                <Tooltip content={tooltipContent}>
-                    <span className="inline-flex">{buttonElement}</span>
-                </Tooltip>
-            );
-        }
-        return <Tooltip content={tooltipContent}>{buttonElement}</Tooltip>;
-    }
-
-    return buttonElement;
+    const tooltipContent = reasoned ? disabledReason : title;
+    return tooltipContent ? <Tooltip content={tooltipContent}>{buttonElement}</Tooltip> : buttonElement;
 }
 
 export default Button;
