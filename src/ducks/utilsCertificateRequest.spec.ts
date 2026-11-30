@@ -66,6 +66,14 @@ describe('utilsCertificateRequest slice', () => {
         expect(next.parseError).toBeUndefined();
         expect(next.isFetchingDetail).toBe(false);
     });
+
+    test('reset stops waiting for a request that is being parsed', () => {
+        const parsing = { ...initialState, isFetchingDetail: true };
+
+        const next = reducer(parsing, actions.reset());
+
+        expect(next.isFetchingDetail).toBe(false);
+    });
 });
 
 describe('utilsCertificateRequest selectors', () => {
