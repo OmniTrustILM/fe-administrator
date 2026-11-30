@@ -1,6 +1,6 @@
 import type { AppEpic } from 'ducks';
 import { EMPTY, of } from 'rxjs';
-import { catchError, filter, map, switchMap } from 'rxjs/operators';
+import { catchError, filter, map, switchMap, takeUntil } from 'rxjs/operators';
 
 import { extractError } from 'utils/net';
 import { ParseRequestRequestTypeEnum } from '../types/openapi/utils';
@@ -22,6 +22,7 @@ const parseCertificateRequest: AppEpic = (action$, state$, deps) => {
                         },
                     })
                     .pipe(
+                        takeUntil(action$.pipe(filter(slice.actions.reset.match))),
                         map((request) => slice.actions.parseCertificateRequestSuccess(request)),
                         catchError((err) =>
                             of(
