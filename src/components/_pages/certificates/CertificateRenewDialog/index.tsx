@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Controller, type FieldValues, FormProvider, useForm, useWatch } from 'react-hook-form';
 import { useDispatch, useSelector } from 'react-redux';
 import type { AttributeRequestModel } from 'types/attributes';
-import { CertificateRegistrationState } from 'types/openapi';
+import { CertificateRegistrationState, CertificateType } from 'types/openapi';
 import { ParseRequestRequestDtoParseTypeEnum } from 'types/openapi/utils';
 import { transformParseRequestResponseDtoToCertificateResponseDetailModel } from '../../../../ducks/transform/utilsCertificateRequest';
 import {
@@ -51,6 +51,10 @@ export default function CertificateRenewDialog({ certificate, onCancel, onDone, 
     const health = useSelector(utilsActuatorSelectors.health);
     const isRenewing = useSelector(certificateSelectors.isRenewing);
     const renewErrorMessage = useSelector(certificateSelectors.renewErrorMessage);
+
+    // A CV request is built and signed outside the platform, so the platform cannot renew a CVC without one
+    const isCvc = certificate.certificateType === CertificateType.Cvc;
+    const requestRequired = isCvc || !allowWithoutFile;
 
     const raProfileUuid = certificate.raProfile?.uuid;
     const authorityUuid = certificate.raProfile?.authorityInstanceUuid;
@@ -114,7 +118,7 @@ export default function CertificateRenewDialog({ certificate, onCancel, onDone, 
         dispatch(certificateActions.clearRenewErrors());
     };
 
-    const canRenew = (!hasChallenge || !!authorizationSecret?.trim()) && !renew.isFetching;
+    const canRenew = (!hasChallenge || !!authorizationSecret?.trim()) && !renew.isFetching && (!isCvc || !!fileContent);
     const canSubmit = !isSubmitting && (registerSuccessor ? successor.canRegister : canRenew);
 
     const onSubmit = (values: RenewFormValues) => {
@@ -125,7 +129,7 @@ export default function CertificateRenewDialog({ certificate, onCancel, onDone, 
         }
         onRenew({
             // A CSR counts only while the upload section is shown.
-            fileContent: !allowWithoutFile || uploadCsr ? fileContent : undefined,
+            fileContent: requestRequired || uploadCsr ? fileContent : undefined,
             authorizationSecret: hasChallenge ? values.authorizationSecret : undefined,
             attributes: renew.collect(values as FieldValues),
         });
@@ -181,18 +185,19 @@ export default function CertificateRenewDialog({ certificate, onCancel, onDone, 
                                 />
                             )}
 
-                            {allowWithoutFile ? (
+                            {allowWithoutFile && !isCvc ? (
                                 <Switch id="uploadCsr" label="Upload new CSR ?" checked={uploadCsr} onChange={setUploadCsr} />
                             ) : null}
 
-                            {!allowWithoutFile || uploadCsr ? (
+                            {requestRequired || uploadCsr ? (
                                 <>
                                     <FileUpload
                                         editable
-                                        fileType={'CSR'}
+                                        fileType={isCvc ? 'CV request' : 'CSR'}
                                         onFileContentLoaded={(fileContent) => {
                                             setFileContent(fileContent);
-                                            if (health) {
+                                            // The request preview parses PKCS#10 only
+                                            if (health && !isCvc) {
                                                 dispatch(
                                                     utilsCertificateRequestActions.parseCertificateRequest({
                                                         content: fileContent,

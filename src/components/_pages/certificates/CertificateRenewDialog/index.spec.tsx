@@ -1,8 +1,8 @@
 import type { Page } from '@playwright/test';
 import { testInitialState } from 'ducks/test-reducers';
 import type { AttributeDescriptorModel } from 'types/attributes';
-import type { CertificateRegistrationRequestModel } from 'types/certificate';
-import { AttributeContentType, AttributeType, CertificateRegistrationState } from 'types/openapi';
+import type { CertificateDetailResponseModel, CertificateRegistrationRequestModel } from 'types/certificate';
+import { AttributeContentType, AttributeType, CertificateRegistrationState, CertificateState, CertificateType } from 'types/openapi';
 import { expect, test } from '../../../../../playwright/ct-test';
 import { CertificateRenewDialogTestWrapper } from './CertificateRenewDialogTestWrapper';
 
@@ -408,5 +408,38 @@ test.describe('CertificateRenewDialog — Register switch', () => {
         await page.getByTestId('simulate-register-success').click();
 
         await expect(page.getByTestId('dialog-closed')).toBeAttached();
+    });
+});
+
+test.describe('CertificateRenewDialog — a CVC', () => {
+    const cvcCertificate = {
+        uuid: 'cvc-uuid',
+        displayName: 'SEILMTERM00001',
+        state: CertificateState.Issued,
+        certificateType: CertificateType.Cvc,
+        privateKeyAvailability: true,
+        raProfile: { uuid: 'ra-profile-uuid', name: 'Test RA Profile', authorityInstanceUuid: 'authority-uuid' },
+    } as CertificateDetailResponseModel;
+
+    test('always asks for the CV request, with no switch to renew without one', async ({ mount, page }) => {
+        await mount(<CertificateRenewDialogTestWrapper certificate={cvcCertificate} allowWithoutFile />);
+
+        await expect(page.getByLabel('File content')).toBeVisible();
+        await expect(page.getByText('Upload new CSR ?')).toHaveCount(0);
+        await expect(page.getByTestId('renewSubmit')).toBeDisabled();
+    });
+
+    test('renews with the request that was uploaded, and not before one is', async ({ mount, page }) => {
+        await mount(<CertificateRenewDialogTestWrapper certificate={cvcCertificate} />);
+        const requestBytes = Buffer.from([0x67, 0x82, 0x01, 0xe9, 0x7f, 0x21, 0x05, 0x01, 0x02, 0x03, 0x04, 0x05]);
+
+        await page
+            .locator('input[type="file"]')
+            .setInputFiles({ name: 'renewal.cvreq', mimeType: 'application/octet-stream', buffer: requestBytes });
+        await expect(page.getByTestId('renewSubmit')).toBeEnabled();
+        await page.getByTestId('renewSubmit').click();
+
+        const payload = JSON.parse((await page.getByTestId('renew-payload').textContent()) ?? '{}');
+        expect(payload.fileContent).toBe(requestBytes.toString('base64'));
     });
 });
