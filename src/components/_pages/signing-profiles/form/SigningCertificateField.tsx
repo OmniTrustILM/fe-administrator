@@ -14,6 +14,10 @@ import type { SigningProfileFormValues } from './signingProfileFormValues';
 
 type CertificateOption = { value: string; label: string };
 
+/** Core leaves out of the raw-signing list every key that cannot sign a data digest, so a short or empty list needs its reason. */
+const RAW_SIGNING_CERTIFICATES_HINT =
+    'Raw signing lists only certificates whose RSA or ECDSA key is on a cryptography provider registered through a v2 connector that supports data digest signing.';
+
 const certificateOption = (certificate: CertificateDto): CertificateOption => ({
     value: certificate.uuid,
     label: certificate.displayName
@@ -74,13 +78,14 @@ function useWithheldCertificate(options: CertificateOption[], certificateUuid: s
     return { value: certificateUuid, label: lastOffered?.value === certificateUuid ? lastOffered.label : certificateUuid };
 }
 
-/** Required certificate select, which names a selected certificate this profile no longer admits. */
+/** Required certificate select, which names a selected certificate this profile no longer admits and, for raw signing, which keys it lists. */
 export default function SigningCertificateField(): ReactElement {
     const isFetching = useSelector(signingProfileSelectors.isFetchingSigningCertificates);
     const listed = useSelector(signingProfileSelectors.signingCertificatesListed);
     const failedFetch = useSelector(signingProfileSelectors.failedSigningCertificatesFetch);
     const { control, getValues, trigger } = useFormContext<SigningProfileFormValues>();
     const certificateUuid = useWatch({ control, name: 'certificateUuid' });
+    const workflowType = useWatch({ control, name: 'workflowType' });
     const options = useSigningCertificateOptions();
     const withheld = useWithheldCertificate(options, certificateUuid);
     const unadmittedLabel = withheld && listed ? withheld.label : undefined;
@@ -103,24 +108,29 @@ export default function SigningCertificateField(): ReactElement {
     };
 
     return (
-        <Controller
-            name="certificateUuid"
-            control={control}
-            rules={buildValidationRules([validateRequired(), notAdmitted])}
-            render={({ field, fieldState }) => (
-                <Select
-                    id="certificateUuid"
-                    label="Certificate"
-                    value={field.value}
-                    onChange={field.onChange}
-                    options={withheld ? [...options, withheld] : options}
-                    placeholder="Select a certificate"
-                    isDisabled={isFetching}
-                    placement="bottom"
-                    required
-                    error={errorMessage(fieldState)}
-                />
+        <div className="space-y-1">
+            <Controller
+                name="certificateUuid"
+                control={control}
+                rules={buildValidationRules([validateRequired(), notAdmitted])}
+                render={({ field, fieldState }) => (
+                    <Select
+                        id="certificateUuid"
+                        label="Certificate"
+                        value={field.value}
+                        onChange={field.onChange}
+                        options={withheld ? [...options, withheld] : options}
+                        placeholder="Select a certificate"
+                        isDisabled={isFetching}
+                        placement="bottom"
+                        required
+                        error={errorMessage(fieldState)}
+                    />
+                )}
+            />
+            {workflowType === SigningWorkflowType.RawSigning && (
+                <p className="text-xs text-content-subtle">{RAW_SIGNING_CERTIFICATES_HINT}</p>
             )}
-        />
+        </div>
     );
 }
