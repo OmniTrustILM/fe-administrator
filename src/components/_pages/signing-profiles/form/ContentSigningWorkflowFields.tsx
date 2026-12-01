@@ -227,7 +227,8 @@ export default function ContentSigningWorkflowFields({ signingProfileUuid, saved
         );
     }, [dispatch, connector.value, family.value, level.value, signingProfileUuid]);
 
-    // Clearing the connector keeps the draft. Choosing the same connector again resumes it.
+    // Clearing the connector or family keeps the draft. Choosing the same pair again resumes it, and another connector
+    // or family starts from its own saved values.
     const chosenFormattingRef = useRef({ connectorUuid: connector.value, familyCode: family.value });
     useEffect(() => {
         const previous = chosenFormattingRef.current;
