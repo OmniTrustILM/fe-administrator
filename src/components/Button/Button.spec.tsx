@@ -263,11 +263,10 @@ test.describe('Button', () => {
         await expect(page.getByRole('tooltip')).toHaveText('You need the Update permission on Secrets.');
     });
 
-    test('should keep the action as the name of an icon-only button its requirement denies', async ({ mount, page }) => {
+    test('should name an icon-only button its requirement denies after its title', async ({ mount, page }) => {
         const component = await mount(
             <Button
                 title="Remove owner"
-                aria-label="Remove owner"
                 requires={{ available: false, hidden: false, loading: false, reason: 'You need the Update permission on Certificates.' }}
             >
                 <svg aria-hidden="true" width="16" height="16" />
@@ -278,6 +277,22 @@ test.describe('Button', () => {
         await expect(button).toBeDisabled();
         await button.focus();
         await expect(page.getByRole('tooltip')).toHaveText('You need the Update permission on Certificates.');
+    });
+
+    test('should name an enabled icon-only button after its title', async ({ mount }) => {
+        const component = await mount(
+            <Button title="Delete Trigger">
+                <svg aria-hidden="true" width="16" height="16" />
+            </Button>,
+        );
+
+        await expect(component.getByRole('button', { name: 'Delete Trigger' })).toBeEnabled();
+    });
+
+    test('should keep the visible text as the name of a button with a title', async ({ mount }) => {
+        const component = await mount(<Button title="Save the profile">Save</Button>);
+
+        await expect(component.getByRole('button', { name: 'Save', exact: true })).toBeVisible();
     });
 
     test('should render nothing for a button its requirement hides', async ({ mount }) => {

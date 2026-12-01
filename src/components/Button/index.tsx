@@ -1,4 +1,5 @@
 import cn from 'classnames';
+import { Children } from 'react';
 import Tooltip from 'components/Tooltip';
 import type { Availability } from 'utils/availability';
 
@@ -90,6 +91,13 @@ function Button({
               .concat('opacity-35 cursor-not-allowed')
         : colorClasses[variant][color];
 
+    // A tooltip describes a control without naming it, and a stated reason replaces the title, so an icon-only button
+    // is named after its title.
+    const iconOnly = !Children.toArray(children).some((child) =>
+        typeof child === 'string' ? child.trim() !== '' : typeof child === 'number',
+    );
+    const accessibleName = ariaLabel ?? (iconOnly ? title : undefined);
+
     const buttonElement = (
         <button
             type={type}
@@ -107,7 +115,7 @@ function Button({
             aria-disabled={reasoned || undefined}
             aria-busy={settling || undefined}
             data-testid={dataTestId}
-            aria-label={ariaLabel}
+            aria-label={accessibleName}
             aria-expanded={ariaExpanded}
             aria-controls={ariaControls}
         >
