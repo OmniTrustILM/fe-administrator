@@ -188,7 +188,7 @@ export interface X509CertificateDetail {
      * @type {CertificateType}
      * @memberof X509CertificateDetail
      */
-    certificateType: CertificateType;
+    certificateType: X509CertificateDetailCertificateTypeEnum;
     /**
      * Serial number of the issuer. X.509 only; absent for other types.
      * @type {string}
@@ -387,4 +387,14 @@ export interface X509CertificateDetail {
      * @memberof X509CertificateDetail
      */
     altKey?: KeyDto;
+}
+
+/**
+ * @export
+ * @enum {string}
+ */
+export enum X509CertificateDetailCertificateTypeEnum {
+    X509 = 'X.509',
+    Ssh = 'SSH',
+    Cvc = 'CVC',
 }

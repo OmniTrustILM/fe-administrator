@@ -70,7 +70,9 @@ export function transformCertificateComplianceResponseDtoToModel(
     return { ...cerCompliance, attributes: cerCompliance.attributes?.map(transformAttributeResponseDtoToModel) };
 }
 
-export function transformCertificateDetailResponseDtoToModel(certificate: CertificateDetailResponseDto): CertificateDetailResponseModel {
+export function transformCertificateDetailResponseDtoToModel(dto: CertificateDetailResponseDto): CertificateDetailResponseModel {
+    // The detail of a type reads as the wide model: a field the type does not have is absent
+    const certificate = dto as unknown as CertificateDetailResponseModel;
     return {
         ...certificate,
         metadata: certificate.metadata?.map(transformMetadataDtoToModel),
@@ -157,7 +159,7 @@ export function transformCertificateComplianceCheckModelToDto(check: Certificate
 }
 
 function addCertificateNode(
-    certificate: CertificateDetailResponseDto,
+    certificate: CertificateDetailResponseModel,
     nodes: CustomNode[],
     certificateChain: CertificateChainResponseModel | undefined,
 ) {

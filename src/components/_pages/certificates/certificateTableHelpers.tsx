@@ -384,6 +384,57 @@ function buildRenewalRows(
     ];
 }
 
+const CVC_ROLE_LABELS: Record<string, string> = {
+    cvca: 'CVCA',
+    'dv-domestic': 'DV (domestic)',
+    'dv-foreign': 'DV (foreign)',
+    terminal: 'Terminal',
+};
+
+/** A date without a time (`2026-12-31`) as the calendar date it names, whatever the time zone of the browser. */
+export function formatPlainDate(date: string): string {
+    const parsed = new Date(`${date}T00:00:00Z`);
+    if (Number.isNaN(parsed.getTime())) return date;
+    return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'UTC' }).format(parsed);
+}
+
+/**
+ * The rows of a CVC that replace the X.509 ones: its holder and authority reference (the authority reference follows the
+ * issuer link when the issuer is in the inventory), role, terminal type, access rights and the effective and expiration
+ * dates as plain dates.
+ */
+export function buildCvcRows(certificate: CertificateDetailResponseModel): TableDataRow[] {
+    const cvc = certificate;
+    const authority = cvc.authorityReference ? (
+        cvc.issuerCertificateUuid ? (
+            <Link to={`../certificates/detail/${cvc.issuerCertificateUuid}`}>{cvc.authorityReference}</Link>
+        ) : (
+            cvc.authorityReference
+        )
+    ) : (
+        ''
+    );
+    const row = (id: string, label: string, value: React.ReactNode, show = true): TableDataRow[] =>
+        show ? [{ id, columns: [label, value] }] : [];
+    return [
+        ...row('holderReference', 'Holder Reference', cvc.holderReference ?? '', cvc.holderReference !== undefined),
+        ...row('authorityReference', 'Authority Reference', authority, cvc.authorityReference !== undefined),
+        ...row('cvcRole', 'Role', cvc.role ? (CVC_ROLE_LABELS[cvc.role] ?? cvc.role) : '', cvc.role !== undefined),
+        ...row('terminalType', 'Terminal Type', cvc.terminalType ?? '', cvc.terminalType !== undefined),
+        ...row('accessRights', 'Access Rights', cvc.accessRights ?? '', cvc.accessRights !== undefined),
+        ...row(
+            'effectiveDate',
+            'Effective Date',
+            cvc.effectiveDate ? <span style={{ whiteSpace: 'nowrap' }}>{formatPlainDate(cvc.effectiveDate)}</span> : '',
+        ),
+        ...row(
+            'expirationDate',
+            'Expiration Date',
+            cvc.expirationDate ? <span style={{ whiteSpace: 'nowrap' }}>{formatPlainDate(cvc.expirationDate)}</span> : '',
+        ),
+    ];
+}
+
 export function buildCertificateDetailBaseRows(
     certificate: CertificateDetailResponseModel,
     validationResult: CertificateValidationResultDto | undefined,
@@ -395,6 +446,7 @@ export function buildCertificateDetailBaseRows(
     can?: ActionAvailability,
 ): TableDataRow[] {
     const isX509 = isX509Certificate(certificate);
+    const isCvc = certificate.certificateType === CertificateType.Cvc;
     // X.509 keeps every row it has always had; another type shows a shared property only when it has a value
     const shown = (value: unknown) => isX509 || (value !== undefined && value !== null);
     const rows: TableDataRow[] = [];
@@ -410,7 +462,7 @@ export function buildCertificateDetailBaseRows(
         });
     }
     rows.push(
-        { id: 'serialNumber', columns: ['Serial Number', certificate.serialNumber || ''] },
+        ...(!isCvc || certificate.serialNumber ? [{ id: 'serialNumber', columns: ['Serial Number', certificate.serialNumber || ''] }] : []),
         {
             id: 'key',
             columns: ['Key', certificate.key ? <Link to={`../keys/detail/${certificate.key.uuid}`}>{certificate.key.name}</Link> : ''],
@@ -426,36 +478,54 @@ export function buildCertificateDetailBaseRows(
         });
     }
     rows.push(
-        {
-            id: 'issuerCommonName',
-            columns: [
-                'Issuer Common Name',
-                (() => {
-                    if (certificate?.issuerCommonName && certificate?.issuerCertificateUuid) {
-                        return (
-                            <Link to={`../certificates/detail/${certificate.issuerCertificateUuid}`}>{certificate.issuerCommonName}</Link>
-                        );
-                    }
-                    return certificate?.issuerCommonName ?? '';
-                })(),
-            ],
-        },
+        ...(!isCvc || certificate.issuerCommonName
+            ? [
+                  {
+                      id: 'issuerCommonName',
+                      columns: [
+                          'Issuer Common Name',
+                          (() => {
+                              if (certificate?.issuerCommonName && certificate?.issuerCertificateUuid) {
+                                  return (
+                                      <Link to={`../certificates/detail/${certificate.issuerCertificateUuid}`}>
+                                          {certificate.issuerCommonName}
+                                      </Link>
+                                  );
+                              }
+                              return certificate?.issuerCommonName ?? '';
+                          })(),
+                      ],
+                  },
+              ]
+            : []),
         ...(isX509 ? [{ id: 'issuerDN', columns: ['Issuer DN', certificate.issuerDn || ''] }] : []),
         ...(shown(certificate.subjectDn) ? [{ id: 'subjectDN', columns: ['Subject DN', certificate.subjectDn] }] : []),
-        {
-            id: 'validFrom',
-            columns: [
-                'Valid From',
-                certificate.notBefore ? <span style={{ whiteSpace: 'nowrap' }}>{dateFormatter(new Date(certificate.notBefore))}</span> : '',
-            ],
-        },
-        {
-            id: 'expiresAt',
-            columns: [
-                'Expires At',
-                certificate.notAfter ? <span style={{ whiteSpace: 'nowrap' }}>{dateFormatter(new Date(certificate.notAfter))}</span> : '',
-            ],
-        },
+        ...(isCvc
+            ? buildCvcRows(certificate)
+            : [
+                  {
+                      id: 'validFrom',
+                      columns: [
+                          'Valid From',
+                          certificate.notBefore ? (
+                              <span style={{ whiteSpace: 'nowrap' }}>{dateFormatter(new Date(certificate.notBefore))}</span>
+                          ) : (
+                              ''
+                          ),
+                      ],
+                  },
+                  {
+                      id: 'expiresAt',
+                      columns: [
+                          'Expires At',
+                          certificate.notAfter ? (
+                              <span style={{ whiteSpace: 'nowrap' }}>{dateFormatter(new Date(certificate.notAfter))}</span>
+                          ) : (
+                              ''
+                          ),
+                      ],
+                  },
+              ]),
         ...(certificate.renewalInfo
             ? buildRenewalRows(certificate.renewalInfo, enums.renewalWindowSource, dateFormatter, getEnumLabel)
             : []),

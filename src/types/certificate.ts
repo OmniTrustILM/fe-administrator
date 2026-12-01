@@ -79,8 +79,27 @@ export type CertificateComplianceResponseModel = Omit<CertificateComplianceResul
     attributes?: Array<AttributeResponseModel>;
 };
 
+/**
+ * The detail of a certificate of any type. The type specific fields that a type does not have are absent: an X.509
+ * detail has no CVC fields, and a CVC detail has none of the X.509 fields that the shared parts of the detail read.
+ */
+/** The request of a certificate of any type, with the fields of a type that another type lacks absent. */
+export type CertificateRequestOfAnyType = Omit<import('./openapi').X509CertificateRequestDetail, 'certificateType'> & {
+    certificateType: import('./openapi').CertificateType;
+} & Partial<Pick<import('./openapi').CvcCertificateRequestDetail, 'holderReference' | 'authorityReference' | 'authenticatedBy'>>;
+
+type CertificateDetailOfAnyType = Omit<import('./openapi').X509CertificateDetail, 'certificateType' | 'certificateRequest'> & {
+    certificateType: import('./openapi').CertificateType;
+    certificateRequest?: CertificateRequestOfAnyType;
+} & Partial<
+        Pick<
+            import('./openapi').CvcCertificateDetail,
+            'holderReference' | 'authorityReference' | 'role' | 'terminalType' | 'accessRights' | 'effectiveDate' | 'expirationDate'
+        >
+    >;
+
 export type CertificateDetailResponseModel = Omit<
-    CertificateDetailDto,
+    CertificateDetailOfAnyType,
     'metadata | raProfile | locations | group | nonCompliantRules | customAttributes'
 > & {
     metadata?: Array<MetadataModel>;
