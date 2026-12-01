@@ -353,15 +353,17 @@ export const slice = createSlice({
             state.isBulkDisabling = true;
         },
 
-        bulkDisableSigningProfilesSuccess: (state, action: PayloadAction<{ uuids: string[] }>) => {
+        bulkDisableSigningProfilesSuccess: (state, action: PayloadAction<{ uuids: string[]; errors: BulkActionMessageDto[] }>) => {
             state.isBulkDisabling = false;
 
-            action.payload.uuids.forEach((uuid) => {
+            const refusedUuids = new Set(action.payload.errors.map((error) => error.uuid));
+            const disabledUuids = action.payload.uuids.filter((uuid) => !refusedUuids.has(uuid));
+            disabledUuids.forEach((uuid) => {
                 const idx = state.signingProfiles.findIndex((p) => p.uuid === uuid);
                 if (idx >= 0) state.signingProfiles[idx].enabled = false;
             });
 
-            if (state.signingProfile && action.payload.uuids.includes(state.signingProfile.uuid)) {
+            if (state.signingProfile && disabledUuids.includes(state.signingProfile.uuid)) {
                 state.signingProfile.enabled = false;
             }
         },
