@@ -14,7 +14,7 @@ import CertificateRAProfileDialog from '../CertificateRAProfileDialog';
 import type { WidgetButtonProps } from 'components/WidgetButtons';
 import { LockWidgetNameEnum } from 'types/user-interface';
 import { createWidgetDetailHeaders } from 'utils/widget';
-import { formatPEM, isX509Certificate, supportsOperation } from 'utils/certificate';
+import { cvcRequestFromContent, formatPEM, isX509Certificate, supportsOperation } from 'utils/certificate';
 import { useCopyToClipboard } from 'utils/common-hooks';
 import { dateFormatter } from 'utils/dateUtil';
 import { actions, selectors } from 'ducks/certificates';
@@ -181,14 +181,15 @@ export default function CertificateDetailsContent({ certificate, validationResul
     }, [certificate, dispatch]);
 
     // The renew and rekey dialogs close themselves once the operation or registration is confirmed; a failure keeps them open.
+    const isCvc = certificate?.certificateType === CertificateType.Cvc;
     const onRenew = useCallback(
         (data: { fileContent?: string; authorizationSecret?: string; attributes: AttributeRequestModel[] }) => {
             dispatch(
                 actions.renewCertificate({
                     uuid: certificate?.uuid || '',
                     renewRequest: {
-                        format: CertificateRequestFormat.Pkcs10,
-                        request: data.fileContent,
+                        format: isCvc ? CertificateRequestFormat.Cvc : CertificateRequestFormat.Pkcs10,
+                        request: isCvc && data.fileContent ? cvcRequestFromContent(data.fileContent) : data.fileContent,
                         authorizationSecret: data.authorizationSecret,
                         attributes: data.attributes,
                     },
@@ -197,7 +198,7 @@ export default function CertificateDetailsContent({ certificate, validationResul
                 }),
             );
         },
-        [dispatch, certificate],
+        [dispatch, certificate, isCvc],
     );
 
     const onRegisterSuccessor = useCallback(
