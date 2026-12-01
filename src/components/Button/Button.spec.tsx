@@ -263,6 +263,23 @@ test.describe('Button', () => {
         await expect(page.getByRole('tooltip')).toHaveText('You need the Update permission on Secrets.');
     });
 
+    test('should keep the action as the name of an icon-only button its requirement denies', async ({ mount, page }) => {
+        const component = await mount(
+            <Button
+                title="Remove owner"
+                aria-label="Remove owner"
+                requires={{ available: false, hidden: false, loading: false, reason: 'You need the Update permission on Certificates.' }}
+            >
+                <svg aria-hidden="true" width="16" height="16" />
+            </Button>,
+        );
+
+        const button = component.getByRole('button', { name: 'Remove owner' });
+        await expect(button).toBeDisabled();
+        await button.focus();
+        await expect(page.getByRole('tooltip')).toHaveText('You need the Update permission on Certificates.');
+    });
+
     test('should render nothing for a button its requirement hides', async ({ mount }) => {
         const component = await mount(
             <Button requires={{ available: false, hidden: true, loading: false, reason: 'Denied' }}>Edit</Button>,

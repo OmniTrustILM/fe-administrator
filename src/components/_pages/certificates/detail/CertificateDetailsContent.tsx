@@ -605,6 +605,7 @@ export default function CertificateDetailsContent({ certificate, validationResul
                               <Button
                                   variant="transparent"
                                   title="Remove owner"
+                                  aria-label="Remove owner"
                                   disabled={!certificate?.ownerUuid || isCertificateArchived}
                                   requires={canUpdate}
                                   onClick={() => {
@@ -651,6 +652,7 @@ export default function CertificateDetailsContent({ certificate, validationResul
                               <Button
                                   variant="transparent"
                                   title="Remove groups"
+                                  aria-label="Remove groups"
                                   disabled={!certificate?.groups?.length || isCertificateArchived}
                                   requires={canUpdate}
                                   onClick={() => {
@@ -696,6 +698,7 @@ export default function CertificateDetailsContent({ certificate, validationResul
                               <Button
                                   variant="transparent"
                                   title="Remove RA profile"
+                                  aria-label="Remove RA profile"
                                   disabled={!certificate?.raProfile?.uuid || isCertificateArchived}
                                   requires={canUpdate}
                                   onClick={() => {

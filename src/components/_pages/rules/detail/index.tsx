@@ -208,6 +208,7 @@ const RuleDetails = () => {
                               variant="transparent"
                               color="danger"
                               title="Delete Condition"
+                              aria-label="Delete Condition"
                               disabledTooltip={
                                   isLastCondition ? 'Cannot delete this condition as there are no other conditions in the rule' : undefined
                               }
