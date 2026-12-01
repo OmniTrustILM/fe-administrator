@@ -1023,6 +1023,45 @@ test.describe('CertificateForm — certificate type', () => {
         await expect.poll(parses).toBe(1);
     });
 
+    test('offers a CVC only the external key source and labels the upload as a CV request', async ({ mount, page }) => {
+        await mount(<CertificateFormTestWrapper preloadedState={withTypes([CertificateType.Cvc])} />);
+        await selectRaProfile(page);
+
+        await page.getByTestId('keySource-trigger').click();
+
+        await expect(page.getByRole('option', { name: 'External', exact: true })).toBeVisible();
+        await expect(page.getByRole('option', { name: 'Existing Key' })).toHaveCount(0);
+        await page.getByRole('option', { name: 'External', exact: true }).click();
+        await expect(page.getByText(/CV request file/)).toBeVisible();
+    });
+
+    test('issues a CVC with the CV request as it was uploaded, in the CV request format', async ({ mount, page }) => {
+        const dispatched: DispatchedAction[] = [];
+        await mount(
+            <CertificateFormTestWrapper onAction={(action) => dispatched.push(action)} preloadedState={withTypes([CertificateType.Cvc])} />,
+        );
+        await selectRaProfile(page);
+        await page.getByTestId('keySource-trigger').click();
+        await page.getByRole('option', { name: 'External', exact: true }).click();
+        const requestBytes = Buffer.from([0x7f, 0x21, 0x05, 0x01, 0x02, 0x03, 0x04, 0x05]);
+        await page
+            .locator('input[type="file"]')
+            .setInputFiles({ name: 'request.cvreq', mimeType: 'application/octet-stream', buffer: requestBytes });
+        await expect(page.getByRole('button', { name: 'Create' })).toBeEnabled();
+
+        await page.getByRole('button', { name: 'Create' }).click();
+
+        await expect.poll(() => dispatched.filter((action) => action.type === 'certificates/issueCertificate').length).toBe(1);
+        const issued = dispatched.find((action) => action.type === 'certificates/issueCertificate') as
+            | { payload: { signRequest: { format?: string; certificateType?: string; request?: string } } }
+            | undefined;
+        expect(issued?.payload.signRequest).toMatchObject({
+            format: 'cvc',
+            certificateType: 'CVC',
+            request: requestBytes.toString('base64'),
+        });
+    });
+
     const anotherRaProfile = { ...selectableRaProfile, uuid: 'ra-2', name: 'RA Two' };
     const csr = '-----BEGIN CERTIFICATE REQUEST-----\nMIIBWjCCAQACAQAwFjEUMBIGA1UEAwwLZXhhbXBsZS5jb20=\n-----END CERTIFICATE REQUEST-----';
     const typesLoading = 'Loading the certificate types of the RA profile…';

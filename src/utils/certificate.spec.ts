@@ -17,6 +17,7 @@ import {
     getCertificateStatusColor,
     downloadFile,
     isX509Certificate,
+    cvcRequestFromContent,
     issueRequestFormatFor,
     supportsOperation,
 } from './certificate';
@@ -298,7 +299,48 @@ describe('issueRequestFormatFor', () => {
         expect(issueRequestFormatFor(certificateType)).toBe(CertificateRequestFormat.Pkcs10);
     });
 
+    test('names the CV request for a CVC', () => {
+        expect(issueRequestFormatFor(CertificateType.Cvc)).toBe(CertificateRequestFormat.Cvc);
+    });
+
     test('names no format for another type, leaving the default of that type to Core', () => {
         expect(issueRequestFormatFor(CertificateType.Ssh)).toBeUndefined();
+    });
+});
+
+describe('cvcRequestFromContent', () => {
+    // 7F 21 05 01 02 03 04 05: the start of a certificate request, with arbitrary content
+    const requestBytes = Uint8Array.from([0x7f, 0x21, 0x05, 0x01, 0x02, 0x03, 0x04, 0x05]);
+    const requestBase64 = btoa(String.fromCharCode(...requestBytes));
+    const textAsReported = (text: string) => btoa(text);
+
+    test('keeps the content of a chosen file, which already is the base64 of the request', () => {
+        expect(cvcRequestFromContent(requestBase64)).toBe(requestBase64);
+    });
+
+    test('takes pasted base64 text for the request it names', () => {
+        expect(cvcRequestFromContent(textAsReported(requestBase64))).toBe(requestBase64);
+    });
+
+    test('ignores the line breaks of pasted base64 text', () => {
+        const wrapped = `${requestBase64.slice(0, 4)}\n${requestBase64.slice(4)}\n`;
+
+        expect(cvcRequestFromContent(textAsReported(wrapped))).toBe(requestBase64);
+    });
+
+    test('keeps the content of a file that holds an authenticated request', () => {
+        const authenticated = btoa(String.fromCharCode(0x67, 0x82, 0x01, 0xe9, 0x7f, 0x21));
+
+        expect(cvcRequestFromContent(authenticated)).toBe(authenticated);
+    });
+
+    test('keeps pasted text that does not name a CV request', () => {
+        const other = textAsReported('MIIBIjANBgkqhkiG9w0B');
+
+        expect(cvcRequestFromContent(other)).toBe(other);
+    });
+
+    test('returns an empty content as it is', () => {
+        expect(cvcRequestFromContent('')).toBe('');
     });
 });

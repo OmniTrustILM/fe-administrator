@@ -33,11 +33,37 @@ export function supportsOperation(
 }
 
 /**
- * The request format to send for a certificate of the type: PKCS#10 for X.509. For another type no format is named, so
- * that Core applies the default of that type.
+ * The request format to send for a certificate of the type: PKCS#10 for X.509 and the CV request for a CVC. For another
+ * type no format is named, so that Core applies the default of that type.
  */
 export function issueRequestFormatFor(certificateType: CertificateType | undefined): CertificateRequestFormat | undefined {
+    if (certificateType === CertificateType.Cvc) return CertificateRequestFormat.Cvc;
     return !certificateType || certificateType === CertificateType.X509 ? CertificateRequestFormat.Pkcs10 : undefined;
+}
+
+/**
+ * The base64 of the DER of a CV request, from the content of the upload field. A chosen file arrives as the base64 of its
+ * bytes, which is the request. Text typed or pasted in arrives as the base64 of that text, and a CV request is pasted as
+ * its base64, so the text is what the request is: the content is taken for pasted text when it decodes to base64 text
+ * that names a CV request, a certificate request or an authenticated one, and for a file otherwise.
+ */
+export function cvcRequestFromContent(content: string): string {
+    if (!content) return content;
+    let text: string;
+    try {
+        text = new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(atob(content), (c) => c.charCodeAt(0)));
+    } catch {
+        return content;
+    }
+    const pasted = text.replace(/\s+/g, '');
+    if (!/^[A-Za-z0-9+/]+={0,2}$/.test(pasted) || pasted.length % 4 !== 0) return content;
+    try {
+        const first = atob(pasted).charCodeAt(0);
+        // 0x7F opens a certificate request (7F21) and 0x67 an authenticated request
+        return first === 0x7f || first === 0x67 ? pasted : content;
+    } catch {
+        return content;
+    }
 }
 
 export const emptyCertificate: CertificateDetailResponseModel = {

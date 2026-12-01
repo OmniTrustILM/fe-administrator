@@ -23,7 +23,7 @@ import { type AttributeDescriptorModel, isDataAttributeModel } from 'types/attri
 import { splitAttributeValidationErrors } from 'utils/raProfileValidation';
 import type { CertificateDetailResponseModel } from '../../../../types/certificate';
 import { CertificateType, PlatformEnum, Resource } from '../../../../types/openapi';
-import { issueRequestFormatFor } from 'utils/certificate';
+import { cvcRequestFromContent, issueRequestFormatFor } from 'utils/certificate';
 import { selectors as enumSelectors, getEnumLabel } from 'ducks/enums';
 import { collectFormAttributes } from 'utils/attributes/attributes';
 import { validateRegistrationChallenge } from 'utils/validators';
@@ -484,13 +484,23 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
 
     const groupOptions = useMemo(() => certificateGroups.map((group) => ({ label: group.name, value: group.uuid })), [certificateGroups]);
 
+    // A CV request is built and signed outside the platform, so a CVC has no existing key to build it from
+    const isCvcRequest = chosenCertificateType === CertificateType.Cvc;
     const keySourceOptions = useMemo(
-        () => [
-            { label: 'External', value: 'external' },
-            { label: 'Existing Key', value: 'existing' },
-        ],
-        [],
+        () => [{ label: 'External', value: 'external' }, ...(isCvcRequest ? [] : [{ label: 'Existing Key', value: 'existing' }])],
+        [isCvcRequest],
     );
+
+    useEffect(() => {
+        if (isCvcRequest && getValues('uploadCsrSource') === 'existing') {
+            setValue('uploadCsrSource', 'external', { shouldValidate: true });
+            setValue('tokenProfileUuid', undefined);
+            setValue('keyUuid', undefined);
+            setValue('includeAltKey', false);
+            setValue('altTokenProfileUuid', undefined);
+            setValue('altKeyUuid', undefined);
+        }
+    }, [isCvcRequest, getValues, setValue]);
 
     const isExternalSource = uploadCsrSource === 'external';
 
@@ -584,7 +594,7 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
             const payload: Parameters<typeof certificateActions.issueCertificate>[0]['signRequest'] = {
                 format: issueRequestFormatFor(formValues.certificateType),
                 certificateType: formValues.certificateType,
-                request: fileContent,
+                request: formValues.certificateType === CertificateType.Cvc ? cvcRequestFromContent(fileContent) : fileContent,
                 attributes: issuanceAttributes,
                 csrAttributes: csrAttrs,
                 signatureAttributes: signatureAttrs,
@@ -798,7 +808,7 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
                                     <FileUpload
                                         editable
                                         required
-                                        fileType={'CSR'}
+                                        fileType={isCvcRequest ? 'CV request' : 'CSR'}
                                         error={parseError}
                                         onContentChange={() => {
                                             // The previous CSR goes with its content, so that only a newly loaded one is submitted.
