@@ -108,7 +108,8 @@ export type CertificateDownloadFormTestWrapperProps = Readonly<{
     /** Whether the signed-in user holds the key export permission. */
     canExportKeys?: boolean;
     /** Display name, common name and serial number the certificate has in place of the fixture's. */
-    naming?: Pick<CertificateDetailResponseModel, 'displayName' | 'commonName' | 'serialNumber'>;
+    naming?: Pick<CertificateDetailResponseModel, 'displayName' | 'commonName' | 'serialNumber'> &
+        Partial<Pick<CertificateDetailResponseModel, 'certificateType'>>;
     /** Base64 content a plain download is answered with; it stays in flight when absent. */
     certificateDownloadContent?: string;
     onAction?: (action: UnknownAction) => void;

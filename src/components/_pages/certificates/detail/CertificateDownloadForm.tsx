@@ -4,7 +4,7 @@ import { actions as userInterfaceActions } from '../../../../ducks/user-interfac
 import { actions as alertActions } from 'ducks/alerts';
 import { actions, selectors } from 'ducks/certificates';
 
-import { CertificateFormat, CertificateFormatEncoding, KeyType } from '../../../../types/openapi';
+import { CertificateFormat, CertificateFormatEncoding, CertificateType, KeyType } from '../../../../types/openapi';
 
 import { selectors as enumSelectors } from 'ducks/enums';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -22,6 +22,9 @@ import DropDownListForm from 'components/DropDownForm';
 import Select from 'components/Select';
 import Switch from 'components/Switch';
 import KeystoreDownloadDialog, { KEYSTORE_FORMAT_OPTION } from '../KeystoreDownloadDialog';
+
+/** The extension of the DER of a CVC. */
+const CVC_FILE_EXTENSION = '.cvc';
 
 interface ChainDownloadSwitchState {
     isDownloadTriggered: boolean;
@@ -49,6 +52,8 @@ const CertificateDownloadForm = () => {
     const [certificateFormatValue, setCertificateFormatValue] = useState<string>('');
 
     const fileNameToDownload = certificateFileBaseName(certificate);
+    // A CVC has the raw DER encoding only: nothing is chosen, and it has no chain to download with it.
+    const isCvc = certificate?.certificateType === CertificateType.Cvc;
 
     const certificateFormatEncodingMap = useMemo(() => {
         return {
@@ -182,8 +187,9 @@ const CertificateDownloadForm = () => {
 
         let extensionFormat;
 
-        extensionFormat =
-            certificateFormatEncodingMap[certificateDownloadSwitch.certificateFormat]?.[certificateDownloadSwitch.certificateEncoding];
+        extensionFormat = isCvc
+            ? CVC_FILE_EXTENSION
+            : certificateFormatEncodingMap[certificateDownloadSwitch.certificateFormat]?.[certificateDownloadSwitch.certificateEncoding];
 
         if (!extensionFormat) {
             dispatch(alertActions.error('There was some error with the extension format.'));
@@ -192,7 +198,26 @@ const CertificateDownloadForm = () => {
         downloadFile(Buffer.from(certificateDownloadContent.content ?? '', 'base64'), fileNameToDownload + extensionFormat);
 
         setCertificateDownloadSwitch({ isDownloadTriggered: false });
-    }, [certificateDownloadContent, certificateDownloadSwitch, fileNameToDownload, certificateFormatEncodingMap, dispatch]);
+    }, [certificateDownloadContent, certificateDownloadSwitch, fileNameToDownload, certificateFormatEncodingMap, isCvc, dispatch]);
+
+    if (isCvc) {
+        return (
+            <>
+                <p className="mb-4 text-sm text-content-subtle">The certificate is downloaded as the raw DER encoding.</p>
+                <Container className="flex-row justify-end modal-footer mt-4" gap={4}>
+                    <Button variant="outline" onClick={closeDialog}>
+                        Cancel
+                    </Button>
+                    <Button
+                        disabled={isFetchingCertificateDownloadContent}
+                        onClick={() => downloadCertificateContent(CertificateFormat.Raw, CertificateFormatEncoding.Der)}
+                    >
+                        Download
+                    </Button>
+                </Container>
+            </>
+        );
+    }
 
     return (
         <>

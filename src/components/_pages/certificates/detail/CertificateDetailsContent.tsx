@@ -31,6 +31,7 @@ import {
     CertificateState as CertStatus,
     CertificateOperation,
     CertificateSubjectType,
+    CertificateType,
     type CertificateValidationResultDto,
     PlatformEnum,
     ResourceAction,
@@ -314,7 +315,7 @@ export default function CertificateDetailsContent({ certificate, validationResul
 
         // x509Only: the download formats and the PEM copy are those of X.509, so another type has neither until it brings
         // its own.
-        const typeButtons: Array<WidgetButtonProps & { operation?: CertificateOperation; x509Only?: boolean }> = [
+        const typeButtons: Array<WidgetButtonProps & { operation?: CertificateOperation; x509Only?: boolean; alsoForCvc?: boolean }> = [
             {
                 icon: 'trash',
                 disabled: false,
@@ -389,6 +390,7 @@ export default function CertificateDetailsContent({ certificate, validationResul
                 icon: 'download',
                 tooltip: 'Download',
                 x509Only: true,
+                alsoForCvc: true,
                 disabled: !certificate?.certificateContent,
                 onClick: onDownloadClick,
             },
@@ -425,11 +427,13 @@ export default function CertificateDetailsContent({ certificate, validationResul
             },
         ];
         return typeButtons
-            .filter(({ operation, x509Only }) => {
+            .filter(({ operation, x509Only, alsoForCvc }) => {
                 if (operation && !supportsOperation(certificate, operation)) return false;
-                return !x509Only || isX509Certificate(certificate);
+                return (
+                    !x509Only || isX509Certificate(certificate) || (!!alsoForCvc && certificate?.certificateType === CertificateType.Cvc)
+                );
             })
-            .map(({ operation: _operation, x509Only: _x509Only, ...button }) => button as WidgetButtonProps);
+            .map(({ operation: _operation, x509Only: _x509Only, alsoForCvc: _alsoForCvc, ...button }) => button as WidgetButtonProps);
     }, [certificate, onComplianceCheck, dispatch, onDownloadClick, copyToClipboard, isCertificateArchived, isArchiving, can]);
 
     const detailData: TableDataRow[] = useMemo(() => {
