@@ -295,6 +295,17 @@ test.describe('Button', () => {
         await expect(component.getByRole('button', { name: 'Save', exact: true })).toBeVisible();
     });
 
+    test('should keep wrapped visible text as the name of a button with a title', async ({ mount }) => {
+        const component = await mount(
+            <Button title="Persist changes">
+                <svg aria-hidden="true" width="16" height="16" />
+                <span>Save</span>
+            </Button>,
+        );
+
+        await expect(component.getByRole('button', { name: 'Save', exact: true })).toBeVisible();
+    });
+
     test('should render nothing for a button its requirement hides', async ({ mount }) => {
         const component = await mount(
             <Button requires={{ available: false, hidden: true, loading: false, reason: 'Denied' }}>Edit</Button>,

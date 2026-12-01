@@ -1,5 +1,5 @@
 import cn from 'classnames';
-import { Children } from 'react';
+import { Children, isValidElement, type ReactNode } from 'react';
 import Tooltip from 'components/Tooltip';
 import type { Availability } from 'utils/availability';
 
@@ -57,6 +57,15 @@ const colorClasses = {
     },
 };
 
+// Text nested in elements still names the button; a component rendering text without children reads as an icon.
+function hasText(node: ReactNode): boolean {
+    return Children.toArray(node).some((child) => {
+        if (typeof child === 'string') return child.trim() !== '';
+        if (typeof child === 'number') return true;
+        return isValidElement<{ children?: ReactNode }>(child) && hasText(child.props.children);
+    });
+}
+
 function Button({
     children,
     onClick,
@@ -93,10 +102,7 @@ function Button({
 
     // A tooltip describes a control without naming it, and a stated reason replaces the title, so an icon-only button
     // is named after its title.
-    const iconOnly = !Children.toArray(children).some((child) =>
-        typeof child === 'string' ? child.trim() !== '' : typeof child === 'number',
-    );
-    const accessibleName = ariaLabel ?? (iconOnly ? title : undefined);
+    const accessibleName = ariaLabel ?? (hasText(children) ? undefined : title);
 
     const buttonElement = (
         <button
