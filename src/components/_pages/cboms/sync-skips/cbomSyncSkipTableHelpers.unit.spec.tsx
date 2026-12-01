@@ -36,7 +36,7 @@ const opts = {
 };
 
 /** `disabled` as an attribute on the button, not the `disabled:` utility classes every button carries. */
-const DISABLED_BUTTON = /<button[^>]*\sdisabled(=""|\s|>)/;
+const DISABLED_BUTTON = /<button[^>]*\s(disabled(=""|\s|>)|aria-disabled="true")/;
 
 describe('cbom sync skip rows', () => {
     it('renders one row per skip with every header filled', () => {
