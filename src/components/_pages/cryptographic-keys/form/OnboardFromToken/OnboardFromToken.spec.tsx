@@ -8,6 +8,7 @@ import {
     AttributeContentType,
     AttributeType,
     KeyAlgorithm,
+    type TokenKeyDto,
     type TokenKeyListResponseDto,
     TokenKeyStatus,
     TokenInstanceStatus,
@@ -112,6 +113,14 @@ const secondPage: TokenKeyListResponseDto = {
 };
 
 const twoPages = { ...page, totalPages: 2, totalItems: 7 };
+
+/** The listing after an onboarding, where the signer has changed. */
+function relistedSigner(changes: Partial<TokenKeyDto>): TokenKeyListResponseDto {
+    return { ...page, items: page.items.map((key) => (key.storageName === 'signer' ? { ...key, ...changes } : key)) };
+}
+
+/** The listing after an onboarding, without the signer, whose handle the connector no longer recognises. */
+const relistedWithoutSigner: TokenKeyListResponseDto = { ...page, items: page.items.filter((key) => key.storageName !== 'signer') };
 
 /** The page with the signer held as a private key alone. */
 const privateOnlySignerPage: TokenKeyListResponseDto = {
@@ -852,6 +861,7 @@ test.describe('OnboardFromToken', () => {
                 <OnboardFromTokenWithStore
                     profiles={[profile]}
                     page={page}
+                    relistedPage={relistedWithoutSigner}
                     keyCustomAttributes={[department]}
                     onboardingResults={[
                         {
@@ -1078,6 +1088,7 @@ test.describe('OnboardFromToken', () => {
                 <OnboardFromTokenWithStore
                     profiles={[profile]}
                     page={page}
+                    relistedPage={relistedWithoutSigner}
                     onboardingResults={[
                         {
                             keyPairMeta: keyPairMeta('onboardable'),
@@ -1105,6 +1116,7 @@ test.describe('OnboardFromToken', () => {
                 <OnboardFromTokenWithStore
                     profiles={[profile]}
                     page={page}
+                    relistedPage={relistedSigner({ status: TokenKeyStatus.ImportInProgress })}
                     onboardingResults={[
                         {
                             keyPairMeta: keyPairMeta('onboardable'),
@@ -1142,6 +1154,7 @@ test.describe('OnboardFromToken', () => {
                 <OnboardFromTokenWithStore
                     profiles={[profile]}
                     page={page}
+                    relistedPage={relistedWithoutSigner}
                     onboardingResults={[
                         {
                             keyPairMeta: keyPairMeta('onboardable'),
@@ -1165,6 +1178,11 @@ test.describe('OnboardFromToken', () => {
                 <OnboardFromTokenWithStore
                     profiles={[profile]}
                     page={page}
+                    relistedPage={relistedSigner({
+                        status: TokenKeyStatus.InInventory,
+                        inventoryKeyUuid: 'key-9',
+                        inventoryKeyName: 'payments signer',
+                    })}
                     onboardingResults={[
                         {
                             keyPairMeta: keyPairMeta('onboardable'),
@@ -1188,14 +1206,11 @@ test.describe('OnboardFromToken', () => {
         });
 
         test('blocks a selected key that a later listing finds in the inventory', async ({ mount, page: browser }) => {
-            const onboardedMeanwhile = page.items.map((key) =>
-                key.storageName === 'signer' ? { ...key, status: TokenKeyStatus.InInventory, inventoryKeyName: 'signer' } : key,
-            );
             await mount(
                 <OnboardFromTokenWithStore
                     profiles={[profile]}
                     page={page}
-                    relistedPage={{ ...page, items: onboardedMeanwhile }}
+                    relistedPage={relistedSigner({ status: TokenKeyStatus.InInventory, inventoryKeyName: 'signer' })}
                     onboardingResults={[{ keyPairMeta: keyPairMeta('onboardable'), outcome: TokenKeyOnboardingOutcome.Failed }]}
                 />,
             );

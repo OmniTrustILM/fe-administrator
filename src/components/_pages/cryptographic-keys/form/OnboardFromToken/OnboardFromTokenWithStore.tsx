@@ -59,7 +59,7 @@ function answerLater(api: MiddlewareAPI, answered: UnknownAction) {
     setTimeout(() => api.dispatch(answered), 0);
 }
 
-/** Mounts the wizard on the real token profile, token key and custom attribute slices. The fixtures answer their requests. */
+/** Mounts the wizard on the real token profile, token key and custom attribute slices. The fixtures answer their requests, each listing with a fresh copy, as the API does. */
 export default function OnboardFromTokenWithStore({
     profiles,
     page,
@@ -89,7 +89,7 @@ export default function OnboardFromTokenWithStore({
                 answerLater(
                     api,
                     listingError === undefined
-                        ? tokenKeyActions.listTokenKeysSuccess({ tokenKeys: pageFor(action.payload.pageNumber) })
+                        ? tokenKeyActions.listTokenKeysSuccess({ tokenKeys: structuredClone(pageFor(action.payload.pageNumber)) })
                         : tokenKeyActions.listTokenKeysFailure({ error: listingError }),
                 );
             } else if (tokenKeyActions.onboardTokenKeys.match(action) && onboardingResults) {
