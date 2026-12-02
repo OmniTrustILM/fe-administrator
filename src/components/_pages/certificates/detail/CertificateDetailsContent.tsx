@@ -305,11 +305,11 @@ export default function CertificateDetailsContent({ certificate, validationResul
             isCertificateArchived ||
             registrationInactive ||
             registrationWindowElapsed;
-        let completeTooltip = 'Complete';
+        let completeDisabledReason: string | undefined;
         if (registrationInactive) {
-            completeTooltip = `Complete unavailable — registration is ${registrationStateLabels[registration.state!] ?? registration.state}`;
+            completeDisabledReason = `Complete unavailable — registration is ${registrationStateLabels[registration.state!] ?? registration.state}`;
         } else if (registrationWindowElapsed) {
-            completeTooltip = 'Complete unavailable — the issuance window has elapsed';
+            completeDisabledReason = 'Complete unavailable — the issuance window has elapsed';
         }
 
         // x509Only: the download formats and the PEM copy are those of X.509, so another type has neither until it brings
@@ -373,7 +373,8 @@ export default function CertificateDetailsContent({ certificate, validationResul
                 disabled: completeDisabled,
                 // Completing a registration issues the certificate.
                 requires: can(ResourceAction.Issue),
-                tooltip: completeTooltip,
+                tooltip: 'Complete',
+                disabledTooltip: completeDisabledReason,
                 onClick: () => setComplete(true),
             },
             {

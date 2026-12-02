@@ -150,7 +150,7 @@ test.describe('CertificateDetail — permission to change each location', () => 
             } else {
                 await expect(remove).toBeDisabled();
                 await expect(remove).not.toHaveAttribute('aria-busy');
-                await remove.locator('..').hover();
+                await remove.hover();
                 await expect(page.getByRole('tooltip')).toContainText('You need the update permission on locations.');
             }
         });
@@ -228,7 +228,7 @@ test.describe('CertificateDetail — permission to change each location', () => 
             } else {
                 await expect(push).toBeDisabled();
                 await expect(push).not.toHaveAttribute('aria-busy');
-                await push.locator('..').hover();
+                await push.hover();
                 await expect(page.getByRole('tooltip')).toContainText('You need the update permission on locations.');
             }
         });

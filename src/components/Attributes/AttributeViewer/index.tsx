@@ -319,7 +319,8 @@ export default function AttributeViewer({
                         id: 'edit',
                         icon: 'pencil',
                         disabled: descriptor.properties.readOnly,
-                        tooltip: descriptor.properties.readOnly ? 'Attribute is read only, edit is disabled' : 'Edit',
+                        tooltip: 'Edit',
+                        disabledTooltip: descriptor.properties.readOnly ? 'Attribute is read only, edit is disabled' : undefined,
                         onClick: () => {
                             setEditingAttributesNames([...editingAttributesNames, attributeName]);
                         },

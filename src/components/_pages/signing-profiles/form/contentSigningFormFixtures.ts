@@ -94,10 +94,12 @@ export const core: CoreAnswers = {
     timestampSources: {
         candidates: [
             { uuid: 'tsa-1', name: 'Durable TSA', enabled: true },
-            { uuid: 'tsa-paused', name: 'Paused TSA', enabled: false },
             { uuid: 'sp-pades', name: 'DocumentSigning', enabled: true },
         ],
-        ineligible: [{ uuid: 'tsa-retired', name: 'Retired TSA' }],
+        ineligible: [
+            { uuid: 'tsa-retired', name: 'Retired TSA' },
+            { uuid: 'tsa-paused', name: 'Paused TSA' },
+        ],
         unreadable: [{ uuid: 'tsa-hidden', name: 'Hidden TSA' }],
     },
 };

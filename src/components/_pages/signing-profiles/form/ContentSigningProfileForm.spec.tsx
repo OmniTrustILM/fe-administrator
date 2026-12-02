@@ -369,7 +369,7 @@ test.describe('SigningProfileForm - content signing workflow', () => {
 
         await choose(page, 'signatureLevel', 'PAdES-B-T');
         await page.getByTestId('select-timestampSource-trigger').click();
-        await expect(page.getByRole('option')).toHaveText(['Durable TSA', 'Paused TSA (disabled)', 'DocumentSigning']);
+        await expect(page.getByRole('option')).toHaveText(['Durable TSA', 'DocumentSigning']);
         await expect(page.getByText('Hidden TSA could not be read, so it is not offered.')).toBeVisible();
     });
 
@@ -392,7 +392,7 @@ test.describe('SigningProfileForm - content signing workflow', () => {
 
         await page.getByTestId('select-timestampSource-trigger').click();
 
-        await expect(page.getByRole('option')).toHaveText(['Durable TSA', 'Paused TSA (disabled)']);
+        await expect(page.getByRole('option')).toHaveText(['Durable TSA']);
     });
 
     test('keeps Create disabled until a level that embeds a timestamp has a source', async ({ mount, page }) => {

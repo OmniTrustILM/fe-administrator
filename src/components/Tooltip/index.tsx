@@ -1,6 +1,6 @@
 import * as RadixTooltip from '@radix-ui/react-tooltip';
 import cn from 'classnames';
-import { cloneElement, isValidElement, type ReactElement, type ReactNode, useState } from 'react';
+import { cloneElement, isValidElement, type ReactElement, type ReactNode, useEffect, useRef, useState } from 'react';
 
 export type TooltipPlacement = 'bottom' | 'right';
 
@@ -26,6 +26,34 @@ function Tooltip({
     suppress = false,
 }: Readonly<Props>) {
     const [open, setOpen] = useState(false);
+    const wrapperRef = useRef<HTMLSpanElement>(null);
+    const scrolling = useRef(false);
+    const stopWatchingScroll = useRef<() => void>(undefined);
+    // Radix closes on any scroll, including the one that brings a focused trigger into view, so a keyboard user would
+    // never see the tooltip of an off-screen control. Watched from focus, which runs before Radix opens and adds its own listener.
+    const watchScroll = () => {
+        if (stopWatchingScroll.current) return;
+        const onScroll = () => {
+            scrolling.current = true;
+            setTimeout(() => {
+                scrolling.current = false;
+            });
+        };
+        window.addEventListener('scroll', onScroll, { capture: true });
+        stopWatchingScroll.current = () => {
+            window.removeEventListener('scroll', onScroll, { capture: true });
+            scrolling.current = false;
+            stopWatchingScroll.current = undefined;
+        };
+    };
+    useEffect(() => () => stopWatchingScroll.current?.(), []);
+    const onOpenChange = (next: boolean) => {
+        if (!next && scrolling.current && wrapperRef.current?.contains(document.activeElement)) {
+            scrolling.current = false;
+            return;
+        }
+        setOpen(next && !suppress);
+    };
     // Radix reports no close while the controlled value is already false, so a stored open would outlive suppression.
     if (suppress && open) {
         setOpen(false);
@@ -47,13 +75,16 @@ function Tooltip({
 
     return (
         <RadixTooltip.Provider delayDuration={400}>
-            <RadixTooltip.Root open={open} onOpenChange={(next) => setOpen(next && !suppress)}>
-                <span className={cn('relative inline-block', className)}>
-                    <RadixTooltip.Trigger asChild>{triggerChild}</RadixTooltip.Trigger>
+            <RadixTooltip.Root open={open} onOpenChange={onOpenChange}>
+                <span ref={wrapperRef} className={cn('relative inline-block', className)}>
+                    <RadixTooltip.Trigger asChild onFocus={watchScroll} onBlur={() => stopWatchingScroll.current?.()}>
+                        {triggerChild}
+                    </RadixTooltip.Trigger>
                     <RadixTooltip.Portal>
                         <RadixTooltip.Content
                             side={placement}
                             sideOffset={8}
+                            onEscapeKeyDown={() => setOpen(false)}
                             className={cn(
                                 'z-[100] py-1 px-2 bg-surface-inverse text-xs font-medium text-content-inverse rounded-md shadow-2xs max-w-xs break-words',
                                 contentClassName,
