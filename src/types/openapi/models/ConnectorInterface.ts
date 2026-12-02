@@ -29,5 +29,4 @@ export enum ConnectorInterface {
     Notification = 'notification',
     Secret = 'secret',
     SignatureFormatting = 'signatureFormatting',
-    ContentSigningFormatting = 'contentSigningFormatting',
 }
