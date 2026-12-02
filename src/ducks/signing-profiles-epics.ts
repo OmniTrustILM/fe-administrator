@@ -14,6 +14,7 @@ import { transformSearchRequestModelToDto } from './transform/certificates';
 import { transformConnectorDtoV2ToModel } from './transform/connectors';
 import {
     ConnectorInterface,
+    FeatureFlag,
     FilterConditionOperator,
     FilterFieldSource,
     type SigningProfileDto,
@@ -415,7 +416,7 @@ const listContentSigningProfileAttributes: AppEpic = (action$, state$, deps) => 
     return action$.pipe(
         filter(slice.actions.listContentSigningProfileAttributes.match),
         switchMap((action) =>
-            deps.apiClients.signingProfiles.listContentSigningFormattingConnectorAttributes(action.payload).pipe(
+            deps.apiClients.signingProfiles.listSignatureFormattingConnectorContentSigningAttributes(action.payload).pipe(
                 map(({ profileAttributes, requestAttributes }) =>
                     slice.actions.listContentSigningProfileAttributesSuccess({
                         profileAttributes: profileAttributes ?? [],
@@ -474,41 +475,35 @@ const listSigningRecordsForSigningProfile: AppEpic = (action$, state$, deps) => 
     );
 };
 
-/** A workflow without an entry, such as raw signing, has no formatting connector. */
-const formattingConnectorSearch: Partial<Record<SigningWorkflowType, { connectorInterface: ConnectorInterface; feature?: string }>> = {
-    [SigningWorkflowType.Timestamping]: { connectorInterface: ConnectorInterface.SignatureFormatting, feature: 'timestamping' },
-    [SigningWorkflowType.ContentSigning]: { connectorInterface: ConnectorInterface.ContentSigningFormatting },
+/** Raw signing has no formatting connector. */
+const formattingConnectorFeature: Partial<Record<SigningWorkflowType, FeatureFlag>> = {
+    [SigningWorkflowType.Timestamping]: FeatureFlag.Timestamping,
+    [SigningWorkflowType.ContentSigning]: FeatureFlag.ContentSigning,
 };
 
 const listSignatureFormattingConnectors: AppEpic = (action$, _state$, deps) => {
     return action$.pipe(
         filter(slice.actions.listSignatureFormattingConnectors.match),
         switchMap((action) => {
-            const search = formattingConnectorSearch[action.payload.workflowType];
-            if (!search) return of(slice.actions.listSignatureFormattingConnectorsSuccess({ connectors: [] }));
-            const { connectorInterface, feature } = search;
-            const featureFilter = feature
-                ? [
-                      {
-                          fieldSource: FilterFieldSource.Property,
-                          fieldIdentifier: 'CONNECTOR_FEATURES',
-                          condition: FilterConditionOperator.Equals,
-                          value: feature,
-                      },
-                  ]
-                : [];
+            const feature = formattingConnectorFeature[action.payload.workflowType];
+            if (!feature) return of(slice.actions.listSignatureFormattingConnectorsSuccess({ connectors: [] }));
             return deps.apiClients.connectorsV2
                 .listConnectorsV2({
                     searchRequestDto: {
                         pageNumber: 1,
                         itemsPerPage: 1000,
                         filters: [
-                            ...featureFilter,
+                            {
+                                fieldSource: FilterFieldSource.Property,
+                                fieldIdentifier: 'CONNECTOR_FEATURES',
+                                condition: FilterConditionOperator.Equals,
+                                value: feature,
+                            },
                             {
                                 fieldSource: FilterFieldSource.Property,
                                 fieldIdentifier: 'CONNECTOR_INTERFACE',
                                 condition: FilterConditionOperator.Equals,
-                                value: connectorInterface,
+                                value: ConnectorInterface.SignatureFormatting,
                             },
                         ],
                     },

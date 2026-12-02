@@ -12,6 +12,8 @@ import { EntityType } from './filters';
 import { LockWidgetNameEnum } from 'types/user-interface';
 import {
     ConnectorInterface,
+    FilterConditionOperator,
+    FilterFieldSource,
     ManagedSigningType,
     type SignatureFamilyDeclaration,
     SignatureLevel,
@@ -900,7 +902,7 @@ describe('signingProfiles epics', () => {
         ).toBe(true);
     });
 
-    test('listSignatureFormattingConnectors asks for content-signing formatting connectors for content signing', async () => {
+    test('listSignatureFormattingConnectors filters by the contentSigning feature for content signing', async () => {
         let capturedArgs: any;
         await runEpic(
             SigningProfilesEpicIndex.ListSignatureFormattingConnectors,
@@ -917,8 +919,10 @@ describe('signingProfiles epics', () => {
         );
 
         const filters = capturedArgs.searchRequestDto.filters;
+        const property = { fieldSource: FilterFieldSource.Property, condition: FilterConditionOperator.Equals };
         expect(filters).toEqual([
-            expect.objectContaining({ fieldIdentifier: 'CONNECTOR_INTERFACE', value: ConnectorInterface.ContentSigningFormatting }),
+            { ...property, fieldIdentifier: 'CONNECTOR_FEATURES', value: 'contentSigning' },
+            { ...property, fieldIdentifier: 'CONNECTOR_INTERFACE', value: ConnectorInterface.SignatureFormatting },
         ]);
     });
 
@@ -1070,7 +1074,7 @@ describe('signingProfiles epics', () => {
             }),
             {
                 signingProfiles: {
-                    listContentSigningFormattingConnectorAttributes: (args: any) => {
+                    listSignatureFormattingConnectorContentSigningAttributes: (args: any) => {
                         capturedArgs = args;
                         return of({ profileAttributes: [], requestAttributes: [] });
                     },
@@ -1111,7 +1115,7 @@ describe('signingProfiles epics', () => {
             }),
             {
                 signingProfiles: {
-                    listContentSigningFormattingConnectorAttributes: () =>
+                    listSignatureFormattingConnectorContentSigningAttributes: () =>
                         of({ profileAttributes: [listDescriptor], requestAttributes: [{ uuid: 'r-1' }] }),
                 },
             },
@@ -1136,7 +1140,7 @@ describe('signingProfiles epics', () => {
         const deps = {
             apiClients: {
                 signingProfiles: {
-                    listContentSigningFormattingConnectorAttributes: ({ level }: { level: SignatureLevel }) => answers[level],
+                    listSignatureFormattingConnectorContentSigningAttributes: ({ level }: { level: SignatureLevel }) => answers[level],
                 },
             },
         };
@@ -1170,7 +1174,7 @@ describe('signingProfiles epics', () => {
             }),
             {
                 signingProfiles: {
-                    listContentSigningFormattingConnectorAttributes: () => throwError(() => new Error('level not executable')),
+                    listSignatureFormattingConnectorContentSigningAttributes: () => throwError(() => new Error('level not executable')),
                 },
             },
             1,
