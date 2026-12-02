@@ -167,6 +167,8 @@ test.describe('Button', () => {
         await page.keyboard.press('Tab');
 
         await expect(component.getByRole('button', { name: 'Run' })).toBeFocused();
+        await page.waitForFunction(() => window.scrollY > 0);
+        await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
         await expect(page.getByRole('tooltip')).toHaveText('Already running');
 
         await page.keyboard.press('Escape');
