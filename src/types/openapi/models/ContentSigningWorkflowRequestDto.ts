@@ -31,7 +31,7 @@ export interface ContentSigningWorkflowRequestDto {
      */
     signatureFormattingConnectorUuid?: string;
     /**
-     * Values of the Signature Formatting Provider\'s profile attributes and request attributes, which control DTBS construction for the content-signing workflow; a request attribute\'s value here is the one a signing request inherits. Must be omitted for delegated signing.
+     * Values of the Signature Formatting Provider\'s profile attributes and request attributes, which control DTBS construction for the content-signing workflow; a request attribute\'s value here is the one a signing request inherits; every required attribute, request attributes included, must have a value here. Must be omitted for delegated signing.
      * @type {Array<RequestAttribute>}
      * @memberof ContentSigningWorkflowRequestDto
      */
