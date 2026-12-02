@@ -3,7 +3,7 @@ import { useController, useFormContext } from 'react-hook-form';
 import { useDispatch, useSelector } from 'react-redux';
 import Select from 'components/Select';
 import { actions as signingProfileActions, selectors as signingProfileSelectors } from 'ducks/signing-profiles';
-import type { NameAndUuidDto, SigningProfileDto } from 'types/openapi';
+import type { NameAndUuidDto } from 'types/openapi';
 import { validateRequired } from 'utils/validators';
 import { buildValidationRules, getFieldErrorMessage } from 'utils/validators-helper';
 import type { ContentSigningFormValues } from './ContentSigningWorkflowFields';
@@ -14,8 +14,6 @@ interface Props {
     /** Profile being edited, which Core refuses as its own timestamp source. */
     signingProfileUuid?: string;
 }
-
-const optionLabel = (candidate: SigningProfileDto) => (candidate.enabled ? candidate.name : `${candidate.name} (disabled)`);
 
 const ineligibleMessage = (source: NameAndUuidDto) => `${source.name} no longer meets the requirements for a timestamp source.`;
 
@@ -56,7 +54,7 @@ export default function TimestampSourceField({ savedSource, signingProfileUuid }
 
     const options = candidates
         .filter((candidate) => candidate.uuid !== signingProfileUuid)
-        .map((candidate) => ({ value: candidate.uuid, label: optionLabel(candidate) }));
+        .map((candidate) => ({ value: candidate.uuid, label: candidate.name }));
     const savedSourceMissing =
         !isFetching && !failure && field.value === savedSource?.uuid && !options.some((o) => o.value === field.value);
     if (savedSourceMissing) options.push({ value: savedSource.uuid, label: savedSource.name });

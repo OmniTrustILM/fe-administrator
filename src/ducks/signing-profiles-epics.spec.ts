@@ -82,7 +82,7 @@ async function runEpic(
         disableSigningProfile: () => of(undefined),
         bulkDeleteSigningProfiles: () => of([]),
         bulkEnableSigningProfiles: () => of(undefined),
-        bulkDisableSigningProfiles: () => of(undefined),
+        bulkDisableSigningProfiles: () => of([]),
         activateTsp: () => of({ uuid: 'tsp-1' }),
         deactivateTsp: () => of(undefined),
         getTspActivationDetails: () => of({ uuid: 'tsp-1' }),
@@ -526,7 +526,26 @@ describe('signingProfiles epics', () => {
             1,
         );
 
-        expect(emitted[0]).toEqual(signingProfileActions.bulkDisableSigningProfilesSuccess({ uuids: ['p-1', 'p-2'] }));
+        expect(emitted[0]).toEqual(signingProfileActions.bulkDisableSigningProfilesSuccess({ uuids: ['p-1', 'p-2'], errors: [] }));
+    });
+
+    test('bulkDisableSigningProfiles with refused profiles passes the refusals on and alerts each one', async () => {
+        const refusal =
+            "Cannot disable Signing Profile 'TSA': it is named as the timestamp source by these Signing Profile(s): Doc. Repoint them, or set their level to SIGNED and drop their timestamp source";
+        const refused = [{ uuid: 'tsa-1', name: 'TSA', message: refusal }];
+        const emitted = await runEpic(
+            SigningProfilesEpicIndex.BulkDisable,
+            signingProfileActions.bulkDisableSigningProfiles({ uuids: ['p-1', 'tsa-1'] }),
+            {
+                signingProfiles: {
+                    bulkDisableSigningProfiles: () => of(refused),
+                },
+            },
+            2,
+        );
+
+        expect(emitted[0]).toEqual(signingProfileActions.bulkDisableSigningProfilesSuccess({ uuids: ['p-1', 'tsa-1'], errors: refused }));
+        expect(emitted[1]).toEqual(alertActions.error(refusal));
     });
 
     test('bulkDisableSigningProfiles failure emits bulkDisableFailure and fetchError', async () => {
@@ -1168,7 +1187,8 @@ describe('signingProfiles epics', () => {
         const durableTsa = {
             uuid: 'tsa-durable',
             name: 'Durable TSA',
-            workflow: { type: SigningWorkflowType.Timestamping },
+            enabled: true,
+            workflow: { type: SigningWorkflowType.Timestamping, defaultPolicyId: '1.2.3.4.5' },
             signingScheme: { signingScheme: SigningScheme.Managed, managedSigningType: ManagedSigningType.StaticKey },
             recordPolicy: { recordingEnabled: true, persistenceMode: SigningRecordPersistenceMode.Immediate },
         };
