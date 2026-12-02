@@ -37,7 +37,7 @@ export interface TrustedCertificateSyncDto {
      */
     lastError?: string;
     /**
-     * The last deployment of the trusted certificates to the platform. Its deployment id is the reference to quote to support. Absent when ILM does not manage platform trust, before the first deployment, and when the platform does not report deployment status. The platform\'s own error text is never included.
+     * The last deployment to the platform. Absent when ILM does not manage platform trust, before the first deployment, and when the platform does not report deployment status.
      * @type {TrustedCertificateLastApplyDto}
      * @memberof TrustedCertificateSyncDto
      */

@@ -25,7 +25,7 @@ export interface TrustedCertificateAddRequestDto {
      */
     certificateUuids?: Array<string>;
     /**
-     * Base64 content of one certificate to trust, the same encoding as certificate upload. Adding by content also requires the certificate create permission, since the certificate is added to the inventory. Content that is not a single parseable X.509 certificate is refused with 422
+     * Base64 content of one certificate to trust, the same encoding as certificate upload. Adding by content also requires the certificate create permission, since the certificate is added to the inventory. At most 5 MiB decoded. Content that is not a single parseable X.509 certificate is refused with 422
      * @type {string}
      * @memberof TrustedCertificateAddRequestDto
      */

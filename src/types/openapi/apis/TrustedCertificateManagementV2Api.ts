@@ -58,7 +58,7 @@ export interface UpdateTrustedCertificatesV2Request {
  */
 export class TrustedCertificateManagementV2Api extends BaseAPI {
     /**
-     * Trusts the listed inventory certificates, or one uploaded certificate, for the given purposes. A certificate that cannot be trusted fails only its own result.
+     * Trusts the listed inventory certificates, or one uploaded certificate, for the given purposes. Only CA and self-signed certificates that are neither archived nor expired can be trusted.
      * Add Trusted Certificates
      */
     addTrustedCertificatesV2({
@@ -243,6 +243,7 @@ export class TrustedCertificateManagementV2Api extends BaseAPI {
     }
 
     /**
+     * Replaces the purposes of the listed trusted certificates. Adding a purpose applies the add rule: Only CA and self-signed certificates that are neither archived nor expired can be trusted. Removing a purpose has no checks.
      * Update purposes of Trusted Certificates
      */
     updateTrustedCertificatesV2({
