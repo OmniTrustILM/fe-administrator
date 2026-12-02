@@ -1,6 +1,5 @@
 import cn from 'classnames';
 import Button from 'components/Button';
-import Callout from 'components/Callout';
 import Container from 'components/Container';
 import Select from 'components/Select';
 import Widget from 'components/Widget';
@@ -66,8 +65,8 @@ function profileErrorOf(
 type Signing = { documentName: string; recordsSignings: boolean };
 
 /**
- * A testing tool that signs one document through the native signing API under a chosen profile. On a wide screen the controls, the input
- * and the result sit side by side, so a tester sees the drawn box and the signed stamp together.
+ * Signs one document through the native signing API under a chosen profile. On a wide screen the controls, the input and the result
+ * sit side by side, so the drawn box and the signed stamp show together.
  */
 export default function SignDocumentPage() {
     const { id: routeProfileUuid } = useParams();
@@ -235,10 +234,6 @@ export default function SignDocumentPage() {
                         }
                     >
                         <div className="space-y-4">
-                            <Callout severity="warning" dataTestId="testing-tool-notice">
-                                This page is a testing tool for administrators and testers, and it may change between releases. Integrations
-                                sign through the native signing API.
-                            </Callout>
                             <DocumentField key={profileUuid} document={document} disabled={isSigningDocument} onChange={chooseDocument} />
                             <Select
                                 id="signingProfile"
