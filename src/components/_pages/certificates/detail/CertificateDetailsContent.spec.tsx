@@ -264,7 +264,9 @@ test.describe('CertificateDetailsContent — trust row', () => {
     });
 
     test('shows Trust link for an untrusted CA with create', async ({ mount, page }) => {
-        await mount(<CertificateDetailsContentTestWrapper certificateOverrides={rootCa} trustActions={[ResourceAction.Create]} />);
+        await mount(
+            <CertificateDetailsContentTestWrapper certificateOverrides={rootCa} trustActions={[ResourceAction.Create]} trustListing />,
+        );
 
         const row = page.getByTestId('trusted-certificates-trust-row');
         await expect(row).toContainText('Not trusted');
@@ -272,7 +274,17 @@ test.describe('CertificateDetailsContent — trust row', () => {
     });
 
     test('offers no Trust link without create', async ({ mount, page }) => {
-        await mount(<CertificateDetailsContentTestWrapper certificateOverrides={rootCa} trustActions={[ResourceAction.Detail]} />);
+        await mount(
+            <CertificateDetailsContentTestWrapper certificateOverrides={rootCa} trustActions={[ResourceAction.Detail]} trustListing />,
+        );
+
+        await expect(page.getByTestId('trusted-certificates-trust-row')).toContainText('Not trusted');
+        await expect(page.getByRole('link', { name: 'Trust…' })).toHaveCount(0);
+    });
+
+    // Trust… opens the section like Manage does, and the section's list and platform reads need the listing permission.
+    test('offers no Trust link to a user who may create but not list trusted certificates', async ({ mount, page }) => {
+        await mount(<CertificateDetailsContentTestWrapper certificateOverrides={rootCa} trustActions={[ResourceAction.Create]} />);
 
         await expect(page.getByTestId('trusted-certificates-trust-row')).toContainText('Not trusted');
         await expect(page.getByRole('link', { name: 'Trust…' })).toHaveCount(0);
@@ -314,6 +326,7 @@ test.describe('CertificateDetailsContent — trust row', () => {
             <CertificateDetailsContentTestWrapper
                 certificateOverrides={{ ...rootCa, archived: true }}
                 trustActions={[ResourceAction.Create]}
+                trustListing
             />,
         );
 

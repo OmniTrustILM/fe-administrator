@@ -118,7 +118,7 @@ export default function CertificateDetailsContent({ certificate, validationResul
     const canUpdate = useMemo(() => can(ResourceAction.Update), [can]);
     // Trust has no object-level access, so the profile's grants on trusted certificates decide.
     const canTrust = useActionAvailability(Resource.TrustedCertificates);
-    // Manage opens the section, whose list and platform reads need the listing permission, as its sidebar entry does.
+    // Manage and Trust… open the section, whose list and platform reads need the listing permission, as its sidebar entry does.
     const mayListTrust = useSelector(authSelectors.profile)?.permissions.allowedListings.includes(Resource.TrustedCertificates) ?? false;
 
     useEffect(() => {
@@ -475,7 +475,7 @@ export default function CertificateDetailsContent({ certificate, validationResul
                         ) : (
                             <>
                                 <span>Not trusted</span>
-                                {canTrust(ResourceAction.Create).available && !isCertificateArchived && (
+                                {mayListTrust && canTrust(ResourceAction.Create).available && !isCertificateArchived && (
                                     <Link to={`${trustedCertificatesPath}?add=${certificate.uuid}`}>Trust…</Link>
                                 )}
                             </>
