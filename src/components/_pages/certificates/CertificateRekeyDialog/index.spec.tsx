@@ -423,6 +423,7 @@ test.describe('CertificateRekeyDialog — a CVC', () => {
 
         await expect(page.getByRole('option', { name: 'External', exact: true })).toBeVisible();
         await expect(page.getByRole('option', { name: 'Existing Key' })).toHaveCount(0);
+        await expect(page.getByText('Register instead of rekeying now')).toHaveCount(0);
     });
 
     test('rekeys with the uploaded request, in the CV request format', async ({ mount, page }) => {

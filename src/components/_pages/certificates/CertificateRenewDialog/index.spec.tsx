@@ -426,6 +426,7 @@ test.describe('CertificateRenewDialog — a CVC', () => {
 
         await expect(page.getByLabel('File content')).toBeVisible();
         await expect(page.getByText('Upload new CSR ?')).toHaveCount(0);
+        await expect(page.getByText('Register instead of renewing now')).toHaveCount(0);
         await expect(page.getByTestId('renewSubmit')).toBeDisabled();
     });
 

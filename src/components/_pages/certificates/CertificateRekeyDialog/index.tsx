@@ -401,13 +401,16 @@ export default function CertificateRekeyDialog({ onCancel, onDone, onRegister, c
                         </div>
                     )}
 
-                    <Switch
-                        id="registerSuccessor"
-                        label="Register instead of rekeying now"
-                        checked={registerSuccessor}
-                        onChange={onRegisterSuccessorChange}
-                        disabled={isSubmitting}
-                    />
+                    {/* Registering a successor builds an X.509 registration, which a CVC has no counterpart of */}
+                    {!isCvc && (
+                        <Switch
+                            id="registerSuccessor"
+                            label="Register instead of rekeying now"
+                            checked={registerSuccessor}
+                            onChange={onRegisterSuccessorChange}
+                            disabled={isSubmitting}
+                        />
+                    )}
 
                     {registerSuccessor ? (
                         <SuccessorRegistrationFields successor={successor} />
