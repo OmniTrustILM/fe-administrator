@@ -29,6 +29,7 @@ export default function TrustedCertificateAddDialog({ isOpen, onClose, preselect
     const dispatch = useDispatch();
     const platform = useSelector(selectors.platform);
     const candidates = useSelector(selectors.candidates);
+    const preselectedCandidate = useSelector(selectors.preselectedCandidate);
     const lastResult = useSelector(selectors.lastResult);
     const isAdding = useSelector(selectors.isAdding);
     const mayUpload = useActionAvailability(Resource.Certificates)(ResourceAction.Create).available;
@@ -80,9 +81,11 @@ export default function TrustedCertificateAddDialog({ isOpen, onClose, preselect
     };
 
     const failures = useMemo(() => lastResult?.items.filter((item) => !item.success) ?? [], [lastResult]);
-    // An add by file is reported under the SHA-256 of its content, which names nothing the user would recognise.
+    // The preselected certificate is often not on the page shown, so it is named from its own read. An add by file is
+    // reported under the SHA-256 of its content, which names nothing the user would recognise.
     const subjectOf = (reference: string) =>
         candidates.find((candidate) => candidate.uuid === reference)?.subjectDn ??
+        (preselectedCandidate?.uuid === reference ? preselectedCandidate.subjectDn : undefined) ??
         (SHA256_HEX.test(reference) ? 'Uploaded file' : reference);
 
     const tabs = [{ title: 'From inventory' }, ...(mayUpload ? [{ title: 'Upload file' }] : [])];

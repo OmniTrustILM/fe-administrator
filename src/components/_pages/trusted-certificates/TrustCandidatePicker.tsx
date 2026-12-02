@@ -55,14 +55,15 @@ export default function TrustCandidatePicker({ selected, onChange }: Readonly<Pr
     }, [selected, shown, pinned]);
     const unlisted = pinned.filter((uuid) => !shown.some((candidate) => candidate.uuid === uuid));
 
-    // A pinned row is named from the last page that listed it, or from the preselected certificate's own read.
+    // A pinned row is named from the last page that listed it, or from the preselected certificate's own read. Runs only
+    // when either changes: the page and the read can hold the same certificate as two objects, so no merge settles both.
     const [known, setKnown] = useState<Record<string, CertificateListResponseModel>>({});
     useEffect(() => {
         const listed = [...shown, ...(preselectedCandidate ? [preselectedCandidate] : [])];
-        if (listed.some((candidate) => known[candidate.uuid] !== candidate)) {
+        if (listed.length > 0) {
             setKnown((current) => ({ ...current, ...Object.fromEntries(listed.map((candidate) => [candidate.uuid, candidate])) }));
         }
-    }, [shown, preselectedCandidate, known]);
+    }, [shown, preselectedCandidate]);
 
     const toggle = (uuid: string, checked: boolean) =>
         onChange(checked ? [...selected.filter((entry) => entry !== uuid), uuid] : selected.filter((entry) => entry !== uuid));

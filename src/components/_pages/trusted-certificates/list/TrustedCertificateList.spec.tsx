@@ -389,6 +389,30 @@ test.describe('TrustedCertificatesList', () => {
         await expect(page.getByTestId('trusted-certificates-retry-tc-2')).toBeDisabled();
     });
 
+    // A dialog opened now would take the running operation's result for its own.
+    test('offers no Add, Update or Remove while a bulk operation runs', async ({ mount, page }) => {
+        await mount(
+            <TrustedCertificateListWithStore platform={saas} rows={[row('tc-1')]} checked={['tc-1']} trustActions={ALL} isApplying />,
+        );
+
+        await expect(page.getByTestId('trusted-certificates-add-button')).toBeDisabled();
+        await expect(page.getByTestId('trusted-certificates-update-button')).toBeDisabled();
+        await expect(page.getByTestId('trusted-certificates-remove-button')).toBeDisabled();
+    });
+
+    test('says when the platform was checked though no row on the page has a platform state', async ({ mount, page }) => {
+        const checkedAt = new Date(Date.now() - 5 * 60_000).toISOString();
+        await mount(
+            <TrustedCertificateListWithStore
+                platform={{ ...saas, sync: { initialImportDone: true, lastSuccessfulCheckAt: checkedAt } }}
+                rows={[row('tc-1')]}
+                trustActions={ALL}
+            />,
+        );
+
+        await expect(page.getByText('Platform state checked 5 minutes ago.')).toBeVisible();
+    });
+
     test('marks a passed expiry as expired though Core also flags it as expiring', async ({ mount, page }) => {
         const expired = row('tc-1', { notAfter: new Date(Date.now() - 24 * 3600_000).toISOString(), expiring: true, archived: true });
         await mount(<TrustedCertificateListWithStore platform={saas} rows={[expired]} trustActions={ALL} />);

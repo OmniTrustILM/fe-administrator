@@ -3,7 +3,6 @@ import type { UnknownAction } from '@reduxjs/toolkit';
 import { firstValueFrom, of, throwError, timer } from 'rxjs';
 import { map, take, toArray } from 'rxjs/operators';
 
-import { actions as alertActions } from './alerts';
 import { actions as appRedirectActions } from './app-redirect';
 import { EntityType } from './filters';
 import { actions as pagingActions } from './paging';
@@ -149,7 +148,8 @@ describe('trusted certificates epics', () => {
         expect(emitted).toEqual([trustedCertificatesActions.getPlatformTrustSuccess({ platform })]);
     });
 
-    test('getPlatformTrustFailure dispatches the failure and an info alert, never fetchError', async () => {
+    // The page reads the platform after every list call and says the read failed in a callout, so a toast would repeat.
+    test('getPlatformTrustFailure dispatches only the failure, with no alert and never fetchError', async () => {
         const emitted = await runEpic(
             1,
             trustedCertificatesActions.getPlatformTrust(),
@@ -157,9 +157,7 @@ describe('trusted certificates epics', () => {
             2,
         );
 
-        expect(emitted[0].type).toBe(trustedCertificatesActions.getPlatformTrustFailure.type);
-        expect(emitted[1]).toEqual(alertActions.info('Platform trust state is unavailable'));
-        expect(emitted.map((action) => action.type)).not.toContain(appRedirectActions.fetchError.type);
+        expect(emitted.map((action) => action.type)).toEqual([trustedCertificatesActions.getPlatformTrustFailure.type]);
     });
 
     test('listCandidates asks the inventory for one page of untrusted CA and self-signed certificates matching the subject', async () => {

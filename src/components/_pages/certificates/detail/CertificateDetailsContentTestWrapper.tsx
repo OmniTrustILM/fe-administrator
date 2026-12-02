@@ -30,6 +30,8 @@ export type CertificateDetailsContentTestWrapperProps = Readonly<{
     certificateOverrides?: Partial<CertificateDetailResponseModel>;
     /** The profile's grants on trusted certificates, which the trust row reads from the store. */
     trustActions?: ResourceAction[];
+    /** Whether the profile may list trusted certificates, which the section the trust row links to needs. */
+    trustListing?: boolean;
 }>;
 
 const testCertificate = (registrationState: CertificateRegistrationState | undefined): CertificateDetailResponseModel =>
@@ -87,6 +89,7 @@ export function CertificateDetailsContentTestWrapper({
     allowedActions,
     certificateOverrides,
     trustActions = NO_TRUST_ACTIONS,
+    trustListing = false,
 }: CertificateDetailsContentTestWrapperProps) {
     const certificate = useMemo(
         () => ({ ...testCertificate(registrationState), ...certificateOverrides }),
@@ -115,13 +118,13 @@ export function CertificateDetailsContentTestWrapper({
                 profile: {
                     ...profile,
                     permissions: {
-                        allowedListings: [],
+                        allowedListings: trustListing ? [Resource.TrustedCertificates] : [],
                         allowedActions: [{ resource: Resource.TrustedCertificates, actions: trustActions }],
                     },
                 },
             },
         }),
-        [trustActions],
+        [trustActions, trustListing],
     );
     const { store, dispatched } = useRecordingStore(preloaded as never, 'certificates/', rootReducer);
 

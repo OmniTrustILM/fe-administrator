@@ -237,11 +237,11 @@ test.describe('CertificateDetailsContent — trust row', () => {
         await expect(row.getByRole('link', { name: 'Manage' })).toHaveCount(0);
     });
 
-    test('shows Manage link for a trust administrator', async ({ mount, page }) => {
+    test('shows Manage link to a user who may list trusted certificates', async ({ mount, page }) => {
         await mount(
             <CertificateDetailsContentTestWrapper
                 certificateOverrides={{ ...rootCa, ...trustedFor([TrustedCertificatePurpose.Validation]) }}
-                trustActions={[ResourceAction.Detail]}
+                trustListing
             />,
         );
 
@@ -249,6 +249,18 @@ test.describe('CertificateDetailsContent — trust row', () => {
             'href',
             '/trustedcertificates',
         );
+    });
+
+    test('offers no Manage link to a user who may not list trusted certificates', async ({ mount, page }) => {
+        await mount(
+            <CertificateDetailsContentTestWrapper
+                certificateOverrides={{ ...rootCa, ...trustedFor([TrustedCertificatePurpose.Validation]) }}
+                trustActions={[ResourceAction.Detail]}
+            />,
+        );
+
+        await expect(page.getByTestId('trusted-certificates-trust-row')).toContainText('Validation');
+        await expect(page.getByRole('link', { name: 'Manage' })).toHaveCount(0);
     });
 
     test('shows Trust link for an untrusted CA with create', async ({ mount, page }) => {

@@ -240,6 +240,46 @@ test.describe('TrustedCertificateAddDialog', () => {
         await expect(page.getByTestId('trusted-certificates-candidates-range')).toHaveCount(0);
     });
 
+    test('settles when the preselected certificate is also on the page', async ({ mount, page }) => {
+        await mount(
+            <TrustedCertificateAddDialogWithStore
+                platform={selfHosted}
+                candidates={candidates}
+                trustActions={[ResourceAction.Create]}
+                preselect="cert-a"
+                preselectedCandidate={candidate('cert-a', 'CN=Root A', 'CN=Root A')}
+            />,
+        );
+
+        await expect(page.getByTestId('trusted-certificates-candidate-cert-a')).toBeChecked();
+        // React schedules every render through a message channel, so a dialog that keeps re-rendering keeps posting to it.
+        await page.addScriptTag({
+            content: `window.__scheduled = 0;
+                const post = MessagePort.prototype.postMessage;
+                MessagePort.prototype.postMessage = function (...args) { window.__scheduled++; return post.apply(this, args); };`,
+        });
+        await page.waitForTimeout(500);
+        expect(await page.evaluate(() => (window as unknown as { __scheduled: number }).__scheduled)).toBeLessThan(10);
+    });
+
+    test('names a refused preselected certificate the search does not list', async ({ mount, page }) => {
+        await mount(
+            <TrustedCertificateAddDialogWithStore
+                platform={selfHosted}
+                candidates={candidates}
+                trustActions={[ResourceAction.Create]}
+                preselect="cert-z"
+                preselectedCandidate={candidate('cert-z', 'CN=Zeta Root', 'CN=Zeta Root')}
+                simulatedResult={{ items: [{ reference: 'cert-z', success: false, message: 'Expired' }] }}
+            />,
+        );
+
+        await page.getByRole('button', { name: 'Add 1 certificate' }).click();
+        await page.getByTestId('simulate-add-result').dispatchEvent('click');
+
+        await expect(page.getByTestId('trusted-certificates-add-result-cert-z')).toHaveText('CN=Zeta Root: Expired');
+    });
+
     test('names a preselected certificate the search does not list', async ({ mount, page }) => {
         await mount(
             <TrustedCertificateAddDialogWithStore

@@ -80,15 +80,6 @@ function footerNote(checkedAt: string | undefined, source: TrustedCertificatePla
     return undefined;
 }
 
-const lastCheckedAt = (rows: TrustedCertificateModel[]): string | undefined =>
-    rows.reduce<string | undefined>(
-        (latest, row) =>
-            row.platformStateCheckedAt && (!latest || new Date(row.platformStateCheckedAt) > new Date(latest))
-                ? row.platformStateCheckedAt
-                : latest,
-        undefined,
-    );
-
 export const TrustedCertificatesList = () => {
     const dispatch = useDispatch();
     const can = useActionAvailability(Resource.TrustedCertificates);
@@ -105,6 +96,8 @@ export const TrustedCertificatesList = () => {
     const isUpdating = useSelector(selectors.isUpdating);
     const isRemoving = useSelector(selectors.isRemoving);
     const isApplying = useSelector(selectors.isApplying);
+    // Every dialog reads the one shared result, so none opens while another operation's result is still due.
+    const isBusy = isAdding || isUpdating || isRemoving || isApplying;
 
     const managed = platform?.managed ?? false;
     // A failed platform read leaves it unknown whether platform trust is managed here, so the page claims nothing about it.
@@ -211,7 +204,7 @@ export const TrustedCertificatesList = () => {
                 id: 'trusted-certificates-add',
                 tooltip: 'Add trusted certificates',
                 'aria-label': 'Add trusted certificates',
-                disabled: false,
+                disabled: isBusy,
                 requires: canCreate,
                 onClick: () => setAddOpen(true),
             },
@@ -222,7 +215,7 @@ export const TrustedCertificatesList = () => {
                           id: 'trusted-certificates-update',
                           tooltip: 'Update purposes',
                           'aria-label': 'Update purposes',
-                          disabled: checkedRows.length === 0,
+                          disabled: isBusy || checkedRows.length === 0,
                           requires: canUpdate,
                           onClick: () => setUpdateOpen(true),
                       },
@@ -233,12 +226,12 @@ export const TrustedCertificatesList = () => {
                 id: 'trusted-certificates-remove',
                 tooltip: 'Remove trust',
                 'aria-label': 'Remove trust',
-                disabled: checkedRows.length === 0,
+                disabled: isBusy || checkedRows.length === 0,
                 requires: canDelete,
                 onClick: () => setRemoveOpen(true),
             },
         ],
-        [managed, checkedRows.length, canCreate, canUpdate, canDelete],
+        [managed, isBusy, checkedRows.length, canCreate, canUpdate, canDelete],
     );
 
     const onRemoveConfirmed = useCallback(() => {
@@ -247,7 +240,8 @@ export const TrustedCertificatesList = () => {
     }, [dispatch, selectedRows]);
 
     const banner = platformBanner(platform, trustedCertificates);
-    const footer = footerNote(managed ? lastCheckedAt(trustedCertificates) : undefined, source);
+    // Platform-wide, so the line stays when the page or the filter holds no platform row.
+    const footer = footerNote(managed ? platform?.sync?.lastSuccessfulCheckAt : undefined, source);
     const lastApply = managed ? platform?.sync?.lastApply : undefined;
     const lastApplyFailed = lastApply?.state === TrustedCertificateApplyState.Failed;
     const refused = showAdd ? [] : (lastResult?.items.filter((item) => !item.success) ?? []);
@@ -305,7 +299,7 @@ export const TrustedCertificatesList = () => {
                     sortFields={SORT_FIELDS}
                     onListCallback={onListCallback}
                     getAvailableFiltersApi={listSearchableFields}
-                    isBusy={isAdding || isUpdating || isRemoving || isApplying}
+                    isBusy={isBusy}
                     addHidden
                     additionalButtons={buttons}
                     pageWidgetLockName={LockWidgetNameEnum.ListOfTrustedCertificates}

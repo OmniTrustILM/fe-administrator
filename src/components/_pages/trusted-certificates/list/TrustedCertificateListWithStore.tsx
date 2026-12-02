@@ -21,6 +21,8 @@ export type TrustedCertificateListWithStoreProps = Readonly<{
     rows?: TrustedCertificateModel[];
     /** How many trusted certificates Core says match, across every page; the rows passed by default. */
     totalItems?: number;
+    /** Rows ticked when the list mounts. */
+    checked?: string[];
     candidates?: CertificateListResponseModel[];
     lastResult?: TrustedCertificateBulkResultModel;
     isApplying?: boolean;
@@ -62,6 +64,7 @@ export default function TrustedCertificateListWithStore({
     platformUnavailable = false,
     rows = NONE,
     totalItems,
+    checked = NONE,
     candidates = NONE,
     lastResult,
     isApplying = false,
@@ -85,7 +88,7 @@ export default function TrustedCertificateListWithStore({
                         entity: EntityType.TRUSTED_CERTIFICATE,
                         paging: {
                             totalItems: totalItems ?? rows.length,
-                            checkedRows: [],
+                            checkedRows: checked,
                             isFetchingList: false,
                             pageNumber: 1,
                             pageSize: 10,
@@ -105,7 +108,7 @@ export default function TrustedCertificateListWithStore({
                 },
             },
         }),
-        [platform, platformUnavailable, rows, totalItems, candidates, lastResult, isApplying, trustActions],
+        [platform, platformUnavailable, rows, totalItems, checked, candidates, lastResult, isApplying, trustActions],
     );
     const { store, dispatched } = useRecordingStore(preloaded as never, 'trustedCertificates/');
 

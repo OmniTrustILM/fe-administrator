@@ -22,6 +22,7 @@ import { actions as userInterfaceActions } from 'ducks/user-interface';
 import { selectors as enumSelectors, getEnumLabel } from 'ducks/enums';
 import { actions as certificateGroupActions, selectors as groupSelectors } from 'ducks/certificateGroups';
 import { actions as userActions, selectors as userSelectors } from 'ducks/users';
+import { selectors as authSelectors } from 'ducks/auth';
 import type { AttributeRequestModel } from 'types/attributes';
 import type { CertificateDetailResponseModel, CertificateRegistrationRequestModel } from 'types/certificate';
 import {
@@ -117,6 +118,8 @@ export default function CertificateDetailsContent({ certificate, validationResul
     const canUpdate = useMemo(() => can(ResourceAction.Update), [can]);
     // Trust has no object-level access, so the profile's grants on trusted certificates decide.
     const canTrust = useActionAvailability(Resource.TrustedCertificates);
+    // Manage opens the section, whose list and platform reads need the listing permission, as its sidebar entry does.
+    const mayListTrust = useSelector(authSelectors.profile)?.permissions.allowedListings.includes(Resource.TrustedCertificates) ?? false;
 
     useEffect(() => {
         setUserOptions(
@@ -467,7 +470,7 @@ export default function CertificateDetailsContent({ certificate, validationResul
                                 {trust.platformState && (
                                     <span className="text-content-subtle">· {getEnumLabel(platformStateEnum, trust.platformState)}</span>
                                 )}
-                                {canTrust(ResourceAction.Detail).available && <Link to={trustedCertificatesPath}>Manage</Link>}
+                                {mayListTrust && <Link to={trustedCertificatesPath}>Manage</Link>}
                             </>
                         ) : (
                             <>
@@ -491,6 +494,7 @@ export default function CertificateDetailsContent({ certificate, validationResul
         renewalWindowSourceEnum,
         platformStateEnum,
         canTrust,
+        mayListTrust,
         can,
     ]);
 

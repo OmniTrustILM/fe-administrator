@@ -14,7 +14,6 @@ import type { CertificateListResponseModel } from 'types/certificate';
 import type { TrustedCertificateBulkResultModel } from 'types/trusted-certificates';
 import { LockWidgetNameEnum } from 'types/user-interface';
 import { extractError } from 'utils/net';
-import { actions as alertActions } from './alerts';
 import { actions as appRedirectActions } from './app-redirect';
 import { EntityType } from './filters';
 import { actions as pagingActions } from './paging';
@@ -102,7 +101,8 @@ const listTrustedCertificates: AppEpic = (action$, _state$, deps) => {
     );
 };
 
-// A failed platform read never locks the page or redirects: the list still loads and the page marks platform trust as unavailable.
+// A failed platform read never locks the page, redirects or alerts: the list still loads and the page marks platform trust
+// as unavailable. The read follows every list call, so an alert would repeat on each page turn.
 const getPlatformTrust: AppEpic = (action$, _state$, deps) => {
     return action$.pipe(
         filter(slice.actions.getPlatformTrust.match),
@@ -112,10 +112,7 @@ const getPlatformTrust: AppEpic = (action$, _state$, deps) => {
                     slice.actions.getPlatformTrustSuccess({ platform: transformTrustedCertificatePlatformDtoToModel(platform) }),
                 ),
                 catchError((error) =>
-                    of(
-                        slice.actions.getPlatformTrustFailure({ error: extractError(error, 'Platform trust state is unavailable') }),
-                        alertActions.info('Platform trust state is unavailable'),
-                    ),
+                    of(slice.actions.getPlatformTrustFailure({ error: extractError(error, 'Platform trust state is unavailable') })),
                 ),
             ),
         ),
