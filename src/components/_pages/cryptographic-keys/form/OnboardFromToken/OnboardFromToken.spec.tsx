@@ -950,7 +950,7 @@ test.describe('OnboardFromToken', () => {
             await expect(departmentField).toBeDisabled();
         });
 
-        test('closes an open date picker when an onboarding starts', async ({ mount, page: browser }) => {
+        test('closes an open date picker when an onboarding starts, for good once Core refuses it', async ({ mount, page: browser }) => {
             await mount(<OnboardFromTokenWithStore profiles={[profile]} page={page} keyCustomAttributes={[validFrom]} />);
             await reviewKeys(browser, 'signer');
             await browser.locator('[id="__attributes__customOnboardKey__.validFrom"]').click();
@@ -958,8 +958,10 @@ test.describe('OnboardFromToken', () => {
             await calendar.getByRole('button', { name: '15', exact: true }).first().click();
 
             await button(browser, 'Onboard 1 key').press('Enter');
+            await expect(calendar).toBeHidden();
+            await refuseOnboarding(browser, 'Failed to onboard the keys.');
 
-            await expect(button(browser, /Onboarding\.\.\.$/)).toBeVisible();
+            await expect(button(browser, 'Onboard 1 key')).toBeEnabled();
             await expect(calendar).toBeHidden();
         });
 

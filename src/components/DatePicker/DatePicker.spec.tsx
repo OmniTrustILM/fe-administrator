@@ -83,6 +83,24 @@ test.describe('DatePicker', () => {
         expect(blurCount).toBe(1);
     });
 
+    test('closes when disabled and stays closed once enabled again', async ({ mount, page }) => {
+        let blurCount = 0;
+        const picker = (disabled: boolean) => (
+            <div>
+                <DatePicker value="" onChange={() => {}} onBlur={() => (blurCount += 1)} disabled={disabled} />
+            </div>
+        );
+        const component = await mount(picker(false));
+        await component.locator('input[type="text"]').click();
+        await expect(getDropdown(page)).toBeVisible();
+
+        await component.update(picker(true));
+        await component.update(picker(false));
+
+        await expect(getDropdown(page)).toBeHidden();
+        expect(blurCount).toBe(1);
+    });
+
     test('should navigate to previous month', async ({ mount, page }) => {
         const component = await mount(
             <div>
