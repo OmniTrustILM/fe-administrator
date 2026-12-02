@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { testInitialState } from 'ducks/test-reducers';
 import type { AttributeDescriptorModel } from 'types/attributes';
 import type { CertificateDetailResponseModel, CertificateRegistrationRequestModel } from 'types/certificate';
-import { AttributeContentType, AttributeType, CertificateRegistrationState } from 'types/openapi';
+import { AttributeContentType, AttributeType, CertificateRegistrationState, CertificateState, CertificateType } from 'types/openapi';
 import { expect, test } from '../../../../../playwright/ct-test';
 import { CertificateRekeyDialogTestWrapper } from './CertificateRekeyDialogTestWrapper';
 
@@ -402,5 +402,40 @@ test.describe('CertificateRekeyDialog — Register switch', () => {
         await page.getByTestId('simulate-register-success').click();
 
         await expect(page.getByTestId('dialog-closed')).toBeAttached();
+    });
+});
+
+test.describe('CertificateRekeyDialog — a CVC', () => {
+    const cvcCertificate = {
+        uuid: 'cvc-uuid',
+        displayName: 'SEILMTERM00001',
+        state: CertificateState.Issued,
+        certificateType: CertificateType.Cvc,
+        privateKeyAvailability: false,
+        raProfile: { uuid: 'ra-profile-uuid', name: 'Test RA Profile', authorityInstanceUuid: 'authority-uuid' },
+    } as CertificateDetailResponseModel;
+    const requestBytes = Buffer.from([0x67, 0x82, 0x01, 0xe9, 0x7f, 0x21, 0x05, 0x01, 0x02, 0x03, 0x04, 0x05]);
+
+    test('asks for the CV request without a key source to choose', async ({ mount, page }) => {
+        await mount(<CertificateRekeyDialogTestWrapper certificate={cvcCertificate} />);
+
+        await page.getByTestId('select-uploadCsr-trigger').click();
+
+        await expect(page.getByRole('option', { name: 'External', exact: true })).toBeVisible();
+        await expect(page.getByRole('option', { name: 'Existing Key' })).toHaveCount(0);
+    });
+
+    test('rekeys with the uploaded request, in the CV request format', async ({ mount, page }) => {
+        await mount(<CertificateRekeyDialogTestWrapper certificate={cvcCertificate} />);
+
+        await page
+            .locator('input[type="file"]')
+            .setInputFiles({ name: 'rekey.cvreq', mimeType: 'application/octet-stream', buffer: requestBytes });
+        await expect(page.getByTestId('progress-button')).toBeEnabled();
+        await page.getByTestId('progress-button').click();
+
+        await expect.poll(async () => (await dispatched(page)).some((a) => a.type === 'certificates/rekeyCertificate')).toBe(true);
+        const rekey = (await dispatched(page)).find((a) => a.type === 'certificates/rekeyCertificate');
+        expect(rekey?.payload).toMatchObject({ rekey: { format: 'cvc', request: requestBytes.toString('base64') } });
     });
 });
