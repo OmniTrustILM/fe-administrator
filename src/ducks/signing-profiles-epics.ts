@@ -277,7 +277,7 @@ const bulkDisableSigningProfiles: AppEpic = (action$, state$, deps) => {
                 mergeMap((errors) =>
                     of(
                         slice.actions.bulkDisableSigningProfilesSuccess({ uuids: action.payload.uuids, errors }),
-                        ...errors.map((error) => alertActions.error(`Signing Profile ${error.name} was not disabled: ${error.message}`)),
+                        ...errors.map((error) => alertActions.error(error.message)),
                     ),
                 ),
                 catchError((error) =>

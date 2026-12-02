@@ -528,7 +528,9 @@ describe('signingProfiles epics', () => {
     });
 
     test('bulkDisableSigningProfiles with refused profiles passes the refusals on and alerts each one', async () => {
-        const refused = [{ uuid: 'tsa-1', name: 'TSA', message: 'it is named as the timestamp source' }];
+        const refusal =
+            "Cannot disable Signing Profile 'TSA': it is named as the timestamp source by these Signing Profile(s): Doc. Repoint them, or set their level to SIGNED and drop their timestamp source";
+        const refused = [{ uuid: 'tsa-1', name: 'TSA', message: refusal }];
         const emitted = await runEpic(
             SigningProfilesEpicIndex.BulkDisable,
             signingProfileActions.bulkDisableSigningProfiles({ uuids: ['p-1', 'tsa-1'] }),
@@ -541,7 +543,7 @@ describe('signingProfiles epics', () => {
         );
 
         expect(emitted[0]).toEqual(signingProfileActions.bulkDisableSigningProfilesSuccess({ uuids: ['p-1', 'tsa-1'], errors: refused }));
-        expect(emitted[1]).toEqual(alertActions.error('Signing Profile TSA was not disabled: it is named as the timestamp source'));
+        expect(emitted[1]).toEqual(alertActions.error(refusal));
     });
 
     test('bulkDisableSigningProfiles failure emits bulkDisableFailure and fetchError', async () => {
