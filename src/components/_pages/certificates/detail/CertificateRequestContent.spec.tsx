@@ -67,6 +67,48 @@ test.describe('CertificateRequestContent — parts by request type', () => {
         });
     }
 
+    test('shows the holder and authority reference of a CVC request, and who authenticated it', async ({ mount, page }) => {
+        await mount(
+            <CertificateRequestContentTestWrapper
+                requestType={CertificateType.Cvc}
+                requestFields={{
+                    commonName: undefined,
+                    subjectDn: undefined,
+                    holderReference: 'SEILMTERM00004',
+                    authorityReference: 'SEILMDV00001',
+                    authenticatedBy: 'SEILMTERM00002',
+                }}
+            />,
+        );
+
+        await expect(page.getByText('Holder Reference')).toBeVisible();
+        await expect(page.getByText('SEILMTERM00004')).toBeVisible();
+        await expect(page.getByText('Authority Reference')).toBeVisible();
+        await expect(page.getByText('Authenticated By')).toBeVisible();
+        await expect(page.getByText('SEILMTERM00002')).toBeVisible();
+        await expect(page.getByText('Subject DN')).toHaveCount(0);
+        await expect(page.getByText('Common Name')).toHaveCount(0);
+    });
+
+    test('shows no authenticated by row for a CVC request that is not authenticated', async ({ mount, page }) => {
+        await mount(
+            <CertificateRequestContentTestWrapper
+                requestType={CertificateType.Cvc}
+                requestFields={{ holderReference: 'SEILMTERM00001', authorityReference: 'SEILMDV00001', authenticatedBy: undefined }}
+            />,
+        );
+
+        await expect(page.getByText('Holder Reference')).toBeVisible();
+        await expect(page.getByText('Authenticated By')).toHaveCount(0);
+    });
+
+    test('shows no CVC row for an X.509 request', async ({ mount, page }) => {
+        await mount(<CertificateRequestContentTestWrapper />);
+
+        await expect(page.getByText('Holder Reference')).toHaveCount(0);
+        await expect(page.getByText('Authority Reference')).toHaveCount(0);
+    });
+
     test('shows the common name and public key algorithm rows of an X.509 request without a value for them', async ({ mount, page }) => {
         await mount(<CertificateRequestContentTestWrapper requestFields={{ commonName: undefined, publicKeyAlgorithm: undefined }} />);
 
