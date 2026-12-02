@@ -192,7 +192,11 @@ export default function ReviewStep({
                         <RetryCallout message={keyCustomAttributesError} onRetry={onRetryKeyCustomAttributes} />
                     ) : (
                         <fieldset disabled={isOnboarding} className="min-w-0">
-                            <AttributeEditor id={KEY_CUSTOM_ATTRIBUTES_ID} attributeDescriptors={keyCustomAttributeDescriptors} />
+                            <AttributeEditor
+                                id={KEY_CUSTOM_ATTRIBUTES_ID}
+                                attributeDescriptors={keyCustomAttributeDescriptors}
+                                disabled={isOnboarding}
+                            />
                         </fieldset>
                     )}
                 </WizardSection>

@@ -124,6 +124,8 @@ export type Props = {
     collapsibleGroups?: boolean;
     /** Text a folded group's summary line adds after its values. */
     groupSummaryNote?: (group: string) => string | undefined;
+    /** Locks every field, an open date picker included. A disabled fieldset around the editor cannot reach the picker's portal. */
+    disabled?: boolean;
 };
 
 function AttributeEditorInner({
@@ -145,6 +147,7 @@ function AttributeEditorInner({
     renderAttributeControl,
     collapsibleGroups = false,
     groupSummaryNote,
+    disabled = false,
 }: Readonly<Props>) {
     const dispatch = useDispatch();
 
@@ -1443,7 +1446,7 @@ function AttributeEditorInner({
                         <div key={`${descriptor.name}:${descriptor.uuid}`} className="mb-4 flex items-start gap-4">
                             <div className="flex-1 min-w-0">
                                 <Attribute
-                                    busy={isRunningCb}
+                                    busy={isRunningCb || disabled}
                                     name={getAttributeEditorAttributeKey(id, descriptor.name)}
                                     descriptor={descriptor}
                                     options={options[getAttributeEditorAttributeKey(id, descriptor.name)]}
@@ -1496,6 +1499,7 @@ function AttributeEditorInner({
         notYetShownCustomAttributeDescriptors,
         groupedAttributesDescriptors,
         isRunningCb,
+        disabled,
         id,
         options,
         withRemoveAction,

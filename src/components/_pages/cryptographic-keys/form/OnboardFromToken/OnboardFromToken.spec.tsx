@@ -139,6 +139,14 @@ const department = {
     properties: { label: 'Department', required: true, readOnly: false, visible: true, list: false, multiSelect: false },
 } as CustomAttributeModel;
 
+const validFrom = {
+    uuid: '3d8e1b2a-6c4f-4a7e-9b0d-1e2f3a4b5c6d',
+    name: 'validFrom',
+    type: AttributeType.Custom,
+    contentType: AttributeContentType.Datetime,
+    properties: { label: 'Valid from', required: true, readOnly: false, visible: true, list: false, multiSelect: false },
+} as CustomAttributeModel;
+
 const firstPage = { tokenInstanceUuid: 'token', tokenProfileUuid: 'profile', pageNumber: 1, itemsPerPage: 10 };
 
 const onboardedSigner = {
@@ -940,6 +948,19 @@ test.describe('OnboardFromToken', () => {
 
             await expect(button(browser, /Onboarding\.\.\.$/)).toBeVisible();
             await expect(departmentField).toBeDisabled();
+        });
+
+        test('closes an open date picker when an onboarding starts', async ({ mount, page: browser }) => {
+            await mount(<OnboardFromTokenWithStore profiles={[profile]} page={page} keyCustomAttributes={[validFrom]} />);
+            await reviewKeys(browser, 'signer');
+            await browser.locator('[id="__attributes__customOnboardKey__.validFrom"]').click();
+            const calendar = browser.locator('div.fixed.w-80');
+            await calendar.getByRole('button', { name: '15', exact: true }).first().click();
+
+            await button(browser, 'Onboard 1 key').press('Enter');
+
+            await expect(button(browser, /Onboarding\.\.\.$/)).toBeVisible();
+            await expect(calendar).toBeHidden();
         });
 
         test('shows why Core refused an onboarding beside the actions, and keeps the selection', async ({ mount, page: browser }) => {
