@@ -13,21 +13,21 @@
 import type { BaseAttributeDto } from './';
 
 /**
- * Attribute definitions of content-signing formatting, split by whether a signing request may set them
+ * Formatting attribute definitions as a pair of lists, split by whether a signing request may set them; no attribute\'s `properties.group` may start with `__`, the prefix the platform reserves for its own attribute groups
  * @export
- * @interface ContentSigningFormattingAttributes
+ * @interface SignatureFormattingAttributes
  */
-export interface ContentSigningFormattingAttributes {
+export interface SignatureFormattingAttributes {
     /**
      * Definitions of the attributes the operator alone sets on the Signing Profile
      * @type {Array<BaseAttributeDto>}
-     * @memberof ContentSigningFormattingAttributes
+     * @memberof SignatureFormattingAttributes
      */
     profileAttributes: Array<BaseAttributeDto>;
     /**
      * Definitions of the data attributes a signing request may override where the Signing Profile allows it; `properties.group` names each attribute\'s permission group
      * @type {Array<BaseAttributeDto>}
-     * @memberof ContentSigningFormattingAttributes
+     * @memberof SignatureFormattingAttributes
      */
     requestAttributes: Array<BaseAttributeDto>;
 }
