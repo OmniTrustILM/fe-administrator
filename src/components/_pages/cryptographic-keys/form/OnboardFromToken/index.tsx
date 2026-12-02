@@ -16,6 +16,7 @@ import ResultsStep from './ResultsStep';
 import ReviewStep, { KEY_CUSTOM_ATTRIBUTES_ID } from './ReviewStep';
 import SelectKeysStep from './SelectKeysStep';
 import {
+    captionOf,
     clashingNames,
     isBlocked,
     MAX_KEYS_PER_ONBOARDING,
@@ -212,6 +213,7 @@ export default function OnboardFromToken({ onCancel, onDone }: Props) {
                     tokenInstanceUuid: profile.tokenInstanceUuid,
                     tokenProfileUuid: profile.uuid,
                     keys: selected.map(toSelectionDto),
+                    captions: Object.fromEntries(selected.map((selection) => [selection.handle, captionOf(selection.listed)])),
                     customAttributes,
                 }),
             );

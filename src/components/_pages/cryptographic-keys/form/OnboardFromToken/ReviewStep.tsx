@@ -138,6 +138,7 @@ export default function ReviewStep({
                 <p className="text-sm text-content-muted">
                     A new key takes the name you type. Core names an untouched key at onboarding, starting from the suggestion shown.
                 </p>
+                <p aria-live="polite" className="text-sm font-medium text-content">{`${formatKeyCount(selections.length)} selected`}</p>
                 {excess > 0 && (
                     <Callout severity="warning">
                         {`Core onboards at most ${MAX_KEYS_PER_ONBOARDING} keys at once. Remove ${formatKeyCount(excess)} from the selection.`}

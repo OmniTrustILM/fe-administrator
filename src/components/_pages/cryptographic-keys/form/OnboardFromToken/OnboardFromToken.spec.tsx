@@ -3,6 +3,7 @@ import { test, expect, type Locator, type Page } from 'playwright/ct-test';
 import { keyPairMeta } from 'ducks/__fixtures__/token-keys';
 import { actions as tokenKeyActions } from 'ducks/token-keys';
 import { actions as tokenProfileActions } from 'ducks/token-profiles';
+import { handleOf } from 'ducks/transform/token-keys';
 import type { CustomAttributeModel } from 'types/attributes';
 import {
     AttributeContentType,
@@ -119,9 +120,6 @@ function relistedSigner(changes: Partial<TokenKeyDto>): TokenKeyListResponseDto 
     return { ...page, items: page.items.map((key) => (key.storageName === 'signer' ? { ...key, ...changes } : key)) };
 }
 
-/** The listing after an onboarding, without the signer, whose handle the connector no longer recognises. */
-const relistedWithoutSigner: TokenKeyListResponseDto = { ...page, items: page.items.filter((key) => key.storageName !== 'signer') };
-
 /** The page with the signer held as a private key alone. */
 const privateOnlySignerPage: TokenKeyListResponseDto = {
     ...page,
@@ -169,24 +167,28 @@ async function reviewKeys(browser: Page, ...captions: string[]) {
     await button(browser, /^Review \d+ keys?$/).click();
 }
 
-/** Answers the onboarding the wizard left in flight. */
-async function answerOnboarding(browser: Page, results: TokenKeyOnboardingResultDto[]) {
+/** Settles the onboarding the wizard left in flight, under the request id it waits for. */
+async function settleOnboarding(browser: Page, type: string, payload: object) {
     await expect(button(browser, /Onboarding\.\.\.$/)).toBeVisible();
-    const answer = tokenKeyActions.onboardTokenKeysSuccess({ results });
     await browser.evaluate(
-        (action) => (globalThis as unknown as OnboardFromTokenStoreHolder).__onboardFromTokenStore__.dispatch(action),
-        answer,
+        (answer) => {
+            const store = (globalThis as unknown as OnboardFromTokenStoreHolder).__onboardFromTokenStore__;
+            store.dispatch({
+                type: answer.type,
+                payload: { ...answer.payload, requestId: store.getState().tokenKeys.onboardingRequestId },
+            });
+        },
+        { type, payload },
     );
+}
+
+async function answerOnboarding(browser: Page, results: TokenKeyOnboardingResultDto[]) {
+    await settleOnboarding(browser, tokenKeyActions.onboardTokenKeysSuccess.type, { results });
 }
 
 /** Refuses the onboarding the wizard left in flight with Core's error. */
 async function refuseOnboarding(browser: Page, error: string) {
-    await expect(button(browser, /Onboarding\.\.\.$/)).toBeVisible();
-    const refusal = tokenKeyActions.onboardTokenKeysFailure({ error });
-    await browser.evaluate(
-        (action) => (globalThis as unknown as OnboardFromTokenStoreHolder).__onboardFromTokenStore__.dispatch(action),
-        refusal,
-    );
+    await settleOnboarding(browser, tokenKeyActions.onboardTokenKeysFailure.type, { error });
 }
 
 /** A text field stays read-only until it is focused. The helper therefore clicks it before filling it. */
@@ -337,7 +339,7 @@ test.describe('OnboardFromToken', () => {
                 .getByRole('row')
                 .filter({ hasText: 'signer' })
                 .getByRole('button', { name: /^Private key only/ })
-                .hover();
+                .click();
 
             await expect(browser.getByRole('dialog')).toHaveText(PRIVATE_ONLY_EXPLANATION);
         });
@@ -350,7 +352,7 @@ test.describe('OnboardFromToken', () => {
                 .getByRole('row')
                 .filter({ hasText: 'certified' })
                 .getByRole('button', { name: /^Key pair/ })
-                .hover();
+                .click();
 
             await expect(browser.getByRole('dialog')).toHaveText(KEY_PAIR_EXPLANATION);
         });
@@ -563,7 +565,7 @@ test.describe('OnboardFromToken', () => {
             await browser.getByTestId('pagination-prev').click();
 
             await expect(browser.getByRole('checkbox', { name: 'Select signer' })).toBeChecked();
-            await expect(browser.getByText('2 keys selected')).toBeVisible();
+            await expect(browser.getByLabel('Keys in the key storage').getByText('2 keys selected')).toBeVisible();
             await button(browser, 'Review 2 keys').click();
             await button(browser, 'Onboard 2 keys').click();
             await expect
@@ -602,7 +604,7 @@ test.describe('OnboardFromToken', () => {
 
             await browser.getByRole('checkbox', { name: 'Select signer' }).click();
 
-            await expect(browser.getByText('1 key selected')).toHaveAttribute('aria-live', 'polite');
+            await expect(browser.getByLabel('Keys in the key storage').getByText('1 key selected')).toHaveAttribute('aria-live', 'polite');
         });
 
         test('holds select-all while the next page loads', async ({ mount, page: browser }) => {
@@ -715,6 +717,7 @@ test.describe('OnboardFromToken', () => {
                         tokenInstanceUuid: 'token',
                         tokenProfileUuid: 'profile',
                         keys: [{ keyPairMeta: keyPairMeta('onboardable'), name: 'Payments signer' }],
+                        captions: { [handleOf(keyPairMeta('onboardable'))]: 'signer' },
                         customAttributes: [],
                     },
                 ]);
@@ -788,6 +791,15 @@ test.describe('OnboardFromToken', () => {
             await expect(browser.getByRole('heading', { name: 'Keys to onboard' })).toBeFocused();
         });
 
+        test('announces the count of keys left after a removal', async ({ mount, page: browser }) => {
+            await mount(<OnboardFromTokenWithStore profiles={[profile]} page={page} />);
+            await reviewKeys(browser, 'signer', 'certified');
+
+            await button(browser, 'Remove signer').click();
+
+            await expect(browser.getByLabel('Keys to onboard').getByText('1 key selected')).toHaveAttribute('aria-live', 'polite');
+        });
+
         test('says no key is selected once every key is removed', async ({ mount, page: browser }) => {
             await mount(<OnboardFromTokenWithStore profiles={[profile]} page={page} />);
             await reviewKeys(browser, 'signer');
@@ -818,6 +830,17 @@ test.describe('OnboardFromToken', () => {
                     .flatMap((action) => action.payload.customAttributes ?? [])
                     .map((attribute) => [attribute.name, attribute.content?.[0]?.data]);
             await expect.poll(sentAttributes).toEqual([['department', 'Payments']]);
+        });
+
+        test('sends the caption of each key, which names a refused key once the wizard has closed', async ({ mount, page: browser }) => {
+            const dispatched: UnknownAction[] = [];
+            await mount(<OnboardFromTokenWithStore profiles={[profile]} page={page} onAction={(action) => dispatched.push(action)} />);
+            await reviewKeys(browser, 'signer');
+
+            await button(browser, 'Onboard 1 key').click();
+
+            const sentCaptions = () => dispatched.filter(tokenKeyActions.onboardTokenKeys.match).map((action) => action.payload.captions);
+            await expect.poll(sentCaptions).toEqual([{ [handleOf(keyPairMeta('onboardable'))]: 'signer' }]);
         });
 
         test('holds the onboarding back while a required key custom attribute is empty', async ({ mount, page: browser }) => {
@@ -861,7 +884,6 @@ test.describe('OnboardFromToken', () => {
                 <OnboardFromTokenWithStore
                     profiles={[profile]}
                     page={page}
-                    relistedPage={relistedWithoutSigner}
                     keyCustomAttributes={[department]}
                     onboardingResults={[
                         {
@@ -878,6 +900,7 @@ test.describe('OnboardFromToken', () => {
 
             await button(browser, 'Back to review').click();
 
+            await expect(browser.getByText('This key cannot be onboarded. Remove it, or go back to pick another key.')).toBeVisible();
             await expect(browser.getByTestId('text-input-__attributes__customOnboardKey__.department')).toHaveValue('Payments');
         });
 
@@ -1088,7 +1111,6 @@ test.describe('OnboardFromToken', () => {
                 <OnboardFromTokenWithStore
                     profiles={[profile]}
                     page={page}
-                    relistedPage={relistedWithoutSigner}
                     onboardingResults={[
                         {
                             keyPairMeta: keyPairMeta('onboardable'),
@@ -1154,7 +1176,6 @@ test.describe('OnboardFromToken', () => {
                 <OnboardFromTokenWithStore
                     profiles={[profile]}
                     page={page}
-                    relistedPage={relistedWithoutSigner}
                     onboardingResults={[
                         {
                             keyPairMeta: keyPairMeta('onboardable'),

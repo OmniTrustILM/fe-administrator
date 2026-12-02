@@ -139,8 +139,8 @@ export function withOnboardingResults(selections: SelectionsByHandle, results: r
 }
 
 /**
- * A selected key on the listed page takes its fresh listing, which outdates a blocked verdict.
- * A key selected on another page stays as it was.
+ * A selected key on the listed page takes its fresh listing. A blocked verdict stays until the listing reports a new status,
+ * because the listing right after an onboarding still shows the key as before.
  */
 export function withRelisted(selections: SelectionsByHandle, pageKeys: readonly TokenKeyDto[]): SelectionsByHandle {
     const next = new Map(selections);
@@ -149,8 +149,8 @@ export function withRelisted(selections: SelectionsByHandle, pageKeys: readonly 
         const handle = handleOf(key.keyPairMeta);
         const selection = next.get(handle);
         if (!selection) continue;
-        const refusal = blockingRefusalOf(selection) ? undefined : selection.refusal;
-        next.set(handle, { ...selection, listed: key, refusal });
+        const verdictOutdated = blockingRefusalOf(selection) !== undefined && key.status !== selection.listed.status;
+        next.set(handle, { ...selection, listed: key, refusal: verdictOutdated ? undefined : selection.refusal });
     }
     return next;
 }

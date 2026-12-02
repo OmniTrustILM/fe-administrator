@@ -53,7 +53,12 @@ export type OnboardFromTokenWithStoreProps = Readonly<{
 
 const noop = () => {};
 
-export type OnboardFromTokenStoreHolder = { __onboardFromTokenStore__: { dispatch: (action: UnknownAction) => void } };
+export type OnboardFromTokenStoreHolder = {
+    __onboardFromTokenStore__: {
+        dispatch: (action: UnknownAction) => void;
+        getState: () => { tokenKeys: { onboardingRequestId?: string } };
+    };
+};
 
 function answerLater(api: MiddlewareAPI, answered: UnknownAction) {
     setTimeout(() => api.dispatch(answered), 0);
@@ -93,7 +98,7 @@ export default function OnboardFromTokenWithStore({
                         : tokenKeyActions.listTokenKeysFailure({ error: listingError }),
                 );
             } else if (tokenKeyActions.onboardTokenKeys.match(action) && onboardingResults) {
-                answerLater(api, tokenKeyActions.onboardTokenKeysSuccess({ results: onboardingResults }));
+                answerLater(api, tokenKeyActions.onboardTokenKeysSuccess({ requestId: action.meta.requestId, results: onboardingResults }));
             } else if (customAttributeActions.listResourceCustomAttributes.match(action)) {
                 answerLater(api, customAttributeActions.listResourceCustomAttributesSuccess(keyCustomAttributes ?? []));
             }

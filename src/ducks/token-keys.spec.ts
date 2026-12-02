@@ -12,6 +12,7 @@ import {
     type TokenKeyOnboardingResultDto,
     type RequestAttribute,
     type TokenKeyListResponseDto,
+    type TokenKeySelectionDto,
     TokenKeyStatus,
 } from 'types/openapi';
 import { extractError } from 'utils/net';
@@ -20,6 +21,7 @@ import { actions as alertActions } from './alerts';
 import { actions as appRedirectActions } from './app-redirect';
 import reducer, { actions, initialState, selectors } from './token-keys';
 import tokenKeyEpics from './token-keys-epics';
+import { handleOf } from './transform/token-keys';
 
 function epicNamed(epics: unknown[], name: string) {
     const epic = (epics as { name: string }[]).find((candidate) => candidate.name === name);
@@ -59,9 +61,20 @@ const blocked: TokenKeyOnboardingResultDto = {
 
 const request = { tokenInstanceUuid: 'token', tokenProfileUuid: 'profile' };
 
-/** Closing the wizard clears the onboarding in progress, which leaves its results to an alert. */
-function stateWhileOnboarding(isOnboardingTokenKeys: boolean) {
-    return new StateObservable<AppState>(EMPTY, { tokenKeys: { ...initialState, isOnboardingTokenKeys } } as AppState);
+/** The key captions the wizard sends with a batch, so an alert can name the keys Core refused. */
+const captions = { [handleOf(keyPairMeta('handle-1'))]: 'signer', [handleOf(keyPairMeta('handle-2'))]: 'archive' };
+
+function onboarding(keys: TokenKeySelectionDto[], customAttributes?: RequestAttribute[]) {
+    return actions.onboardTokenKeys({ ...request, keys, captions, ...(customAttributes && { customAttributes }) });
+}
+
+/** The wizard waits for one onboarding, and a closed wizard waits for none. Any other onboarding reports in an alert. */
+function stateAwaiting(onboardingRequestId?: string) {
+    return new StateObservable<AppState>(EMPTY, { tokenKeys: { ...initialState, onboardingRequestId } } as AppState);
+}
+
+function isOnboarding(tokenKeys: typeof initialState): boolean {
+    return selectors.isOnboardingTokenKeys({ tokenKeys } as never);
 }
 
 function ajaxError(status: number): AjaxError {
@@ -77,22 +90,31 @@ type TokenKeysClient = {
 
 function observeTokenKeys(cryptographicKeys: TokenKeysClient) {
     const action$ = new Subject<UnknownAction>();
-    const state$ = new StateObservable<AppState>(EMPTY, { tokenKeys: initialState } as AppState);
+    const states = new Subject<AppState>();
+    const state$ = new StateObservable<AppState>(states, { tokenKeys: initialState } as AppState);
     const dependencies = { apiClients: { cryptographicKeys } } as unknown as EpicDependencies;
     let state = initialState;
-    const subscription = combineEpics(...tokenKeyEpics)(action$, state$, dependencies).subscribe((action) => {
+    const emitted: UnknownAction[] = [];
+    const reduce = (action: UnknownAction) => {
         state = reducer(state, action);
+        states.next({ tokenKeys: state } as AppState);
+    };
+    const subscription = combineEpics(...tokenKeyEpics)(action$, state$, dependencies).subscribe((action) => {
+        emitted.push(action);
+        reduce(action);
     });
     onTestFinished(() => {
         subscription.unsubscribe();
         action$.complete();
+        states.complete();
     });
     return {
         dispatch: (action: UnknownAction) => {
-            state = reducer(state, action);
+            reduce(action);
             action$.next(action);
         },
         state: () => state,
+        emitted: () => emitted,
     };
 }
 
@@ -135,42 +157,45 @@ describe('token keys slice', () => {
         // given
         const earlier = { ...initialState, tokenKeyOnboardingResults: [blocked] };
 
+        const action = onboarding([{ keyPairMeta: keyPairMeta('handle-1') }]);
+
         // when
-        const onboarding = reducer(earlier, actions.onboardTokenKeys({ ...request, keys: [{ keyPairMeta: keyPairMeta('handle-1') }] }));
-        const done = reducer(onboarding, actions.onboardTokenKeysSuccess({ results: [onboarded] }));
+        const pending = reducer(earlier, action);
+        const done = reducer(pending, actions.onboardTokenKeysSuccess({ requestId: action.meta.requestId, results: [onboarded] }));
 
         // then
-        expect(onboarding.isOnboardingTokenKeys).toBe(true);
-        expect(onboarding.tokenKeyOnboardingResults).toBeUndefined();
-        expect(done.isOnboardingTokenKeys).toBe(false);
+        expect(isOnboarding(pending)).toBe(true);
+        expect(pending.tokenKeyOnboardingResults).toBeUndefined();
+        expect(isOnboarding(done)).toBe(false);
         expect(done.tokenKeyOnboardingResults).toEqual([onboarded]);
     });
 
     test('a refused onboarding keeps its error until the next onboarding or clearing', () => {
         // given
-        const onboarding = actions.onboardTokenKeys({ ...request, keys: [{ keyPairMeta: keyPairMeta('handle-1') }] });
-        const refused = reducer(reducer(initialState, onboarding), actions.onboardTokenKeysFailure({ error: 'refused' }));
+        const action = onboarding([{ keyPairMeta: keyPairMeta('handle-1') }]);
+        const refused = reducer(
+            reducer(initialState, action),
+            actions.onboardTokenKeysFailure({ requestId: action.meta.requestId, error: 'refused' }),
+        );
 
         // when
-        const onboardingAgain = reducer(refused, onboarding);
+        const onboardingAgain = reducer(refused, onboarding([{ keyPairMeta: keyPairMeta('handle-1') }]));
         const cleared = reducer(refused, actions.clearTokenKeys());
 
         // then
         expect(selectors.tokenKeyOnboardingError({ tokenKeys: refused } as never)).toBe('refused');
-        expect(refused.isOnboardingTokenKeys).toBe(false);
+        expect(isOnboarding(refused)).toBe(false);
         expect(onboardingAgain.tokenKeyOnboardingError).toBeUndefined();
         expect(cleared.tokenKeyOnboardingError).toBeUndefined();
     });
 
     test('an onboarding refused after clearing leaves the state cleared', () => {
         // given
-        const cleared = reducer(
-            reducer(initialState, actions.onboardTokenKeys({ ...request, keys: [{ keyPairMeta: keyPairMeta('handle-1') }] })),
-            actions.clearTokenKeys(),
-        );
+        const action = onboarding([{ keyPairMeta: keyPairMeta('handle-1') }]);
+        const cleared = reducer(reducer(initialState, action), actions.clearTokenKeys());
 
         // when
-        const refused = reducer(cleared, actions.onboardTokenKeysFailure({ error: 'refused' }));
+        const refused = reducer(cleared, actions.onboardTokenKeysFailure({ requestId: action.meta.requestId, error: 'refused' }));
 
         // then
         expect(refused).toEqual(initialState);
@@ -178,13 +203,13 @@ describe('token keys slice', () => {
 
     test('clearing forgets the page, the results and the pending onboarding', () => {
         // given
-        const onboarding = reducer(
+        const pending = reducer(
             { ...initialState, tokenKeys: page, tokenKeyOnboardingResults: [onboarded] },
-            actions.onboardTokenKeys({ ...request, keys: [{ keyPairMeta: keyPairMeta('handle-1') }] }),
+            onboarding([{ keyPairMeta: keyPairMeta('handle-1') }]),
         );
 
         // when
-        const cleared = reducer(onboarding, actions.clearTokenKeys());
+        const cleared = reducer(pending, actions.clearTokenKeys());
 
         // then
         expect(cleared).toEqual(initialState);
@@ -194,7 +219,7 @@ describe('token keys slice', () => {
         // given
         const lateOnboarding = new Subject<OnboardTokenKeysResponseDto>();
         const { dispatch, state } = observeTokenKeys({ onboardTokenKeys: () => lateOnboarding, listTokenKeys: () => of(page) });
-        dispatch(actions.onboardTokenKeys({ ...request, keys: [{ keyPairMeta: keyPairMeta('handle-1') }] }));
+        dispatch(onboarding([{ keyPairMeta: keyPairMeta('handle-1') }]));
         dispatch(actions.clearTokenKeys());
         dispatch(actions.listTokenKeys({ tokenInstanceUuid: 'token', tokenProfileUuid: 'other-profile', pageNumber: 1, itemsPerPage: 10 }));
         const listed = state();
@@ -272,47 +297,79 @@ describe('token key epics', () => {
     ])('onboardTokenKeys keeps the results of a batch with $batch, which the wizard shows in place of an alert', async ({ results }) => {
         // given
         const onboardTokenKeys = vi.fn(() => of({ results }));
-        const action = actions.onboardTokenKeys({ ...request, keys: results.map((result) => ({ keyPairMeta: result.keyPairMeta })) });
+        const action = onboarding(results.map((result) => ({ keyPairMeta: result.keyPairMeta })));
 
         // when
         const emitted = await firstValueFrom(
-            epicNamed(tokenKeyEpics, 'onboardTokenKeys')(of(action), stateWhileOnboarding(true), {
+            epicNamed(tokenKeyEpics, 'onboardTokenKeys')(of(action), stateAwaiting(action.meta.requestId), {
                 apiClients: { cryptographicKeys: { onboardTokenKeys } },
             }).pipe(toArray()),
         );
 
         // then
-        expect(emitted).toEqual([actions.onboardTokenKeysSuccess({ results })]);
+        expect(emitted).toEqual([actions.onboardTokenKeysSuccess({ requestId: action.meta.requestId, results })]);
     });
 
     test.each([
         { batch: 'every key onboarded', results: [onboarded], alert: alertActions.success('Onboarded 1 key.') },
-        { batch: 'a key not onboarded', results: [onboarded, blocked], alert: alertActions.error('Onboarded 1 of 2 keys.') },
-    ])('onboardTokenKeys alerts the outcome of a batch with $batch once the wizard has closed', async ({ results, alert }) => {
+        {
+            batch: 'a key not onboarded',
+            results: [onboarded, blocked],
+            alert: alertActions.error("Onboarded 1 of 2 keys.\narchive: Key 'signer' already holds this key pair."),
+        },
+    ])(
+        'onboardTokenKeys alerts the outcome of a batch with $batch, naming each refused key, once the wizard has closed',
+        async ({ results, alert }) => {
+            // given
+            const onboardTokenKeys = vi.fn(() => of({ results }));
+            const action = onboarding(results.map((result) => ({ keyPairMeta: result.keyPairMeta })));
+
+            // when
+            const emitted = await firstValueFrom(
+                epicNamed(tokenKeyEpics, 'onboardTokenKeys')(of(action), stateAwaiting(), {
+                    apiClients: { cryptographicKeys: { onboardTokenKeys } },
+                }).pipe(toArray()),
+            );
+
+            // then
+            expect(emitted).toEqual([actions.onboardTokenKeysSuccess({ requestId: action.meta.requestId, results }), alert]);
+        },
+    );
+
+    test('onboardTokenKeys alerts the outcome of a batch left behind while the wizard waits for the next one', () => {
         // given
-        const onboardTokenKeys = vi.fn(() => of({ results }));
-        const action = actions.onboardTokenKeys({ ...request, keys: results.map((result) => ({ keyPairMeta: result.keyPairMeta })) });
+        const answers = [new Subject<OnboardTokenKeysResponseDto>(), new Subject<OnboardTokenKeysResponseDto>()];
+        const [leftBehind, next] = answers;
+        const { dispatch, state, emitted } = observeTokenKeys({
+            onboardTokenKeys: () => answers.shift() ?? EMPTY,
+            listTokenKeys: () => EMPTY,
+        });
+        dispatch(onboarding([{ keyPairMeta: keyPairMeta('handle-2') }]));
+        dispatch(actions.clearTokenKeys());
+        dispatch(onboarding([{ keyPairMeta: keyPairMeta('handle-1') }]));
 
         // when
-        const emitted = await firstValueFrom(
-            epicNamed(tokenKeyEpics, 'onboardTokenKeys')(of(action), stateWhileOnboarding(false), {
-                apiClients: { cryptographicKeys: { onboardTokenKeys } },
-            }).pipe(toArray()),
-        );
+        next.next({ results: [onboarded] });
+        next.complete();
+        leftBehind.next({ results: [blocked] });
+        leftBehind.complete();
 
         // then
-        expect(emitted).toEqual([actions.onboardTokenKeysSuccess({ results }), alert]);
+        expect(state().tokenKeyOnboardingResults).toEqual([onboarded]);
+        expect(emitted().filter((action) => action.type.startsWith('alerts/'))).toEqual([
+            alertActions.error("Onboarded 0 of 1 key.\narchive: Key 'signer' already holds this key pair."),
+        ]);
     });
 
     test('onboardTokenKeys sends the selected keys', async () => {
         // given
         const onboardTokenKeys = vi.fn(() => of({ results: [onboarded, blocked] }));
         const keys = [{ keyPairMeta: keyPairMeta('handle-1') }, { keyPairMeta: keyPairMeta('handle-2'), name: 'archive' }];
-        const action = actions.onboardTokenKeys({ ...request, keys });
+        const action = onboarding(keys);
 
         // when
         await firstValueFrom(
-            epicNamed(tokenKeyEpics, 'onboardTokenKeys')(of(action), stateWhileOnboarding(true), {
+            epicNamed(tokenKeyEpics, 'onboardTokenKeys')(of(action), stateAwaiting(action.meta.requestId), {
                 apiClients: { cryptographicKeys: { onboardTokenKeys } },
             }).pipe(toArray()),
         );
@@ -324,35 +381,37 @@ describe('token key epics', () => {
     test('onboardTokenKeys leaves a refused onboarding to the wizard to show', async () => {
         // given
         const onboardTokenKeys = vi.fn(() => throwError(() => new Error('refused')));
-        const action = actions.onboardTokenKeys({ ...request, keys: [{ keyPairMeta: keyPairMeta('handle-1') }] });
+        const action = onboarding([{ keyPairMeta: keyPairMeta('handle-1') }]);
 
         // when
         const emitted = await firstValueFrom(
-            epicNamed(tokenKeyEpics, 'onboardTokenKeys')(of(action), stateWhileOnboarding(true), {
-                apiClients: { cryptographicKeys: { onboardTokenKeys } },
-            }).pipe(toArray()),
-        );
-
-        // then
-        expect(emitted).toEqual([actions.onboardTokenKeysFailure({ error: 'Failed to onboard the keys. refused' })]);
-    });
-
-    test('onboardTokenKeys reports a refused onboarding to the app once the wizard has closed', async () => {
-        // given
-        const refusal = new Error('refused');
-        const onboardTokenKeys = vi.fn(() => throwError(() => refusal));
-        const action = actions.onboardTokenKeys({ ...request, keys: [{ keyPairMeta: keyPairMeta('handle-1') }] });
-
-        // when
-        const emitted = await firstValueFrom(
-            epicNamed(tokenKeyEpics, 'onboardTokenKeys')(of(action), stateWhileOnboarding(false), {
+            epicNamed(tokenKeyEpics, 'onboardTokenKeys')(of(action), stateAwaiting(action.meta.requestId), {
                 apiClients: { cryptographicKeys: { onboardTokenKeys } },
             }).pipe(toArray()),
         );
 
         // then
         expect(emitted).toEqual([
-            actions.onboardTokenKeysFailure({ error: 'Failed to onboard the keys. refused' }),
+            actions.onboardTokenKeysFailure({ requestId: action.meta.requestId, error: 'Failed to onboard the keys. refused' }),
+        ]);
+    });
+
+    test('onboardTokenKeys reports a refused onboarding to the app once the wizard has closed', async () => {
+        // given
+        const refusal = new Error('refused');
+        const onboardTokenKeys = vi.fn(() => throwError(() => refusal));
+        const action = onboarding([{ keyPairMeta: keyPairMeta('handle-1') }]);
+
+        // when
+        const emitted = await firstValueFrom(
+            epicNamed(tokenKeyEpics, 'onboardTokenKeys')(of(action), stateAwaiting(), {
+                apiClients: { cryptographicKeys: { onboardTokenKeys } },
+            }).pipe(toArray()),
+        );
+
+        // then
+        expect(emitted).toEqual([
+            actions.onboardTokenKeysFailure({ requestId: action.meta.requestId, error: 'Failed to onboard the keys. refused' }),
             appRedirectActions.fetchError({ error: refusal, message: 'Failed to onboard the keys' }),
         ]);
     });
@@ -361,18 +420,21 @@ describe('token key epics', () => {
         // given
         const refusal = ajaxError(401);
         const onboardTokenKeys = vi.fn(() => throwError(() => refusal));
-        const action = actions.onboardTokenKeys({ ...request, keys: [{ keyPairMeta: keyPairMeta('handle-1') }] });
+        const action = onboarding([{ keyPairMeta: keyPairMeta('handle-1') }]);
 
         // when
         const emitted = await firstValueFrom(
-            epicNamed(tokenKeyEpics, 'onboardTokenKeys')(of(action), stateWhileOnboarding(true), {
+            epicNamed(tokenKeyEpics, 'onboardTokenKeys')(of(action), stateAwaiting(action.meta.requestId), {
                 apiClients: { cryptographicKeys: { onboardTokenKeys } },
             }).pipe(toArray()),
         );
 
         // then
         expect(emitted).toEqual([
-            actions.onboardTokenKeysFailure({ error: extractError(refusal, 'Failed to onboard the keys') }),
+            actions.onboardTokenKeysFailure({
+                requestId: action.meta.requestId,
+                error: extractError(refusal, 'Failed to onboard the keys'),
+            }),
             appRedirectActions.setUnAuthorized(),
         ]);
     });
@@ -381,15 +443,11 @@ describe('token key epics', () => {
         // given
         const onboardTokenKeys = vi.fn(() => of({ results: [onboarded] }));
         const customAttributes = [{ name: 'department', version: 'v3', uuid: 'department-uuid', content: [] }] as RequestAttribute[];
-        const action = actions.onboardTokenKeys({
-            ...request,
-            keys: [{ keyPairMeta: keyPairMeta('handle-1') }],
-            customAttributes,
-        });
+        const action = onboarding([{ keyPairMeta: keyPairMeta('handle-1') }], customAttributes);
 
         // when
         await firstValueFrom(
-            epicNamed(tokenKeyEpics, 'onboardTokenKeys')(of(action), stateWhileOnboarding(true), {
+            epicNamed(tokenKeyEpics, 'onboardTokenKeys')(of(action), stateAwaiting(action.meta.requestId), {
                 apiClients: { cryptographicKeys: { onboardTokenKeys } },
             }).pipe(toArray()),
         );

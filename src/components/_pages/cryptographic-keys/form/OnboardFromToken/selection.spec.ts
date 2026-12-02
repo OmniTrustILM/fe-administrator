@@ -284,10 +284,19 @@ describe('withRelisted', () => {
         expect(next.get(handle('a'))?.listed).toEqual(fresh);
     });
 
-    test('drops a blocked verdict once the key is listed as onboardable again', () => {
-        const blocked = { ...selected('a'), refusal: refusal('a', TokenKeyOnboardingOutcome.Blocked) };
+    test('keeps a blocked verdict while the listing reports the same status', () => {
+        const blockedBy = refusal('a', TokenKeyOnboardingOutcome.Blocked);
+        const blocked = { ...selected('a'), refusal: blockedBy };
 
         const next = withRelisted(byHandle(blocked), [listed('a')]);
+
+        expect(next.get(handle('a'))?.refusal).toEqual(blockedBy);
+    });
+
+    test('drops a blocked verdict once the listing reports a changed status', () => {
+        const blocked = { ...selected('a'), refusal: refusal('a', TokenKeyOnboardingOutcome.Blocked) };
+
+        const next = withRelisted(byHandle(blocked), [listed('a', { status: TokenKeyStatus.OnboardableIntoKey })]);
 
         expect(next.get(handle('a'))?.refusal).toBeUndefined();
     });
