@@ -81,6 +81,61 @@ const noValue: { [condition in FilterConditionOperator]: boolean } = {
 
 type FieldData = NonNullable<SearchFieldListModel['searchFieldData']>[number];
 
+const listConditions: ReadonlySet<FilterConditionOperator> = new Set([
+    FilterConditionOperator.Equals,
+    FilterConditionOperator.NotEquals,
+    FilterConditionOperator.Empty,
+    FilterConditionOperator.NotEmpty,
+    FilterConditionOperator.CountEqual,
+    FilterConditionOperator.CountNotEqual,
+    FilterConditionOperator.CountGreaterThan,
+    FilterConditionOperator.CountLessThan,
+]);
+
+// Core offers a list field as a plain string or number, without its stored values, to a caller who may not see them
+// all. It keeps the list's conditions, which is what tells it apart from an ordinary text or number field.
+function isTypedListField(field: FieldData | undefined): boolean {
+    return (
+        !!field &&
+        (field.type === FilterFieldType.String || field.type === FilterFieldType.Number) &&
+        !field.multiValue &&
+        !Array.isArray(field.value) &&
+        field.conditions.length > 0 &&
+        field.conditions.every((c) => listConditions.has(c))
+    );
+}
+
+function acceptsTypedEntries(field: FieldData | undefined, condition: FilterConditionOperator | undefined): boolean {
+    return isTypedListField(field) && (condition === FilterConditionOperator.Equals || condition === FilterConditionOperator.NotEquals);
+}
+
+// Entries stay discrete values, never one joined string, because a stored name may itself contain any separator.
+type TypedEntries = { entries: string[]; draft: string };
+
+function isTypedEntries(value: unknown): value is TypedEntries {
+    return typeof value === 'object' && value !== null && 'entries' in value && 'draft' in value;
+}
+
+function toTypedEntries(value: unknown): TypedEntries {
+    const saved = Array.isArray(value) ? value : [value];
+    return { entries: saved.filter((v) => v != null && v !== '').map(String), draft: '' };
+}
+
+function allTypedEntries({ entries, draft }: TypedEntries): string[] {
+    const pending = draft.trim();
+    return pending ? [...entries, pending] : entries;
+}
+
+function areValidTypedEntries(entries: string[], type: FilterFieldType | undefined): boolean {
+    return entries.length > 0 && (type !== FilterFieldType.Number || entries.every((v) => /^\d+$/.test(v)));
+}
+
+function toTypedEntriesValue(typed: TypedEntries, type: FilterFieldType): string | number | (string | number)[] | undefined {
+    const entries = allTypedEntries(typed).map((v) => (type === FilterFieldType.Number ? Number(v) : v));
+    if (entries.length === 0) return undefined;
+    return entries.length === 1 ? entries[0] : entries;
+}
+
 function buildFieldLabelMap(fields: FieldData[], attributeContentTypeEnum: Parameters<typeof getEnumLabel>[0]): Map<string, string> {
     const normalize = (label: string) => label.trim().toLowerCase();
 
@@ -265,6 +320,11 @@ export default function FilterWidget({
             return;
         }
 
+        if (acceptsTypedEntries(field, currentFilters[selectedFilter].condition)) {
+            setFilterValue(toTypedEntries(currentFilters[selectedFilter].value));
+            return;
+        }
+
         if (checkIfFieldAttributeTypeIsDate(field)) {
             if (field.attributeContentType === AttributeContentType.Date) {
                 const dateVal = getFormattedDate(currentFilters[selectedFilter].value);
@@ -320,8 +380,9 @@ export default function FilterWidget({
             return;
         }
 
-        if (Array.isArray(currentFilters[selectedFilter].value)) {
-            const currentValue = currentFilters[selectedFilter]?.value as unknown[];
+        const savedValue = currentFilters[selectedFilter].value;
+        if (savedValue != null && savedValue !== '') {
+            const currentValue: unknown[] = Array.isArray(savedValue) ? savedValue : [savedValue];
             const newFilterValue = currentValue.map((v: unknown) => {
                 const value = v;
                 let label: string;
@@ -331,6 +392,8 @@ export default function FilterWidget({
                     } else {
                         label = field.platformEnum ? getEnumLabel(platformEnums[field.platformEnum], v) : v;
                     }
+                } else if (typeof v === 'number') {
+                    label = String(v);
                 } else {
                     const name = typeof v === 'object' && v !== null && 'name' in v ? (v as { name?: unknown }).name : undefined;
                     label = name && (typeof name === 'string' || typeof name === 'number') ? String(name) : JSON.stringify(v);
@@ -379,6 +442,11 @@ export default function FilterWidget({
 
         const computeValue = (): unknown => {
             if (filterValue == null || filterValue === '') return undefined;
+            if (isTypedEntries(filterValue)) {
+                return field && acceptsTypedEntries(field, filterCondition.value)
+                    ? toTypedEntriesValue(filterValue, field.type)
+                    : undefined;
+            }
             if (typeof filterValue === 'number') return filterValue;
             if (typeof filterValue === 'string') {
                 if (field?.type && checkIfFieldTypeIsDate(field.type) && checkIfFieldOperatorIsInterval(filterCondition.value)) {
@@ -491,6 +559,10 @@ export default function FilterWidget({
     }, [currentFields, filterGroup, fieldLabelMapsBySource]);
 
     const isValidValue = useMemo(() => {
+        if (acceptsTypedEntries(currentField, filterCondition?.value)) {
+            return isTypedEntries(filterValue) && areValidTypedEntries(allTypedEntries(filterValue), currentField?.type);
+        }
+
         if (checkIfFieldOperatorIsInterval(filterCondition?.value)) return !validateDuration()(filterValue as unknown as string);
 
         const isRegex =
@@ -500,7 +572,7 @@ export default function FilterWidget({
         }
 
         return true;
-    }, [filterCondition, filterValue, regexError]);
+    }, [currentField, filterCondition, filterValue, regexError]);
 
     const objectValueOptions: ObjectValueOptions[] = useMemo(() => {
         if (!currentField) return [];
@@ -679,6 +751,45 @@ export default function FilterWidget({
                 />
             );
         }
+        function renderTypedEntriesInput() {
+            const typed = isTypedEntries(filterValue) ? filterValue : { entries: [], draft: '' };
+            const addDraft = () => {
+                const pending = typed.draft.trim();
+                if (!pending || !areValidTypedEntries([pending], currentField?.type)) return;
+                setFilterValue({ entries: [...typed.entries, pending], draft: '' });
+            };
+            return (
+                <>
+                    <TextInput
+                        id="valueSelect"
+                        type="text"
+                        value={typed.draft}
+                        onChange={(value) => setFilterValue({ ...typed, draft: value })}
+                        onKeyDown={(event) => {
+                            if (event.key !== 'Enter') return;
+                            event.preventDefault();
+                            addDraft();
+                        }}
+                        placeholder="Enter filter value"
+                        ariaDescribedBy="valueSelectHelp"
+                    />
+                    <p id="valueSelectHelp" className="mt-1 text-sm text-content-muted">
+                        Press Enter to add another value
+                    </p>
+                    {typed.entries.length > 0 && (
+                        <div className="mt-1">
+                            <FilterValueChips
+                                values={typed.entries}
+                                filterLabel={currentField?.fieldLabel}
+                                onRemoveValue={(index) =>
+                                    setFilterValue({ ...typed, entries: typed.entries.filter((_, i) => i !== index) })
+                                }
+                            />
+                        </div>
+                    )}
+                </>
+            );
+        }
         function renderNumberInput() {
             const numericValue = Number(filterValue);
             const displayValue = Number.isNaN(numericValue) ? '' : numericValue;
@@ -703,6 +814,9 @@ export default function FilterWidget({
         }
         if (checkIfFieldOperatorIsInterval(filterCondition?.value) && checkIfFieldTypeIsDate(currentField?.type)) {
             return renderDurationInput();
+        }
+        if (acceptsTypedEntries(currentField, filterCondition?.value)) {
+            return renderTypedEntriesInput();
         }
         if (
             currentField?.type === undefined ||

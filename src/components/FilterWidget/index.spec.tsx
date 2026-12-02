@@ -1,6 +1,71 @@
 import { test, expect } from '../../../playwright/ct-test';
 import FilterWidgetTestWrapper from './FilterWidgetTestWrapper';
 import { FilterConditionOperator, FilterFieldSource, FilterFieldType } from 'types/openapi';
+import type { SearchFieldListModel, SearchFilterModel } from 'types/certificate';
+
+const listConditions = [
+    FilterConditionOperator.Equals,
+    FilterConditionOperator.NotEquals,
+    FilterConditionOperator.Empty,
+    FilterConditionOperator.NotEmpty,
+];
+
+const keySizeAsTypedInput: SearchFieldListModel[] = [
+    {
+        filterFieldSource: FilterFieldSource.Meta,
+        searchFieldData: [
+            {
+                fieldIdentifier: 'KEY_SIZE',
+                fieldLabel: 'Key Size',
+                type: FilterFieldType.Number,
+                conditions: listConditions,
+                multiValue: false,
+            },
+            {
+                fieldIdentifier: 'SIGNATURE_ALGORITHM',
+                fieldLabel: 'Signature Algorithm',
+                type: FilterFieldType.String,
+                conditions: listConditions,
+                multiValue: false,
+            },
+        ],
+    },
+];
+
+const groupAsTypedInput: SearchFieldListModel[] = [
+    {
+        filterFieldSource: FilterFieldSource.Meta,
+        searchFieldData: [
+            {
+                fieldIdentifier: 'GROUP_NAME',
+                fieldLabel: 'Group',
+                type: FilterFieldType.String,
+                conditions: [...listConditions, FilterConditionOperator.CountEqual, FilterConditionOperator.CountGreaterThan],
+                multiValue: false,
+            },
+        ],
+    },
+];
+
+const keySizeAsMultiSelect: SearchFieldListModel[] = [
+    {
+        filterFieldSource: FilterFieldSource.Meta,
+        searchFieldData: [
+            {
+                fieldIdentifier: 'KEY_SIZE',
+                fieldLabel: 'Key Size',
+                type: FilterFieldType.List,
+                conditions: listConditions,
+                multiValue: true,
+                value: [2048, 4096],
+            },
+        ],
+    },
+];
+
+function keySizeFilter(value: SearchFilterModel['value']): SearchFilterModel {
+    return { fieldSource: FilterFieldSource.Meta, fieldIdentifier: 'KEY_SIZE', condition: FilterConditionOperator.Equals, value };
+}
 
 async function chooseSelectOption(page: import('@playwright/test').Page, triggerTestId: string, optionLabel: string) {
     await page.getByTestId(triggerTestId).click();
@@ -442,5 +507,108 @@ test.describe('FilterWidget', () => {
 
         await expect(page.getByRole('option', { name: 'Serial Number', exact: true })).toBeVisible();
         await expect(page.getByRole('option', { name: 'Last Attempt', exact: true })).toHaveCount(0);
+    });
+
+    test.describe('list field offered as typed input', () => {
+        test('keeps a saved list condition intact when it is opened and updated', async ({ mount, page }) => {
+            let updated: SearchFilterModel[] = [];
+            await mount(
+                <FilterWidgetTestWrapper
+                    availableFilters={keySizeAsTypedInput}
+                    initialCurrentFilters={[keySizeFilter([2048, 4096])]}
+                    onFilterUpdate={(filters) => {
+                        updated = filters;
+                    }}
+                />,
+            );
+
+            await page.getByText("'Key Size'").click();
+            await expect(page.locator('#valueSelect').locator('..').locator('..').getByTestId('filter-value-chip')).toHaveText([
+                '2048',
+                '4096',
+            ]);
+            await page.getByRole('button', { name: 'Update', exact: true }).click();
+
+            expect(updated[0]?.value).toEqual([2048, 4096]);
+        });
+
+        test('keeps a saved entry containing a comma as one value', async ({ mount, page }) => {
+            let updated: SearchFilterModel[] = [];
+            await mount(
+                <FilterWidgetTestWrapper
+                    availableFilters={groupAsTypedInput}
+                    initialCurrentFilters={[
+                        {
+                            fieldSource: FilterFieldSource.Meta,
+                            fieldIdentifier: 'GROUP_NAME',
+                            condition: FilterConditionOperator.Equals,
+                            value: ['Ops, EU', 'Dev'],
+                        },
+                    ]}
+                    onFilterUpdate={(filters) => {
+                        updated = filters;
+                    }}
+                />,
+            );
+
+            await page.getByText("'Group'").click();
+            await page.getByRole('button', { name: 'Update', exact: true }).click();
+
+            expect(updated[0]?.value).toEqual(['Ops, EU', 'Dev']);
+        });
+
+        test('applies several typed entries as a list and a single entry as one value', async ({ mount, page }) => {
+            let updated: SearchFilterModel[] = [];
+            await mount(
+                <FilterWidgetTestWrapper
+                    availableFilters={keySizeAsTypedInput}
+                    onFilterUpdate={(filters) => {
+                        updated = filters;
+                    }}
+                />,
+            );
+
+            await configureMetaFilter(page, 'Key Size', 'KEY_SIZE', 'Equals', FilterConditionOperator.Equals);
+            await fillEditableInput(page, 'Enter filter value', '2048');
+            await page.locator('#valueSelect').press('Enter');
+            await fillEditableInput(page, 'Enter filter value', '4096');
+            await page.getByRole('button', { name: 'Apply', exact: true }).click();
+            expect(updated[0]?.value).toEqual([2048, 4096]);
+
+            await configureMetaFilter(page, 'Signature Algorithm', 'SIGNATURE_ALGORITHM', 'Equals', FilterConditionOperator.Equals);
+            await fillEditableInput(page, 'Enter filter value', ' SHA256withRSA ');
+            await page.getByRole('button', { name: 'Apply', exact: true }).click();
+            expect(updated[1]?.value).toBe('SHA256withRSA');
+        });
+
+        test('refuses a typed entry that is not a whole number on a number field', async ({ mount, page }) => {
+            await mount(<FilterWidgetTestWrapper availableFilters={keySizeAsTypedInput} />);
+
+            await configureMetaFilter(page, 'Key Size', 'KEY_SIZE', 'Equals', FilterConditionOperator.Equals);
+            await fillEditableInput(page, 'Enter filter value', '2048');
+            await page.locator('#valueSelect').press('Enter');
+            await fillEditableInput(page, 'Enter filter value', 'large');
+
+            await expect(page.getByRole('button', { name: 'Apply', exact: true })).toBeDisabled();
+        });
+    });
+
+    test('opens a saved single-value condition with that value selected in a multi-select', async ({ mount, page }) => {
+        let updated: SearchFilterModel[] = [];
+        await mount(
+            <FilterWidgetTestWrapper
+                availableFilters={keySizeAsMultiSelect}
+                initialCurrentFilters={[keySizeFilter(2048)]}
+                onFilterUpdate={(filters) => {
+                    updated = filters;
+                }}
+            />,
+        );
+
+        await page.getByText("'Key Size'").click();
+        await expect(page.getByTestId('select-valueSelect-trigger')).toContainText('2048');
+        await page.getByRole('button', { name: 'Update', exact: true }).click();
+
+        expect(updated[0]?.value).toEqual([2048]);
     });
 });
