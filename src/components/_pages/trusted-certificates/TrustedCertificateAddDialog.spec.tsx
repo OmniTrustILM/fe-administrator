@@ -356,6 +356,52 @@ test.describe('TrustedCertificateAddDialog', () => {
         ]);
     });
 
+    // Without the platform read it is unknown which purposes apply, so adding would guess them.
+    test('adds nothing while the platform state is unknown, and says why', async ({ mount, page }) => {
+        await mount(
+            <TrustedCertificateAddDialogWithStore
+                candidates={candidates}
+                trustActions={[ResourceAction.Create]}
+                certificateActions={[ResourceAction.Create]}
+                platformUnavailable
+            />,
+        );
+
+        await page.getByTestId('trusted-certificates-candidate-cert-a').check();
+        await expect(page.getByTestId('trusted-certificates-add-platform-unknown')).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Add 1 certificate' })).toBeDisabled();
+
+        await page.getByRole('tab', { name: 'Upload file' }).click();
+        await page
+            .getByTestId('trusted-certificates-add-file')
+            .locator('input[type="file"]')
+            .setInputFiles({ name: 'root.pem', mimeType: 'application/x-pem-file', buffer: Buffer.from(PEM) });
+        await page.getByRole('button', { name: 'Upload and add' }).click();
+
+        expect(await dispatchedAdds(page)).toEqual([]);
+    });
+
+    test('keeps the chosen purposes while a platform read fails, and adds with them once it answers', async ({ mount, page }) => {
+        await mount(
+            <TrustedCertificateAddDialogWithStore platform={saas} candidates={candidates} trustActions={[ResourceAction.Create]} />,
+        );
+
+        await page.getByTestId('trusted-certificates-candidate-cert-a').check();
+        await page.getByTestId('trusted-certificates-purpose-platform').check();
+        await page.getByTestId('trusted-certificates-purpose-validation').uncheck();
+        await page.getByTestId('simulate-platform-failure').dispatchEvent('click');
+
+        await expect(page.getByTestId('trusted-certificates-add-platform-unknown')).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Add 1 certificate' })).toBeDisabled();
+
+        await page.getByTestId('simulate-platform-success').dispatchEvent('click');
+        await expect(page.getByTestId('trusted-certificates-add-platform-unknown')).toHaveCount(0);
+        await expect(page.getByTestId('trusted-certificates-purpose-validation')).not.toBeChecked();
+        await page.getByRole('button', { name: 'Add 1 certificate' }).click();
+
+        expect(await dispatchedAdds(page)).toEqual([{ request: { certificateUuids: ['cert-a'], purposes: ['platform'] } }]);
+    });
+
     test('sends no second upload while an add is in flight', async ({ mount, page }) => {
         await mount(
             <TrustedCertificateAddDialogWithStore

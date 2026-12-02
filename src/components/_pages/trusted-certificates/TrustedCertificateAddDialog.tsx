@@ -28,6 +28,7 @@ const addButtonLabel = (count: number) => `Add ${count} certificate${count === 1
 export default function TrustedCertificateAddDialog({ isOpen, onClose, preselect }: Readonly<Props>) {
     const dispatch = useDispatch();
     const platform = useSelector(selectors.platform);
+    const platformUnavailable = useSelector(selectors.platformUnavailable);
     const candidates = useSelector(selectors.candidates);
     const preselectedCandidate = useSelector(selectors.preselectedCandidate);
     const lastResult = useSelector(selectors.lastResult);
@@ -35,6 +36,9 @@ export default function TrustedCertificateAddDialog({ isOpen, onClose, preselect
     const mayUpload = useActionAvailability(Resource.Certificates)(ResourceAction.Create).available;
 
     const managed = platform?.managed ?? false;
+    // A failed read clears the platform, and the list reads it again after every list call, even with the dialog open. Until
+    // it answers, which purposes apply is unknown, so nothing is added: the chosen purposes wait rather than turn into a guess.
+    const platformKnown = platform !== undefined;
 
     const [tab, setTab] = useState(0);
     const [selected, setSelected] = useState<string[]>([]);
@@ -91,11 +95,18 @@ export default function TrustedCertificateAddDialog({ isOpen, onClose, preselect
     const tabs = [{ title: 'From inventory' }, ...(mayUpload ? [{ title: 'Upload file' }] : [])];
     const onUploadTab = mayUpload && tab === 1;
     const hasPurpose = requestPurposes.length > 0;
+    const canSubmit = platformKnown && hasPurpose && !isAdding;
 
     const body = (
         <div className="space-y-4 text-left">
             <Tabs tabs={tabs} selectedTab={tab} onTabChange={setTab} />
 
+            {platformUnavailable && !platformKnown && (
+                <Callout severity="warning" dataTestId="trusted-certificates-add-platform-unknown">
+                    Platform trust state is unavailable, so the purposes cannot be offered and nothing can be added. Close this dialog and
+                    refresh the list to try again.
+                </Callout>
+            )}
             <PurposeFields value={purposes} onChange={setPurposes} managed={managed} />
             {managed && !hasPurpose && <p className="text-sm text-danger">Choose at least one purpose.</p>}
 
@@ -106,7 +117,7 @@ export default function TrustedCertificateAddDialog({ isOpen, onClose, preselect
                         okButtonTitle="Upload and add"
                         onCancel={close}
                         onUpload={({ fileContent }) => {
-                            if (fileContent && hasPurpose && !isAdding) add({ certificateContent: fileContent });
+                            if (fileContent && canSubmit) add({ certificateContent: fileContent });
                         }}
                     />
                 </div>
@@ -151,7 +162,7 @@ export default function TrustedCertificateAddDialog({ isOpen, onClose, preselect
                               color: 'primary',
                               onClick: () => add({ certificateUuids: selected }),
                               body: addButtonLabel(selected.length),
-                              disabled: selected.length === 0 || !hasPurpose || isAdding,
+                              disabled: selected.length === 0 || !canSubmit,
                           },
                       ]
             }

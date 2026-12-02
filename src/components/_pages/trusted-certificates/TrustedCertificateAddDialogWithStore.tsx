@@ -24,6 +24,8 @@ export type TrustedCertificateAddDialogWithStoreProps = Readonly<{
     preselect?: string;
     /** Result the "simulate-add-result" button hands to the slice, as the add epic would. */
     simulatedResult?: TrustedCertificateBulkResultModel;
+    /** The platform read failed before the dialog opened. */
+    platformUnavailable?: boolean;
 }>;
 
 const purposeEnum = {
@@ -31,9 +33,12 @@ const purposeEnum = {
     platform: { code: 'platform', label: 'Platform' },
 };
 
-// A bulk result reaches the dialog through the real reducer; every other action stays a no-op on the stubbed slice.
+// A bulk result and a platform read's outcome reach the dialog through the real reducer; every other action stays a
+// no-op on the stubbed slice.
 const rootReducer = overlaySliceReducer('trustedCertificates', trustedCertificatesReducer, [
     trustedCertificatesActions.addTrustedCertificatesSuccess,
+    trustedCertificatesActions.getPlatformTrustSuccess,
+    trustedCertificatesActions.getPlatformTrustFailure,
 ]);
 
 const NONE: never[] = [];
@@ -49,12 +54,14 @@ export default function TrustedCertificateAddDialogWithStore({
     certificateActions = NONE,
     preselect,
     simulatedResult,
+    platformUnavailable = false,
 }: TrustedCertificateAddDialogWithStoreProps) {
     const preloaded = useMemo(
         () => ({
             trustedCertificates: {
                 ...testInitialState.trustedCertificates,
                 platform,
+                platformUnavailable,
                 candidates,
                 candidatesTotal: candidatesTotal ?? candidates.length,
                 preselectedCandidate,
@@ -76,7 +83,17 @@ export default function TrustedCertificateAddDialogWithStore({
                 },
             },
         }),
-        [platform, candidates, candidatesTotal, preselectedCandidate, isAdding, lastResult, trustActions, certificateActions],
+        [
+            platform,
+            platformUnavailable,
+            candidates,
+            candidatesTotal,
+            preselectedCandidate,
+            isAdding,
+            lastResult,
+            trustActions,
+            certificateActions,
+        ],
     );
     const { store, dispatched } = useRecordingStore(preloaded as never, 'trustedCertificates/', rootReducer);
     const [closed, setClosed] = useState(0);
@@ -94,6 +111,21 @@ export default function TrustedCertificateAddDialogWithStore({
                     }
                 >
                     add result
+                </button>
+                {/* The list re-reads the platform after each list call, so a read can fail or answer while the dialog is open. */}
+                <button
+                    type="button"
+                    data-testid="simulate-platform-failure"
+                    onClick={() => store.dispatch(trustedCertificatesActions.getPlatformTrustFailure({ error: 'unavailable' }))}
+                >
+                    platform failure
+                </button>
+                <button
+                    type="button"
+                    data-testid="simulate-platform-success"
+                    onClick={() => platform && store.dispatch(trustedCertificatesActions.getPlatformTrustSuccess({ platform }))}
+                >
+                    platform success
                 </button>
                 <div data-testid="closed">{closed}</div>
                 <div data-testid="dispatched">{JSON.stringify(dispatched)}</div>
