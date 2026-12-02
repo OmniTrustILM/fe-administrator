@@ -306,7 +306,6 @@ models/ConnectorSummaryDto.ts
 models/ConnectorUpdateRequestDto.ts
 models/ConnectorUpdateRequestDtoV2.ts
 models/ConnectorVersion.ts
-models/ContentSigningFormattingAttributes.ts
 models/ContentSigningWorkflowDto.ts
 models/ContentSigningWorkflowRequestDto.ts
 models/CoreInfoResponseDto.ts
@@ -697,6 +696,8 @@ models/SignatureAlgorithm.ts
 models/SignatureFamily.ts
 models/SignatureFamilyDeclaration.ts
 models/SignatureFamilyParameterGroups.ts
+models/SignatureFormattingAttributes.ts
+models/SignatureFormattingDeclaration.ts
 models/SignatureInputMode.ts
 models/SignatureLevel.ts
 models/SignatureLevelDeclaration.ts

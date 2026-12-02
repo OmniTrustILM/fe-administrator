@@ -10,7 +10,7 @@
  * Do not edit the class manually.
  */
 
-import type { ConnectorInfo, ConnectorInterfaceInfo, ConnectorVersion } from './';
+import type { ConnectorInfo, ConnectorInterfaceInfo, ConnectorVersion, SignatureFormattingDeclaration } from './';
 
 /**
  * @export
@@ -47,4 +47,10 @@ export interface ConnectInfoV2 {
      * @memberof ConnectInfoV2
      */
     interfaces: Array<ConnectorInterfaceInfo>;
+    /**
+     * Signature families the connector declares; present when it implements the signatureFormatting v2 interface with the contentSigning feature
+     * @type {SignatureFormattingDeclaration}
+     * @memberof ConnectInfoV2
+     */
+    signatureFormattingDeclaration?: SignatureFormattingDeclaration;
 }

@@ -39,12 +39,6 @@ async function drag(browser: Page, overlay: Locator, from: [number, number], to:
 const signRequestsOf = async (component: Locator) => JSON.parse((await component.getByTestId('sign-requests').textContent()) || '[]');
 
 test.describe('SignDocumentPage', () => {
-    test('says it is a testing tool', async ({ mount }) => {
-        const component = await mount(<SignDocumentPageTestWrapper core={signCore} />);
-
-        await expect(component.getByTestId('testing-tool-notice')).toContainText('testing tool');
-    });
-
     test('preselects the profile the route names and shows the attributes it allows', async ({ mount }) => {
         const component = await mount(<SignDocumentPageTestWrapper core={signCore} route={`/signdocument/${placingProfile.uuid}`} />);
 

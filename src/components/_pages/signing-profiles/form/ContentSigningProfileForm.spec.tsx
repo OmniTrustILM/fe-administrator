@@ -895,6 +895,33 @@ test.describe('SigningProfileForm - content signing workflow', () => {
             .toMatchObject({ signatureFormattingConnectorUuid: 'c-pades', allowedRequestAttributes: SAVED_REQUEST_ATTRIBUTES });
     });
 
+    test('carries nothing saved over to another family of the same connector', async ({ mount, page }) => {
+        const cades = {
+            code: 'cades',
+            label: 'CAdES',
+            levels: [
+                { level: SignatureLevel.Signed, name: 'CAdES-B' },
+                { level: SignatureLevel.Timestamped, name: 'CAdES-B-T' },
+            ],
+            transferModes: [],
+        };
+        const declarationsByConnector = { ...core.declarationsByConnector, 'c-pades': [...core.declarationsByConnector['c-pades'], cades] };
+        await mount(<ContentSigningProfileFormTestWrapper core={{ ...core, declarationsByConnector, editedProfile: savedProfile }} />);
+        await page.getByRole('tab', { name: TAB_CONTENT_SIGNING }).click();
+        await expect(page.getByLabel('Signing Reason')).toHaveValue('Contract');
+
+        await choose(page, 'signatureFamily', 'CAdES');
+        await choose(page, 'signatureLevel', 'CAdES-B-T');
+
+        await expect(page.getByLabel('Signing Reason')).toHaveValue('');
+        await expect(page.locator(`#${allowedSwitch('signature_appearance')}`)).not.toBeChecked();
+        await page.getByRole('button', { name: 'Update', exact: true }).click();
+        await expect.poll(() => lastWorkflow(page, 'updateSigningProfile')).toMatchObject({ family: 'cades' });
+        const workflow = await lastWorkflow(page, 'updateSigningProfile');
+        expect(workflow.allowedRequestAttributes).toEqual([]);
+        expect(savedNames(workflow)).toEqual([]);
+    });
+
     test('keeps Update disabled while the formatting attributes are pending', async ({ mount, page }) => {
         await mount(
             <ContentSigningProfileFormTestWrapper core={{ ...core, editedProfile: savedProfile, profileAttributesPending: true }} />,
