@@ -133,7 +133,7 @@ function Button({
     if (!tooltipContent) return buttonElement;
 
     // A natively disabled button swallows the hover and leaves the focus order, so the Radix trigger merged onto it
-    // never fires. A wrapper is the trigger instead -- the pointer passes through the button onto it.
+    // never fires. A wrapper is the trigger instead -- `disabled:pointer-events-none` lets the hover reach it.
     if (isDisabled && !reasoned) {
         return (
             <Tooltip content={tooltipContent}>

@@ -35,7 +35,7 @@ const opts = {
     onRetry: () => undefined,
 };
 
-/** `disabled` as an attribute on the button, not the `disabled:` utility classes every button carries. */
+/** A disabled button - the native `disabled` attribute or `aria-disabled="true"` - not the `disabled:` utility classes every button carries. */
 const DISABLED_BUTTON = /<button[^>]*\s(disabled(=""|\s|>)|aria-disabled="true")/;
 
 describe('cbom sync skip rows', () => {
