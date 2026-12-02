@@ -38,6 +38,7 @@ export * from './InternalNotificationApi';
 export * from './ListViewApi';
 export * from './LocalOperationsApi';
 export * from './LocationManagementApi';
+export * from './NativeSigningApi';
 export * from './NotificationProfileInventoryApi';
 export * from './OAuth2LoginManagementV2Api';
 export * from './ProxyManagementApi';

@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import {
+    CertificateOperation,
     CertificateRegistrationState,
     CertificateState,
     CertificateSubjectType,
@@ -153,7 +154,7 @@ test.describe('CertificateDetailsContent — operations by permission', () => {
         }
         await expect(page.getByRole('button', { name: 'Update Owner' })).toBeDisabled();
 
-        await page.getByTestId('minus-square-button').locator('..').hover();
+        await page.getByTestId('minus-square-button').hover();
         await expect(page.getByRole('tooltip')).toHaveText('You need the revoke permission on Certificates.');
     });
 
@@ -306,5 +307,64 @@ test.describe('CertificateDetailsContent — trust row', () => {
 
         await expect(page.getByTestId('trusted-certificates-trust-row')).toContainText('Not trusted');
         await expect(page.getByRole('link', { name: 'Trust…' })).toHaveCount(0);
+    });
+});
+
+test.describe('CertificateDetailsContent — actions by supported operation', () => {
+    const operationButtons = ['retweet', 'rekey', 'minus-square', 'gavel'];
+    const otherButtons = ['trash', 'archive', 'download', 'copy'];
+
+    test('offers every action for a certificate whose type supports every operation', async ({ mount, page }) => {
+        await mount(
+            <CertificateDetailsContentTestWrapper
+                certificateOverrides={{ certificateContent: 'MIIB', supportedOperations: Object.values(CertificateOperation) }}
+            />,
+        );
+
+        for (const icon of [...operationButtons, ...otherButtons]) {
+            await expect(page.getByTestId(`${icon}-button`)).toBeVisible();
+        }
+    });
+
+    test('offers no action whose operation the type does not support, and keeps the others', async ({ mount, page }) => {
+        await mount(
+            <CertificateDetailsContentTestWrapper certificateOverrides={{ certificateContent: 'MIIB', supportedOperations: [] }} />,
+        );
+
+        for (const icon of operationButtons) {
+            await expect(page.getByTestId(`${icon}-button`)).toHaveCount(0);
+        }
+        for (const icon of otherButtons) {
+            await expect(page.getByTestId(`${icon}-button`)).toBeVisible();
+        }
+    });
+
+    for (const [operation, ownButton] of [
+        [CertificateOperation.Renew, 'retweet'],
+        [CertificateOperation.Rekey, 'rekey'],
+        [CertificateOperation.Revoke, 'minus-square'],
+        [CertificateOperation.CheckCompliance, 'gavel'],
+    ] as const) {
+        test(`offers only its own action for a type that supports ${operation} alone`, async ({ mount, page }) => {
+            await mount(<CertificateDetailsContentTestWrapper certificateOverrides={{ supportedOperations: [operation] }} />);
+
+            await expect(page.getByTestId(`${ownButton}-button`)).toBeVisible();
+            for (const icon of operationButtons.filter((each) => each !== ownButton)) {
+                await expect(page.getByTestId(`${icon}-button`)).toHaveCount(0);
+            }
+        });
+    }
+
+    test('offers no X.509 download or copy for a certificate of another type', async ({ mount, page }) => {
+        await mount(
+            <CertificateDetailsContentTestWrapper
+                certificateOverrides={{ certificateContent: 'AAAA', certificateType: CertificateType.Ssh }}
+            />,
+        );
+
+        await expect(page.getByTestId('trash-button')).toBeVisible();
+        for (const icon of ['download', 'copy']) {
+            await expect(page.getByTestId(`${icon}-button`)).toHaveCount(0);
+        }
     });
 });

@@ -264,11 +264,24 @@ describe('signingProfiles slice', () => {
             { uuid: 'p-2', enabled: true },
         ] as any[];
         const state = { ...initialState, isBulkDisabling: true, signingProfile: profiles[0], signingProfiles: profiles };
-        const next = reducer(state, actions.bulkDisableSigningProfilesSuccess({ uuids: ['p-1'] }));
+        const next = reducer(state, actions.bulkDisableSigningProfilesSuccess({ uuids: ['p-1'], errors: [] }));
         expect(next.isBulkDisabling).toBe(false);
         expect(next.signingProfiles[0].enabled).toBe(false);
         expect(next.signingProfiles[1].enabled).toBe(true);
         expect(next.signingProfile?.enabled).toBe(false);
+    });
+
+    test('bulkDisableSigningProfilesSuccess keeps a profile Core refused to disable enabled', () => {
+        const profiles = [
+            { uuid: 'p-1', enabled: true },
+            { uuid: 'tsa-1', enabled: true },
+        ] as any[];
+        const state = { ...initialState, isBulkDisabling: true, signingProfile: profiles[1], signingProfiles: profiles };
+        const refused = [{ uuid: 'tsa-1', name: 'TSA', message: 'it is named as the timestamp source' }];
+        const next = reducer(state, actions.bulkDisableSigningProfilesSuccess({ uuids: ['p-1', 'tsa-1'], errors: refused }));
+        expect(next.signingProfiles[0].enabled).toBe(false);
+        expect(next.signingProfiles[1].enabled).toBe(true);
+        expect(next.signingProfile?.enabled).toBe(true);
     });
 
     test('bulkDisableSigningProfilesFailure clears isBulkDisabling', () => {

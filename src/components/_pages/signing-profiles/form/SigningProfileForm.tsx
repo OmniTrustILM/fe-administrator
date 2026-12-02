@@ -19,6 +19,7 @@ import { isContentSigningWorkflow, isStaticKeyManagedSigning, isTimestampingWork
 
 import ContentSigningWorkflowFields, { embedsTimestamp } from './ContentSigningWorkflowFields';
 import GeneralFields, { workflowTypeLabels } from './GeneralFields';
+import RawSigningWorkflowFields from './RawSigningWorkflowFields';
 import RecordPolicyFields from './RecordPolicyFields';
 import SigningSchemeFields from './SigningSchemeFields';
 import {
@@ -70,7 +71,7 @@ export default function SigningProfileForm() {
         control,
         name: ['workflowType', 'signatureFormattingConnectorUuid', 'signatureFamilyCode', 'signatureLevel'],
     });
-    const buildRequest = useSigningProfileRequest(savedWorkflow);
+    const buildRequest = useSigningProfileRequest();
     const [activeTab, setActiveTab] = useState(0);
 
     useEffect(() => {
@@ -122,11 +123,14 @@ export default function SigningProfileForm() {
             // Keyed by profile, so each profile's edit page starts from that profile's saved values.
             <ContentSigningWorkflowFields key={id} signingProfileUuid={id} savedWorkflow={savedContentSigningWorkflow} />
         ),
-        [SigningWorkflowType.RawSigning]: <p className="text-sm text-content-muted">The raw-signing workflow is kept as saved.</p>,
+        [SigningWorkflowType.RawSigning]: <RawSigningWorkflowFields />,
     }[workflowType];
 
     const tabs = [
-        { title: '1 · General', content: <GeneralFields /> },
+        {
+            title: '1 · General',
+            content: <GeneralFields enabledProtocols={savedProfile?.enabledProtocols ?? []} />,
+        },
         { title: `2 · ${workflowTypeLabels[workflowType] ?? 'Signing Workflow'} Properties`, content: workflowFields },
         { title: '3 · Signing Scheme', content: <SigningSchemeFields savedSigningOperationAttributes={savedSigningOperationAttributes} /> },
         { title: '4 · Record Policy', content: <RecordPolicyFields /> },

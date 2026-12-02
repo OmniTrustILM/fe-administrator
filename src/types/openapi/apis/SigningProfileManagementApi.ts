@@ -19,13 +19,13 @@ import type {
     BaseAttributeDto,
     BulkActionMessageDto,
     CertificateDto,
-    ContentSigningFormattingAttributes,
     ErrorMessageDto,
     PaginationResponseDtoSigningProfileListDto,
     PaginationResponseDtoSigningRecordListDto,
     SearchFieldDataByGroupDto,
     SearchRequestDto,
     SignatureFamilyDeclaration,
+    SignatureFormattingAttributes,
     SignatureLevel,
     SigningProfileDto,
     SigningProfileRequestDto,
@@ -88,19 +88,19 @@ export interface GetTspActivationDetailsRequest {
     uuid: string;
 }
 
-export interface ListContentSigningFormattingConnectorAttributesRequest {
-    connectorUuid: string;
-    family: string;
-    level: SignatureLevel;
-    signingProfileUuid?: string;
-}
-
 export interface ListSignatureAttributesForCertificateRequest {
     certificateUuid: string;
 }
 
 export interface ListSignatureFormattingConnectorAttributesRequest {
     connectorUuid: string;
+    signingProfileUuid?: string;
+}
+
+export interface ListSignatureFormattingConnectorContentSigningAttributesRequest {
+    connectorUuid: string;
+    family: string;
+    level: SignatureLevel;
     signingProfileUuid?: string;
 }
 
@@ -434,51 +434,6 @@ export class SigningProfileManagementApi extends BaseAPI {
     }
 
     /**
-     * Returns the formatting attribute descriptors a content-signing Signing Profile can reach, merged by name across operations and split into profile attributes and request attributes, with the connector\'s default values. A request attribute\'s `properties.group` names its permission group, which the Signing Profile\'s `allowedRequestAttributes` may list. family and level together name the workflow the Signing Profile will run, and the connector must be able to serve it; the descriptor set follows from level, so family does not narrow the returned descriptors. The signingProfileUuid parameter is used for authorization only and does not affect the returned descriptors.
-     * Get content signing formatting attribute descriptors from a Signature Formatting Provider
-     */
-    listContentSigningFormattingConnectorAttributes({
-        connectorUuid,
-        family,
-        level,
-        signingProfileUuid,
-    }: ListContentSigningFormattingConnectorAttributesRequest): Observable<ContentSigningFormattingAttributes>;
-    listContentSigningFormattingConnectorAttributes(
-        { connectorUuid, family, level, signingProfileUuid }: ListContentSigningFormattingConnectorAttributesRequest,
-        opts?: OperationOpts,
-    ): Observable<AjaxResponse<ContentSigningFormattingAttributes>>;
-    listContentSigningFormattingConnectorAttributes(
-        { connectorUuid, family, level, signingProfileUuid }: ListContentSigningFormattingConnectorAttributesRequest,
-        opts?: OperationOpts,
-    ): Observable<ContentSigningFormattingAttributes | AjaxResponse<ContentSigningFormattingAttributes>> {
-        throwIfNullOrUndefined(connectorUuid, 'connectorUuid', 'listContentSigningFormattingConnectorAttributes');
-        throwIfNullOrUndefined(family, 'family', 'listContentSigningFormattingConnectorAttributes');
-        throwIfNullOrUndefined(level, 'level', 'listContentSigningFormattingConnectorAttributes');
-
-        const queryParams: HttpQuery = {
-            // required parameters are used directly since they are already checked by throwIfNullOrUndefined
-            family: family,
-            level: level,
-        };
-
-        if (signingProfileUuid != null) {
-            queryParams['signingProfileUuid'] = signingProfileUuid;
-        }
-
-        return this.request<ContentSigningFormattingAttributes>(
-            {
-                url: '/v1/signingProfiles/signatureFormattingConnectors/{connectorUuid}/contentSigningFormattingAttributes'.replace(
-                    '{connectorUuid}',
-                    encodeURI(connectorUuid),
-                ),
-                method: 'GET',
-                queryParams,
-            },
-            opts?.responseOpts,
-        );
-    }
-
-    /**
      * Returns the signing operation attribute descriptors (e.g. signature scheme, digest algorithm) for the key of the given certificate. Intended for use during Signing Profile creation to populate the signingOperationAttributes field.
      * Get signing operation attribute descriptors for a certificate
      */
@@ -508,7 +463,7 @@ export class SigningProfileManagementApi extends BaseAPI {
     }
 
     /**
-     * Queries the Signature Formatting Provider for its available formatting attribute descriptors with connector default values. Serves the timestamping workflow only. Content-signing formatting attributes are declared per operation under the Content Signing Formatting contract and are not returned here. The signingProfileUuid parameter is used for authorization only and does not affect the returned descriptors.
+     * Queries the Signature Formatting Provider for its available formatting attribute descriptors with connector default values. Serves the timestamping workflow; listSignatureFormattingConnectorContentSigningAttributes serves content signing. The signingProfileUuid parameter is used for authorization only and does not affect the returned descriptors.
      * Get formatting attribute descriptors from a Signature Formatting Provider
      */
     listSignatureFormattingConnectorAttributes({
@@ -534,6 +489,51 @@ export class SigningProfileManagementApi extends BaseAPI {
         return this.request<Array<BaseAttributeDto>>(
             {
                 url: '/v1/signingProfiles/signatureFormattingConnectors/{connectorUuid}/formattingAttributes'.replace(
+                    '{connectorUuid}',
+                    encodeURI(connectorUuid),
+                ),
+                method: 'GET',
+                queryParams,
+            },
+            opts?.responseOpts,
+        );
+    }
+
+    /**
+     * Returns the formatting attribute descriptors a content-signing Signing Profile can reach, merged by name across operations and split into profile attributes and request attributes, with the connector\'s default values. A request attribute\'s `properties.group` names its permission group, which the Signing Profile\'s `allowedRequestAttributes` may list. Core asks the connector for the descriptors of the given family and merges those of every operation the given level reaches. The connector must serve that family up to that level. The signingProfileUuid parameter is used for authorization only and does not affect the returned descriptors.
+     * List content-signing attribute descriptors
+     */
+    listSignatureFormattingConnectorContentSigningAttributes({
+        connectorUuid,
+        family,
+        level,
+        signingProfileUuid,
+    }: ListSignatureFormattingConnectorContentSigningAttributesRequest): Observable<SignatureFormattingAttributes>;
+    listSignatureFormattingConnectorContentSigningAttributes(
+        { connectorUuid, family, level, signingProfileUuid }: ListSignatureFormattingConnectorContentSigningAttributesRequest,
+        opts?: OperationOpts,
+    ): Observable<AjaxResponse<SignatureFormattingAttributes>>;
+    listSignatureFormattingConnectorContentSigningAttributes(
+        { connectorUuid, family, level, signingProfileUuid }: ListSignatureFormattingConnectorContentSigningAttributesRequest,
+        opts?: OperationOpts,
+    ): Observable<SignatureFormattingAttributes | AjaxResponse<SignatureFormattingAttributes>> {
+        throwIfNullOrUndefined(connectorUuid, 'connectorUuid', 'listSignatureFormattingConnectorContentSigningAttributes');
+        throwIfNullOrUndefined(family, 'family', 'listSignatureFormattingConnectorContentSigningAttributes');
+        throwIfNullOrUndefined(level, 'level', 'listSignatureFormattingConnectorContentSigningAttributes');
+
+        const queryParams: HttpQuery = {
+            // required parameters are used directly since they are already checked by throwIfNullOrUndefined
+            family: family,
+            level: level,
+        };
+
+        if (signingProfileUuid != null) {
+            queryParams['signingProfileUuid'] = signingProfileUuid;
+        }
+
+        return this.request<SignatureFormattingAttributes>(
+            {
+                url: '/v1/signingProfiles/signatureFormattingConnectors/{connectorUuid}/contentSigningAttributes'.replace(
                     '{connectorUuid}',
                     encodeURI(connectorUuid),
                 ),

@@ -13,7 +13,7 @@ const durableTimestampingProfile = {
     name: 'TSA',
     version: 1,
     enabled: true,
-    workflow: { type: SigningWorkflowType.Timestamping },
+    workflow: { type: SigningWorkflowType.Timestamping, defaultPolicyId: '1.2.3.4.5' },
     signingScheme: { signingScheme: SigningScheme.Managed, managedSigningType: ManagedSigningType.StaticKey },
     recordPolicy: { recordingEnabled: true, persistenceMode: SigningRecordPersistenceMode.Immediate },
 } as SigningProfileDto;
@@ -56,6 +56,19 @@ describe('isEligibleTimestampSource', () => {
             isEligibleTimestampSource({
                 ...durableTimestampingProfile,
                 signingScheme: { signingScheme: SigningScheme.Managed, managedSigningType: ManagedSigningType.OneTimeKey },
+            } as SigningProfileDto),
+        ).toBe(false);
+    });
+
+    test('rejects a disabled profile, because signing refuses a disabled timestamp source', () => {
+        expect(isEligibleTimestampSource({ ...durableTimestampingProfile, enabled: false })).toBe(false);
+    });
+
+    test.each([undefined, '', '  '])('rejects a profile whose default policy ID is %j', (defaultPolicyId) => {
+        expect(
+            isEligibleTimestampSource({
+                ...durableTimestampingProfile,
+                workflow: { type: SigningWorkflowType.Timestamping, defaultPolicyId },
             } as SigningProfileDto),
         ).toBe(false);
     });

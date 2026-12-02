@@ -39,10 +39,10 @@ test.describe('SecretsList actions by permission', () => {
         );
 
         await expect(component.getByTestId('plus-button')).toBeDisabled();
-        await component.getByTestId('plus-button').locator('..').hover();
+        await component.getByTestId('plus-button').hover();
         await expect(page.getByRole('tooltip')).toHaveText('You need the Create permission on Secrets.');
 
-        await component.getByTestId('check-button').locator('..').hover();
+        await component.getByTestId('check-button').hover();
         await expect(page.getByRole('tooltip')).toHaveText('You need the Enable permission on Secrets.');
     });
 
@@ -53,16 +53,19 @@ test.describe('SecretsList actions by permission', () => {
         const component = await mount(<SecretsListWithStore preloadedState={{ auth: { profile: profileWith([]) }, enums }} />);
 
         await expect(component.getByTestId('plus-button')).toBeDisabled();
-        await component.getByTestId('user-check-button').locator('..').hover();
+        await component.getByTestId('user-check-button').hover();
         await expect(page.getByRole('tooltip')).toHaveText('You need the Update permission on Secrets.');
     });
 
-    test('offers changing actions to a fully privileged user as before', async ({ mount }) => {
+    test('offers changing actions to a fully privileged user as before', async ({ mount, page }) => {
         const component = await mount(<SecretsListWithStore preloadedState={{ auth: { profile: profileWith(allActions) }, enums }} />);
 
         await expect(component.getByTestId('plus-button')).toBeEnabled();
-        // Enable waits for a selection; a permission denial would wrap the button to carry its reason.
-        await expect(component.getByTestId('check-button').locator('xpath=..')).not.toHaveClass(/inline-flex/);
+        // Enable waits for a selection, which disables it natively; a permission denial would mark it aria-disabled instead.
+        await expect(component.getByTestId('check-button')).toHaveAttribute('disabled', '');
+        await expect(component.getByTestId('check-button')).not.toHaveAttribute('aria-disabled');
+        await component.getByTestId('check-button').locator('..').hover();
+        await expect(page.getByRole('tooltip')).toHaveText('Enable selected Secrets');
     });
 
     test('keeps Delete disabled on a selected secret without the delete permission and names it', async ({ mount, page }) => {
@@ -79,7 +82,7 @@ test.describe('SecretsList actions by permission', () => {
             .check();
 
         await expect(component.getByTestId('delete-button')).toBeDisabled();
-        await component.getByTestId('delete-button').locator('..').hover();
+        await component.getByTestId('delete-button').hover();
         await expect(page.getByRole('tooltip')).toHaveText('You need the Delete permission on Secrets.');
     });
 

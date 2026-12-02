@@ -12,6 +12,8 @@ import { EntityType } from './filters';
 import { LockWidgetNameEnum } from 'types/user-interface';
 import {
     ConnectorInterface,
+    FilterConditionOperator,
+    FilterFieldSource,
     ManagedSigningType,
     type SignatureFamilyDeclaration,
     SignatureLevel,
@@ -80,7 +82,7 @@ async function runEpic(
         disableSigningProfile: () => of(undefined),
         bulkDeleteSigningProfiles: () => of([]),
         bulkEnableSigningProfiles: () => of(undefined),
-        bulkDisableSigningProfiles: () => of(undefined),
+        bulkDisableSigningProfiles: () => of([]),
         activateTsp: () => of({ uuid: 'tsp-1' }),
         deactivateTsp: () => of(undefined),
         getTspActivationDetails: () => of({ uuid: 'tsp-1' }),
@@ -524,7 +526,26 @@ describe('signingProfiles epics', () => {
             1,
         );
 
-        expect(emitted[0]).toEqual(signingProfileActions.bulkDisableSigningProfilesSuccess({ uuids: ['p-1', 'p-2'] }));
+        expect(emitted[0]).toEqual(signingProfileActions.bulkDisableSigningProfilesSuccess({ uuids: ['p-1', 'p-2'], errors: [] }));
+    });
+
+    test('bulkDisableSigningProfiles with refused profiles passes the refusals on and alerts each one', async () => {
+        const refusal =
+            "Cannot disable Signing Profile 'TSA': it is named as the timestamp source by these Signing Profile(s): Doc. Repoint them, or set their level to SIGNED and drop their timestamp source";
+        const refused = [{ uuid: 'tsa-1', name: 'TSA', message: refusal }];
+        const emitted = await runEpic(
+            SigningProfilesEpicIndex.BulkDisable,
+            signingProfileActions.bulkDisableSigningProfiles({ uuids: ['p-1', 'tsa-1'] }),
+            {
+                signingProfiles: {
+                    bulkDisableSigningProfiles: () => of(refused),
+                },
+            },
+            2,
+        );
+
+        expect(emitted[0]).toEqual(signingProfileActions.bulkDisableSigningProfilesSuccess({ uuids: ['p-1', 'tsa-1'], errors: refused }));
+        expect(emitted[1]).toEqual(alertActions.error(refusal));
     });
 
     test('bulkDisableSigningProfiles failure emits bulkDisableFailure and fetchError', async () => {
@@ -881,7 +902,7 @@ describe('signingProfiles epics', () => {
         ).toBe(true);
     });
 
-    test('listSignatureFormattingConnectors asks for content-signing formatting connectors for content signing', async () => {
+    test('listSignatureFormattingConnectors filters by the contentSigning feature for content signing', async () => {
         let capturedArgs: any;
         await runEpic(
             SigningProfilesEpicIndex.ListSignatureFormattingConnectors,
@@ -898,8 +919,10 @@ describe('signingProfiles epics', () => {
         );
 
         const filters = capturedArgs.searchRequestDto.filters;
+        const property = { fieldSource: FilterFieldSource.Property, condition: FilterConditionOperator.Equals };
         expect(filters).toEqual([
-            expect.objectContaining({ fieldIdentifier: 'CONNECTOR_INTERFACE', value: ConnectorInterface.ContentSigningFormatting }),
+            { ...property, fieldIdentifier: 'CONNECTOR_FEATURES', value: 'contentSigning' },
+            { ...property, fieldIdentifier: 'CONNECTOR_INTERFACE', value: ConnectorInterface.SignatureFormatting },
         ]);
     });
 
@@ -1051,7 +1074,7 @@ describe('signingProfiles epics', () => {
             }),
             {
                 signingProfiles: {
-                    listContentSigningFormattingConnectorAttributes: (args: any) => {
+                    listSignatureFormattingConnectorContentSigningAttributes: (args: any) => {
                         capturedArgs = args;
                         return of({ profileAttributes: [], requestAttributes: [] });
                     },
@@ -1092,7 +1115,7 @@ describe('signingProfiles epics', () => {
             }),
             {
                 signingProfiles: {
-                    listContentSigningFormattingConnectorAttributes: () =>
+                    listSignatureFormattingConnectorContentSigningAttributes: () =>
                         of({ profileAttributes: [listDescriptor], requestAttributes: [{ uuid: 'r-1' }] }),
                 },
             },
@@ -1117,7 +1140,7 @@ describe('signingProfiles epics', () => {
         const deps = {
             apiClients: {
                 signingProfiles: {
-                    listContentSigningFormattingConnectorAttributes: ({ level }: { level: SignatureLevel }) => answers[level],
+                    listSignatureFormattingConnectorContentSigningAttributes: ({ level }: { level: SignatureLevel }) => answers[level],
                 },
             },
         };
@@ -1151,7 +1174,7 @@ describe('signingProfiles epics', () => {
             }),
             {
                 signingProfiles: {
-                    listContentSigningFormattingConnectorAttributes: () => throwError(() => new Error('level not executable')),
+                    listSignatureFormattingConnectorContentSigningAttributes: () => throwError(() => new Error('level not executable')),
                 },
             },
             1,
@@ -1164,7 +1187,8 @@ describe('signingProfiles epics', () => {
         const durableTsa = {
             uuid: 'tsa-durable',
             name: 'Durable TSA',
-            workflow: { type: SigningWorkflowType.Timestamping },
+            enabled: true,
+            workflow: { type: SigningWorkflowType.Timestamping, defaultPolicyId: '1.2.3.4.5' },
             signingScheme: { signingScheme: SigningScheme.Managed, managedSigningType: ManagedSigningType.StaticKey },
             recordPolicy: { recordingEnabled: true, persistenceMode: SigningRecordPersistenceMode.Immediate },
         };

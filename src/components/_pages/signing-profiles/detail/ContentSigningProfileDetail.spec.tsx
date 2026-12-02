@@ -1,6 +1,7 @@
-import { expect, type Locator, type Page, test } from '../../../../../playwright/ct-test';
+import { expect, type Page, test } from '../../../../../playwright/ct-test';
+import { expectOffered } from 'components/_pages/test-utils/permissionScenarioAssertions';
 import { ResourceAction } from 'types/openapi';
-import { ContentSigningProfileDetailTestWrapper, type RecordedRequest } from './ContentSigningProfileDetailTestWrapper';
+import { ContentSigningProfileDetailTestWrapper } from './ContentSigningProfileDetailTestWrapper';
 import {
     DOCUMENT_SIGNING_EKU,
     delegatedProfile,
@@ -11,20 +12,10 @@ import {
     otherTypeCertificateProfile,
     signedProfile,
 } from './contentSigningDetailFixtures';
-
-const row = (scope: Locator | Page, label: string) =>
-    scope.getByRole('row').filter({ has: scope.getByRole('cell', { name: label, exact: true }) });
-
-async function requests(page: Page): Promise<RecordedRequest[]> {
-    return JSON.parse((await page.getByTestId('requests').textContent()) ?? '[]') as RecordedRequest[];
-}
+import { openTab, requests, row } from './signingProfileDetailTestHelpers';
 
 async function answers(page: Page): Promise<string[]> {
     return JSON.parse((await page.getByTestId('answers').textContent()) ?? '[]') as string[];
-}
-
-async function openTab(page: Page, name: string) {
-    await page.getByRole('tab', { name }).click();
 }
 
 test.describe('Content-signing profile detail', () => {
@@ -86,12 +77,12 @@ test.describe('Content-signing profile detail', () => {
         await expect(row(page, 'Signature Level')).toContainText('timestamped');
     });
 
-    test('names no timestamp source and accepts any extended key usage at the SIGNED level', async ({ mount, page }) => {
+    test('names no timestamp source and requires no extended key usage at the SIGNED level', async ({ mount, page }) => {
         await mount(<ContentSigningProfileDetailTestWrapper core={{ ...detailCore, profile: signedProfile }} />);
         await openTab(page, 'Content Signing Properties');
 
         await expect(row(page, 'Timestamp Source')).toContainText('None');
-        await expect(row(page, 'Required Extended Key Usages')).toContainText('Any');
+        await expect(row(page, 'Required Extended Key Usages')).toContainText('None required');
         await expect(row(page, 'Allowed Request Attributes')).toContainText('None');
     });
 
@@ -159,13 +150,50 @@ test.describe('Content-signing profile detail', () => {
         await expect(row(page, 'ILM Native').getByRole('button', { name: 'Activate', exact: true })).toBeDisabled();
     });
 
+    test('opens the document signing tool for an enabled profile with ILM Native active', async ({ mount, page }) => {
+        await mount(
+            <ContentSigningProfileDetailTestWrapper
+                core={{ ...detailCore, profile: ilmNativeProfile }}
+                allowedActions={[ResourceAction.Detail, ResourceAction.Sign]}
+            />,
+        );
+        await page.getByTestId('signDocument-button').click();
+
+        await expect(page.getByText('Sign document tool')).toBeVisible();
+    });
+
+    test('keeps the document signing tool off for a profile without ILM Native active', async ({ mount, page }) => {
+        await mount(
+            <ContentSigningProfileDetailTestWrapper core={detailCore} allowedActions={[ResourceAction.Detail, ResourceAction.Sign]} />,
+        );
+
+        await expect(page.getByTestId('signDocument-button')).toBeDisabled();
+    });
+
+    test('keeps the document signing tool off for a disabled profile', async ({ mount, page }) => {
+        await mount(
+            <ContentSigningProfileDetailTestWrapper
+                core={{ ...detailCore, profile: { ...ilmNativeProfile, enabled: false } }}
+                allowedActions={[ResourceAction.Detail, ResourceAction.Sign]}
+            />,
+        );
+
+        await expect(page.getByTestId('signDocument-button')).toBeDisabled();
+    });
+
+    test('withholds the document signing tool from a user who may not sign with the profile', async ({ mount, page }) => {
+        await mount(<ContentSigningProfileDetailTestWrapper core={{ ...detailCore, profile: ilmNativeProfile }} />);
+
+        await expectOffered(page.getByTestId('signDocument-button'), false);
+    });
+
     test('refuses ILM Native for a profile that delegates signing', async ({ mount, page }) => {
         await mount(<ContentSigningProfileDetailTestWrapper core={{ ...detailCore, profile: delegatedProfile }} />);
         await openTab(page, 'Protocols');
 
         const activate = row(page, 'ILM Native').getByRole('button', { name: 'Activate', exact: true });
         await expect(activate).toBeDisabled();
-        await activate.locator('..').hover();
+        await activate.hover();
         await expect(page.getByRole('tooltip')).toContainText('This profile delegates signing.');
     });
 });
