@@ -89,6 +89,24 @@ test.describe('WidgetButtons', () => {
         await expect(component.getByRole('button', { name: 'Retry' })).toBeVisible();
     });
 
+    test('should name an icon-only button disabled for a reason after its tooltip', async ({ mount }) => {
+        const buttons: WidgetButtonProps[] = [
+            {
+                ...defaultButtonProps,
+                id: 'sign',
+                icon: 'sign',
+                tooltip: 'Sign',
+                disabled: true,
+                disabledTooltip: 'The key has no token profile',
+            },
+        ];
+        const component = await renderWidgetButtons(mount, { buttons });
+
+        const button = component.getByRole('button', { name: 'Sign' });
+        await button.focus();
+        await expect(button).toHaveAccessibleDescription('The key has no token profile');
+    });
+
     test('should render different icon types', async ({ mount }) => {
         const buttons: WidgetButtonProps[] = [
             { ...defaultButtonProps, id: 'add' },

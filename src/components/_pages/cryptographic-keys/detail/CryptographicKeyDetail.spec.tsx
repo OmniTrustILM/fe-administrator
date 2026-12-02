@@ -315,7 +315,7 @@ test.describe('CryptographicKeyItem key export', () => {
 
         await expect(page.getByTestId('key-button')).toBeEnabled();
         await expect(page.getByTestId('export-button')).toBeDisabled();
-        await page.getByTestId('export-button').locator('..').hover();
+        await page.getByTestId('export-button').hover();
         await expect(page.getByRole('tooltip')).toContainText('permission');
     });
 
@@ -688,7 +688,7 @@ test.describe('CryptographicKeyDetail actions by permission', () => {
 
         for (const testId of ['sign-button', 'verify-button']) {
             await expect(page.getByTestId(testId)).toBeDisabled();
-            await page.getByTestId(testId).locator('..').hover();
+            await page.getByTestId(testId).hover();
             await expect(page.getByRole('tooltip')).toHaveText('The key has no token profile');
         }
     });

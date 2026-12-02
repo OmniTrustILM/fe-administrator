@@ -37,7 +37,7 @@ test.describe('AcmeProfileDetail actions by permission', () => {
 
         const generate = page.getByRole('button', { name: 'Generate key' });
         await expect(generate).toBeDisabled();
-        await generate.locator('..').hover();
+        await generate.hover();
         await expect(page.getByRole('tooltip')).toContainText(/create permission on acme/i);
     });
 
@@ -51,7 +51,7 @@ test.describe('AcmeProfileDetail actions by permission', () => {
 
         const generate = page.getByRole('button', { name: 'Generate key' });
         await expect(generate).toBeDisabled();
-        await generate.locator('..').hover();
+        await generate.hover();
         await expect(page.getByRole('tooltip')).toContainText(/create permission on secrets/i);
     });
 

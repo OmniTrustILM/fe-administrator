@@ -20,7 +20,7 @@ test.describe('EventsTable actions by permission', () => {
 
         const add = page.getByTestId('plus-button');
         await expect(add).toBeDisabled();
-        await add.locator('..').hover();
+        await add.hover();
         await expect(page.getByRole('tooltip')).toContainText(/update permission on settings/i);
     });
 
