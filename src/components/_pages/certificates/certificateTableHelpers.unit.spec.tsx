@@ -449,7 +449,12 @@ describe('buildCertificateDetailBaseRows - certificate type', () => {
         });
 
         it('shows none of the X.509 rows or the instants of the validity', () => {
-            const ids = idsOf({ ...cvc, notBefore: '2026-10-30T00:00:00Z', notAfter: '2027-01-29T00:00:00Z' });
+            const ids = idsOf({
+                ...cvc,
+                notBefore: '2026-10-30T00:00:00Z',
+                notAfter: '2027-01-29T00:00:00Z',
+                issuerCommonName: 'SEILMDV00001',
+            });
 
             expect(ids).not.toEqual(expect.arrayContaining(['validFrom']));
             expect(ids).not.toContain('expiresAt');

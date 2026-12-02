@@ -447,7 +447,8 @@ export function buildCertificateDetailBaseRows(
 ): TableDataRow[] {
     const isX509 = isX509Certificate(certificate);
     const isCvc = certificate.certificateType === CertificateType.Cvc;
-    // X.509 keeps every row it has always had; another type shows a shared property only when it has a value
+    // X.509 keeps every row it has always had; another type shows a shared property only when it has a value. A CVC has no
+    // issuer common name: its issuer is the authority reference, which follows the issuer link.
     const shown = (value: unknown) => isX509 || (value !== undefined && value !== null);
     const rows: TableDataRow[] = [];
     if (shown(certificate.commonName)) {
@@ -478,7 +479,7 @@ export function buildCertificateDetailBaseRows(
         });
     }
     rows.push(
-        ...(!isCvc || certificate.issuerCommonName
+        ...(!isCvc
             ? [
                   {
                       id: 'issuerCommonName',
