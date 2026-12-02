@@ -10,7 +10,6 @@ type WidgetButtonBase = {
     id?: string;
     tooltip?: string;
     disabledTooltip?: string;
-    /** The accessible name. These buttons carry an icon and no text, and a tooltip describes a control, it does not name it. */
     'aria-label'?: string;
     disabled: boolean;
     onClick: (event: React.MouseEvent) => void;

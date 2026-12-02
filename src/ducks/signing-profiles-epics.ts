@@ -275,7 +275,12 @@ const bulkDisableSigningProfiles: AppEpic = (action$, state$, deps) => {
         filter(slice.actions.bulkDisableSigningProfiles.match),
         switchMap((action) =>
             deps.apiClients.signingProfiles.bulkDisableSigningProfiles({ requestBody: action.payload.uuids }).pipe(
-                map(() => slice.actions.bulkDisableSigningProfilesSuccess({ uuids: action.payload.uuids })),
+                mergeMap((errors) =>
+                    of(
+                        slice.actions.bulkDisableSigningProfilesSuccess({ uuids: action.payload.uuids, errors }),
+                        ...errors.map((error) => alertActions.error(error.message)),
+                    ),
+                ),
                 catchError((error) =>
                     of(
                         slice.actions.bulkDisableSigningProfilesFailure({

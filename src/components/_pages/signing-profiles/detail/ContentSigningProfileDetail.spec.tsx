@@ -193,7 +193,7 @@ test.describe('Content-signing profile detail', () => {
 
         const activate = row(page, 'ILM Native').getByRole('button', { name: 'Activate', exact: true });
         await expect(activate).toBeDisabled();
-        await activate.locator('..').hover();
+        await activate.hover();
         await expect(page.getByRole('tooltip')).toContainText('This profile delegates signing.');
     });
 });

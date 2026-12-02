@@ -1,4 +1,5 @@
 import cn from 'classnames';
+import { Children, isValidElement, type ReactNode } from 'react';
 import Tooltip from 'components/Tooltip';
 import type { Availability } from 'utils/availability';
 
@@ -56,6 +57,15 @@ const colorClasses = {
     },
 };
 
+// Text nested in elements still names the button; a component rendering text without children reads as an icon.
+function hasText(node: ReactNode): boolean {
+    return Children.toArray(node).some((child) => {
+        if (typeof child === 'string') return child.trim() !== '';
+        if (typeof child === 'number') return true;
+        return isValidElement<{ children?: ReactNode }>(child) && hasText(child.props.children);
+    });
+}
+
 function Button({
     children,
     onClick,
@@ -81,16 +91,37 @@ function Button({
     // A requirement still loading must not dim the button, or a permitted action flashes disabled before it settles.
     const settling = !!requires?.loading && !disabled;
 
+    // A stated reason has to be reachable by keyboard, so such a button stays focusable and refuses activation itself.
+    const reasoned = isDisabled && !!disabledReason;
+    const stateClasses = reasoned
+        ? colorClasses[variant][color]
+              .split(' ')
+              .filter((name) => !name.startsWith('hover:') && !name.startsWith('focus:'))
+              .concat('opacity-35 cursor-not-allowed')
+        : colorClasses[variant][color];
+
+    // A tooltip describes a control without naming it, and a stated reason replaces the title, so an icon-only button
+    // is named after its title.
+    const accessibleName = ariaLabel ?? (hasText(children) ? undefined : title);
+
     const buttonElement = (
         <button
             type={type}
             id={id}
-            className={cn(baseButton, !settling && 'disabled:opacity-35', buttonClasses[variant], colorClasses[variant][color], className)}
-            onClick={onClick}
-            disabled={isDisabled}
+            className={cn(baseButton, !settling && 'disabled:opacity-35', buttonClasses[variant], stateClasses, className)}
+            onClick={
+                reasoned
+                    ? (event: React.MouseEvent) => {
+                          event.preventDefault();
+                          event.stopPropagation();
+                      }
+                    : onClick
+            }
+            disabled={isDisabled && !reasoned}
+            aria-disabled={reasoned || undefined}
             aria-busy={settling || undefined}
             data-testid={dataTestId}
-            aria-label={ariaLabel}
+            aria-label={accessibleName}
             aria-expanded={ariaExpanded}
             aria-controls={ariaControls}
         >
@@ -98,23 +129,19 @@ function Button({
         </button>
     );
 
-    const tooltipContent = isDisabled && disabledReason ? disabledReason : title;
-    if (tooltipContent) {
-        // `Tooltip` hands its Radix trigger to the child it is given. Merged onto a disabled button that trigger can
-        // never fire: `disabled:pointer-events-none` swallows the hover and the disabled attribute takes the button
-        // out of the focus order, so the tooltip would be unreachable. A wrapper is the trigger instead, and it does
-        // receive the hover -- the pointer passes through the button onto it.
-        if (isDisabled) {
-            return (
-                <Tooltip content={tooltipContent}>
-                    <span className="inline-flex">{buttonElement}</span>
-                </Tooltip>
-            );
-        }
-        return <Tooltip content={tooltipContent}>{buttonElement}</Tooltip>;
-    }
+    const tooltipContent = reasoned ? disabledReason : title;
+    if (!tooltipContent) return buttonElement;
 
-    return buttonElement;
+    // A natively disabled button swallows the hover and leaves the focus order, so the Radix trigger merged onto it
+    // never fires. A wrapper is the trigger instead -- `disabled:pointer-events-none` lets the hover reach it.
+    if (isDisabled && !reasoned) {
+        return (
+            <Tooltip content={tooltipContent}>
+                <span className="inline-flex">{buttonElement}</span>
+            </Tooltip>
+        );
+    }
+    return <Tooltip content={tooltipContent}>{buttonElement}</Tooltip>;
 }
 
 export default Button;
