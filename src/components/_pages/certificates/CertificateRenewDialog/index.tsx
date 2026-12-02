@@ -156,13 +156,16 @@ export default function CertificateRenewDialog({ certificate, onCancel, onDone, 
                         </div>
                     )}
 
-                    <Switch
-                        id="registerSuccessor"
-                        label="Register instead of renewing now"
-                        checked={registerSuccessor}
-                        onChange={onRegisterSuccessorChange}
-                        disabled={isSubmitting}
-                    />
+                    {/* Registering a successor builds an X.509 registration, which a CVC has no counterpart of */}
+                    {!isCvc && (
+                        <Switch
+                            id="registerSuccessor"
+                            label="Register instead of renewing now"
+                            checked={registerSuccessor}
+                            onChange={onRegisterSuccessorChange}
+                            disabled={isSubmitting}
+                        />
+                    )}
 
                     {registerSuccessor ? (
                         <SuccessorRegistrationFields successor={successor} />
