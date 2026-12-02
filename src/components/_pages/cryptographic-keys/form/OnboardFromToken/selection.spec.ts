@@ -31,6 +31,11 @@ describe('captionOf', () => {
     test('names a key without a storage name by its fingerprint', () => {
         expect(captionOf(listed('a', { storageName: undefined, fingerprint: 'f-a' }))).toBe('f-a');
     });
+
+    test('names a private-only key without a storage name by its suggested name', () => {
+        const key = listed('a', { privateOnly: true, storageName: undefined, fingerprint: undefined, suggestedName: 'key-3f2a9c' });
+        expect(captionOf(key)).toBe('key-3f2a9c');
+    });
 });
 
 describe('isSelectable', () => {

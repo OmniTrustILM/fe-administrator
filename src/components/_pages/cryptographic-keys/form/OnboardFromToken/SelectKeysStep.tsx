@@ -33,11 +33,10 @@ type Props = Readonly<{
 /** Table cells keep their text on one line. A long name or fingerprint would then run past the table's edge. */
 const WRAPPING_CELL_TEXT = 'whitespace-normal break-all';
 
-/** The fingerprint is muted to set it apart from a storage name. */
+/** A caption standing in for a missing storage name is muted, so it does not pass for one. */
 function storageNameCell(key: TokenKeyDto): ReactNode {
-    const showsFingerprint = !key.storageName && !!key.fingerprint;
     return (
-        <span key="storageName" className={showsFingerprint ? `${WRAPPING_CELL_TEXT} text-content-muted` : WRAPPING_CELL_TEXT}>
+        <span key="storageName" className={key.storageName ? WRAPPING_CELL_TEXT : `${WRAPPING_CELL_TEXT} text-content-muted`}>
             {captionOf(key)}
         </span>
     );

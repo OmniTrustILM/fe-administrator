@@ -29,9 +29,9 @@ export type AddressableKey = TokenKeyDto & { keyPairMeta: MetadataAttribute[] };
 
 const UNEXPLAINED_NAME_CONFLICT_ERROR = 'Another key already has this name.';
 
-/** A storage name is optional, so a key without one goes by its fingerprint. */
+/** A storage name is optional, so a key without one goes by its fingerprint, or by Core's suggested name when it is private-only. */
 export function captionOf(key: TokenKeyDto): string {
-    return key.storageName || key.fingerprint || '';
+    return key.storageName || key.fingerprint || key.suggestedName || '';
 }
 
 export function isAddressable(key: TokenKeyDto): key is AddressableKey {
