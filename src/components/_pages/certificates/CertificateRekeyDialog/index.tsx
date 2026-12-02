@@ -18,7 +18,7 @@ import Button from 'components/Button';
 import type { AttributeDescriptorModel } from 'types/attributes';
 import type { CertificateDetailResponseModel, CertificateRegistrationRequestModel } from 'types/certificate';
 import type { CryptographicKeyPairResponseModel } from 'types/cryptographic-keys';
-import { CertificateRegistrationState, CertificateRequestFormat, KeyType } from 'types/openapi';
+import { CertificateRegistrationState, CertificateRequestFormat, CertificateType, KeyType } from 'types/openapi';
 import { collectFormAttributes } from 'utils/attributes/attributes';
 import { buildValidationRules } from 'utils/validators-helper';
 import { validateRequired } from 'utils/validators';
@@ -31,6 +31,7 @@ import {
     selectors as utilsCertificateRequestSelectors,
 } from '../../../../ducks/utilsCertificateRequest';
 import CertificateAttributes from '../../../CertificateAttributes';
+import { cvcRequestFromContent } from 'utils/certificate';
 import FileUpload from '../../../Input/FileUpload/FileUpload';
 import TabLayout from 'components/Layout/TabLayout';
 import Switch from 'components/Switch';
@@ -90,6 +91,8 @@ export default function CertificateRekeyDialog({ onCancel, onDone, onRegister, c
         [],
     );
     const [fileContent, setFileContent] = useState<string>('');
+    // A CV request is built and signed outside the platform, so a CVC is rekeyed from an uploaded request only
+    const isCvc = certificate?.certificateType === CertificateType.Cvc;
     const [certificateRequest, setCertificateRequest] = useState<CertificateDetailResponseModel | undefined>();
     const [registerSuccessor, setRegisterSuccessor] = useState(false);
 
@@ -140,8 +143,8 @@ export default function CertificateRekeyDialog({ onCancel, onDone, onRegister, c
                     raProfileUuid: certificate.raProfile.uuid,
                     authorityUuid: certificate.raProfile.authorityInstanceUuid,
                     rekey: {
-                        request: fileContent || undefined,
-                        format: CertificateRequestFormat.Pkcs10,
+                        request: (isCvc ? cvcRequestFromContent(fileContent) : fileContent) || undefined,
+                        format: isCvc ? CertificateRequestFormat.Cvc : CertificateRequestFormat.Pkcs10,
                         authorizationSecret: hasChallenge ? values.authorizationSecret : undefined,
                         signatureAttributes: collectFormAttributes('signatureAttributes', signatureAttributeDescriptors, allValues),
                         attributes: renew.collect(allValues),
@@ -162,7 +165,7 @@ export default function CertificateRekeyDialog({ onCancel, onDone, onRegister, c
                 }),
             );
         },
-        [certificate, dispatch, fileContent, hasChallenge, signatureAttributeDescriptors, altSignatureAttributeDescriptors, renew],
+        [certificate, dispatch, fileContent, hasChallenge, signatureAttributeDescriptors, altSignatureAttributeDescriptors, renew, isCvc],
     );
 
     const onTokenProfileChange = useCallback(
@@ -225,13 +228,14 @@ export default function CertificateRekeyDialog({ onCancel, onDone, onRegister, c
     const defaultValues: FormValues = useMemo(
         () => ({
             pkcs10: null,
+            ...(isCvc ? { uploadCsr: true } : {}),
             includeAltKey: !!certificate?.altKey,
             key: certificate?.key || undefined,
             tokenProfile: certificate?.key?.tokenProfileUuid || undefined,
             altKey: certificate?.altKey || undefined,
             altTokenProfile: certificate?.altKey?.tokenProfileUuid || undefined,
         }),
-        [certificate],
+        [certificate, isCvc],
     );
 
     const methods = useForm<FormValues>({
@@ -285,11 +289,8 @@ export default function CertificateRekeyDialog({ onCancel, onDone, onRegister, c
     }, [defaultValues, onTokenProfileChange]);
 
     const inputOptions = useMemo(
-        () => [
-            { label: 'External', value: 'true' },
-            { label: 'Existing Key', value: 'false' },
-        ],
-        [],
+        () => [{ label: 'External', value: 'true' }, ...(isCvc ? [] : [{ label: 'Existing Key', value: 'false' }])],
+        [isCvc],
     );
 
     const keyUuidToKeyMap = useMemo(() => {
@@ -466,11 +467,12 @@ export default function CertificateRekeyDialog({ onCancel, onDone, onRegister, c
                                 {watchedUploadCsr && certificate?.raProfile ? (
                                     <>
                                         <FileUpload
-                                            fileType={'CSR'}
+                                            fileType={isCvc ? 'CV request' : 'CSR'}
                                             editable
                                             onFileContentLoaded={(fileContent) => {
                                                 setFileContent(fileContent);
-                                                if (health) {
+                                                // The request preview parses PKCS#10 only
+                                                if (health && !isCvc) {
                                                     dispatch(
                                                         utilsCertificateRequestActions.parseCertificateRequest({
                                                             content: fileContent,
