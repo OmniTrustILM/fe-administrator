@@ -52,6 +52,9 @@ const SORT_FIELDS: Readonly<Record<string, string>> = {
 const listSearchableFields = (apiClients: ApiClients) => apiClients.trustedCertificates.listTrustedCertificateSearchableFieldsV2();
 
 /** The banner the platform's sync health calls for, if any. */
+// Under a second old there is no relative time to give, and a check is often that fresh when the page renders.
+const sinceNow = (timestamp: string) => formatTimeAgo(timestamp) ?? 'just now';
+
 function platformBanner(platform: TrustedCertificatePlatformModel | undefined, rows: TrustedCertificateModel[]): string | undefined {
     const sync = platform?.managed ? platform.sync : undefined;
     if (!sync) return undefined;
@@ -61,7 +64,7 @@ function platformBanner(platform: TrustedCertificatePlatformModel | undefined, r
     // Core leaves lastError absent when the platform answers without states, so that case never reads as an outage.
     if (sync.lastError) {
         const since = sync.lastSuccessfulCheckAt
-            ? ` since ${dateFormatter(sync.lastSuccessfulCheckAt)} (${formatTimeAgo(sync.lastSuccessfulCheckAt)})`
+            ? ` since ${dateFormatter(sync.lastSuccessfulCheckAt)} (${sinceNow(sync.lastSuccessfulCheckAt)})`
             : '';
         return `Platform unreachable${since}. Changes are stored and applied once the platform answers.`;
     }
@@ -73,7 +76,7 @@ function platformBanner(platform: TrustedCertificatePlatformModel | undefined, r
 
 /** The line under the list: when the platform state was checked, or where platform trust comes from instead. */
 function footerNote(checkedAt: string | undefined, source: TrustedCertificatePlatformSource | undefined): string | undefined {
-    if (checkedAt) return `Platform state checked ${formatTimeAgo(checkedAt)}.`;
+    if (checkedAt) return `Platform state checked ${sinceNow(checkedAt)}.`;
     if (source === TrustedCertificatePlatformSource.Deployment) {
         return 'Platform trust comes from the deployment bundle below and cannot be changed here.';
     }
@@ -149,7 +152,7 @@ export const TrustedCertificatesList = () => {
             { id: 'issuer', content: 'Issuer DN', sortable: true, maxWidth: ISSUER_MAX_WIDTH },
             { id: 'serialNumber', content: 'Serial number', sortable: true },
             // Core's table holds the purposes, so they are known even when the platform read fails.
-            { id: 'purposes', content: 'Purpose' },
+            { id: 'purposes', content: 'Trusted for' },
             { id: 'notAfter', content: 'Expires', sortable: true },
             { id: 'status', content: 'Status' },
             ...(managed ? [{ id: 'platformState', content: 'Platform state' }] : []),
@@ -215,7 +218,7 @@ export const TrustedCertificatesList = () => {
                           id: 'trusted-certificates-update',
                           tooltip: 'Update purposes',
                           'aria-label': 'Update purposes',
-                          disabled: isBusy || checkedRows.length === 0,
+                          disabled: isBusy || selectedRows.length === 0,
                           requires: canUpdate,
                           onClick: () => setUpdateOpen(true),
                       },
@@ -226,12 +229,12 @@ export const TrustedCertificatesList = () => {
                 id: 'trusted-certificates-remove',
                 tooltip: 'Remove trust',
                 'aria-label': 'Remove trust',
-                disabled: isBusy || checkedRows.length === 0,
+                disabled: isBusy || selectedRows.length === 0,
                 requires: canDelete,
                 onClick: () => setRemoveOpen(true),
             },
         ],
-        [managed, isBusy, checkedRows.length, canCreate, canUpdate, canDelete],
+        [managed, isBusy, selectedRows.length, canCreate, canUpdate, canDelete],
     );
 
     const onRemoveConfirmed = useCallback(() => {
@@ -268,7 +271,7 @@ export const TrustedCertificatesList = () => {
                 )}
                 {lastApply && lastApplyFailed && <LastPlatformDeployment lastApply={lastApply} />}
                 {refused.length > 0 && (
-                    <Callout severity="warning" dataTestId="trusted-certificates-results">
+                    <Callout severity="warning" role="alert" dataTestId="trusted-certificates-results">
                         <div className="flex items-start justify-between gap-4">
                             <div>
                                 <p className="font-medium mb-1">Not every certificate was changed:</p>

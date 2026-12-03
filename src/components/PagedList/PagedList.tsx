@@ -122,7 +122,6 @@ type Props<TRow extends object> = {
     sortFields?: Readonly<Record<string, string>>;
 };
 
-/** The ordering a page's headers declare, among the headers it can order the listing by. */
 function declaredHeaderSort(headers: TableHeader[] | undefined, sortFields: Readonly<Record<string, string>>): ColumnSort | undefined {
     const header = headers?.find((candidate) => candidate.sortable && candidate.sort && sortFields[candidate.id]);
     if (!header?.sort) return undefined;

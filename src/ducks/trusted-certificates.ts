@@ -30,8 +30,6 @@ export type State = {
     listRefreshToken: number;
     /** Bumped by a Re-apply, which acts on one row's link: the list lists again and keeps its selection. */
     listBackgroundRefreshToken: number;
-    isFetchingList: boolean;
-    isFetchingPlatform: boolean;
     isFetchingCandidates: boolean;
     isAdding: boolean;
     isUpdating: boolean;
@@ -46,8 +44,6 @@ export const initialState: State = {
     candidatesTotal: 0,
     listRefreshToken: 0,
     listBackgroundRefreshToken: 0,
-    isFetchingList: false,
-    isFetchingPlatform: false,
     isFetchingCandidates: false,
     isAdding: false,
     isUpdating: false,
@@ -74,40 +70,32 @@ export const slice = createSlice({
 
     reducers: {
         resetState: (state, _action: PayloadAction<void>) => {
-            // The tokens only count up: set back, they would read to the list as a new write and list a second time.
-            const { listRefreshToken, listBackgroundRefreshToken } = state;
+            // The tokens only count up: set back, they would read to the list as a new write and list a second time. A
+            // write's request keeps running when the page is left, so its flag stays and no second write starts beside it.
+            const { listRefreshToken, listBackgroundRefreshToken, isAdding, isUpdating, isRemoving, isApplying } = state;
             resetSliceState(state, initialState);
-            state.listRefreshToken = listRefreshToken;
-            state.listBackgroundRefreshToken = listBackgroundRefreshToken;
+            Object.assign(state, { listRefreshToken, listBackgroundRefreshToken, isAdding, isUpdating, isRemoving, isApplying });
         },
 
-        listTrustedCertificates: (state, _action: PayloadAction<SearchRequestModel>) => {
-            state.isFetchingList = true;
-        },
+        // The list's loading state is the paging slice's.
+        listTrustedCertificates: (_state, _action: PayloadAction<SearchRequestModel>) => undefined,
 
         listTrustedCertificatesSuccess: (state, action: PayloadAction<{ trustedCertificates: TrustedCertificateModel[] }>) => {
             state.trustedCertificates = action.payload.trustedCertificates;
-            state.isFetchingList = false;
         },
 
-        listTrustedCertificatesFailure: (state, _action: Failure) => {
-            state.isFetchingList = false;
-        },
+        listTrustedCertificatesFailure: (_state, _action: Failure) => undefined,
 
-        getPlatformTrust: (state, _action: PayloadAction<void>) => {
-            state.isFetchingPlatform = true;
-        },
+        getPlatformTrust: (_state, _action: PayloadAction<void>) => undefined,
 
         getPlatformTrustSuccess: (state, action: PayloadAction<{ platform: TrustedCertificatePlatformModel }>) => {
             state.platform = action.payload.platform;
             state.platformUnavailable = false;
-            state.isFetchingPlatform = false;
         },
 
         getPlatformTrustFailure: (state, _action: Failure) => {
             state.platform = undefined;
             state.platformUnavailable = true;
-            state.isFetchingPlatform = false;
         },
 
         listCandidates: (state, _action: PayloadAction<{ search: string; pageNumber: number }>) => {
@@ -120,8 +108,11 @@ export const slice = createSlice({
             state.isFetchingCandidates = false;
         },
 
+        // Rows of the search before would read as the answer to the one that failed.
         listCandidatesFailure: (state, _action: Failure) => {
             state.isFetchingCandidates = false;
+            state.candidates = [];
+            state.candidatesTotal = 0;
         },
 
         getPreselectedCandidate: (state, _action: PayloadAction<{ uuid: string }>) => {
@@ -206,8 +197,6 @@ const lastResult = createSelector(state, (state) => state.lastResult);
 const listRefreshToken = createSelector(state, (state) => state.listRefreshToken);
 const listBackgroundRefreshToken = createSelector(state, (state) => state.listBackgroundRefreshToken);
 
-const isFetchingList = createSelector(state, (state) => state.isFetchingList);
-const isFetchingPlatform = createSelector(state, (state) => state.isFetchingPlatform);
 const isFetchingCandidates = createSelector(state, (state) => state.isFetchingCandidates);
 const isAdding = createSelector(state, (state) => state.isAdding);
 const isUpdating = createSelector(state, (state) => state.isUpdating);
@@ -225,8 +214,6 @@ export const selectors = {
     lastResult,
     listRefreshToken,
     listBackgroundRefreshToken,
-    isFetchingList,
-    isFetchingPlatform,
     isFetchingCandidates,
     isAdding,
     isUpdating,

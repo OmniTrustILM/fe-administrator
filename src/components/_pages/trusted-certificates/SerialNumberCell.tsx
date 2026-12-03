@@ -17,7 +17,6 @@ export default function SerialNumberCell({ uuid, serialNumber }: Readonly<Props>
 
     return (
         <span className="inline-flex items-center gap-1">
-            {/* The full value stays in the text, so the table's search still finds it. */}
             <span
                 className="inline-block max-w-28 truncate align-bottom"
                 title={serialNumber}

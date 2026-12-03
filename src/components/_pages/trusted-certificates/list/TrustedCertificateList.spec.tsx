@@ -60,7 +60,7 @@ test.describe('TrustedCertificatesList', () => {
         });
         await mount(<TrustedCertificateListWithStore platform={saas} rows={[applied]} trustActions={ALL} />);
 
-        await expect(page.getByRole('columnheader', { name: 'Purpose' })).toBeVisible();
+        await expect(page.getByRole('columnheader', { name: 'Trusted for' })).toBeVisible();
         await expect(page.getByRole('columnheader', { name: 'Serial number' })).toBeVisible();
         await expect(page.getByRole('columnheader', { name: 'Status' })).toBeVisible();
         await expect(page.getByRole('columnheader', { name: 'Platform state' })).toBeVisible();
@@ -87,7 +87,7 @@ test.describe('TrustedCertificatesList', () => {
         await mount(<TrustedCertificateListWithStore platform={selfHosted} rows={[row('tc-1')]} trustActions={ALL} />);
 
         await expect(page.getByRole('columnheader', { name: 'Expires' })).toBeVisible();
-        await expect(page.getByRole('columnheader', { name: 'Purpose' })).toBeVisible();
+        await expect(page.getByRole('columnheader', { name: 'Trusted for' })).toBeVisible();
         await expect(page.locator('tr[data-id="tc-1"]')).toContainText('Validation');
         await expect(page.getByRole('columnheader', { name: 'Platform state' })).toHaveCount(0);
         await expect(page.getByText('Every certificate here is a validation trust anchor.')).toHaveCount(0);
@@ -241,7 +241,7 @@ test.describe('TrustedCertificatesList', () => {
         await mount(<TrustedCertificateListWithStore platformUnavailable rows={[row('tc-1')]} trustActions={ALL} />);
 
         await expect(page.getByTestId('trusted-certificates-platform-unavailable')).toContainText('Platform trust state is unavailable');
-        await expect(page.getByRole('columnheader', { name: 'Purpose' })).toBeVisible();
+        await expect(page.getByRole('columnheader', { name: 'Trusted for' })).toBeVisible();
         await expect(page.locator('tr[data-id="tc-1"]')).toContainText('Validation');
         await expect(page.getByRole('columnheader', { name: 'Platform state' })).toHaveCount(0);
     });
@@ -332,6 +332,130 @@ test.describe('TrustedCertificatesList', () => {
 
         await expect(page.getByTestId('trusted-certificates-result-tc-1')).toContainText('CN=tc-1');
         await expect(page.getByTestId('trusted-certificates-result-tc-1')).toContainText('The certificate is archived');
+        await expect(page.getByTestId('trusted-certificates-results')).toHaveAttribute('role', 'alert');
+    });
+
+    test('says the platform was checked just now when the check is under a second old', async ({ mount, page }) => {
+        // The page renders the moment the check was made, which mounting would otherwise push past a second.
+        const justNow = '2026-12-03T10:00:00.000Z';
+        await page.clock.setFixedTime(justNow);
+        await mount(
+            <TrustedCertificateListWithStore
+                platform={{ ...saas, sync: { initialImportDone: true, lastSuccessfulCheckAt: justNow } }}
+                rows={[row('tc-1')]}
+                trustActions={ALL}
+            />,
+        );
+
+        await expect(page.getByText('Platform state checked just now.')).toBeVisible();
+    });
+
+    test('says the platform has been unreachable since just now when the last check is under a second old', async ({ mount, page }) => {
+        const justNow = '2026-12-03T10:00:00.000Z';
+        await page.clock.setFixedTime(justNow);
+        await mount(
+            <TrustedCertificateListWithStore
+                platform={{ ...saas, sync: { initialImportDone: true, lastSuccessfulCheckAt: justNow, lastError: 'timeout' } }}
+                rows={[row('tc-1')]}
+                trustActions={ALL}
+            />,
+        );
+
+        await expect(page.getByTestId('trusted-certificates-platform-banner')).toContainText('(just now)');
+        await expect(page.getByTestId('trusted-certificates-platform-banner')).not.toContainText('undefined');
+    });
+
+    // The buttons act on the selected rows on the page; an id a background refresh kept selects nothing once its row is gone.
+    test('offers no Update or Remove once the selected row leaves the page', async ({ mount, page }) => {
+        await mount(<TrustedCertificateListWithStore platform={saas} rows={[row('tc-1')]} trustActions={ALL} />);
+
+        await tick(page, 'tc-1');
+        await page.getByTestId('simulate-apply-success').dispatchEvent('click');
+        await page.getByTestId('simulate-relist-empty').dispatchEvent('click');
+
+        await expect(page.locator('tr[data-id="tc-1"]')).toHaveCount(0);
+        await expect(page.getByTestId('trusted-certificates-update-button')).toBeDisabled();
+        await expect(page.getByTestId('trusted-certificates-remove-button')).toBeDisabled();
+    });
+
+    test('offers no Re-apply while another write runs', async ({ mount, page }) => {
+        const failed = row('tc-1', {
+            purposes: [TrustedCertificatePurpose.Platform],
+            platformState: TrustedCertificatePlatformState.Failed,
+        });
+        await mount(<TrustedCertificateListWithStore platform={saas} rows={[failed]} trustActions={ALL} isRemoving />);
+
+        await expect(page.getByTestId('trusted-certificates-reapply-tc-1')).toBeDisabled();
+    });
+
+    test('keeps an Update draft when the list answers again with the same rows', async ({ mount, page }) => {
+        await mount(<TrustedCertificateListWithStore platform={saas} rows={[row('tc-1')]} trustActions={ALL} />);
+
+        await tick(page, 'tc-1');
+        await page.getByTestId('trusted-certificates-update-button').click();
+        await page.getByTestId('trusted-certificates-purpose-platform').check();
+        await page.getByTestId('simulate-relist').dispatchEvent('click');
+
+        await expect(page.getByTestId('trusted-certificates-purpose-platform')).toBeChecked();
+    });
+
+    test('hides Retry from a user who may not update, and still shows why the removal failed', async ({ mount, page }) => {
+        const removalFailed = row('tc-1', {
+            purposes: [],
+            platformState: TrustedCertificatePlatformState.RemovalFailed,
+            platformStateMessage: 'The platform kept the certificate',
+        });
+        await mount(<TrustedCertificateListWithStore platform={saas} rows={[removalFailed]} trustActions={[ResourceAction.List]} />);
+
+        await expect(page.getByTestId('trusted-certificates-platform-reason-tc-1')).toHaveText('The platform kept the certificate');
+        await expect(page.getByTestId('trusted-certificates-retry-tc-1')).toHaveCount(0);
+    });
+
+    test('opens no Add dialog from the query for a user who may only list', async ({ mount, page }) => {
+        await mount(
+            <TrustedCertificateListWithStore
+                platform={saas}
+                rows={[row('tc-1')]}
+                trustActions={[ResourceAction.List]}
+                initialRoute="/trustedcertificates?add=cert-1"
+            />,
+        );
+
+        await expect(page.locator('tr[data-id="tc-1"]')).toBeVisible();
+        await expect(page.getByTestId('trusted-certificates-add-dialog')).toHaveCount(0);
+    });
+
+    test('offers no Update or Remove once a Re-apply starts after the rows were ticked', async ({ mount, page }) => {
+        const failed = row('tc-1', {
+            purposes: [TrustedCertificatePurpose.Platform],
+            platformState: TrustedCertificatePlatformState.Failed,
+        });
+        await mount(<TrustedCertificateListWithStore platform={saas} rows={[failed]} trustActions={ALL} />);
+
+        await tick(page, 'tc-1');
+        await expect(page.getByTestId('trusted-certificates-update-button')).toBeEnabled();
+        await expect(page.getByTestId('trusted-certificates-remove-button')).toBeEnabled();
+        await page.getByTestId('trusted-certificates-reapply-tc-1').click();
+
+        await expect(page.getByTestId('trusted-certificates-update-button')).toBeDisabled();
+        await expect(page.getByTestId('trusted-certificates-remove-button')).toBeDisabled();
+    });
+
+    // A write that acts on the selection lists again and clears it; a Re-apply lists again and keeps it.
+    test('lists again after every write, clearing the ticks only after one that acted on them', async ({ mount, page }) => {
+        await mount(<TrustedCertificateListWithStore platform={saas} rows={[row('tc-1')]} trustActions={ALL} />);
+        const listings = async () => (await dispatchedOf(page, 'listTrustedCertificates')).length;
+        const box = page.locator('tr[data-id="tc-1"]').getByRole('checkbox');
+
+        await tick(page, 'tc-1');
+        const before = await listings();
+        await page.getByTestId('simulate-apply-success').dispatchEvent('click');
+        await expect.poll(listings).toBe(before + 1);
+        await expect(box).toBeChecked();
+
+        await page.getByTestId('simulate-update-success').dispatchEvent('click');
+        await expect.poll(listings).toBe(before + 2);
+        await expect(box).not.toBeChecked();
     });
 
     test('claims nothing about platform trust while the platform read failed', async ({ mount, page }) => {
@@ -492,15 +616,21 @@ test.describe('TrustedCertificatesList', () => {
                 sort: bySubject,
             });
 
-        await page.getByRole('columnheader', { name: 'Expires' }).click();
-        await expect
-            .poll(async () => (await dispatchedOf(page, 'listTrustedCertificates')).at(-1))
-            .toEqual({
-                itemsPerPage: 10,
-                pageNumber: 1,
-                filters: [],
-                sort: { fieldSource: 'property', fieldIdentifier: 'TRUSTED_CERTIFICATE_EXPIRES', direction: 'asc' },
-            });
+        for (const [header, fieldIdentifier] of [
+            ['Expires', 'TRUSTED_CERTIFICATE_EXPIRES'],
+            ['Issuer DN', 'TRUSTED_CERTIFICATE_ISSUER_DN'],
+            ['Serial number', 'TRUSTED_CERTIFICATE_SERIAL_NUMBER'],
+        ]) {
+            await page.getByRole('columnheader', { name: header }).click();
+            await expect
+                .poll(async () => (await dispatchedOf(page, 'listTrustedCertificates')).at(-1))
+                .toEqual({
+                    itemsPerPage: 10,
+                    pageNumber: 1,
+                    filters: [],
+                    sort: { fieldSource: 'property', fieldIdentifier, direction: 'asc' },
+                });
+        }
     });
 
     test('shows a failed last platform deployment above the list, with its ID, state and times', async ({ mount, page }) => {
@@ -522,7 +652,6 @@ test.describe('TrustedCertificatesList', () => {
         await expect(deployment).toContainText('Last platform deployment dep-4711: Failed, started');
         await expect(deployment).toContainText(', finished');
         await expect(deployment).toContainText('Quote the deployment ID when you contact support.');
-        // Above the list, beside the platform banners rather than under the table.
         const deploymentTop = (await deployment.boundingBox())?.y ?? 0;
         const tableTop = (await page.locator('table').first().boundingBox())?.y ?? 0;
         expect(deploymentTop).toBeLessThan(tableTop);
@@ -555,7 +684,7 @@ test.describe('TrustedCertificatesList', () => {
         await mount(<TrustedCertificateListWithStore platform={saas} rows={[applied]} trustActions={ALL} />);
 
         await expect(page.getByRole('columnheader', { name: 'Platform state' }).getByTestId('sort-indicator')).toHaveCount(0);
-        await expect(page.getByRole('columnheader', { name: 'Purpose' }).getByTestId('sort-indicator')).toHaveCount(0);
+        await expect(page.getByRole('columnheader', { name: 'Trusted for' }).getByTestId('sort-indicator')).toHaveCount(0);
         for (const name of ['Subject DN', 'Issuer DN', 'Serial number', 'Expires']) {
             await expect(page.getByRole('columnheader', { name }).getByTestId('sort-indicator')).toHaveCount(1);
         }

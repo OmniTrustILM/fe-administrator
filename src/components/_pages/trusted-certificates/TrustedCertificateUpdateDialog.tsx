@@ -27,11 +27,15 @@ export default function TrustedCertificateUpdateDialog({ isOpen, onClose, rows }
     const [purposes, setPurposes] = useState<TrustedCertificatePurpose[]>([]);
     const [touched, setTouched] = useState(false);
 
+    // Seeded when the dialog opens or the selection changes, not when a background refresh hands in the same rows as new
+    // objects, which would undo the purposes chosen so far.
+    const selectionKey = rows.map((row) => row.uuid).join(',');
+    // biome-ignore lint/correctness/useExhaustiveDependencies: the rows are read for the selection the key names
     useEffect(() => {
         if (!isOpen) return;
         setPurposes(sharedPurposes(rows));
         setTouched(false);
-    }, [isOpen, rows]);
+    }, [isOpen, selectionKey]);
 
     const mixed = rows.some((row) => !samePurposes(row.purposes, rows[0].purposes));
     const changesNothing = rows.every((row) => samePurposes(row.purposes, purposes));

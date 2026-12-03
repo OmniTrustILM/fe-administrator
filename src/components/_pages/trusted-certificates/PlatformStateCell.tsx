@@ -12,8 +12,8 @@ type Props = {
 };
 
 const REAPPLY_STATES = new Set([TrustedCertificatePlatformState.Failed, TrustedCertificatePlatformState.Missing]);
-// A failure's reason is shown on the row, so it reads on touch and the table search finds it. An unknown state is no
-// failure: the page banner explains it, and its message stays on hover.
+// A failure's reason is shown on the row, so it reads on touch. An unknown state is no failure: the page banner explains
+// it, and its message stays on hover.
 const PROBLEM_STATES = new Set([
     TrustedCertificatePlatformState.Failed,
     TrustedCertificatePlatformState.Missing,
@@ -25,8 +25,12 @@ const PROBLEM_STATES = new Set([
 export default function PlatformStateCell({ row, canUpdate }: Readonly<Props>) {
     const dispatch = useDispatch();
     const platformStateEnum = useSelector(enumSelectors.platformEnum(PlatformEnum.TrustedCertificatePlatformState));
-    // One apply at a time, so each row's result is shown before the next replaces it.
+    // One write at a time, so each result is shown before the next replaces it. The busy overlay stops the pointer only.
+    const isAdding = useSelector(selectors.isAdding);
+    const isUpdating = useSelector(selectors.isUpdating);
+    const isRemoving = useSelector(selectors.isRemoving);
     const isApplying = useSelector(selectors.isApplying);
+    const isBusy = isAdding || isUpdating || isRemoving || isApplying;
     const state = row.platformState;
 
     if (!state) return <span>-</span>;
@@ -36,7 +40,7 @@ export default function PlatformStateCell({ row, canUpdate }: Readonly<Props>) {
             type="button"
             className="ml-2 text-brand hover:text-brand-hover underline disabled:opacity-50 disabled:no-underline disabled:cursor-not-allowed"
             data-testid={`trusted-certificates-${kind}-${row.uuid}`}
-            disabled={isApplying}
+            disabled={isBusy}
             onClick={(event) => {
                 // The row toggles its selection on click; a Re-apply must not.
                 event.stopPropagation();

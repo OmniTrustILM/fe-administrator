@@ -87,6 +87,7 @@ test.describe('TrustedCertificateAddDialog', () => {
 
         await expect(page.getByTestId('closed')).toHaveText('0');
         await expect(page.getByTestId('trusted-certificates-add-result-cert-b')).toContainText('Expired');
+        await expect(page.getByTestId('trusted-certificates-add-results')).toHaveAttribute('role', 'alert');
         await expect(page.getByTestId('trusted-certificates-candidate-cert-a')).not.toBeChecked();
         await expect(page.getByTestId('trusted-certificates-candidate-cert-b')).toBeChecked();
         // The added certificate is trusted now, so the inventory is searched again rather than filtered here.
@@ -95,6 +96,45 @@ test.describe('TrustedCertificateAddDialog', () => {
                 (action) => action.type === 'trustedCertificates/listCandidates',
             ).length;
         await expect.poll(searches).toBe(2);
+    });
+
+    // Core keeps the trust when the platform refuses it, so the add succeeds with a message the admin has to see.
+    test('stays open to show a message on a certificate that was added', async ({ mount, page }) => {
+        await mount(
+            <TrustedCertificateAddDialogWithStore
+                platform={saas}
+                candidates={candidates}
+                trustActions={[ResourceAction.Create]}
+                simulatedResult={{
+                    items: [{ reference: 'cert-a', uuid: 'tc-a', success: true, message: 'The platform refused the certificate' }],
+                }}
+            />,
+        );
+
+        await page.getByTestId('trusted-certificates-candidate-cert-a').check();
+        await page.getByRole('button', { name: 'Add 1 certificate' }).click();
+        await page.getByTestId('simulate-add-result').dispatchEvent('click');
+
+        await expect(page.getByTestId('closed')).toHaveText('0');
+        await expect(page.getByTestId('trusted-certificates-add-notes')).toContainText('Added, with a note:');
+        await expect(page.getByTestId('trusted-certificates-add-note-cert-a')).toHaveText(
+            'CN=Root A: The platform refused the certificate',
+        );
+        await expect(page.getByTestId('trusted-certificates-add-results')).toHaveCount(0);
+        await expect(page.getByTestId('trusted-certificates-candidate-cert-a')).not.toBeChecked();
+    });
+
+    test('offers no change to the selection while an add runs', async ({ mount, page }) => {
+        await mount(
+            <TrustedCertificateAddDialogWithStore
+                platform={selfHosted}
+                candidates={candidates}
+                trustActions={[ResourceAction.Create]}
+                isAdding
+            />,
+        );
+
+        await expect(page.getByTestId('trusted-certificates-candidate-cert-a')).toBeDisabled();
     });
 
     test('closes once every certificate is added', async ({ mount, page }) => {

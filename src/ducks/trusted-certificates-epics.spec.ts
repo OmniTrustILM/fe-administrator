@@ -353,6 +353,28 @@ describe('trusted certificates epics', () => {
         expect(emitted.map((action) => action.type)).toEqual([trustedCertificatesActions.getPreselectedCandidateFailure.type]);
     });
 
+    test('listCandidates drops the answer to a search the user has already replaced', async () => {
+        const { default: epics } = await import('./trusted-certificates-epics');
+        const older = { uuid: 'cert-old', subjectDn: 'CN=Old' };
+        const newer = { uuid: 'cert-new', subjectDn: 'CN=New' };
+        // The older search answers last.
+        const deps = createDeps({
+            certificates: {
+                listCertificates: (args: any) =>
+                    args.certificateSearchRequestDto.pageNumber === 1
+                        ? timer(30).pipe(map(() => ({ certificates: [older], totalItems: 1 })))
+                        : timer(5).pipe(map(() => ({ certificates: [newer], totalItems: 7 }))),
+            },
+        });
+        const actions$ = of(
+            trustedCertificatesActions.listCandidates({ search: 'Old', pageNumber: 1 }),
+            trustedCertificatesActions.listCandidates({ search: 'New', pageNumber: 2 }),
+        );
+        const emitted = await firstValueFrom((epics as any)[2](actions$, of({}), deps).pipe(toArray()));
+
+        expect(emitted).toEqual([trustedCertificatesActions.listCandidatesSuccess({ candidates: [newer] as any, totalItems: 7 })]);
+    });
+
     test('a second Re-apply while the first is in flight does not cancel the first', async () => {
         const { default: epics } = await import('./trusted-certificates-epics');
         const deps = createDeps({ trustedCertificates: { applyTrustedCertificatesV2: () => timer(10).pipe(map(() => bulkResult)) } });

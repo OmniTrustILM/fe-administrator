@@ -32,7 +32,7 @@ describe('trustedCertificates slice', () => {
     });
 
     test('resetState restores initialState', () => {
-        const dirty = { ...initialState, isFetchingList: true, trustedCertificates: [row('tc-1')] };
+        const dirty = { ...initialState, isFetchingCandidates: true, trustedCertificates: [row('tc-1')] };
         expect(reducer(dirty, actions.resetState())).toEqual(initialState);
     });
 
@@ -41,33 +41,28 @@ describe('trustedCertificates slice', () => {
         expect(reducer(dirty, actions.resetState())).toEqual({ ...initialState, listRefreshToken: 3, listBackgroundRefreshToken: 2 });
     });
 
-    test('listTrustedCertificates / success / failure update flags and list', () => {
-        let next = reducer(initialState, actions.listTrustedCertificates({ itemsPerPage: 10, pageNumber: 1, filters: [] }));
-        expect(next.isFetchingList).toBe(true);
+    // A write's request keeps running when the page is left, so the page opened again must not start another beside it.
+    test('resetState keeps the write flags of requests still running', () => {
+        const running = { isAdding: true, isUpdating: true, isRemoving: true, isApplying: true };
+        const dirty = { ...initialState, ...running, trustedCertificates: [row('tc-1')] };
+        expect(reducer(dirty, actions.resetState())).toEqual({ ...initialState, ...running });
+    });
 
-        next = reducer(next, actions.listTrustedCertificatesSuccess({ trustedCertificates: [row('tc-1')] }));
-        expect(next.isFetchingList).toBe(false);
+    test('listTrustedCertificatesSuccess stores the page of rows', () => {
+        const next = reducer(initialState, actions.listTrustedCertificatesSuccess({ trustedCertificates: [row('tc-1')] }));
         expect(next.trustedCertificates).toEqual([row('tc-1')]);
-
-        next = reducer({ ...next, isFetchingList: true }, actions.listTrustedCertificatesFailure({ error: 'failed' }));
-        expect(next.isFetchingList).toBe(false);
     });
 
     test('getPlatformTrustSuccess stores the platform and clears platformUnavailable', () => {
-        let next = reducer({ ...initialState, platformUnavailable: true }, actions.getPlatformTrust());
-        expect(next.isFetchingPlatform).toBe(true);
-
-        next = reducer(next, actions.getPlatformTrustSuccess({ platform }));
+        const next = reducer({ ...initialState, platformUnavailable: true }, actions.getPlatformTrustSuccess({ platform }));
         expect(next.platform).toEqual(platform);
         expect(next.platformUnavailable).toBe(false);
-        expect(next.isFetchingPlatform).toBe(false);
     });
 
     test('getPlatformTrustFailure sets platformUnavailable and leaves the platform undefined', () => {
-        const next = reducer({ ...initialState, platform, isFetchingPlatform: true }, actions.getPlatformTrustFailure({ error: 'failed' }));
+        const next = reducer({ ...initialState, platform }, actions.getPlatformTrustFailure({ error: 'failed' }));
         expect(next.platformUnavailable).toBe(true);
         expect(next.platform).toBeUndefined();
-        expect(next.isFetchingPlatform).toBe(false);
     });
 
     test('listCandidatesSuccess stores one page of candidates and how many matched', () => {
@@ -80,8 +75,11 @@ describe('trustedCertificates slice', () => {
         expect(next.candidatesTotal).toBe(41);
         expect(next.isFetchingCandidates).toBe(false);
 
+        // Rows of the search before would read as the answer to the one that failed.
         next = reducer({ ...next, isFetchingCandidates: true }, actions.listCandidatesFailure({ error: 'failed' }));
         expect(next.isFetchingCandidates).toBe(false);
+        expect(next.candidates).toEqual([]);
+        expect(next.candidatesTotal).toBe(0);
     });
 
     test('addTrustedCertificatesSuccess stores lastResult, clears isAdding and asks the list to list again', () => {
@@ -152,8 +150,6 @@ describe('trustedCertificates slice', () => {
             lastResult: result,
             listRefreshToken: 4,
             listBackgroundRefreshToken: 5,
-            isFetchingList: true,
-            isFetchingPlatform: true,
             isFetchingCandidates: true,
             isAdding: true,
             isUpdating: true,
@@ -171,15 +167,7 @@ describe('trustedCertificates slice', () => {
         expect(selectors.listRefreshToken(appState)).toBe(4);
         expect(selectors.listBackgroundRefreshToken(appState)).toBe(5);
         expect(selectors.preselectedCandidate(appState)).toEqual(state.preselectedCandidate);
-        for (const flag of [
-            'isFetchingList',
-            'isFetchingPlatform',
-            'isFetchingCandidates',
-            'isAdding',
-            'isUpdating',
-            'isRemoving',
-            'isApplying',
-        ] as const) {
+        for (const flag of ['isFetchingCandidates', 'isAdding', 'isUpdating', 'isRemoving', 'isApplying'] as const) {
             expect(selectors[flag](appState)).toBe(true);
         }
     });

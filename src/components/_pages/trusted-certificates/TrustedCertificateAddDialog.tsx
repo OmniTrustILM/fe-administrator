@@ -7,6 +7,7 @@ import Tabs from 'components/Tabs';
 import CertificateUploadDialog from 'components/_pages/certificates/CertificateUploadDialog';
 import { actions, selectors } from 'ducks/trusted-certificates';
 import { Resource, ResourceAction, TrustedCertificatePurpose } from 'types/openapi';
+import type { TrustedCertificateBulkResultModel } from 'types/trusted-certificates';
 import { useActionAvailability } from 'utils/useActionAvailability';
 
 import PurposeFields from './PurposeFields';
@@ -22,6 +23,9 @@ type Props = {
 const DEFAULT_PURPOSES = [TrustedCertificatePurpose.Validation];
 
 const SHA256_HEX = /^[0-9a-f]{64}$/i;
+
+/** An item Core added but sends a message with, such as a platform that refused the certificate. */
+const isNoted = (item: TrustedCertificateBulkResultModel['items'][number]) => item.success && !!item.message;
 
 const addButtonLabel = (count: number) => `Add ${count} certificate${count === 1 ? '' : 's'}`;
 
@@ -72,7 +76,8 @@ export default function TrustedCertificateAddDialog({ isOpen, onClose, preselect
         if (!awaitingResult.current || !lastResult) return;
         awaitingResult.current = false;
         const refused = new Set(lastResult.items.filter((item) => !item.success).map((item) => item.reference));
-        if (refused.size === 0) {
+        // Core keeps a trust the platform refused and says so on the added item, which the dialog must not close over.
+        if (refused.size === 0 && !lastResult.items.some(isNoted)) {
             close();
             return;
         }
@@ -85,6 +90,7 @@ export default function TrustedCertificateAddDialog({ isOpen, onClose, preselect
     };
 
     const failures = useMemo(() => lastResult?.items.filter((item) => !item.success) ?? [], [lastResult]);
+    const notes = useMemo(() => lastResult?.items.filter(isNoted) ?? [], [lastResult]);
     // The preselected certificate is often not on the page shown, so it is named from its own read. An add by file is
     // reported under the SHA-256 of its content, which names nothing the user would recognise.
     const subjectOf = (reference: string) =>
@@ -126,7 +132,7 @@ export default function TrustedCertificateAddDialog({ isOpen, onClose, preselect
             )}
 
             {failures.length > 0 && (
-                <Callout severity="warning" dataTestId="trusted-certificates-add-results">
+                <Callout severity="warning" role="alert" dataTestId="trusted-certificates-add-results">
                     <p className="font-medium mb-1">Not every certificate was added:</p>
                     <ul className="space-y-1">
                         {failures.map((item) => (
@@ -136,6 +142,18 @@ export default function TrustedCertificateAddDialog({ isOpen, onClose, preselect
                                 className="break-all"
                             >
                                 {subjectOf(item.reference)}: {item.message ?? 'refused'}
+                            </li>
+                        ))}
+                    </ul>
+                </Callout>
+            )}
+            {notes.length > 0 && (
+                <Callout severity="warning" role="alert" dataTestId="trusted-certificates-add-notes">
+                    <p className="font-medium mb-1">Added, with a note:</p>
+                    <ul className="space-y-1">
+                        {notes.map((item) => (
+                            <li key={item.reference} data-testid={`trusted-certificates-add-note-${item.reference}`} className="break-all">
+                                {subjectOf(item.reference)}: {item.message}
                             </li>
                         ))}
                     </ul>

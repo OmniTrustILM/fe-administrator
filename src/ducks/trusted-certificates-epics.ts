@@ -64,8 +64,8 @@ const candidateFilters = (search: string): SearchFilterRequestDto[] => {
         : [...CANDIDATE_FILTERS];
 };
 
-// Core settles every row that is mid-change before it answers a list call, which can end a platform deployment, so the
-// platform health is read again after each list rather than beside it.
+// Core tries to settle the rows that are mid-change before it answers a list call, which can end a platform deployment,
+// so the platform health is read again after each list rather than beside it.
 const listTrustedCertificates: AppEpic = (action$, _state$, deps) => {
     return action$.pipe(
         filter(slice.actions.listTrustedCertificates.match),

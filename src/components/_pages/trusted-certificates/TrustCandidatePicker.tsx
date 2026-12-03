@@ -21,13 +21,14 @@ export default function TrustCandidatePicker({ selected, onChange }: Readonly<Pr
     const shown = useSelector(selectors.candidates);
     const total = useSelector(selectors.candidatesTotal);
     const isFetching = useSelector(selectors.isFetchingCandidates);
+    // A tick made while an add runs would be dropped by its result, which narrows the selection to what it refused.
+    const isAdding = useSelector(selectors.isAdding);
     const preselectedCandidate = useSelector(selectors.preselectedCandidate);
     // Bumped by an add, after which a certificate it trusted no longer matches the search.
     const refreshToken = useSelector(selectors.listRefreshToken);
     const [search, setSearch] = useState('');
     const [query, setQuery] = useState({ search: '', pageNumber: 1 });
 
-    // A new search starts again from its first page.
     useEffect(() => {
         const timer = setTimeout(
             () => setQuery((current) => (current.search === search ? current : { search, pageNumber: 1 })),
@@ -92,6 +93,7 @@ export default function TrustCandidatePicker({ selected, onChange }: Readonly<Pr
                             dataTestId={`trusted-certificates-candidate-${uuid}`}
                             label={known[uuid]?.subjectDn || `Selected certificate ${uuid}`}
                             checked={selected.includes(uuid)}
+                            disabled={isAdding}
                             onChange={(checked) => toggle(uuid, checked)}
                         />
                         <p className="ml-6 text-xs text-content-subtle break-all">
@@ -108,6 +110,7 @@ export default function TrustCandidatePicker({ selected, onChange }: Readonly<Pr
                             dataTestId={`trusted-certificates-candidate-${candidate.uuid}`}
                             label={candidate.subjectDn || candidate.uuid}
                             checked={selected.includes(candidate.uuid)}
+                            disabled={isAdding}
                             onChange={(checked) => toggle(candidate.uuid, checked)}
                         />
                         <p className="ml-6 text-xs text-content-subtle break-all">

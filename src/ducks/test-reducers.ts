@@ -394,8 +394,6 @@ export type TrustedCertificatesTestState = {
     lastResult?: TrustedCertificateBulkResultModel;
     listRefreshToken: number;
     listBackgroundRefreshToken: number;
-    isFetchingList: boolean;
-    isFetchingPlatform: boolean;
     isFetchingCandidates: boolean;
     isAdding: boolean;
     isUpdating: boolean;
@@ -410,8 +408,6 @@ const trustedCertificatesTestInitialState: TrustedCertificatesTestState = {
     candidatesTotal: 0,
     listRefreshToken: 0,
     listBackgroundRefreshToken: 0,
-    isFetchingList: false,
-    isFetchingPlatform: false,
     isFetchingCandidates: false,
     isAdding: false,
     isUpdating: false,
