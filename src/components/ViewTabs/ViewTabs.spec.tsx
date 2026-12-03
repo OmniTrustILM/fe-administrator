@@ -557,6 +557,41 @@ test.describe('ViewTabs', () => {
         });
     });
 
+    test('saves an ordering alone to the view from its tab menu', async ({ mount, page }) => {
+        await mount(strip({ driftSort: { fieldSource: FilterFieldSource.Property, fieldIdentifier: 'COMMON_NAME', direction: 'desc' } }));
+
+        await page.getByTestId('view-tabs-tab-view-1').click();
+        await page.getByTestId('drift-sort').click();
+        await page.getByRole('button', { name: 'Actions for Expiry watch' }).click();
+        await page.getByRole('menuitem', { name: 'Save to view' }).click();
+
+        await expect.poll(() => dispatchedTypes(page)).toContain('listViews/updateView');
+        const action = await lastDispatched(page, 'listViews/updateView');
+        expect(action?.payload).toMatchObject({
+            uuid: 'view-1',
+            view: { sort: { fieldSource: FilterFieldSource.Property, fieldIdentifier: 'COMMON_NAME', direction: SortDirection.Desc } },
+        });
+    });
+
+    test('disables Save to view in the tab menu while the table matches the view', async ({ mount, page }) => {
+        await mount(strip({}));
+
+        await page.getByTestId('view-tabs-tab-view-1').click();
+        await page.getByRole('button', { name: 'Actions for Expiry watch' }).click();
+
+        await expect(page.getByRole('menuitem', { name: 'Save to view' })).toHaveAttribute('aria-disabled', 'true');
+    });
+
+    test('offers no Save to view in the Standard tab menu', async ({ mount, page }) => {
+        await mount(strip({ driftSort: { fieldSource: FilterFieldSource.Property, fieldIdentifier: 'COMMON_NAME', direction: 'desc' } }));
+
+        await page.getByTestId('drift-sort').click();
+        await page.getByRole('button', { name: 'Actions for Standard' }).click();
+
+        await expect(page.getByRole('menuitem', { name: 'Duplicate' })).toBeVisible();
+        await expect(page.getByRole('menuitem', { name: 'Save to view' })).toHaveCount(0);
+    });
+
     test('puts the ordering of a view back when the view is applied again after a sort', async ({ mount, page }) => {
         await mount(strip({ driftSort: { fieldSource: FilterFieldSource.Property, fieldIdentifier: 'COMMON_NAME', direction: 'desc' } }));
 

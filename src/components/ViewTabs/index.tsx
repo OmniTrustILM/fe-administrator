@@ -18,6 +18,7 @@ import {
     duplicateName,
     heldKeys,
     isSliceDirty,
+    isSortDifferent,
     newViewName,
     resolveInitialViewId,
     resolveView,
@@ -401,6 +402,7 @@ export default function ViewTabs({
 
     const currentSlice = useMemo<ViewSlice>(() => ({ columns, filters: storableFilters, sort }), [columns, storableFilters, sort]);
     const isDirty = isSliceDirty(storedSlice, currentSlice, activeView ? 'view' : 'standard');
+    const canSaveToView = isDirty || isSortDifferent(storedSlice.sort, currentSlice.sort);
     const liveFiltersKey = filtersKey(filters);
     const isDrillDown = activeId === STANDARD_VIEW_ID && drillDownFilters !== undefined && liveFiltersKey === filtersKey(drillDownFilters);
 
@@ -857,9 +859,11 @@ export default function ViewTabs({
         // because Standard has no stored row to rename, pin, edit or delete.
         if (!activeView) return [duplicate];
 
+        // The summary bar offers Save only for column and filter changes, so this is where an ordering alone is saved.
+        const save: DropdownItem = { title: 'Save to view', disabled: !canSaveToView, onClick: onSaveDrift };
         const { rename, pin, remove } = viewActions(activeView);
-        return [rename, duplicate, pin, remove];
-    }, [activeView, activeTab, takenNames, createFromCurrent, viewActions]);
+        return [save, rename, duplicate, pin, remove];
+    }, [activeView, activeTab, takenNames, createFromCurrent, viewActions, canSaveToView, onSaveDrift]);
 
     const overflowActions = useCallback(
         (tab: ViewTabModel): DropdownItem[] => {

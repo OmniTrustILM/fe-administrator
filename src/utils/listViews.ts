@@ -19,7 +19,7 @@ import {
 } from 'types/openapi';
 import type { ColumnDefinition, PickerColumn, SourcedCatalogueField } from 'types/tableColumns';
 import { resolveColumns } from './columnPicker';
-import { type ColumnSort, getColumnHeading, getColumnKey } from './tableColumns';
+import { type ColumnSort, getColumnHeading, getColumnKey, getSortKey } from './tableColumns';
 
 /**
  * The identity of the Standard tab. Standard is the platform default column set, and deliberately not
@@ -491,6 +491,15 @@ function filterSignature(filters: readonly SearchFilterModel[]): string {
 /** Whether two filter lists differ in the way {@link isSliceDirty} counts as drift. */
 export function areFiltersDifferent(stored: readonly SearchFilterModel[], current: readonly SearchFilterModel[]): boolean {
     return filterSignature(stored) !== filterSignature(current);
+}
+
+function sortSignature(sort: ColumnSort | undefined): string {
+    return sort ? `${getSortKey(sort)}:${sort.direction}` : '';
+}
+
+/** Whether the table is ordered differently from the view, which {@link isSliceDirty} leaves out. */
+export function isSortDifferent(stored: ColumnSort | undefined, current: ColumnSort | undefined): boolean {
+    return sortSignature(stored) !== sortSignature(current);
 }
 
 /**

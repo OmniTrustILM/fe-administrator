@@ -7,6 +7,7 @@ export interface DropdownItem {
     onClick: () => void;
     variant?: ButtonVariant;
     color?: ButtonColor;
+    disabled?: boolean;
 }
 
 type Props = {
@@ -94,8 +95,9 @@ function Dropdown({
                                         className={cn(
                                             'flex items-center gap-x-3.5 py-2 px-3 w-full text-left rounded-lg text-sm text-content',
                                             'hover:bg-surface-hover focus:outline-hidden focus:bg-surface-hover',
-                                            'cursor-pointer',
+                                            'cursor-pointer data-disabled:opacity-50 data-disabled:pointer-events-none',
                                         )}
+                                        disabled={item.disabled}
                                         onSelect={() => item.onClick()}
                                     >
                                         {item.title}
