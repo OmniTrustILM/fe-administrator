@@ -322,6 +322,13 @@ describe('cvcRequestFromContent', () => {
         expect(cvcRequestFromContent(textAsReported(requestBase64))).toBe(requestBase64);
     });
 
+    test('takes pasted base64 text without its padding for the padded request', () => {
+        const unpadded = requestBase64.replace(/=+$/, '');
+        expect(unpadded).not.toBe(requestBase64);
+
+        expect(cvcRequestFromContent(textAsReported(unpadded))).toBe(requestBase64);
+    });
+
     test('ignores the line breaks of pasted base64 text', () => {
         const wrapped = `${requestBase64.slice(0, 4)}\n${requestBase64.slice(4)}\n`;
 

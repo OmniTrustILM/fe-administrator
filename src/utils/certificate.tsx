@@ -41,6 +41,11 @@ export function issueRequestFormatFor(certificateType: CertificateType | undefin
     return !certificateType || certificateType === CertificateType.X509 ? CertificateRequestFormat.Pkcs10 : undefined;
 }
 
+// The base64 with the padding it may have been pasted without.
+function padded(base64: string): string {
+    return base64.padEnd(Math.ceil(base64.length / 4) * 4, '=');
+}
+
 /**
  * The base64 of the DER of a CV request, from the content of the upload field. A chosen file arrives as the base64 of its
  * bytes, which is the request. Text typed or pasted in arrives as the base64 of that text, and a CV request is pasted as
@@ -56,11 +61,11 @@ export function cvcRequestFromContent(content: string): string {
         return content;
     }
     const pasted = text.replace(/\s+/g, '');
-    if (!/^[A-Za-z0-9+/]+={0,2}$/.test(pasted) || pasted.length % 4 !== 0) return content;
+    if (!/^[A-Za-z0-9+/]+={0,2}$/.test(pasted)) return content;
     try {
         const first = atob(pasted).charCodeAt(0);
         // 0x7F opens a certificate request (7F21) and 0x67 an authenticated request
-        return first === 0x7f || first === 0x67 ? pasted : content;
+        return first === 0x7f || first === 0x67 ? padded(pasted) : content;
     } catch {
         return content;
     }
