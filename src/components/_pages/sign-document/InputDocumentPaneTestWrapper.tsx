@@ -1,4 +1,4 @@
-import { type TestPage, testPdf } from 'components/PdfPageView/PdfPageViewTestWrapper';
+import { type TestPage, testPdf } from 'components/PdfPageView/testPdf';
 import { useEffect, useState } from 'react';
 import type { CoordinatePlacement } from 'utils/pdf/pdfPlacement';
 import InputDocumentPane from './InputDocumentPane';
@@ -10,21 +10,29 @@ type Props = {
     pageNumber?: number;
     scale?: ZoomStep;
     drawingAllowed?: boolean;
-    drawingLocked?: boolean;
+    placementLocked?: boolean;
     heldPlacement?: CoordinatePlacement;
+    fieldChoosingAllowed?: boolean;
+    visibleSignatureDrawn?: boolean;
 };
 
-/** The input pane over a generated PDF, printing the placement a drawn box fills and the page count it reports. */
+/**
+ * The input pane over a generated PDF, printing the placement a drawn box fills, the field a click chooses and the page count it
+ * reports.
+ */
 export default function InputDocumentPaneTestWrapper({
     pages,
     pageNumber = 1,
     scale = 1,
     drawingAllowed = true,
-    drawingLocked = false,
+    placementLocked = false,
     heldPlacement,
+    fieldChoosingAllowed = true,
+    visibleSignatureDrawn = true,
 }: Readonly<Props>) {
     const [document, setDocument] = useState<ChosenDocument>();
     const [placement, setPlacement] = useState(heldPlacement);
+    const [chosenFieldName, setChosenFieldName] = useState<string>();
     const [pageCount, setPageCount] = useState(0);
     useEffect(() => {
         void testPdf(pages).then((bytes) => setDocument({ name: 'test.pdf', bytes }));
@@ -37,12 +45,17 @@ export default function InputDocumentPaneTestWrapper({
                 view={{ pageNumber, scale }}
                 onPageCount={setPageCount}
                 drawingAllowed={drawingAllowed}
-                drawingLocked={drawingLocked}
+                placementLocked={placementLocked}
                 placement={placement}
                 onPlacementDrawn={setPlacement}
+                chosenFieldName={chosenFieldName}
+                fieldChoosingAllowed={fieldChoosingAllowed}
+                onFieldChosen={setChosenFieldName}
+                visibleSignatureDrawn={visibleSignatureDrawn}
             />
             <pre data-testid="placement">{placement ? JSON.stringify(placement) : ''}</pre>
             <pre data-testid="page-count">{pageCount}</pre>
+            <pre data-testid="chosen-field">{chosenFieldName ?? ''}</pre>
         </div>
     );
 }

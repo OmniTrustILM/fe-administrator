@@ -31,13 +31,18 @@ export const requestAttributes: BaseAttributeDto[] = [
         content: [{ data: 'Approval' }, { data: 'Receipt' }],
         properties: { label: 'Commitments', required: false, readOnly: false, visible: true, list: true, multiSelect: true },
     } as BaseAttributeDto,
+    requestAttribute('placementFieldId', 'Signature Field', AttributeContentType.String, placementGroup),
     requestAttribute('placementPage', 'Stamp Page', AttributeContentType.Integer, placementGroup),
     requestAttribute('placementOriginX', 'Stamp Left', AttributeContentType.Float, placementGroup),
     requestAttribute('placementOriginY', 'Stamp Top', AttributeContentType.Float, placementGroup, 0),
     requestAttribute('placementWidth', 'Stamp Width', AttributeContentType.Float, placementGroup),
     requestAttribute('placementHeight', 'Stamp Height', AttributeContentType.Float, placementGroup),
+    requestAttribute('placementZoom', 'Stamp Zoom', AttributeContentType.Integer, placementGroup),
     requestAttribute('visibleSignatureImage', 'Stamp Image', AttributeContentType.File),
 ];
+
+/** The profile values of a profile that draws the signature on the page. */
+export const visibleSignatureValues = [{ name: 'visibleSignature', content: [{ data: true }] }];
 
 const contentSigningProfile = (uuid: string, name: string, allowedRequestAttributes: string[], level = SignatureLevel.Signed) =>
     ({
@@ -52,6 +57,7 @@ const contentSigningProfile = (uuid: string, name: string, allowedRequestAttribu
             family: 'pades',
             level,
             allowedRequestAttributes,
+            signatureFormattingConnectorAttributes: visibleSignatureValues,
         },
     }) as unknown as SigningProfileDto;
 

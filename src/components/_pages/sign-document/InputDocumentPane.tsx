@@ -1,9 +1,12 @@
 import PdfPageView, { type RenderedPage } from 'components/PdfPageView';
+import SignatureFieldsOverlay, { type ShownSignatureWidget } from 'components/SignatureFieldsOverlay';
 import StampBoxOverlay from 'components/StampBoxOverlay';
 import { type ReactNode, useEffect, useState } from 'react';
 import {
     type CoordinatePlacement,
+    type CssRect,
     cssRectOf,
+    cssRectOfPdfBox,
     isConvertible,
     type PageBoxes,
     placementOf,
@@ -13,6 +16,8 @@ import type { PdfView } from './PageControls';
 import type { ChosenDocument } from './signDocumentRequest';
 import { usePageFrames } from './usePageFrames';
 import { usePdfDocument } from './usePdfDocument';
+import { useSignatureWidgets } from './useSignatureWidgets';
+import { useSignedWidgetIds } from './useSignedWidgetIds';
 
 type Props = {
     document: ChosenDocument;
@@ -22,16 +27,28 @@ type Props = {
     toolbar?: ReactNode;
     /** Whether the profile lets requests set the whole placement, which a drawn box fills. */
     drawingAllowed: boolean;
-    /** Whether the box stays as it is, as it does while the document is being signed. */
-    drawingLocked: boolean;
+    /** Whether the drawn box and the chosen field stay as they are, as they do while the document is being signed. */
+    placementLocked: boolean;
     /** The placement the form holds, shown on its page. */
     placement?: CoordinatePlacement;
     onPlacementDrawn: (placement: CoordinatePlacement) => void;
+    /** Whether the profile lets requests name the signature field. A click on a field then fills it. */
+    fieldChoosingAllowed: boolean;
+    /** The signature field the form names, shown as chosen. */
+    chosenFieldName?: string;
+    onFieldChosen: (fieldName: string) => void;
+    /** Whether the request draws the signature on the page. Otherwise the connector signs into a new, invisible field. */
+    visibleSignatureDrawn: boolean;
 };
 
+/** A widget outside the CropBox has nothing to show on the rendered page. */
+const overlaps = (rect: CssRect, page: { width: number; height: number }) =>
+    rect.x < page.width && rect.y < page.height && rect.x + rect.width > 0 && rect.y + rect.height > 0;
+
 /**
- * The chosen PDF at the shared view, with a box drawn on its page filling the placement. It renders what sits above the page and the
- * page itself as two siblings, so a grid can start the page level with the signed preview.
+ * The chosen PDF at the shared view, where a drawn box fills the placement and a click on an unsigned signature field chooses it, as the
+ * profile allows. It renders what sits above the page and the page itself as two siblings, so a grid can start the page level with the
+ * signed preview.
  */
 export default function InputDocumentPane({
     document,
@@ -39,13 +56,19 @@ export default function InputDocumentPane({
     onPageCount,
     toolbar,
     drawingAllowed,
-    drawingLocked,
+    placementLocked,
     placement,
     onPlacementDrawn,
+    fieldChoosingAllowed,
+    chosenFieldName,
+    onFieldChosen,
+    visibleSignatureDrawn,
 }: Readonly<Props>) {
     const { pdf, failed } = usePdfDocument(document.bytes);
     const pageFrames = usePageFrames(drawingAllowed ? document.bytes : undefined);
     const [rendered, setRendered] = useState<RenderedPage & PdfView>();
+    const signatureWidgets = useSignatureWidgets(pdf, view.pageNumber);
+    const signedWidgetIds = useSignedWidgetIds(document.bytes);
 
     useEffect(() => {
         if (pdf) onPageCount(pdf.numPages);
@@ -59,6 +82,15 @@ export default function InputDocumentPane({
     const boxes: PageBoxes | undefined = renderedPage && frame && { ...frame, view: renderedPage.view, userUnit: renderedPage.userUnit };
     const unconvertible = unconvertibleReason(boxes);
     const shownBox = isConvertible(boxes) && placement?.page === view.pageNumber ? cssRectOf(placement, view.scale, boxes) : undefined;
+    const shownWidgets: ShownSignatureWidget[] = renderedPage
+        ? signatureWidgets
+              .map((widget) => ({
+                  fieldName: widget.fieldName,
+                  rect: cssRectOfPdfBox(widget.box, renderedPage.transform),
+                  signed: signedWidgetIds.status === 'read' && signedWidgetIds.ids.has(widget.id),
+              }))
+              .filter(({ rect }) => overlaps(rect, renderedPage))
+        : [];
 
     return (
         <>
@@ -67,6 +99,16 @@ export default function InputDocumentPane({
                 {!drawingAllowed && (
                     <p className="text-xs text-content-subtle">
                         This profile does not let requests set the whole stamp placement, so drawing a box is off.
+                    </p>
+                )}
+                {!fieldChoosingAllowed && shownWidgets.length > 0 && (
+                    <p className="text-xs text-content-subtle">
+                        This profile does not let requests name the signature field, so choosing a field is off.
+                    </p>
+                )}
+                {!visibleSignatureDrawn && (drawingAllowed || fieldChoosingAllowed) && (
+                    <p className="text-xs text-content-subtle">
+                        Visible signature is off, so the signature goes into a new, invisible field and the placement has no effect.
                     </p>
                 )}
             </div>
@@ -84,12 +126,18 @@ export default function InputDocumentPane({
                             height={renderedPage.height}
                             box={shownBox}
                             blockedReason={unconvertible}
-                            locked={drawingLocked}
+                            locked={placementLocked}
                             onBoxDrawn={(rect) =>
                                 isConvertible(boxes) && onPlacementDrawn(placementOf(rect, view.scale, view.pageNumber, boxes))
                             }
                         />
                     )}
+                    <SignatureFieldsOverlay
+                        widgets={shownWidgets}
+                        chosenFieldName={chosenFieldName}
+                        onChoose={fieldChoosingAllowed ? onFieldChosen : undefined}
+                        locked={placementLocked || signedWidgetIds.status === 'reading'}
+                    />
                 </PdfPageView>
             </div>
         </>

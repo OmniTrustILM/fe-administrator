@@ -1,4 +1,4 @@
-import { PDFDocument } from '@cantoo/pdf-lib';
+import { PDFDict, PDFDocument, type PDFField, PDFName, PDFRef, PDFSignature } from '@cantoo/pdf-lib';
 // The legacy build polyfills the newer built-ins the modern build calls, such as Map.prototype.getOrInsertComputed.
 import { GlobalWorkerOptions, getDocument, type PDFDocumentLoadingTask, VerbosityLevel } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
@@ -48,3 +48,28 @@ export async function readPageFrames(bytes: Uint8Array): Promise<PageFrame[]> {
         };
     });
 }
+
+/**
+ * Reads the widgets of the signed signature fields, by the object references pdf.js gives them. pdf.js drops a signature field's value,
+ * and the two libraries decode some field names differently.
+ */
+export async function readSignedWidgetIds(bytes: Uint8Array): Promise<Set<string>> {
+    const document = await PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false });
+    const signedFields = document.getForm().getFields().filter(isSigned);
+    return new Set(signedFields.flatMap(widgetRefsOf).map(pdfJsIdOf));
+}
+
+/** The key of a field's value, which holds the signature dictionary once the field is signed. */
+const signatureValueKey = PDFName.of('V');
+
+const isSigned = (field: PDFField) => field instanceof PDFSignature && field.acroField.dict.lookup(signatureValueKey) instanceof PDFDict;
+
+/** A field's widgets are its kids, or the field itself when its dictionary is also its only widget. */
+function widgetRefsOf(field: PDFField): PDFRef[] {
+    const kids = field.acroField.Kids();
+    if (!kids) return [field.ref];
+    return kids.asArray().filter((kid): kid is PDFRef => kid instanceof PDFRef);
+}
+
+/** pdf.js leaves out a zero generation number. */
+const pdfJsIdOf = ({ objectNumber, generationNumber }: PDFRef) => `${objectNumber}R${generationNumber === 0 ? '' : generationNumber}`;

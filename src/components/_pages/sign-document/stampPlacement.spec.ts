@@ -2,11 +2,18 @@ import { AttributeContentType, AttributeType } from 'types/openapi';
 import type { AttributeDescriptorModel, AttributeResponseModel } from 'types/attributes';
 import { describe, expect, test } from 'vitest';
 import {
+    anchorAttributeNames,
+    canChooseField,
     canDrawPlacement,
-    placementAttributeNames,
-    placementFieldValues,
-    placementInForm,
+    chosenFieldValues,
+    coordinateAttributeNames,
+    coordinatePlacementInForm,
+    drawnPlacementValues,
+    drawsVisibleSignature,
+    fieldIdAttributeName,
+    fieldNameInForm,
     seededPlacementFields,
+    withoutAnchorNames,
     withoutPlacementNames,
 } from './stampPlacement';
 
@@ -44,15 +51,60 @@ describe('canDrawPlacement', () => {
     });
 });
 
-describe('placementFieldValues', () => {
-    test('fills each placement attribute field of the editor', () => {
-        expect(placementFieldValues(editorId, { page: 2, originX: 20, originY: 30.5, width: 180, height: 60 })).toEqual([
+describe('drawnPlacementValues', () => {
+    test('fills each coordinate field of the editor and empties the signature field and the anchor fields', () => {
+        expect(drawnPlacementValues(editorId, { page: 2, originX: 20, originY: 30.5, width: 180, height: 60 })).toEqual([
             ['__attributes__editor__.placementPage', 2],
             ['__attributes__editor__.placementOriginX', 20],
             ['__attributes__editor__.placementOriginY', 30.5],
             ['__attributes__editor__.placementWidth', 180],
             ['__attributes__editor__.placementHeight', 60],
+            ['__attributes__editor__.placementFieldId', ''],
+            ['__attributes__editor__.placementAlignmentHorizontal', ''],
+            ['__attributes__editor__.placementAlignmentVertical', ''],
+            ['__attributes__editor__.placementZoom', ''],
         ]);
+    });
+});
+
+describe('canChooseField', () => {
+    test('offers choosing a field when requests may name it', () => {
+        expect(canChooseField([descriptor('placementFieldId', AttributeContentType.String)])).toBe(true);
+    });
+
+    test('withholds choosing a field when requests may not name it', () => {
+        expect(canChooseField(placementDescriptors)).toBe(false);
+    });
+});
+
+describe('chosenFieldValues', () => {
+    test('names the field and empties the coordinate fields and the anchor fields', () => {
+        expect(chosenFieldValues(editorId, 'Parties.Witness')).toEqual([
+            ['__attributes__editor__.placementFieldId', 'Parties.Witness'],
+            ['__attributes__editor__.placementPage', ''],
+            ['__attributes__editor__.placementOriginX', ''],
+            ['__attributes__editor__.placementOriginY', ''],
+            ['__attributes__editor__.placementWidth', ''],
+            ['__attributes__editor__.placementHeight', ''],
+            ['__attributes__editor__.placementAlignmentHorizontal', ''],
+            ['__attributes__editor__.placementAlignmentVertical', ''],
+            ['__attributes__editor__.placementZoom', ''],
+        ]);
+    });
+});
+
+describe('fieldNameInForm', () => {
+    test('reads the field the form names', () => {
+        expect(fieldNameInForm(editorId, { [`__attributes__${editorId}__`]: { placementFieldId: 'Provider' } })).toBe('Provider');
+    });
+
+    test('reads nothing while the field is empty or absent', () => {
+        expect(fieldNameInForm(editorId, { [`__attributes__${editorId}__`]: { placementFieldId: '' } })).toBeUndefined();
+        expect(fieldNameInForm(editorId, {})).toBeUndefined();
+    });
+
+    test('names the field attribute of the PAdES connector', () => {
+        expect(fieldIdAttributeName).toBe('placementFieldId');
     });
 });
 
@@ -66,6 +118,7 @@ describe('seededPlacementFields', () => {
             ['__attributes__editor__.placementOriginY', 0],
             ['__attributes__editor__.placementWidth', undefined],
             ['__attributes__editor__.placementHeight', undefined],
+            ['__attributes__editor__.placementFieldId', undefined],
         ]);
     });
 
@@ -79,22 +132,59 @@ describe('seededPlacementFields', () => {
             ['__attributes__editor__.placementOriginY', 120],
             ['__attributes__editor__.placementWidth', undefined],
             ['__attributes__editor__.placementHeight', undefined],
+            ['__attributes__editor__.placementFieldId', undefined],
         ]);
+    });
+
+    test("puts back the profile's signature field", () => {
+        const profileValue = { name: 'placementFieldId', content: [{ data: 'Provider' }] } as unknown as AttributeResponseModel;
+
+        expect(seededPlacementFields(editorId, [], [profileValue])).toContainEqual(['__attributes__editor__.placementFieldId', 'Provider']);
     });
 });
 
 describe('withoutPlacementNames', () => {
     test('keeps the attribute names outside the placement', () => {
-        expect(withoutPlacementNames(new Set(['reason', ...Object.values(placementAttributeNames)]))).toEqual(new Set(['reason']));
+        expect(withoutPlacementNames(new Set(['reason', fieldIdAttributeName, ...Object.values(coordinateAttributeNames)]))).toEqual(
+            new Set(['reason']),
+        );
     });
 });
 
-describe('placementInForm', () => {
+describe('anchors', () => {
+    test('names the three anchor attributes of the PAdES connector', () => {
+        expect([...anchorAttributeNames]).toEqual(['placementAlignmentHorizontal', 'placementAlignmentVertical', 'placementZoom']);
+    });
+
+    test('keeps the attribute names outside the anchor', () => {
+        expect(withoutAnchorNames(new Set(['reason', fieldIdAttributeName, ...anchorAttributeNames]))).toEqual(
+            new Set(['reason', fieldIdAttributeName]),
+        );
+    });
+});
+
+describe('drawsVisibleSignature', () => {
+    const form = (fields: Record<string, unknown>) => ({ [`__attributes__${editorId}__`]: fields });
+    const profileDrawing = [{ name: 'visibleSignature', content: [{ data: true }] }] as unknown as AttributeResponseModel[];
+
+    test("follows the profile's value while the tester leaves the override alone", () => {
+        expect(drawsVisibleSignature(editorId, form({ visibleSignature: false }), new Set(), profileDrawing)).toBe(true);
+        expect(drawsVisibleSignature(editorId, form({}), new Set(), [])).toBe(false);
+    });
+
+    test("follows the tester's override once edited", () => {
+        const edited = new Set(['visibleSignature']);
+        expect(drawsVisibleSignature(editorId, form({ visibleSignature: false }), edited, profileDrawing)).toBe(false);
+        expect(drawsVisibleSignature(editorId, form({ visibleSignature: true }), edited, [])).toBe(true);
+    });
+});
+
+describe('coordinatePlacementInForm', () => {
     const form = (fields: Record<string, unknown>) => ({ [`__attributes__${editorId}__`]: fields });
 
     test('reads the placement the fields hold, typed in as text or set as numbers', () => {
         expect(
-            placementInForm(
+            coordinatePlacementInForm(
                 editorId,
                 form({ placementPage: '1', placementOriginX: 20, placementOriginY: '30.5', placementWidth: 180, placementHeight: 60 }),
             ),
@@ -103,7 +193,7 @@ describe('placementInForm', () => {
 
     test('reads nothing while a field is empty', () => {
         expect(
-            placementInForm(
+            coordinatePlacementInForm(
                 editorId,
                 form({ placementPage: 1, placementOriginX: 20, placementOriginY: '', placementWidth: 180, placementHeight: 60 }),
             ),
@@ -111,11 +201,11 @@ describe('placementInForm', () => {
     });
 
     test('reads nothing before the editor holds any field', () => {
-        expect(placementInForm(editorId, {})).toBeUndefined();
+        expect(coordinatePlacementInForm(editorId, {})).toBeUndefined();
     });
 
     test('names the five coordinate attributes of the PAdES connector', () => {
-        expect(Object.values(placementAttributeNames)).toEqual([
+        expect(Object.values(coordinateAttributeNames)).toEqual([
             'placementPage',
             'placementOriginX',
             'placementOriginY',
