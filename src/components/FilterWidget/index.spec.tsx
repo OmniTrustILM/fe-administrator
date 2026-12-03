@@ -871,6 +871,27 @@ test.describe('FilterWidget', () => {
         expect(updated[0]?.value).toEqual([8192]);
     });
 
+    for (const savedText of ['08192', '12345678901234567890']) {
+        test(`keeps the saved text ${savedText} unchanged in a numeric multi-select`, async ({ mount, page }) => {
+            let updated: SearchFilterModel[] = [];
+            await mount(
+                <FilterWidgetTestWrapper
+                    availableFilters={keySizeAsMultiSelect}
+                    initialCurrentFilters={[keySizeFilter(savedText)]}
+                    onFilterUpdate={(filters) => {
+                        updated = filters;
+                    }}
+                />,
+            );
+
+            await page.getByText("'Key Size'").click();
+            await expect(page.getByTestId('select-valueSelect-trigger')).toContainText(savedText);
+            await page.getByRole('button', { name: 'Update', exact: true }).click();
+
+            expect(updated[0]?.value).toEqual([savedText]);
+        });
+    }
+
     test('opens a saved numeric string with the matching number option selected in a multi-select', async ({ mount, page }) => {
         let updated: SearchFilterModel[] = [];
         await mount(

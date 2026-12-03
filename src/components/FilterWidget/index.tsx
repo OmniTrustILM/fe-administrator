@@ -169,12 +169,14 @@ function toTypedEntriesValue(typed: TypedEntries, type: FilterFieldType): unknow
     return values.length === 1 ? values[0] : values;
 }
 
-// A whole number saved as text, such as "2048", is read as a number when the field's options are numbers, so it
+// A whole number saved in its plain form, such as "2048", is read as a number when the field's options are numbers, so it
 // selects the matching option and stays a number on Update even when the caller is not offered it.
 function toListOptionValue(field: FieldData, value: unknown): unknown {
     const options = field.value;
-    if (typeof value !== 'string' || !/^-?\d+$/.test(value) || !Array.isArray(options) || options.length === 0) return value;
-    return options.every((option) => typeof option === 'number') ? Number(value) : value;
+    if (typeof value !== 'string' || !Array.isArray(options) || options.length === 0) return value;
+    const number = Number(value);
+    if (!Number.isSafeInteger(number) || String(number) !== value) return value;
+    return options.every((option) => typeof option === 'number') ? number : value;
 }
 
 function buildFieldLabelMap(fields: FieldData[], attributeContentTypeEnum: Parameters<typeof getEnumLabel>[0]): Map<string, string> {
