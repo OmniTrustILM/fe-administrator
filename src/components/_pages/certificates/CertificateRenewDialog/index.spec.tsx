@@ -451,9 +451,12 @@ test.describe('CertificateRenewDialog — a CVC', () => {
             .locator('input[type="file"]')
             .setInputFiles({ name: 'renewal.cvreq', mimeType: 'application/octet-stream', buffer: requestBytes });
         await expect(page.getByTestId('renewSubmit')).toBeEnabled();
+        const resets = async () => (await dispatchedTypes(page)).filter((type) => type === 'utilsCertificateRequest/reset').length;
+        const resetsBefore = await resets();
 
         await page.getByLabel('File content').fill('');
 
         await expect(page.getByTestId('renewSubmit')).toBeDisabled();
+        await expect.poll(resets).toBeGreaterThan(resetsBefore);
     });
 });

@@ -446,9 +446,12 @@ test.describe('CertificateRekeyDialog — a CVC', () => {
             .locator('input[type="file"]')
             .setInputFiles({ name: 'rekey.cvreq', mimeType: 'application/octet-stream', buffer: requestBytes });
         await expect(page.getByTestId('progress-button')).toBeEnabled();
+        const resets = async () => (await dispatched(page)).filter((action) => action.type === 'utilsCertificateRequest/reset').length;
+        const resetsBefore = await resets();
 
         await page.getByLabel('File content').fill('');
 
         await expect(page.getByTestId('progress-button')).toBeDisabled();
+        await expect.poll(resets).toBeGreaterThan(resetsBefore);
     });
 });
