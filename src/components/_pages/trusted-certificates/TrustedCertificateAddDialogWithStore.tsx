@@ -18,6 +18,8 @@ export type TrustedCertificateAddDialogWithStoreProps = Readonly<{
     candidatesTotal?: number;
     preselectedCandidate?: CertificateListResponseModel;
     isAdding?: boolean;
+    /** Another write, such as a Re-apply started on the list, is still running. */
+    isApplying?: boolean;
     lastResult?: TrustedCertificateBulkResultModel;
     trustActions?: ResourceAction[];
     certificateActions?: ResourceAction[];
@@ -33,10 +35,11 @@ const purposeEnum = {
     platform: { code: 'platform', label: 'Platform' },
 };
 
-// A bulk result and a platform read's outcome reach the dialog through the real reducer; every other action stays a
-// no-op on the stubbed slice.
+// A bulk result, a platform read's outcome and a candidate search's answer reach the dialog through the real reducer;
+// every other action stays a no-op on the stubbed slice.
 const rootReducer = overlaySliceReducer('trustedCertificates', trustedCertificatesReducer, [
     trustedCertificatesActions.addTrustedCertificatesSuccess,
+    trustedCertificatesActions.listCandidatesSuccess,
     trustedCertificatesActions.getPlatformTrustSuccess,
     trustedCertificatesActions.getPlatformTrustFailure,
 ]);
@@ -49,6 +52,7 @@ export default function TrustedCertificateAddDialogWithStore({
     candidatesTotal,
     preselectedCandidate,
     isAdding = false,
+    isApplying = false,
     lastResult,
     trustActions = NONE,
     certificateActions = NONE,
@@ -66,6 +70,7 @@ export default function TrustedCertificateAddDialogWithStore({
                 candidatesTotal: candidatesTotal ?? candidates.length,
                 preselectedCandidate,
                 isAdding,
+                isApplying,
                 lastResult,
             },
             enums: { platformEnums: { [PlatformEnum.TrustedCertificatePurpose]: purposeEnum } },
@@ -90,6 +95,7 @@ export default function TrustedCertificateAddDialogWithStore({
             candidatesTotal,
             preselectedCandidate,
             isAdding,
+            isApplying,
             lastResult,
             trustActions,
             certificateActions,
@@ -126,6 +132,14 @@ export default function TrustedCertificateAddDialogWithStore({
                     onClick={() => platform && store.dispatch(trustedCertificatesActions.getPlatformTrustSuccess({ platform }))}
                 >
                     platform success
+                </button>
+                {/* The picker searches again after an add, and a certificate the add trusted is no longer among the answers. */}
+                <button
+                    type="button"
+                    data-testid="simulate-empty-search"
+                    onClick={() => store.dispatch(trustedCertificatesActions.listCandidatesSuccess({ candidates: [], totalItems: 0 }))}
+                >
+                    empty search
                 </button>
                 <div data-testid="closed">{closed}</div>
                 <div data-testid="dispatched">{JSON.stringify(dispatched)}</div>

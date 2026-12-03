@@ -51,10 +51,10 @@ const SORT_FIELDS: Readonly<Record<string, string>> = {
 
 const listSearchableFields = (apiClients: ApiClients) => apiClients.trustedCertificates.listTrustedCertificateSearchableFieldsV2();
 
-/** The banner the platform's sync health calls for, if any. */
 // Under a second old there is no relative time to give, and a check is often that fresh when the page renders.
 const sinceNow = (timestamp: string) => formatTimeAgo(timestamp) ?? 'just now';
 
+/** The banner the platform's sync health calls for, if any. */
 function platformBanner(platform: TrustedCertificatePlatformModel | undefined, rows: TrustedCertificateModel[]): string | undefined {
     const sync = platform?.managed ? platform.sync : undefined;
     if (!sync) return undefined;

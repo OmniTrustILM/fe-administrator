@@ -124,6 +124,56 @@ test.describe('TrustedCertificateAddDialog', () => {
         await expect(page.getByTestId('trusted-certificates-candidate-cert-a')).not.toBeChecked();
     });
 
+    // The add trusted the certificate, so the search the picker runs next no longer lists it.
+    test('keeps naming a noted certificate once the search no longer lists it', async ({ mount, page }) => {
+        await mount(
+            <TrustedCertificateAddDialogWithStore
+                platform={saas}
+                candidates={candidates}
+                trustActions={[ResourceAction.Create]}
+                simulatedResult={{
+                    items: [{ reference: 'cert-a', uuid: 'tc-a', success: true, message: 'The platform refused the certificate' }],
+                }}
+            />,
+        );
+
+        await page.getByTestId('trusted-certificates-candidate-cert-a').check();
+        await page.getByRole('button', { name: 'Add 1 certificate' }).click();
+        await page.getByTestId('simulate-add-result').dispatchEvent('click');
+        await page.getByTestId('simulate-empty-search').dispatchEvent('click');
+
+        await expect(page.getByTestId('trusted-certificates-candidate-cert-a')).toHaveCount(0);
+        await expect(page.getByTestId('trusted-certificates-add-note-cert-a')).toHaveText(
+            'CN=Root A: The platform refused the certificate',
+        );
+    });
+
+    // Every write reports into the one result the dialog reads, so an add sent beside another write could take its result.
+    test('adds nothing while another write runs, however the dialog was opened', async ({ mount, page }) => {
+        await mount(
+            <TrustedCertificateAddDialogWithStore
+                platform={selfHosted}
+                candidates={candidates}
+                trustActions={[ResourceAction.Create]}
+                certificateActions={[ResourceAction.Create]}
+                preselect="cert-a"
+                isApplying
+            />,
+        );
+
+        await expect(page.getByTestId('trusted-certificates-candidate-cert-a')).toBeChecked();
+        await expect(page.getByRole('button', { name: 'Add 1 certificate' })).toBeDisabled();
+
+        await page.getByRole('tab', { name: 'Upload file' }).click();
+        await page
+            .getByTestId('trusted-certificates-add-file')
+            .locator('input[type="file"]')
+            .setInputFiles({ name: 'root.pem', mimeType: 'application/x-pem-file', buffer: Buffer.from(PEM) });
+        await page.getByRole('button', { name: 'Upload and add' }).click();
+
+        expect(await dispatchedAdds(page)).toEqual([]);
+    });
+
     test('offers no change to the selection while an add runs', async ({ mount, page }) => {
         await mount(
             <TrustedCertificateAddDialogWithStore

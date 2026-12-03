@@ -37,6 +37,9 @@ export default function TrustedCertificateAddDialog({ isOpen, onClose, preselect
     const preselectedCandidate = useSelector(selectors.preselectedCandidate);
     const lastResult = useSelector(selectors.lastResult);
     const isAdding = useSelector(selectors.isAdding);
+    const isUpdating = useSelector(selectors.isUpdating);
+    const isRemoving = useSelector(selectors.isRemoving);
+    const isApplying = useSelector(selectors.isApplying);
     const mayUpload = useActionAvailability(Resource.Certificates)(ResourceAction.Create).available;
 
     const managed = platform?.managed ?? false;
@@ -48,6 +51,8 @@ export default function TrustedCertificateAddDialog({ isOpen, onClose, preselect
     const [selected, setSelected] = useState<string[]>([]);
     const [purposes, setPurposes] = useState<TrustedCertificatePurpose[]>(DEFAULT_PURPOSES);
     const awaitingResult = useRef(false);
+    // An added certificate is trusted, so the search the picker runs next drops it; its result is named from this record.
+    const sentNames = useRef<Record<string, string | undefined>>({});
 
     // Without a managed platform there is no purpose to choose: everything added is a validation trust anchor.
     const requestPurposes = managed ? purposes : DEFAULT_PURPOSES;
@@ -85,23 +90,27 @@ export default function TrustedCertificateAddDialog({ isOpen, onClose, preselect
     }, [lastResult, close]);
 
     const add = (request: { certificateUuids?: string[]; certificateContent?: string }) => {
+        sentNames.current = Object.fromEntries((request.certificateUuids ?? []).map((uuid) => [uuid, listedSubjectOf(uuid)]));
         awaitingResult.current = true;
         dispatch(actions.addTrustedCertificates({ request: { ...request, purposes: requestPurposes } }));
     };
 
     const failures = useMemo(() => lastResult?.items.filter((item) => !item.success) ?? [], [lastResult]);
     const notes = useMemo(() => lastResult?.items.filter(isNoted) ?? [], [lastResult]);
-    // The preselected certificate is often not on the page shown, so it is named from its own read. An add by file is
-    // reported under the SHA-256 of its content, which names nothing the user would recognise.
-    const subjectOf = (reference: string) =>
+    // The preselected certificate is often not on the page shown, so it is named from its own read.
+    const listedSubjectOf = (reference: string) =>
         candidates.find((candidate) => candidate.uuid === reference)?.subjectDn ??
-        (preselectedCandidate?.uuid === reference ? preselectedCandidate.subjectDn : undefined) ??
-        (SHA256_HEX.test(reference) ? 'Uploaded file' : reference);
+        (preselectedCandidate?.uuid === reference ? preselectedCandidate.subjectDn : undefined);
+    // An add by file is reported under the SHA-256 of its content, which names nothing the user would recognise.
+    const subjectOf = (reference: string) =>
+        sentNames.current[reference] ?? listedSubjectOf(reference) ?? (SHA256_HEX.test(reference) ? 'Uploaded file' : reference);
 
     const tabs = [{ title: 'From inventory' }, ...(mayUpload ? [{ title: 'Upload file' }] : [])];
     const onUploadTab = mayUpload && tab === 1;
     const hasPurpose = requestPurposes.length > 0;
-    const canSubmit = platformKnown && hasPurpose && !isAdding;
+    // Every write reports into the one result this dialog reads, and a link from a certificate's detail opens it whatever runs.
+    const isWriting = isAdding || isUpdating || isRemoving || isApplying;
+    const canSubmit = platformKnown && hasPurpose && !isWriting;
 
     const body = (
         <div className="space-y-4 text-left">
