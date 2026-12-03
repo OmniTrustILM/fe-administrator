@@ -62,7 +62,7 @@ export default function StampBoxOverlay({ width, height, box, blockedReason, loc
             data-testid="stamp-box-overlay"
             className={cn('absolute inset-0 touch-none', disabled ? 'cursor-not-allowed' : 'cursor-crosshair')}
             onPointerDown={(event) => {
-                if (disabled || drag.current || event.button !== 0) return;
+                if (disabled || drag.current?.moving || event.button !== 0) return;
                 event.preventDefault();
                 drag.current = { pointerId: event.pointerId, start: pointOf(event), moving: false };
             }}
@@ -86,8 +86,11 @@ export default function StampBoxOverlay({ width, height, box, blockedReason, loc
             onPointerCancel={(event) => {
                 if (drag.current?.pointerId === event.pointerId) abandon();
             }}
+            onPointerLeave={(event) => {
+                if (drag.current?.pointerId === event.pointerId && !drag.current.moving) abandon();
+            }}
             onLostPointerCapture={(event) => {
-                if (drag.current?.pointerId === event.pointerId) abandon();
+                if (event.target === event.currentTarget && drag.current?.pointerId === event.pointerId) abandon();
             }}
         >
             {blockedReason && (

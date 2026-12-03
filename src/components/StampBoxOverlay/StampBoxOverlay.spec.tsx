@@ -84,6 +84,50 @@ test.describe('StampBoxOverlay', () => {
         expect(drawn).toEqual([{ x: 20, y: 30, width: 180, height: 60 }]);
     });
 
+    test('drops a press released outside before it moved far enough, and draws the next drag', async ({ mount, page: browser }) => {
+        const drawn: unknown[] = [];
+        const component = await mount(
+            <div style={frame}>
+                <StampBoxOverlay {...page} onBoxDrawn={(box) => drawn.push(box)} />
+            </div>,
+        );
+        const overlay = component.getByTestId('stamp-box-overlay');
+        const bounds = (await overlay.boundingBox())!;
+        await browser.mouse.move(bounds.x + page.width - 2, bounds.y + 50);
+        await browser.mouse.down();
+        await browser.mouse.move(bounds.x + page.width + 40, bounds.y + 50);
+        await browser.mouse.up();
+        await dragOver(browser, overlay, [40, 50], [140, 150]);
+
+        expect(drawn).toEqual([{ x: 40, y: 50, width: 100, height: 100 }]);
+    });
+
+    test('keeps a drag going when a child loses the pointer, as a touched child does once the drag starts', async ({
+        mount,
+        page: browser,
+    }) => {
+        const drawn: unknown[] = [];
+        const component = await mount(
+            <div style={frame}>
+                <StampBoxOverlay {...page} onBoxDrawn={(box) => drawn.push(box)}>
+                    <button type="button" style={{ position: 'absolute', left: 0, top: 0, width: 300, height: 200 }}>
+                        Field
+                    </button>
+                </StampBoxOverlay>
+            </div>,
+        );
+        const overlay = component.getByTestId('stamp-box-overlay');
+        await trackPointer(overlay);
+        await interruptedDrag(browser, overlay, () =>
+            overlay.evaluate((element) => {
+                const pointerId = Number(element.dataset.pointer);
+                element.querySelector('button')!.dispatchEvent(new PointerEvent('lostpointercapture', { pointerId, bubbles: true }));
+            }),
+        );
+
+        expect(drawn).toEqual([{ x: 20, y: 30, width: 180, height: 60 }]);
+    });
+
     test('drops a drag cancelled with Escape', async ({ mount, page: browser }) => {
         const drawn: unknown[] = [];
         const component = await mount(
