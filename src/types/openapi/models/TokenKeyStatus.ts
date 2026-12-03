@@ -21,7 +21,6 @@ export enum TokenKeyStatus {
     InInventory = 'inInventory',
     InInventoryWithoutToken = 'inInventoryWithoutToken',
     ImportInProgress = 'importInProgress',
-    PublicKeyUnavailable = 'publicKeyUnavailable',
     Unaddressable = 'unaddressable',
     Refused = 'refused',
     UnsupportedKeyType = 'unsupportedKeyType',
