@@ -932,6 +932,8 @@ function PagedList<TRow extends object>({
                     multiSelect={multiSelect}
                     paginationData={paginationData}
                     onPageChanged={onPageNumberChanged}
+                    // The store's selection is what the buttons act on; a refresh clears it, and the ticks have to follow.
+                    checkedRows={checkedRows}
                     onCheckedRowsChanged={onCheckedRowsChanged}
                     onPageSizeChanged={onPageSizeChanged}
                     isLoading={isFetchingList && columnRows.length === 0}

@@ -389,6 +389,18 @@ test.describe('TrustedCertificatesList', () => {
         await expect(page.getByTestId('trusted-certificates-retry-tc-2')).toBeDisabled();
     });
 
+    // A refresh, and the re-list after every write, clears the selection the buttons act on, so the ticks go with it.
+    test('clears the ticks along with the selection when the list is refreshed', async ({ mount, page }) => {
+        await mount(<TrustedCertificateListWithStore platform={saas} rows={[row('tc-1')]} trustActions={ALL} />);
+
+        await tick(page, 'tc-1');
+        await expect(page.getByTestId('trusted-certificates-update-button')).toBeEnabled();
+        await page.getByTestId('refresh-icon').click();
+
+        await expect(page.locator('tr[data-id="tc-1"]').getByRole('checkbox')).not.toBeChecked();
+        await expect(page.getByTestId('trusted-certificates-update-button')).toBeDisabled();
+    });
+
     // A dialog opened now would take the running operation's result for its own.
     test('offers no Add, Update or Remove while a bulk operation runs', async ({ mount, page }) => {
         await mount(
