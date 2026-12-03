@@ -91,6 +91,14 @@ export default function InputDocumentPane({
               }))
               .filter(({ rect }) => overlaps(rect, renderedPage))
         : [];
+    const fields = (
+        <SignatureFieldsOverlay
+            widgets={shownWidgets}
+            chosenFieldName={chosenFieldName}
+            onChoose={fieldChoosingAllowed ? onFieldChosen : undefined}
+            locked={placementLocked || signedWidgetIds.status === 'reading'}
+        />
+    );
 
     return (
         <>
@@ -119,7 +127,7 @@ export default function InputDocumentPane({
                     scale={view.scale}
                     onRendered={(page) => setRendered({ ...page, ...view })}
                 >
-                    {drawingAllowed && renderedPage && (pageFrames.status === 'read' || pageFrames.status === 'unreadable') && (
+                    {drawingAllowed && renderedPage && (pageFrames.status === 'read' || pageFrames.status === 'unreadable') ? (
                         <StampBoxOverlay
                             key={`${view.pageNumber}@${view.scale}`}
                             width={renderedPage.width}
@@ -130,14 +138,12 @@ export default function InputDocumentPane({
                             onBoxDrawn={(rect) =>
                                 isConvertible(boxes) && onPlacementDrawn(placementOf(rect, view.scale, view.pageNumber, boxes))
                             }
-                        />
+                        >
+                            {fields}
+                        </StampBoxOverlay>
+                    ) : (
+                        fields
                     )}
-                    <SignatureFieldsOverlay
-                        widgets={shownWidgets}
-                        chosenFieldName={chosenFieldName}
-                        onChoose={fieldChoosingAllowed ? onFieldChosen : undefined}
-                        locked={placementLocked || signedWidgetIds.status === 'reading'}
-                    />
                 </PdfPageView>
             </div>
         </>

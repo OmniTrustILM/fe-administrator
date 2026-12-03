@@ -1,5 +1,5 @@
 import cn from 'classnames';
-import { type PointerEvent, useCallback, useEffect, useRef, useState } from 'react';
+import { type PointerEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { boxBetween, type CssRect, isDrawnBox, type Point } from 'utils/pdf/pdfPlacement';
 
 type Props = {
@@ -12,12 +12,19 @@ type Props = {
     /** Whether drawing is paused, as it is while the document is being signed. */
     locked?: boolean;
     onBoxDrawn: (box: CssRect) => void;
+    /** Shown above the drawing surface. A press on a child that moves draws a box, and one that stays put reaches the child. */
+    children?: ReactNode;
 };
 
-type Drag = { pointerId: number; start: Point };
+type Drag = { pointerId: number; start: Point; moving: boolean };
+
+/** How far, in CSS pixels, a press moves before it becomes a drag. A shorter press stays a click. */
+const dragThreshold = 3;
+
+const movedPast = (start: Point, point: Point) => Math.max(Math.abs(point.x - start.x), Math.abs(point.y - start.y)) >= dragThreshold;
 
 /** A layer over a rendered page that takes one box drawn by dragging, and shows the box the form holds. */
-export default function StampBoxOverlay({ width, height, box, blockedReason, locked = false, onBoxDrawn }: Readonly<Props>) {
+export default function StampBoxOverlay({ width, height, box, blockedReason, locked = false, onBoxDrawn, children }: Readonly<Props>) {
     const disabled = locked || blockedReason !== undefined;
     const drag = useRef<Drag>(undefined);
     const [draft, setDraft] = useState<CssRect>();
@@ -57,16 +64,22 @@ export default function StampBoxOverlay({ width, height, box, blockedReason, loc
             onPointerDown={(event) => {
                 if (disabled || drag.current || event.button !== 0) return;
                 event.preventDefault();
-                drag.current = { pointerId: event.pointerId, start: pointOf(event) };
-                event.currentTarget.setPointerCapture(event.pointerId);
-                setDraft(draftTo(pointOf(event)));
+                drag.current = { pointerId: event.pointerId, start: pointOf(event), moving: false };
             }}
             onPointerMove={(event) => {
-                if (drag.current?.pointerId === event.pointerId) setDraft(draftTo(pointOf(event)));
+                const current = drag.current;
+                if (current?.pointerId !== event.pointerId) return;
+                const point = pointOf(event);
+                if (!current.moving) {
+                    if (!movedPast(current.start, point)) return;
+                    current.moving = true;
+                    event.currentTarget.setPointerCapture(event.pointerId);
+                }
+                setDraft(draftTo(point));
             }}
             onPointerUp={(event) => {
                 if (drag.current?.pointerId !== event.pointerId) return;
-                const drawn = draftTo(pointOf(event));
+                const drawn = drag.current.moving ? draftTo(pointOf(event)) : undefined;
                 abandon();
                 if (drawn && isDrawnBox(drawn)) onBoxDrawn(drawn);
             }}
@@ -93,6 +106,7 @@ export default function StampBoxOverlay({ width, height, box, blockedReason, loc
                     </span>
                 </div>
             )}
+            {children}
         </div>
     );
 }

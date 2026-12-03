@@ -207,6 +207,15 @@ test.describe('InputDocumentPane', () => {
         await expect(component.getByRole('button', { name: 'Provider' })).toHaveAttribute('aria-pressed', 'false');
     });
 
+    test('draws a box from a drag that starts inside a field, without choosing the field', async ({ mount, page: browser }) => {
+        const component = await mount(<InputDocumentPaneTestWrapper pages={contract([{ name: 'Provider', area: [0, 742, 300, 100] }])} />);
+        await expect(component.getByRole('button', { name: 'Provider' })).toBeEnabled();
+        await drag(browser, component.getByTestId('stamp-box-overlay'), [20, 30], [200, 90]);
+
+        expect(await placementOf(component)).toEqual({ page: 1, originX: 20, originY: 30, width: 180, height: 60 });
+        await expect(component.getByTestId('chosen-field')).toBeEmpty();
+    });
+
     test('shows a signed field as signed and takes no click on it', async ({ mount }) => {
         const component = await mount(
             <InputDocumentPaneTestWrapper

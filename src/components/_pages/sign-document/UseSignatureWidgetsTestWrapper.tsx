@@ -3,15 +3,16 @@ import { useMemo, useRef, useState } from 'react';
 import { type PdfPageSource, useSignatureWidgets } from './useSignatureWidgets';
 
 const pageWithOneField = (pageNumber: number) => ({
-    getAnnotations: async () => [
-        {
-            id: `${pageNumber}R`,
-            annotationType: AnnotationType.WIDGET,
-            fieldType: 'Sig',
-            fieldName: `Page${pageNumber}Signature`,
-            rect: [0, 0, 100, 50],
-        },
-    ],
+    getAnnotations: () =>
+        Promise.resolve([
+            {
+                id: `${pageNumber}R`,
+                annotationType: AnnotationType.WIDGET,
+                fieldType: 'Sig',
+                fieldName: `Page${pageNumber}Signature`,
+                rect: [0, 0, 100, 50],
+            },
+        ]),
 });
 
 /** The widgets the hook reads for the page shown, over a PDF whose page reads finish when a button says so. */
@@ -23,7 +24,7 @@ export default function UseSignatureWidgetsTestWrapper() {
             ({
                 getPage: (requested: number) =>
                     new Promise((resolve) => finishReads.current.set(requested, () => resolve(pageWithOneField(requested)))),
-                getOptionalContentConfig: async () => ({ isVisible: () => true }),
+                getOptionalContentConfig: () => Promise.resolve({ isVisible: () => true }),
             }) as unknown as PdfPageSource,
         [],
     );

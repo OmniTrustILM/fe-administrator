@@ -14,6 +14,7 @@ import {
     pushGraphicsState,
     rgb,
 } from '@cantoo/pdf-lib';
+import { base64ToBytes } from 'utils/base64Bytes';
 
 export interface TestPage {
     size: [number, number];
@@ -87,11 +88,8 @@ function addSignatureField(
 }
 
 /** An 8×8 solid red JPEG 2000 codestream, made with OpenJPEG. */
-const redJpeg2000 = Uint8Array.from(
-    atob(
-        '/0//UQAvAAAAAAAIAAAACAAAAAAAAAAAAAAACAAAAAgAAAAAAAAAAAADBwEBBwEBBwEB/1IADAAAAAEBAAQEAAH/XAAEQED/ZAAlAAFDcmVhdGVkIGJ5IE9wZW5KUEVHIHZlcnNpb24gMi41LjT/kAAKAAAAAAAoAAH/k8+0OBFQVKNuUoQAAAABhIR/gN+AKBQAXK+H/9k=',
-    ),
-    (character) => character.charCodeAt(0),
+const redJpeg2000 = base64ToBytes(
+    '/0//UQAvAAAAAAAIAAAACAAAAAAAAAAAAAAACAAAAAgAAAAAAAAAAAADBwEBBwEBBwEB/1IADAAAAAEBAAQEAAH/XAAEQED/ZAAlAAFDcmVhdGVkIGJ5IE9wZW5KUEVHIHZlcnNpb24gMi41LjT/kAAKAAAAAAAoAAH/k8+0OBFQVKNuUoQAAAABhIR/gN+AKBQAXK+H/9k=',
 );
 
 /** Builds a PDF of the given pages in the browser. A test then controls each page's boxes and rotation. */
