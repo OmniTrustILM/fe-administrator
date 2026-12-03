@@ -439,4 +439,16 @@ test.describe('CertificateRekeyDialog — a CVC', () => {
         const rekey = (await dispatched(page)).find((a) => a.type === 'certificates/rekeyCertificate');
         expect(rekey?.payload).toMatchObject({ rekey: { format: 'cvc', request: requestBytes.toString('base64') } });
     });
+
+    test('does not rekey with a request whose content was cleared', async ({ mount, page }) => {
+        await mount(<CertificateRekeyDialogTestWrapper certificate={cvcCertificate} />);
+        await page
+            .locator('input[type="file"]')
+            .setInputFiles({ name: 'rekey.cvreq', mimeType: 'application/octet-stream', buffer: requestBytes });
+        await expect(page.getByTestId('progress-button')).toBeEnabled();
+
+        await page.getByLabel('File content').fill('');
+
+        await expect(page.getByTestId('progress-button')).toBeDisabled();
+    });
 });

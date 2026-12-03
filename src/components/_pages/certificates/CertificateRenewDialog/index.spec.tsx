@@ -443,4 +443,17 @@ test.describe('CertificateRenewDialog — a CVC', () => {
         const payload = JSON.parse((await page.getByTestId('renew-payload').textContent()) ?? '{}');
         expect(payload.fileContent).toBe(requestBytes.toString('base64'));
     });
+
+    test('does not renew with a request whose content was cleared', async ({ mount, page }) => {
+        await mount(<CertificateRenewDialogTestWrapper certificate={cvcCertificate} />);
+        const requestBytes = Buffer.from([0x67, 0x82, 0x01, 0xe9, 0x7f, 0x21, 0x05, 0x01, 0x02, 0x03, 0x04, 0x05]);
+        await page
+            .locator('input[type="file"]')
+            .setInputFiles({ name: 'renewal.cvreq', mimeType: 'application/octet-stream', buffer: requestBytes });
+        await expect(page.getByTestId('renewSubmit')).toBeEnabled();
+
+        await page.getByLabel('File content').fill('');
+
+        await expect(page.getByTestId('renewSubmit')).toBeDisabled();
+    });
 });
