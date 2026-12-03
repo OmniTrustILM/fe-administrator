@@ -574,6 +574,19 @@ test.describe('FilterWidget', () => {
             expect(updated[0]?.value).toEqual([2048, 4096]);
         });
 
+        test('applies the edited entries of a saved list condition on Update', async ({ mount, page }) => {
+            const { widget, result } = savedFilterWidget(keySizeFilter([2048, 4096]));
+            await mount(widget);
+            await page.getByText("'Key Size'").click();
+
+            const editor = page.locator('div:has(> #valueSelectHelp)');
+            await editor.getByRole('button', { name: 'Remove 2048 from Key Size' }).click();
+            await addTypedEntry(page, '1024');
+            await page.getByRole('button', { name: 'Update', exact: true }).click();
+
+            expect(result.updated[0]?.value).toEqual([4096, 1024]);
+        });
+
         test('writes back an untouched saved value in the form it was stored', async ({ mount, page }) => {
             const { widget, result } = savedFilterWidget(keySizeFilter('2048'));
             await mount(widget);
@@ -837,6 +850,25 @@ test.describe('FilterWidget', () => {
         await page.getByRole('button', { name: 'Update', exact: true }).click();
 
         expect(updated[0]?.value).toEqual([2048]);
+    });
+
+    test('keeps a saved value outside the offered options in a multi-select', async ({ mount, page }) => {
+        let updated: SearchFilterModel[] = [];
+        await mount(
+            <FilterWidgetTestWrapper
+                availableFilters={keySizeAsMultiSelect}
+                initialCurrentFilters={[keySizeFilter('8192')]}
+                onFilterUpdate={(filters) => {
+                    updated = filters;
+                }}
+            />,
+        );
+
+        await page.getByText("'Key Size'").click();
+        await expect(page.getByTestId('select-valueSelect-trigger')).toContainText('8192');
+        await page.getByRole('button', { name: 'Update', exact: true }).click();
+
+        expect(updated[0]?.value).toEqual([8192]);
     });
 
     test('opens a saved numeric string with the matching number option selected in a multi-select', async ({ mount, page }) => {
