@@ -19,7 +19,7 @@ import type { MetadataAttribute, TokenKeyOnboardingOutcome, TokenKeyStatus } fro
  */
 export interface TokenKeyOnboardingResultDto {
     /**
-     * Metadata of the key pair, as the request sent it
+     * Metadata of the key pair or the private key alone, as the request sent it
      * @type {Array<MetadataAttribute>}
      * @memberof TokenKeyOnboardingResultDto
      */

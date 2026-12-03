@@ -153,6 +153,12 @@ function DatePicker({
     }, [isOpen]);
 
     useEffect(() => {
+        if (!disabled || !isOpen) return;
+        setIsOpen(false);
+        onBlur?.();
+    }, [disabled, isOpen, onBlur]);
+
+    useEffect(() => {
         const handleClickOutside = (event: MouseEvent) => {
             const target = event.target as Node;
             const clickedInput = containerRef.current?.contains(target);

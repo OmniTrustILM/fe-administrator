@@ -27,16 +27,13 @@ import KeyUsageSelect from '../KeyUsageSelect';
 import { buildKeyCellRegistry, KEY_COLUMNS } from '../keyTableHelpers';
 import { EnumColumnDescription } from 'components/EnumDescription';
 import CryptographicKeyForm from '../form';
+import { formatKeyCount } from 'utils/keyCount';
 import { REMOVE_KEY_FROM_INVENTORY_NOTE, REMOVE_KEYS_FROM_INVENTORY_NOTE } from '../constants';
 
 const removalReportHeaders: TableHeader[] = [
     { id: 'name', content: 'Name' },
     { id: 'reason', content: 'Reason' },
 ];
-
-function keyCount(count: number) {
-    return count === 1 ? '1 key' : `${count} keys`;
-}
 
 /** Removal from the inventory acts on the key each checked item belongs to. Core gives every item its key's flag. */
 function removabilityOfCheckedKeys(items: CryptographicKeyResponseModel[], checkedItemUuids: string[]) {
@@ -359,7 +356,7 @@ function CryptographicKeyList() {
                 body={
                     <div>
                         <p>{removableKeyUuids.length > 1 ? REMOVE_KEYS_FROM_INVENTORY_NOTE : REMOVE_KEY_FROM_INVENTORY_NOTE}</p>
-                        <p className="mt-2">{keyCount(removableKeyUuids.length)} will be removed.</p>
+                        <p className="mt-2">{formatKeyCount(removableKeyUuids.length)} will be removed.</p>
                         {keptKeyCount > 0 && (
                             <p className="mt-2">
                                 {keptKeyCount === 1
@@ -378,7 +375,7 @@ function CryptographicKeyList() {
             />
             <Dialog
                 isOpen={isRemovalReportOpen}
-                caption={`Removed ${bulkRemoveFromInventoryRequestSize - failedRemovalRows.length} of ${keyCount(bulkRemoveFromInventoryRequestSize)}`}
+                caption={`Removed ${bulkRemoveFromInventoryRequestSize - failedRemovalRows.length} of ${formatKeyCount(bulkRemoveFromInventoryRequestSize)}`}
                 size="lg"
                 body={<CustomTable headers={removalReportHeaders} data={failedRemovalRows} />}
                 toggle={() => setIsRemovalReportOpen(false)}

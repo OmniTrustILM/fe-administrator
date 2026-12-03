@@ -19,7 +19,7 @@ import type { MetadataAttribute } from './';
  */
 export interface TokenKeySelectionDto {
     /**
-     * Metadata of the key pair, exactly as the listing returned it
+     * Metadata of the key pair or the private key alone, exactly as the listing returned it
      * @type {Array<MetadataAttribute>}
      * @memberof TokenKeySelectionDto
      */
