@@ -473,7 +473,10 @@ export default function CertificateRekeyDialog({ onCancel, onDone, onRegister, c
                                             fileType={isCvc ? 'CV request' : 'CSR'}
                                             editable
                                             // The previous request goes with its content, so that only a newly loaded one is submitted.
-                                            onContentChange={() => setFileContent('')}
+                                            onContentChange={() => {
+                                                setFileContent('');
+                                                dispatch(utilsCertificateRequestActions.reset());
+                                            }}
                                             onFileContentLoaded={(fileContent) => {
                                                 setFileContent(fileContent);
                                                 // The request preview parses PKCS#10 only
