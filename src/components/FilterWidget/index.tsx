@@ -98,6 +98,7 @@ function isTypedListField(field: FieldData | undefined): boolean {
     return (
         !!field &&
         (field.type === FilterFieldType.String || field.type === FilterFieldType.Number) &&
+        !checkIfFieldAttributeTypeIsDate(field) &&
         !field.multiValue &&
         !Array.isArray(field.value) &&
         field.conditions.length > 0 &&
@@ -245,6 +246,7 @@ export default function FilterWidget({
 
     const [selectedFilter, setSelectedFilter] = useState<number>(-1);
     const badgeListRef = useRef<HTMLFieldSetElement>(null);
+    const typedEntriesInputRef = useRef<HTMLDivElement>(null);
     // The removed chip takes its focused button with it, so focus moves to the chip now in its place.
     const [chipFocus, setChipFocus] = useState<{ item: number; value: number } | undefined>(undefined);
     const clearChipFocus = useCallback(() => setChipFocus(undefined), []);
@@ -753,16 +755,18 @@ export default function FilterWidget({
         }
         function renderTypedEntriesInput() {
             const typed = isTypedEntries(filterValue) ? filterValue : { entries: [], draft: '' };
+            const pending = typed.draft.trim();
+            const isDraftInvalid = pending !== '' && !areValidTypedEntries([pending], currentField?.type);
             const addDraft = () => {
-                const pending = typed.draft.trim();
-                if (!pending || !areValidTypedEntries([pending], currentField?.type)) return;
+                if (!pending || isDraftInvalid) return;
                 setFilterValue({ entries: [...typed.entries, pending], draft: '' });
             };
             return (
-                <>
+                <div ref={typedEntriesInputRef}>
                     <TextInput
                         id="valueSelect"
                         type="text"
+                        inputMode={currentField?.type === FilterFieldType.Number ? 'numeric' : undefined}
                         value={typed.draft}
                         onChange={(value) => setFilterValue({ ...typed, draft: value })}
                         onKeyDown={(event) => {
@@ -772,6 +776,8 @@ export default function FilterWidget({
                         }}
                         placeholder="Enter filter value"
                         ariaDescribedBy="valueSelectHelp"
+                        invalid={isDraftInvalid}
+                        error={isDraftInvalid ? 'Enter a whole number' : undefined}
                     />
                     <p id="valueSelectHelp" className="mt-1 text-sm text-content-muted">
                         Press Enter to add another value
@@ -781,13 +787,14 @@ export default function FilterWidget({
                             <FilterValueChips
                                 values={typed.entries}
                                 filterLabel={currentField?.fieldLabel}
-                                onRemoveValue={(index) =>
-                                    setFilterValue({ ...typed, entries: typed.entries.filter((_, i) => i !== index) })
-                                }
+                                onRemoveValue={(index) => {
+                                    setFilterValue({ ...typed, entries: typed.entries.filter((_, i) => i !== index) });
+                                    typedEntriesInputRef.current?.querySelector('input')?.focus();
+                                }}
                             />
                         </div>
                     )}
-                </>
+                </div>
             );
         }
         function renderNumberInput() {

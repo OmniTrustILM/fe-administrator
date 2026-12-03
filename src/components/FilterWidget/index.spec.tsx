@@ -589,7 +589,29 @@ test.describe('FilterWidget', () => {
             await page.locator('#valueSelect').press('Enter');
             await fillEditableInput(page, 'Enter filter value', 'large');
 
+            await expect(page.getByText('Enter a whole number')).toBeVisible();
             await expect(page.getByRole('button', { name: 'Apply', exact: true })).toBeDisabled();
+        });
+
+        test('returns focus to the value input when a typed entry is removed with the keyboard', async ({ mount, page }) => {
+            await mount(<FilterWidgetTestWrapper availableFilters={keySizeAsTypedInput} />);
+
+            await configureMetaFilter(page, 'Key Size', 'KEY_SIZE', 'Equals', FilterConditionOperator.Equals);
+            await fillEditableInput(page, 'Enter filter value', '2048');
+            await page.locator('#valueSelect').press('Enter');
+            await page.getByRole('button', { name: 'Remove 2048 from Key Size' }).press('Enter');
+
+            await expect(page.getByTestId('filter-value-chip')).toHaveCount(0);
+            await expect(page.locator('#valueSelect')).toBeFocused();
+        });
+
+        test('keeps the date input for a date attribute whose conditions are all list conditions', async ({ mount, page }) => {
+            await mount(<FilterWidgetTestWrapper />);
+
+            await configureMetaFilter(page, 'Custom Date', 'customDate', 'Equals', FilterConditionOperator.Equals);
+
+            await expect(page.getByText('Press Enter to add another value')).toHaveCount(0);
+            await expect(page.getByPlaceholder('Enter filter value')).toHaveCount(0);
         });
     });
 
