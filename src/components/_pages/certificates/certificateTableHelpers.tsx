@@ -426,11 +426,13 @@ export function buildCvcRows(certificate: CertificateDetailResponseModel): Table
             'effectiveDate',
             'Effective Date',
             cvc.effectiveDate ? <span style={{ whiteSpace: 'nowrap' }}>{formatPlainDate(cvc.effectiveDate)}</span> : '',
+            cvc.effectiveDate !== undefined,
         ),
         ...row(
             'expirationDate',
             'Expiration Date',
             cvc.expirationDate ? <span style={{ whiteSpace: 'nowrap' }}>{formatPlainDate(cvc.expirationDate)}</span> : '',
+            cvc.expirationDate !== undefined,
         ),
     ];
 }

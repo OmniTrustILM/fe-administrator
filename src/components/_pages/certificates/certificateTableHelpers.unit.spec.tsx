@@ -472,6 +472,13 @@ describe('buildCertificateDetailBaseRows - certificate type', () => {
             expect(ids).not.toContain('terminalType');
         });
 
+        it('leaves out the date rows of a CVC whose detail has no dates', () => {
+            const ids = idsOf({ certificateType: CertificateType.Cvc, holderReference: 'SEILMTERM00001' });
+
+            expect(ids).not.toContain('effectiveDate');
+            expect(ids).not.toContain('expirationDate');
+        });
+
         it('shows the role by its label', () => {
             const role = rowsOf(cvc).find((row) => row.id === 'cvcRole');
 
