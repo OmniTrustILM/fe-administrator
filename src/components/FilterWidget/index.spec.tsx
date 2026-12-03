@@ -40,7 +40,13 @@ const groupAsTypedInput: SearchFieldListModel[] = [
                 fieldIdentifier: 'GROUP_NAME',
                 fieldLabel: 'Group',
                 type: FilterFieldType.String,
-                conditions: [...listConditions, FilterConditionOperator.CountEqual, FilterConditionOperator.CountGreaterThan],
+                conditions: [
+                    ...listConditions,
+                    FilterConditionOperator.CountEqual,
+                    FilterConditionOperator.CountNotEqual,
+                    FilterConditionOperator.CountGreaterThan,
+                    FilterConditionOperator.CountLessThan,
+                ],
                 multiValue: false,
             },
         ],
@@ -58,6 +64,21 @@ const keySizeAsMultiSelect: SearchFieldListModel[] = [
                 conditions: listConditions,
                 multiValue: true,
                 value: [2048, 4096],
+            },
+        ],
+    },
+];
+
+const auditResourceName: SearchFieldListModel[] = [
+    {
+        filterFieldSource: FilterFieldSource.Meta,
+        searchFieldData: [
+            {
+                fieldIdentifier: 'AUDIT_LOG_RESOURCE_NAME',
+                fieldLabel: 'Resource Name',
+                type: FilterFieldType.String,
+                conditions: listConditions,
+                multiValue: false,
             },
         ],
     },
@@ -510,6 +531,30 @@ test.describe('FilterWidget', () => {
     });
 
     test.describe('list field offered as typed input', () => {
+        async function addTypedEntry(page: import('@playwright/test').Page, value: string) {
+            await fillEditableInput(page, 'Enter filter value', value);
+            await page.locator('#valueSelect').press('Enter');
+        }
+
+        function savedFilterWidget(filter: SearchFilterModel, availableFilters: SearchFieldListModel[] = keySizeAsTypedInput) {
+            const result: { updated: SearchFilterModel[] } = { updated: [] };
+            const widget = (
+                <FilterWidgetTestWrapper
+                    availableFilters={availableFilters}
+                    initialCurrentFilters={[filter]}
+                    onFilterUpdate={(filters) => {
+                        result.updated = filters;
+                    }}
+                />
+            );
+            return { widget, result };
+        }
+
+        async function openAndUpdate(page: import('@playwright/test').Page, fieldLabel: string) {
+            await page.getByText(`'${fieldLabel}'`).click();
+            await page.getByRole('button', { name: 'Update', exact: true }).click();
+        }
+
         test('keeps a saved list condition intact when it is opened and updated', async ({ mount, page }) => {
             let updated: SearchFilterModel[] = [];
             await mount(
@@ -523,38 +568,50 @@ test.describe('FilterWidget', () => {
             );
 
             await page.getByText("'Key Size'").click();
-            await expect(page.locator('#valueSelect').locator('..').locator('..').getByTestId('filter-value-chip')).toHaveText([
-                '2048',
-                '4096',
-            ]);
+            await expect(page.locator('div:has(> #valueSelectHelp)').getByTestId('filter-value-chip')).toHaveText(['2048', '4096']);
             await page.getByRole('button', { name: 'Update', exact: true }).click();
 
             expect(updated[0]?.value).toEqual([2048, 4096]);
         });
 
+        test('writes back an untouched saved value in the form it was stored', async ({ mount, page }) => {
+            const { widget, result } = savedFilterWidget(keySizeFilter('2048'));
+            await mount(widget);
+            await openAndUpdate(page, 'Key Size');
+
+            expect(result.updated[0]?.value).toBe('2048');
+        });
+
+        test('writes back an untouched saved one-entry list as a list', async ({ mount, page }) => {
+            const { widget, result } = savedFilterWidget(keySizeFilter([2048]));
+            await mount(widget);
+            await openAndUpdate(page, 'Key Size');
+
+            expect(result.updated[0]?.value).toEqual([2048]);
+        });
+
         test('keeps a saved entry containing a comma as one value', async ({ mount, page }) => {
-            let updated: SearchFilterModel[] = [];
-            await mount(
-                <FilterWidgetTestWrapper
-                    availableFilters={groupAsTypedInput}
-                    initialCurrentFilters={[
-                        {
-                            fieldSource: FilterFieldSource.Meta,
-                            fieldIdentifier: 'GROUP_NAME',
-                            condition: FilterConditionOperator.Equals,
-                            value: ['Ops, EU', 'Dev'],
-                        },
-                    ]}
-                    onFilterUpdate={(filters) => {
-                        updated = filters;
-                    }}
-                />,
+            const { widget, result } = savedFilterWidget(
+                {
+                    fieldSource: FilterFieldSource.Meta,
+                    fieldIdentifier: 'GROUP_NAME',
+                    condition: FilterConditionOperator.Equals,
+                    value: ['Ops, EU', 'Dev'],
+                },
+                groupAsTypedInput,
             );
+            await mount(widget);
+            await openAndUpdate(page, 'Group');
 
-            await page.getByText("'Group'").click();
-            await page.getByRole('button', { name: 'Update', exact: true }).click();
+            expect(result.updated[0]?.value).toEqual(['Ops, EU', 'Dev']);
+        });
 
-            expect(updated[0]?.value).toEqual(['Ops, EU', 'Dev']);
+        test('opens a saved key size of -1 with Update enabled', async ({ mount, page }) => {
+            const { widget, result } = savedFilterWidget(keySizeFilter([-1, 2048]));
+            await mount(widget);
+            await openAndUpdate(page, 'Key Size');
+
+            expect(result.updated[0]?.value).toEqual([-1, 2048]);
         });
 
         test('applies several typed entries as a list and a single entry as one value', async ({ mount, page }) => {
@@ -569,40 +626,149 @@ test.describe('FilterWidget', () => {
             );
 
             await configureMetaFilter(page, 'Key Size', 'KEY_SIZE', 'Equals', FilterConditionOperator.Equals);
-            await fillEditableInput(page, 'Enter filter value', '2048');
-            await page.locator('#valueSelect').press('Enter');
-            await fillEditableInput(page, 'Enter filter value', '4096');
+            await addTypedEntry(page, '2048');
+            await fillEditableInput(page, 'Enter filter value', ' 4096 ');
             await page.getByRole('button', { name: 'Apply', exact: true }).click();
             expect(updated[0]?.value).toEqual([2048, 4096]);
 
             await configureMetaFilter(page, 'Signature Algorithm', 'SIGNATURE_ALGORITHM', 'Equals', FilterConditionOperator.Equals);
-            await fillEditableInput(page, 'Enter filter value', ' SHA256withRSA ');
+            await fillEditableInput(page, 'Enter filter value', 'SHA256withRSA');
             await page.getByRole('button', { name: 'Apply', exact: true }).click();
             expect(updated[1]?.value).toBe('SHA256withRSA');
+        });
+
+        test('keeps the surrounding whitespace of a text entry', async ({ mount, page }) => {
+            let updated: SearchFilterModel[] = [];
+            await mount(
+                <FilterWidgetTestWrapper
+                    availableFilters={groupAsTypedInput}
+                    onFilterUpdate={(filters) => {
+                        updated = filters;
+                    }}
+                />,
+            );
+
+            await configureMetaFilter(page, 'Group', 'GROUP_NAME', 'Equals', FilterConditionOperator.Equals);
+            await addTypedEntry(page, 'Ops ');
+            await fillEditableInput(page, 'Enter filter value', ' Dev');
+            await page.getByRole('button', { name: 'Apply', exact: true }).click();
+
+            expect(updated[0]?.value).toEqual(['Ops ', ' Dev']);
+        });
+
+        test('applies several typed entries under Not Equals', async ({ mount, page }) => {
+            let updated: SearchFilterModel[] = [];
+            await mount(
+                <FilterWidgetTestWrapper
+                    availableFilters={groupAsTypedInput}
+                    onFilterUpdate={(filters) => {
+                        updated = filters;
+                    }}
+                />,
+            );
+
+            await configureMetaFilter(page, 'Group', 'GROUP_NAME', 'Not equals', FilterConditionOperator.NotEquals);
+            await addTypedEntry(page, 'Ops');
+            await addTypedEntry(page, 'Dev');
+            await page.getByRole('button', { name: 'Apply', exact: true }).click();
+
+            expect(updated[0]).toMatchObject({ condition: FilterConditionOperator.NotEquals, value: ['Ops', 'Dev'] });
+        });
+
+        test('applies Empty without a value', async ({ mount, page }) => {
+            let updated: SearchFilterModel[] = [];
+            await mount(
+                <FilterWidgetTestWrapper
+                    availableFilters={groupAsTypedInput}
+                    onFilterUpdate={(filters) => {
+                        updated = filters;
+                    }}
+                />,
+            );
+
+            await configureMetaFilter(page, 'Group', 'GROUP_NAME', 'Empty', FilterConditionOperator.Empty);
+            await expect(page.getByRole('button', { name: 'Add', exact: true })).toHaveCount(0);
+            await page.getByRole('button', { name: 'Apply', exact: true }).click();
+
+            expect(updated[0]).toMatchObject({ condition: FilterConditionOperator.Empty });
+            expect(updated[0]?.value).toBeUndefined();
+        });
+
+        test('adds the typed entry with the Add button and keeps focus in the input', async ({ mount, page }) => {
+            await mount(<FilterWidgetTestWrapper availableFilters={keySizeAsTypedInput} />);
+
+            await configureMetaFilter(page, 'Key Size', 'KEY_SIZE', 'Equals', FilterConditionOperator.Equals);
+            await expect(page.getByRole('button', { name: 'Add', exact: true })).toBeDisabled();
+            await fillEditableInput(page, 'Enter filter value', '2048');
+            await page.getByRole('button', { name: 'Add', exact: true }).click();
+
+            await expect(page.getByTestId('filter-value-chip')).toHaveText(['2048']);
+            await expect(page.locator('#valueSelect')).toHaveValue('');
+            await expect(page.locator('#valueSelect')).toBeFocused();
+        });
+
+        test('does not add an entry on Enter while an input method is composing', async ({ mount, page }) => {
+            await mount(<FilterWidgetTestWrapper availableFilters={groupAsTypedInput} />);
+
+            await configureMetaFilter(page, 'Group', 'GROUP_NAME', 'Equals', FilterConditionOperator.Equals);
+            await fillEditableInput(page, 'Enter filter value', 'Ops');
+            await page.locator('#valueSelect').dispatchEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true });
+
+            await expect(page.getByTestId('filter-value-chip')).toHaveCount(0);
+            await expect(page.locator('#valueSelect')).toHaveValue('Ops');
         });
 
         test('refuses a typed entry that is not a whole number on a number field', async ({ mount, page }) => {
             await mount(<FilterWidgetTestWrapper availableFilters={keySizeAsTypedInput} />);
 
             await configureMetaFilter(page, 'Key Size', 'KEY_SIZE', 'Equals', FilterConditionOperator.Equals);
-            await fillEditableInput(page, 'Enter filter value', '2048');
-            await page.locator('#valueSelect').press('Enter');
-            await fillEditableInput(page, 'Enter filter value', 'large');
+            await addTypedEntry(page, '2048');
+            await addTypedEntry(page, '20.5');
 
-            await expect(page.getByText('Enter a whole number')).toBeVisible();
+            await expect(page.getByRole('alert')).toHaveText('Enter a whole number from -2147483648 to 2147483647');
+            await expect(page.locator('#valueSelect')).toHaveValue('20.5');
+            await expect(page.getByTestId('filter-value-chip')).toHaveText(['2048']);
+            await expect(page.getByRole('button', { name: 'Add', exact: true })).toBeDisabled();
             await expect(page.getByRole('button', { name: 'Apply', exact: true })).toBeDisabled();
         });
 
-        test('returns focus to the value input when a typed entry is removed with the keyboard', async ({ mount, page }) => {
+        test('refuses a number outside the 32-bit range and accepts a negative one', async ({ mount, page }) => {
+            let updated: SearchFilterModel[] = [];
+            await mount(
+                <FilterWidgetTestWrapper
+                    availableFilters={keySizeAsTypedInput}
+                    onFilterUpdate={(filters) => {
+                        updated = filters;
+                    }}
+                />,
+            );
+
+            await configureMetaFilter(page, 'Key Size', 'KEY_SIZE', 'Equals', FilterConditionOperator.Equals);
+            await addTypedEntry(page, '-1');
+            await fillEditableInput(page, 'Enter filter value', '2147483648');
+            await expect(page.getByRole('button', { name: 'Apply', exact: true })).toBeDisabled();
+
+            await fillEditableInput(page, 'Enter filter value', '2147483647');
+            await page.getByRole('button', { name: 'Apply', exact: true }).click();
+            expect(updated[0]?.value).toEqual([-1, 2147483647]);
+        });
+
+        test('returns focus to the value input when typed entries are removed with the keyboard', async ({ mount, page }) => {
             await mount(<FilterWidgetTestWrapper availableFilters={keySizeAsTypedInput} />);
 
             await configureMetaFilter(page, 'Key Size', 'KEY_SIZE', 'Equals', FilterConditionOperator.Equals);
-            await fillEditableInput(page, 'Enter filter value', '2048');
-            await page.locator('#valueSelect').press('Enter');
-            await page.getByRole('button', { name: 'Remove 2048 from Key Size' }).press('Enter');
+            await addTypedEntry(page, '2048');
+            await addTypedEntry(page, '4096');
 
+            await page.getByRole('button', { name: 'Remove 2048 from Key Size' }).press('Enter');
+            await expect(page.getByTestId('filter-value-chip')).toHaveText(['4096']);
+            await expect(page.locator('#valueSelect')).toBeFocused();
+            await expect(page.getByRole('button', { name: 'Apply', exact: true })).toBeEnabled();
+
+            await page.getByRole('button', { name: 'Remove 4096 from Key Size' }).press('Enter');
             await expect(page.getByTestId('filter-value-chip')).toHaveCount(0);
             await expect(page.locator('#valueSelect')).toBeFocused();
+            await expect(page.getByRole('button', { name: 'Apply', exact: true })).toBeDisabled();
         });
 
         test('keeps the date input for a date attribute whose conditions are all list conditions', async ({ mount, page }) => {
@@ -610,9 +776,48 @@ test.describe('FilterWidget', () => {
 
             await configureMetaFilter(page, 'Custom Date', 'customDate', 'Equals', FilterConditionOperator.Equals);
 
-            await expect(page.getByText('Press Enter to add another value')).toHaveCount(0);
+            await expect(page.getByRole('button', { name: 'Add', exact: true })).toHaveCount(0);
             await expect(page.getByPlaceholder('Enter filter value')).toHaveCount(0);
         });
+
+        test('keeps a single text value for an audit log resource name', async ({ mount, page }) => {
+            let updated: SearchFilterModel[] = [];
+            await mount(
+                <FilterWidgetTestWrapper
+                    availableFilters={auditResourceName}
+                    onFilterUpdate={(filters) => {
+                        updated = filters;
+                    }}
+                />,
+            );
+
+            await configureMetaFilter(page, 'Resource Name', 'AUDIT_LOG_RESOURCE_NAME', 'Equals', FilterConditionOperator.Equals);
+            await fillEditableInput(page, 'Enter filter value', 'ca-a');
+            await page.locator('#valueSelect').press('Enter');
+            await expect(page.getByTestId('filter-value-chip')).toHaveCount(0);
+            await expect(page.locator('#valueSelect')).toHaveValue('ca-a');
+            await page.getByRole('button', { name: 'Apply', exact: true }).click();
+
+            expect(updated[0]?.value).toBe('ca-a');
+        });
+    });
+
+    test('keeps a plain text input and a single value for an ordinary text field under Equals', async ({ mount, page }) => {
+        let updated: SearchFilterModel[] = [];
+        await mount(
+            <FilterWidgetTestWrapper
+                onFilterUpdate={(filters) => {
+                    updated = filters;
+                }}
+            />,
+        );
+
+        await configureMetaFilter(page, 'Status', 'status', 'Equals', FilterConditionOperator.Equals);
+        await expect(page.getByRole('button', { name: 'Add', exact: true })).toHaveCount(0);
+        await fillEditableInput(page, 'Enter filter value', 'active');
+        await page.getByRole('button', { name: 'Apply', exact: true }).click();
+
+        expect(updated[0]?.value).toBe('active');
     });
 
     test('opens a saved single-value condition with that value selected in a multi-select', async ({ mount, page }) => {
@@ -629,6 +834,24 @@ test.describe('FilterWidget', () => {
 
         await page.getByText("'Key Size'").click();
         await expect(page.getByTestId('select-valueSelect-trigger')).toContainText('2048');
+        await page.getByRole('button', { name: 'Update', exact: true }).click();
+
+        expect(updated[0]?.value).toEqual([2048]);
+    });
+
+    test('opens a saved numeric string with the matching number option selected in a multi-select', async ({ mount, page }) => {
+        let updated: SearchFilterModel[] = [];
+        await mount(
+            <FilterWidgetTestWrapper
+                availableFilters={keySizeAsMultiSelect}
+                initialCurrentFilters={[keySizeFilter('2048')]}
+                onFilterUpdate={(filters) => {
+                    updated = filters;
+                }}
+            />,
+        );
+
+        await page.getByText("'Key Size'").click();
         await page.getByRole('button', { name: 'Update', exact: true }).click();
 
         expect(updated[0]?.value).toEqual([2048]);
