@@ -148,6 +148,34 @@ test.describe('TrustedCertificateAddDialog', () => {
         );
     });
 
+    // A retry sends only what was refused, and the note on what was added stays on screen until the retry answers.
+    test('keeps naming an earlier note while a retry of the refused certificate runs', async ({ mount, page }) => {
+        await mount(
+            <TrustedCertificateAddDialogWithStore
+                platform={saas}
+                candidates={candidates}
+                trustActions={[ResourceAction.Create]}
+                simulatedResult={{
+                    items: [
+                        { reference: 'cert-a', success: false, message: 'Expired' },
+                        { reference: 'cert-b', uuid: 'tc-b', success: true, message: 'The platform refused the certificate' },
+                    ],
+                }}
+            />,
+        );
+
+        await page.getByTestId('trusted-certificates-candidate-cert-a').check();
+        await page.getByTestId('trusted-certificates-candidate-cert-b').check();
+        await page.getByRole('button', { name: 'Add 2 certificates' }).click();
+        await page.getByTestId('simulate-add-result').dispatchEvent('click');
+        await page.getByTestId('simulate-empty-search').dispatchEvent('click');
+        await page.getByRole('button', { name: 'Add 1 certificate' }).click();
+
+        await expect(page.getByTestId('trusted-certificates-add-note-cert-b')).toHaveText(
+            'CN=Issuing B: The platform refused the certificate',
+        );
+    });
+
     // Every write reports into the one result the dialog reads, so an add sent beside another write could take its result.
     test('adds nothing while another write runs, however the dialog was opened', async ({ mount, page }) => {
         await mount(

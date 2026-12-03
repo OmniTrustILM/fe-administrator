@@ -51,7 +51,8 @@ export default function TrustedCertificateAddDialog({ isOpen, onClose, preselect
     const [selected, setSelected] = useState<string[]>([]);
     const [purposes, setPurposes] = useState<TrustedCertificatePurpose[]>(DEFAULT_PURPOSES);
     const awaitingResult = useRef(false);
-    // An added certificate is trusted, so the search the picker runs next drops it; its result is named from this record.
+    // An added certificate is trusted, so the search the picker runs next drops it; its result is named from this record,
+    // which keeps every name sent while the dialog is open, since an earlier result stays on screen through a retry.
     const sentNames = useRef<Record<string, string | undefined>>({});
 
     // Without a managed platform there is no purpose to choose: everything added is a validation trust anchor.
@@ -63,6 +64,7 @@ export default function TrustedCertificateAddDialog({ isOpen, onClose, preselect
         setPurposes(DEFAULT_PURPOSES);
         setTab(0);
         awaitingResult.current = false;
+        sentNames.current = {};
         onClose();
     }, [dispatch, onClose]);
 
@@ -90,7 +92,9 @@ export default function TrustedCertificateAddDialog({ isOpen, onClose, preselect
     }, [lastResult, close]);
 
     const add = (request: { certificateUuids?: string[]; certificateContent?: string }) => {
-        sentNames.current = Object.fromEntries((request.certificateUuids ?? []).map((uuid) => [uuid, listedSubjectOf(uuid)]));
+        for (const uuid of request.certificateUuids ?? []) {
+            sentNames.current[uuid] = listedSubjectOf(uuid) ?? sentNames.current[uuid];
+        }
         awaitingResult.current = true;
         dispatch(actions.addTrustedCertificates({ request: { ...request, purposes: requestPurposes } }));
     };
