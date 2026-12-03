@@ -19,7 +19,7 @@ import type { KeyAlgorithm, MetadataAttribute, TokenKeyStatus } from './';
  */
 export interface TokenKeyDto {
     /**
-     * Metadata identifying the key pair in the key storage. Send it back unchanged to onboard the key pair.
+     * Metadata identifying the key pair in the key storage, or the private key alone when `privateOnly` is true. Send it back unchanged to onboard the key.
      * @type {Array<MetadataAttribute>}
      * @memberof TokenKeyDto
      */
@@ -48,6 +48,12 @@ export interface TokenKeyDto {
      * @memberof TokenKeyDto
      */
     fingerprint?: string;
+    /**
+     * Whether the connector of the token instance reported the private key without its public key
+     * @type {boolean}
+     * @memberof TokenKeyDto
+     */
+    privateOnly: boolean;
     /**
      * Onboarding status of the key
      * @type {TokenKeyStatus}

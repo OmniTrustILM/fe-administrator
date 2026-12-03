@@ -170,7 +170,7 @@ export function CryptographicKeyFormWithStore({
             } else if (tokenKeyActions.listTokenKeys.match(action) && tokenKeys) {
                 api.dispatch(tokenKeyActions.listTokenKeysSuccess({ tokenKeys }));
             } else if (tokenKeyActions.onboardTokenKeys.match(action) && onboardingResults) {
-                api.dispatch(tokenKeyActions.onboardTokenKeysSuccess({ results: onboardingResults }));
+                api.dispatch(tokenKeyActions.onboardTokenKeysSuccess({ requestId: action.meta.requestId, results: onboardingResults }));
             }
             return result;
         };
