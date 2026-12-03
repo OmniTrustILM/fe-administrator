@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import type { UnknownAction } from '@reduxjs/toolkit';
 import { test, expect, type Locator, type Page } from '../../../../../playwright/ct-test';
 import { CertificateDownloadFormTestWrapper } from './CertificateDownloadFormTestWrapper';
@@ -207,5 +208,17 @@ test.describe('CertificateDownloadForm — a CVC', () => {
         expect(downloadCertificateRequests(actions)).toEqual([
             { certificateFormat: CertificateFormat.Raw, uuid: 'certificate-uuid', encoding: CertificateFormatEncoding.Der },
         ]);
+    });
+
+    test('saves the returned DER under the display name, as a .cvc file', async ({ mount, page }) => {
+        const der = Buffer.from([0x7f, 0x21, 0x03, 0x01, 0x02, 0x03]);
+        await mount(<CertificateDownloadFormTestWrapper naming={cvcNaming} certificateDownloadContent={der.toString('base64')} />);
+        const download = page.waitForEvent('download');
+
+        await page.getByRole('button', { name: 'Download' }).click();
+
+        const saved = await download;
+        expect(saved.suggestedFilename()).toBe('SEILMTERM00001.cvc');
+        expect(readFileSync(await saved.path())).toEqual(der);
     });
 });
