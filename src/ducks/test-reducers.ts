@@ -1184,12 +1184,11 @@ function tokenProfilesTestReducer(state: TokenProfilesTestState | undefined, _ac
 // Reducer key must match the real slice.name ('tokenKeys') so the key pages' onboarding selectors find this state.
 export type TokenKeysTestState = {
     isListingTokenKeys: boolean;
-    isOnboardingTokenKeys: boolean;
+    onboardingRequestId?: string;
 };
 
 const tokenKeysTestInitialState: TokenKeysTestState = {
     isListingTokenKeys: false,
-    isOnboardingTokenKeys: false,
 };
 
 function tokenKeysTestReducer(state: TokenKeysTestState | undefined, _action: UnknownAction): TokenKeysTestState {

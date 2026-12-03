@@ -149,26 +149,24 @@ describe('CryptographicKeyList', () => {
         { outcome: TokenKeyOnboardingOutcome.Onboarded, ending: 'onboards a new key' },
         { outcome: TokenKeyOnboardingOutcome.JoinedExistingKey, ending: 'joins a key pair to an existing key' },
     ])('refreshes as soon as an onboarding from its Create Key dialog $ending, however the dialog is then closed', async ({ outcome }) => {
-        state = {
-            ...state,
-            tokenKeys: tokenKeysReducer(
-                state.tokenKeys,
-                tokenKeysActions.onboardTokenKeys({
-                    tokenInstanceUuid: 'token',
-                    tokenProfileUuid: 'profile',
-                    keys: [],
-                    captions: {},
-                    customAttributes: [],
-                }),
-            ),
-        };
+        const onboarding = tokenKeysActions.onboardTokenKeys({
+            tokenInstanceUuid: 'token',
+            tokenProfileUuid: 'profile',
+            keys: [],
+            captions: {},
+            customAttributes: [],
+        });
+        state = { ...state, tokenKeys: tokenKeysReducer(state.tokenKeys, onboarding) };
         await renderList();
         expect(listRefreshToken()).toBe('0');
 
         const results = [{ keyPairMeta: keyPairMeta('handle'), outcome, keyUuid: 'key-1', keyName: 'signer' }];
         state = {
             ...state,
-            tokenKeys: tokenKeysReducer(state.tokenKeys, tokenKeysActions.onboardTokenKeysSuccess({ results })),
+            tokenKeys: tokenKeysReducer(
+                state.tokenKeys,
+                tokenKeysActions.onboardTokenKeysSuccess({ requestId: onboarding.meta.requestId, results }),
+            ),
         };
         await renderList();
 
@@ -176,19 +174,14 @@ describe('CryptographicKeyList', () => {
     });
 
     it('does not refresh for an onboarding that onboarded no key', async () => {
-        state = {
-            ...state,
-            tokenKeys: tokenKeysReducer(
-                state.tokenKeys,
-                tokenKeysActions.onboardTokenKeys({
-                    tokenInstanceUuid: 'token',
-                    tokenProfileUuid: 'profile',
-                    keys: [],
-                    captions: {},
-                    customAttributes: [],
-                }),
-            ),
-        };
+        const onboarding = tokenKeysActions.onboardTokenKeys({
+            tokenInstanceUuid: 'token',
+            tokenProfileUuid: 'profile',
+            keys: [],
+            captions: {},
+            customAttributes: [],
+        });
+        state = { ...state, tokenKeys: tokenKeysReducer(state.tokenKeys, onboarding) };
         await renderList();
 
         const results = [
@@ -196,7 +189,10 @@ describe('CryptographicKeyList', () => {
         ];
         state = {
             ...state,
-            tokenKeys: tokenKeysReducer(state.tokenKeys, tokenKeysActions.onboardTokenKeysSuccess({ results })),
+            tokenKeys: tokenKeysReducer(
+                state.tokenKeys,
+                tokenKeysActions.onboardTokenKeysSuccess({ requestId: onboarding.meta.requestId, results }),
+            ),
         };
         await renderList();
 
@@ -220,7 +216,7 @@ describe('CryptographicKeyList', () => {
         state = {
             ...state,
             certificates: { ...state.certificates, isImporting: false },
-            tokenKeys: { ...state.tokenKeys, isOnboardingTokenKeys: true },
+            tokenKeys: { ...state.tokenKeys, onboardingRequestId: 'onboarding' },
         };
         await renderList();
         await clickByTitle(container, 'Create Key');
@@ -228,7 +224,7 @@ describe('CryptographicKeyList', () => {
         await clickByText(container, 'toggle');
         expect(createKeyDialog()).toBeDefined();
 
-        state = { ...state, tokenKeys: { ...state.tokenKeys, isOnboardingTokenKeys: false } };
+        state = { ...state, tokenKeys: { ...state.tokenKeys, onboardingRequestId: undefined } };
         await renderList();
         await clickByText(container, 'toggle');
         expect(createKeyDialog()).toBeUndefined();
