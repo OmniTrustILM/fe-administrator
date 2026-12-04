@@ -123,7 +123,7 @@ export default function CertificateRenewDialog({ certificate, onCancel, onDone, 
     const canRenew =
         (!hasChallenge || !!authorizationSecret?.trim()) &&
         !renew.isFetching &&
-        (!showsRequestUpload || !!fileContent) &&
+        (!(isCvc || uploadCsr) || !!fileContent) &&
         (!isCvc || isAuthenticatedCvcRequest(fileContent));
     const canSubmit = !isSubmitting && (registerSuccessor ? successor.canRegister : canRenew);
 
