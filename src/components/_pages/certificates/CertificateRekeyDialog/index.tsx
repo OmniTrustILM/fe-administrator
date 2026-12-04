@@ -31,7 +31,12 @@ import {
     selectors as utilsCertificateRequestSelectors,
 } from '../../../../ducks/utilsCertificateRequest';
 import CertificateAttributes from '../../../CertificateAttributes';
-import { isAuthenticatedCvcRequest, normalizeCvcUploadContent, notAuthenticatedCvcRequestMessage } from 'utils/certificate';
+import {
+    isAuthenticatedCvcRequest,
+    isBlankUploadContent,
+    normalizeCvcUploadContent,
+    notAuthenticatedCvcRequestMessage,
+} from 'utils/certificate';
 import FileUpload from '../../../Input/FileUpload/FileUpload';
 import TabLayout from 'components/Layout/TabLayout';
 import Switch from 'components/Switch';
@@ -483,7 +488,7 @@ export default function CertificateRekeyDialog({ onCancel, onDone, onRegister, c
                                                 dispatch(utilsCertificateRequestActions.reset());
                                             }}
                                             onFileContentLoaded={(fileContent) => {
-                                                setFileContent(fileContent);
+                                                setFileContent(isBlankUploadContent(fileContent) ? '' : fileContent);
                                                 // The request preview parses PKCS#10 only
                                                 if (health && !isCvc) {
                                                     dispatch(

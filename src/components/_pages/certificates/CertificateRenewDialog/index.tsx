@@ -23,7 +23,7 @@ import OperationAttributesEditor from '../OperationAttributesEditor';
 import { useOperationAttributes } from '../OperationAttributesEditor/useOperationAttributes';
 import SuccessorRegistrationFields from '../SuccessorRegistration';
 import { type SuccessorFormValues, useSuccessorRegistration } from '../SuccessorRegistration/useSuccessorRegistration';
-import { isAuthenticatedCvcRequest, notAuthenticatedCvcRequestMessage } from 'utils/certificate';
+import { isAuthenticatedCvcRequest, isBlankUploadContent, notAuthenticatedCvcRequestMessage } from 'utils/certificate';
 
 type Props = {
     certificate: CertificateDetailResponseModel;
@@ -209,12 +209,14 @@ export default function CertificateRenewDialog({ certificate, onCancel, onDone, 
                                                 : undefined
                                         }
                                         // The previous request goes with its content, so that only a newly loaded one is submitted.
+                                        // A replacement that was begun must be waited for, so it counts as an upload from then on.
                                         onContentChange={() => {
+                                            setUploadCsr(true);
                                             setFileContent(undefined);
                                             dispatch(utilsCertificateRequestActions.reset());
                                         }}
                                         onFileContentLoaded={(fileContent) => {
-                                            setFileContent(fileContent);
+                                            setFileContent(isBlankUploadContent(fileContent) ? undefined : fileContent);
                                             // The request preview parses PKCS#10 only
                                             if (health && !isCvc) {
                                                 dispatch(

@@ -197,6 +197,28 @@ test.describe('CertificateRenewDialog — challenge', () => {
         expect(renewals[0].fileContent).toBeUndefined();
     });
 
+    test('waits for the replacement of an X.509 certificate without a platform key once one is begun', async ({ mount, page }) => {
+        const renewals: { fileContent?: string }[] = [];
+        await mount(<CertificateRenewDialogTestWrapper allowWithoutFile={false} onRenew={(data) => renewals.push(data)} />);
+        await page.locator('textarea').fill('csr-content');
+        await expect(page.getByTestId('renewSubmit')).toBeEnabled();
+
+        await page.locator('textarea').fill('');
+
+        await expect(page.getByTestId('renewSubmit')).toBeDisabled();
+        expect(renewals).toHaveLength(0);
+    });
+
+    test('does not renew with a pasted CSR of only whitespace', async ({ mount, page }) => {
+        const renewals: { fileContent?: string }[] = [];
+        await mount(<CertificateRenewDialogTestWrapper allowWithoutFile={false} onRenew={(data) => renewals.push(data)} />);
+
+        await page.locator('textarea').fill('  \n  ');
+
+        await expect(page.getByTestId('renewSubmit')).toBeDisabled();
+        expect(renewals).toHaveLength(0);
+    });
+
     test('a CSR is not sent once the upload switch is turned back off', async ({ mount, page }) => {
         const renewals: { fileContent?: string }[] = [];
         await mount(<CertificateRenewDialogTestWrapper onRenew={(data) => renewals.push(data)} />);
