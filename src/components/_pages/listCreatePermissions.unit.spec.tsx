@@ -48,7 +48,7 @@ type ListCase = {
     name: string;
     page: () => ReactElement;
     resource: Resource;
-    controls: { tooltip: string; action: ResourceAction; onObjects?: boolean }[];
+    controls: { tooltip: string; action: ResourceAction }[];
     filterKey?: string;
 };
 
@@ -77,7 +77,7 @@ const lists: ListCase[] = [
         name: 'Global Metadata',
         page: () => <GlobalMetadataList />,
         resource: Resource.Attributes,
-        controls: [createControl, { tooltip: 'Promote', action: ResourceAction.Update, onObjects: true }],
+        controls: [createControl, { tooltip: 'Promote', action: ResourceAction.Update }],
     },
     { name: 'Rules', page: () => <RulesList />, resource: Resource.Rules, controls: [createControl], filterKey: WorkflowListKey.rules },
     {
@@ -184,12 +184,12 @@ describe('list page Create follows the user permissions', () => {
                 for (const control of list.controls) expect(button(control.tooltip)?.disabled, control.tooltip).toBe(true);
             });
 
-            it('accepts object-scoped grants only on the controls that take them', async () => {
+            it('checks each control on the whole resource, as Core does', async () => {
                 await render(list, []);
 
                 for (const control of list.controls) {
                     const check = actionAvailabilityFake.checks.find((entry) => entry.action === control.action);
-                    expect(!!check?.options?.onObjects, control.tooltip).toBe(!!control.onObjects);
+                    expect(check?.options?.onObjects, control.tooltip).toBeFalsy();
                 }
             });
         });

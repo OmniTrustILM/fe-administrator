@@ -71,7 +71,7 @@ export default function GlobalMetadataList() {
                 icon: 'push',
                 disabled: false,
                 tooltip: 'Promote',
-                requires: can(ResourceAction.Update, { onObjects: true }),
+                requires: can(ResourceAction.Update),
                 onClick: () => setShowPromote(true),
             },
             { icon: 'trash', disabled: checkedRows.length === 0, tooltip: 'Delete', onClick: () => setConfirmDelete(true) },
