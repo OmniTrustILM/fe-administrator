@@ -14,3 +14,7 @@ import type { Resource, ResourceAction } from 'types/openapi';
  */
 export const hasResourceAction = (profile: UserProfileDetailModel | undefined, resource: Resource, action: ResourceAction): boolean =>
     !!profile?.permissions?.allowedActions?.some((granted) => granted.resource === resource && granted.actions?.includes(action));
+
+/** Whether the signed-in user may list every one of `resources`, as the profile's `allowedListings` reports it. */
+export const mayListAll = (profile: UserProfileDetailModel | undefined, ...resources: Resource[]): boolean =>
+    resources.every((resource) => !!profile?.permissions?.allowedListings?.includes(resource));

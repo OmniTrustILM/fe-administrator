@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { SecretType } from 'types/openapi';
+import { Resource, SecretType } from 'types/openapi';
 import { expect, test } from '../../../../../playwright/ct-test';
 import SecretFormPresetHarness from './SecretFormPresetHarness';
 
@@ -192,6 +192,23 @@ test.describe('SecretForm preset', () => {
         await expect(page.locator('#secret-privatekey-content')).toHaveValue('');
         await expect(page.getByTestId('secret-generated-key')).toHaveText('');
         await expect(page.getByRole('button', { name: 'Generate key' })).toBeEnabled();
+    });
+
+    test('requests the owner, group and vault profile lists for a user who may list them', async ({ mount, page }) => {
+        await mount(<SecretFormPresetHarness />);
+
+        await expect(page.getByTestId('store-action-types')).toContainText('vaultProfiles/listVaultProfiles');
+        await expect(page.getByTestId('store-action-types')).toContainText('users/list');
+        await expect(page.getByTestId('store-action-types')).toContainText('certificateGroups/listGroups');
+    });
+
+    test('skips the owner, group and vault profile lists for a user who may not list them', async ({ mount, page }) => {
+        await mount(<SecretFormPresetHarness allowedListings={[Resource.VaultProfiles]} />);
+
+        await expect(page.getByLabel('Name')).toBeVisible();
+        await expect(page.getByTestId('store-action-types')).not.toContainText('vaultProfiles/listVaultProfiles');
+        await expect(page.getByTestId('store-action-types')).not.toContainText('users/list');
+        await expect(page.getByTestId('store-action-types')).not.toContainText('certificateGroups/listGroups');
     });
 
     test("loads a vault profile's attributes without the store when creating directly", async ({ mount, page }) => {

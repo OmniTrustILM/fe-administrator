@@ -4,6 +4,10 @@ import { createRoot, type Root } from 'react-dom/client';
 
 import SecretDetail from './index';
 import { PlatformEnum, Resource } from 'types/openapi';
+import { actions as approvalActions } from 'ducks/approvals';
+import { actions as userActions } from 'ducks/users';
+import { actions as groupActions } from 'ducks/certificateGroups';
+import { actions as vaultProfileActions } from 'ducks/vault-profiles';
 import { COMMON_GROUPS_STATE, COMMON_USERS_STATE, COMMON_VAULT_PROFILES_STATE } from '../../test-utils/mockModules';
 import { clickByText, clickByTitle } from '../../test-utils/domActions';
 import { setupReactActEnvironment } from '../../test-utils/reactActEnvironment';
@@ -14,6 +18,17 @@ import {
 } from '../../test-utils/secretOwnerGroupVaultActions';
 
 setupReactActEnvironment();
+
+const FULL_LISTINGS = [Resource.Users, Resource.Groups, Resource.VaultProfiles, Resource.Vaults, Resource.Approvals];
+
+const LOOKUP_LISTS = [
+    { name: 'users', type: userActions.list.type, listings: [Resource.Users] },
+    { name: 'groups', type: groupActions.listGroups.type, listings: [Resource.Groups] },
+    { name: 'vault profiles', type: vaultProfileActions.listVaultProfiles.type, listings: [Resource.VaultProfiles, Resource.Vaults] },
+    { name: 'approvals', type: approvalActions.listApprovals.type, listings: [Resource.Approvals] },
+];
+
+const dispatchedTypes = (dispatch: ReturnType<typeof vi.fn>) => dispatch.mock.calls.map(([action]) => (action as { type: string }).type);
 
 vi.mock('react-redux', async () => {
     return await import('../../test-utils/reactReduxMockModule');
@@ -41,12 +56,14 @@ vi.mock('components/Container', async () => {
 vi.mock('components/Layout/TabLayout', () => ({
     default: ({ tabs }: any) => (
         <div>
-            {tabs.map((tab: any) => (
-                <div key={tab.title} data-testid={`tab-${tab.title}`}>
-                    <h3>{tab.title}</h3>
-                    {tab.content}
-                </div>
-            ))}
+            {tabs
+                .filter((tab: any) => !tab.hidden)
+                .map((tab: any) => (
+                    <div key={tab.title} data-testid={`tab-${tab.title}`}>
+                        <h3>{tab.title}</h3>
+                        {tab.content}
+                    </div>
+                ))}
         </div>
     ),
 }));
@@ -174,6 +191,7 @@ describe('SecretDetail compliance integration', () => {
             users: COMMON_USERS_STATE,
             certificateGroups: COMMON_GROUPS_STATE,
             vaultProfiles: COMMON_VAULT_PROFILES_STATE,
+            auth: { profile: { permissions: { allowedListings: FULL_LISTINGS } } },
             approvals: {
                 approvals: [
                     {
@@ -202,6 +220,37 @@ describe('SecretDetail compliance integration', () => {
         } as any;
 
         useSelectorMock.mockImplementation((selector: any) => selector(state));
+    });
+
+    for (const lookup of LOOKUP_LISTS) {
+        for (const missing of lookup.listings) {
+            it(`does not request the ${lookup.name} without ${missing} listing`, async () => {
+                state.auth.profile.permissions.allowedListings = FULL_LISTINGS.filter((resource) => resource !== missing);
+                await act(async () => {
+                    root.render(<SecretDetail />);
+                });
+
+                expect(dispatchedTypes(dispatch)).not.toContain(lookup.type);
+            });
+        }
+
+        it(`requests the ${lookup.name} for a user who may list them`, async () => {
+            await act(async () => {
+                root.render(<SecretDetail />);
+            });
+
+            expect(dispatchedTypes(dispatch)).toContain(lookup.type);
+        });
+    }
+
+    it('hides the Approvals tab without approvals listing', async () => {
+        state.auth.profile.permissions.allowedListings = FULL_LISTINGS.filter((resource) => resource !== Resource.Approvals);
+        await act(async () => {
+            root.render(<SecretDetail />);
+        });
+
+        expect(container.querySelector('[data-testid="tab-Approvals"]')).toBeNull();
+        expect(container.querySelector('[data-testid="tab-Details"]')).not.toBeNull();
     });
 
     it('shows compliance status, approvals tab, and renders validation tab compliance widget', async () => {
