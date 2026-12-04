@@ -29,12 +29,17 @@ import {
     signDocumentRequestOf,
 } from './signDocumentRequest';
 import {
+    canChooseField,
     canDrawPlacement,
-    placementAttributeNames,
-    placementFieldValues,
-    placementInForm,
+    chosenFieldValues,
+    coordinatePlacementInForm,
+    drawnPlacementValues,
+    drawsVisibleSignature,
+    fieldNameInForm,
+    placementNames,
     seededPlacementFields,
-    withoutPlacementNames,
+    withoutAnchorNames,
+    withoutPagePlacementNames,
 } from './stampPlacement';
 
 // At three columns, the input and a signed result share three grid rows: the titles, what sits above each page, and the pages.
@@ -117,7 +122,10 @@ export default function SignDocumentPage() {
     );
     const documentIsPdf = document !== undefined && isPdf(document.bytes);
     const drawingAllowed = canDrawPlacement(allowedDescriptors);
-    const placement = placementInForm(signDocumentAttributesEditorId, formValues);
+    const placement = coordinatePlacementInForm(signDocumentAttributesEditorId, formValues);
+    const fieldChoosingAllowed = canChooseField(allowedDescriptors);
+    const chosenFieldName = fieldNameInForm(signDocumentAttributesEditorId, formValues);
+    const visibleSignatureDrawn = drawsVisibleSignature(signDocumentAttributesEditorId, formValues, editedNames, profileAttributes);
 
     useEffect(() => {
         dispatch(nativeSigningActions.listSignableProfiles());
@@ -172,18 +180,25 @@ export default function SignDocumentPage() {
         setPageCount(0);
         for (const [name, value] of seededPlacementFields(signDocumentAttributesEditorId, allowedDescriptors, profileAttributes))
             methods.resetField(name, { defaultValue: value });
-        setEditedNames(withoutPlacementNames);
+        setEditedNames(withoutPagePlacementNames);
         dispatch(nativeSigningActions.clearSignDocumentOutcome());
     };
 
-    const fillPlacement = useCallback(
-        (drawn: CoordinatePlacement) => {
-            for (const [name, value] of placementFieldValues(signDocumentAttributesEditorId, drawn)) {
-                methods.setValue(name, value, { shouldDirty: true });
-            }
-            setEditedNames((current) => new Set([...current, ...Object.values(placementAttributeNames)]));
+    // The request leaves out an anchor the page empties. An emptied selection may not read as empty content.
+    const placeBy = useCallback(
+        (values: Array<[string, unknown]>) => {
+            for (const [formKey, value] of values) methods.setValue(formKey, value, { shouldDirty: true });
+            setEditedNames((current) => withoutAnchorNames(new Set([...current, ...placementNames])));
         },
         [methods],
+    );
+    const fillPlacement = useCallback(
+        (drawn: CoordinatePlacement) => placeBy(drawnPlacementValues(signDocumentAttributesEditorId, drawn)),
+        [placeBy],
+    );
+    const chooseField = useCallback(
+        (fieldName: string) => placeBy(chosenFieldValues(signDocumentAttributesEditorId, fieldName)),
+        [placeBy],
     );
 
     const profileOptions = signableProfiles.map((profile) => ({ value: profile.uuid, label: profile.name }));
@@ -271,9 +286,13 @@ export default function SignDocumentPage() {
                                 onPageCount={setPageCount}
                                 toolbar={<PageControls view={view} pageCount={pageCount} onChange={setView} />}
                                 drawingAllowed={drawingAllowed}
-                                drawingLocked={isSigningDocument}
+                                placementLocked={isSigningDocument}
                                 placement={placement}
                                 onPlacementDrawn={fillPlacement}
+                                fieldChoosingAllowed={fieldChoosingAllowed}
+                                chosenFieldName={chosenFieldName}
+                                onFieldChosen={chooseField}
+                                visibleSignatureDrawn={visibleSignatureDrawn}
                             />
                         </Widget>
                     )}
