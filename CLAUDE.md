@@ -309,15 +309,14 @@ Follow the rules of Robert C. Martin's *Clean Code* and *Clean Architecture* in 
 
 - Follow standard conventions.
 - Keep it simple. Reduce complexity as much as possible.
-- Boy Scout rule: leave the code cleaner than you found it.
+- Boy Scout rule: leave the code the change touches cleaner than you found it. Problems elsewhere get
+  their own change.
 - Always find the root cause of a problem.
 
 **Design**
 
 - Keep configurable data at high levels.
-- Prefer polymorphism to if/else or switch/case.
 - Prevent over-configurability.
-- Use dependency injection.
 - Law of Demeter: a module knows only its direct dependencies.
 
 **Understandability**
@@ -325,8 +324,8 @@ Follow the rules of Robert C. Martin's *Clean Code* and *Clean Architecture* in 
 - Be consistent: do similar things the same way.
 - Use explanatory variables.
 - Encapsulate boundary conditions in one place.
-- Prefer dedicated value objects to primitive types.
-- Avoid logical dependency: a method must not rely on something else in the same class to work correctly.
+- Prefer a narrowed type, such as a string-literal union or an enum, to a bare `string` or `number`.
+- Avoid logical dependency: a function must not rely on unstated state elsewhere in its module to work correctly.
 - Avoid negative conditionals.
 
 **Names**
@@ -349,9 +348,7 @@ Follow the rules of Robert C. Martin's *Clean Code* and *Clean Architecture* in 
 
 **Comments**
 
-- Explain yourself in code, not in comments.
-- No redundant or obvious comments, no closing-brace comments, no commented-out code.
-- Use a comment only to explain intent or warn of consequences, never to restate what the code does.
+- Follow the comment rule under Code Style.
 
 **Source structure**
 
@@ -365,9 +362,7 @@ Follow the rules of Robert C. Martin's *Clean Code* and *Clean Architecture* in 
 - Hide internal structure.
 - Prefer data structures; avoid hybrids that are half object, half data.
 - Objects are small, do one thing, and have few instance variables.
-- A base class knows nothing about its derivatives.
 - Prefer many functions to passing code into a function to select behaviour.
-- Prefer non-static methods to static methods.
 
 **Tests**
 
