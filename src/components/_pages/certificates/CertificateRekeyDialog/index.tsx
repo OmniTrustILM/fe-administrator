@@ -490,7 +490,7 @@ export default function CertificateRekeyDialog({ onCancel, onDone, onRegister, c
                                             onFileContentLoaded={(fileContent) => {
                                                 setFileContent(isBlankUploadContent(fileContent) ? '' : fileContent);
                                                 // The request preview parses PKCS#10 only
-                                                if (health && !isCvc) {
+                                                if (health && !isCvc && !isBlankUploadContent(fileContent)) {
                                                     dispatch(
                                                         utilsCertificateRequestActions.parseCertificateRequest({
                                                             content: fileContent,

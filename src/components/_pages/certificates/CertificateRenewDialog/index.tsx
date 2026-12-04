@@ -218,7 +218,7 @@ export default function CertificateRenewDialog({ certificate, onCancel, onDone, 
                                         onFileContentLoaded={(fileContent) => {
                                             setFileContent(isBlankUploadContent(fileContent) ? undefined : fileContent);
                                             // The request preview parses PKCS#10 only
-                                            if (health && !isCvc) {
+                                            if (health && !isCvc && !isBlankUploadContent(fileContent)) {
                                                 dispatch(
                                                     utilsCertificateRequestActions.parseCertificateRequest({
                                                         content: fileContent,

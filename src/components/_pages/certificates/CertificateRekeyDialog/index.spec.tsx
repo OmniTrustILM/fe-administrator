@@ -517,4 +517,19 @@ test.describe('CertificateRekeyDialog — an X.509 request', () => {
             (await dispatched(page)).filter((a) => a.type === 'utilsCertificateRequest/parseCertificateRequest').length;
         await expect.poll(parses).toBe(1);
     });
+
+    test('asks for no preview of a pasted CSR of only whitespace', async ({ mount, page }) => {
+        await mount(
+            <CertificateRekeyDialogTestWrapper preloadedState={{ ...loadedRegisterSchemaState, utilsActuator: { health: {} } } as never} />,
+        );
+        await chooseExternalCsr(page);
+        const parses = async () =>
+            (await dispatched(page)).filter((a) => a.type === 'utilsCertificateRequest/parseCertificateRequest').length;
+        await expect.poll(parses).toBe(1);
+
+        await page.locator('textarea').fill('  \n  ');
+
+        await page.waitForTimeout(300);
+        expect(await parses()).toBe(1);
+    });
 });

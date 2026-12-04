@@ -541,4 +541,18 @@ test.describe('CertificateRenewDialog — a CVC', () => {
             (await dispatchedTypes(page)).filter((type) => type === 'utilsCertificateRequest/parseCertificateRequest').length;
         await expect.poll(parses).toBe(1);
     });
+
+    test('asks for no preview of a pasted CSR of only whitespace', async ({ mount, page }) => {
+        await mount(<CertificateRenewDialogTestWrapper preloadedState={{ utilsActuator: { health: {} } } as never} />);
+        await page.getByText('Upload new CSR ?').click();
+        await page.getByLabel('File content').fill('-----BEGIN CERTIFICATE REQUEST-----\nMIIB\n-----END CERTIFICATE REQUEST-----');
+        const parses = async () =>
+            (await dispatchedTypes(page)).filter((type) => type === 'utilsCertificateRequest/parseCertificateRequest').length;
+        await expect.poll(parses).toBe(1);
+
+        await page.getByLabel('File content').fill('  \n  ');
+
+        await page.waitForTimeout(300);
+        expect(await parses()).toBe(1);
+    });
 });
