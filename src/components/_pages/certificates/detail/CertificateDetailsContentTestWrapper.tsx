@@ -7,7 +7,14 @@ import { testInitialState } from 'ducks/test-reducers';
 
 import type { CertificateDetailResponseModel } from 'types/certificate';
 import type { UserProfileDetailModel } from 'types/auth';
-import { type CertificateRegistrationState, CertificateState, CertificateType, Resource, type ResourceAction } from 'types/openapi';
+import {
+    type CertificateRegistrationState,
+    CertificateState,
+    CertificateType,
+    PlatformEnum,
+    Resource,
+    type ResourceAction,
+} from 'types/openapi';
 import { resolveAvailability } from 'utils/availability';
 import type { ActionAvailability } from 'utils/useActionAvailability';
 import { overlaySliceReducer, useRecordingStore } from 'utils/test-helpers';
@@ -19,8 +26,12 @@ export type CertificateDetailsContentTestWrapperProps = Readonly<{
     registrationState?: CertificateRegistrationState;
     /** What the allowed-actions endpoint answered for the certificate; omitted means every action. */
     allowedActions?: ResourceAction[];
-    /** Fields that replace the test certificate's own, such as a pending state or a trusted flag. */
+    /** Fields that replace the test certificate's own, such as a pending state or its trust. */
     certificateOverrides?: Partial<CertificateDetailResponseModel>;
+    /** The profile's grants on trusted certificates, which the trust row reads from the store. */
+    trustActions?: ResourceAction[];
+    /** Whether the profile may list trusted certificates, which the section the trust row links to needs. */
+    trustListing?: boolean;
 }>;
 
 const testCertificate = (registrationState: CertificateRegistrationState | undefined): CertificateDetailResponseModel =>
@@ -54,6 +65,21 @@ const dialogActions = [
 // Register waits for the RA profile's register schema; stand in a loaded, empty one unless a test brings its own.
 const loadedRegisterSchema = { certificates: { ...testInitialState.certificates, registerAttributes: { 'ra-profile-uuid': [] } } };
 
+const trustEnums = {
+    platformEnums: {
+        [PlatformEnum.TrustedCertificatePurpose]: {
+            validation: { code: 'validation', label: 'Validation' },
+            platform: { code: 'platform', label: 'Platform' },
+        },
+        [PlatformEnum.TrustedCertificatePlatformState]: {
+            applied: { code: 'applied', label: 'Applied' },
+            removing: { code: 'removing', label: 'Removing' },
+        },
+    },
+};
+
+const NO_TRUST_ACTIONS: ResourceAction[] = [];
+
 const rootReducer = overlaySliceReducer('certificates', certificatesReducer, dialogActions);
 
 const profile = { username: 'user' } as UserProfileDetailModel;
@@ -62,6 +88,8 @@ export function CertificateDetailsContentTestWrapper({
     registrationState,
     allowedActions,
     certificateOverrides,
+    trustActions = NO_TRUST_ACTIONS,
+    trustListing = false,
 }: CertificateDetailsContentTestWrapperProps) {
     const certificate = useMemo(
         () => ({ ...testCertificate(registrationState), ...certificateOverrides }),
@@ -81,7 +109,24 @@ export function CertificateDetailsContentTestWrapper({
     );
     const [refetches, setRefetches] = useState(0);
 
-    const { store, dispatched } = useRecordingStore(loadedRegisterSchema, 'certificates/', rootReducer);
+    const preloaded = useMemo(
+        () => ({
+            ...loadedRegisterSchema,
+            enums: trustEnums,
+            auth: {
+                ...testInitialState.auth,
+                profile: {
+                    ...profile,
+                    permissions: {
+                        allowedListings: trustListing ? [Resource.TrustedCertificates] : [],
+                        allowedActions: [{ resource: Resource.TrustedCertificates, actions: trustActions }],
+                    },
+                },
+            },
+        }),
+        [trustActions, trustListing],
+    );
+    const { store, dispatched } = useRecordingStore(preloaded as never, 'certificates/', rootReducer);
 
     return (
         <Provider store={store}>

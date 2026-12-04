@@ -23,6 +23,7 @@ import type {
     CertificateRequestDto,
     CertificateState,
     CertificateSubjectType,
+    CertificateTrustDto,
     CertificateType,
     CertificateValidationStatus,
     ComplianceStatus,

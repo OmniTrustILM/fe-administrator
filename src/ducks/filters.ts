@@ -34,6 +34,7 @@ export enum EntityType {
     SIGNING_RECORD,
     CRYPTO_ASSET,
     CBOM_SYNC_SKIP,
+    TRUSTED_CERTIFICATE,
 }
 
 /** Where a list's view strip stood: the tab it was on, and whether Standard was showing a drill-down's filters. */

@@ -430,28 +430,6 @@ describe('certificates slice', () => {
         expect(next.isUpdatingGroup).toBe(false);
     });
 
-    test('updateCertificateTrustedStatus / success / failure update trusted status', () => {
-        let next = reducer(
-            initialState,
-            actions.updateCertificateTrustedStatus({ uuid: 'cert-1', updateCertificateTrustedStatusRequest: {} as any }),
-        );
-        expect(next.isUpdatingTrustedStatus).toBe(true);
-
-        const stateWithCerts = {
-            ...initialState,
-            isUpdatingTrustedStatus: true,
-            certificates: [{ uuid: 'cert-1', trustedCa: false }] as any,
-            certificateDetail: { uuid: 'cert-1', trustedCa: false } as any,
-        };
-        next = reducer(stateWithCerts, actions.updateCertificateTrustedStatusSuccess({ uuid: 'cert-1', trustedCa: true }));
-        expect(next.isUpdatingTrustedStatus).toBe(false);
-        expect(next.certificates[0].trustedCa).toBe(true);
-        expect(next.certificateDetail?.trustedCa).toBe(true);
-
-        next = reducer({ ...next, isUpdatingTrustedStatus: true }, actions.updateCertificateTrustedStatusFailure({ error: 'err' }));
-        expect(next.isUpdatingTrustedStatus).toBe(false);
-    });
-
     test('updateRaProfile / success / failure update raProfile in certificates and detail', () => {
         let next = reducer(
             initialState,
@@ -1214,7 +1192,6 @@ describe('certificates selectors', () => {
         isUpdatingGroup: true,
         isUpdatingRaProfile: true,
         isUpdatingOwner: true,
-        isUpdatingTrustedStatus: true,
         isBulkUpdatingGroup: true,
         isBulkUpdatingRaProfile: true,
         isBulkUpdatingOwner: true,
@@ -1273,7 +1250,6 @@ describe('certificates selectors', () => {
         expect(selectors.isUpdatingGroup(state)).toBe(true);
         expect(selectors.isUpdatingRaProfile(state)).toBe(true);
         expect(selectors.isUpdatingOwner(state)).toBe(true);
-        expect(selectors.isUpdatingTrustedStatus(state)).toBe(true);
         expect(selectors.isBulkUpdatingGroup(state)).toBe(true);
         expect(selectors.isBulkUpdatingRaProfile(state)).toBe(true);
         expect(selectors.isBulkUpdatingOwner(state)).toBe(true);

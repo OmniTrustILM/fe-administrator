@@ -118,7 +118,6 @@ export enum LockWidgetNameEnum {
     VaultDetails,
     VaultProfileDetails,
     ListOfTrustedCertificates,
-    TrustedCertificateDetails,
     ListOfTspProfiles,
     TspProfileDetails,
     ListOfTimeQualityConfigurations,
