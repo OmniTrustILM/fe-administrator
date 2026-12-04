@@ -59,6 +59,36 @@ test.describe('CertificateDetailHeader — actions', () => {
         );
         await expect(page.getByRole('menuitem', { name: 'Renew', exact: true })).not.toHaveAttribute('aria-disabled', 'true');
     });
+
+    test('explains why an archived certificate offers no lifecycle operation', async ({ mount, page }) => {
+        await mount(<CertificateDetailHeaderTestWrapper certificateOverrides={{ archived: true }} />);
+        await page.getByRole('button', { name: 'More actions' }).click();
+
+        for (const label of ['Renew', 'Rekey', 'Revoke', 'Check compliance', 'Archive']) {
+            await expect(page.getByRole('menuitem', { name: label, exact: true })).toHaveAttribute('aria-disabled', 'true');
+        }
+        await expect(page.getByRole('menuitem', { name: 'Renew', exact: true })).toHaveAccessibleDescription('The certificate is archived');
+        await expect(page.getByRole('menuitem', { name: 'Archive', exact: true })).toHaveAccessibleDescription(
+            'The certificate is already archived',
+        );
+        await expect(page.getByRole('menuitem', { name: 'Unarchive', exact: true })).not.toHaveAttribute('aria-disabled', 'true');
+    });
+
+    test('withholds Complete while the registration is no longer active', async ({ mount, page }) => {
+        await mount(
+            <CertificateDetailHeaderTestWrapper
+                certificateOverrides={{
+                    state: CertificateState.Registered,
+                    registration: { state: CertificateRegistrationState.Locked, failedAttempts: 3 },
+                }}
+            />,
+        );
+        await page.getByRole('button', { name: 'More actions' }).click();
+
+        const complete = page.getByRole('menuitem', { name: 'Complete', exact: true });
+        await expect(complete).toHaveAttribute('aria-disabled', 'true');
+        await expect(complete).toHaveAccessibleDescription(/^Registration is /);
+    });
 });
 
 test.describe('CertificateDetailHeader — actions by supported operation', () => {
