@@ -259,6 +259,16 @@ test.describe('CertificateRekeyDialog — Register switch', () => {
         expect(registrations[0].authorizationSecret).toBe('successor-challenge');
     });
 
+    test('does not rekey with a pasted CSR of only whitespace', async ({ mount, page }) => {
+        await mount(<CertificateRekeyDialogTestWrapper />);
+        await chooseExternalCsr(page);
+        await expect(page.getByTestId('progress-button')).toBeEnabled();
+
+        await page.locator('textarea').fill('  \n  ');
+
+        await expect(page.getByTestId('progress-button')).toBeDisabled();
+    });
+
     test('an unfinished key choice left behind does not hold the registration back', async ({ mount, page }) => {
         const registrations: CertificateRegistrationRequestModel[] = [];
         await mount(<CertificateRekeyDialogTestWrapper onRegister={(request) => registrations.push(request)} />);
