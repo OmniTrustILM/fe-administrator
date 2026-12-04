@@ -582,6 +582,16 @@ test.describe('ViewTabs', () => {
         await expect(page.getByRole('menuitem', { name: 'Save to view' })).toHaveAttribute('aria-disabled', 'true');
     });
 
+    test('disables Save to view in the tab menu when the page cannot apply the ordering of the view', async ({ mount, page }) => {
+        await mount(strip({ dropsUnshownSort: true, views: [expiryWatch({ columns: [stored('COMMON_NAME')] })] }));
+
+        await page.getByTestId('view-tabs-tab-view-1').click();
+        expect((await appliedSlice(page)).sort).toBeUndefined();
+        await page.getByRole('button', { name: 'Actions for Expiry watch' }).click();
+
+        await expect(page.getByRole('menuitem', { name: 'Save to view' })).toHaveAttribute('aria-disabled', 'true');
+    });
+
     test('offers no Save to view in the Standard tab menu', async ({ mount, page }) => {
         await mount(strip({ driftSort: { fieldSource: FilterFieldSource.Property, fieldIdentifier: 'COMMON_NAME', direction: 'desc' } }));
 

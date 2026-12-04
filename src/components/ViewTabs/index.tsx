@@ -1,5 +1,6 @@
 import Dialog from 'components/Dialog';
 import Dropdown, { type DropdownItem } from 'components/Dropdown';
+import { toDisplayableSort } from 'components/PagedList/columnState';
 import SimpleBar from 'components/SimpleBar';
 import type { HandedInFilters, ViewPosition } from 'ducks/filters';
 import { actions as listViewActions, PENDING_VIEW_UUID, selectors as listViewSelectors } from 'ducks/listViews';
@@ -402,7 +403,8 @@ export default function ViewTabs({
 
     const currentSlice = useMemo<ViewSlice>(() => ({ columns, filters: storableFilters, sort }), [columns, storableFilters, sort]);
     const isDirty = isSliceDirty(storedSlice, currentSlice, activeView ? 'view' : 'standard');
-    const canSaveToView = isDirty || isSortDifferent(storedSlice.sort, currentSlice.sort);
+    // The page drops an ordering on a column it cannot sort by, so a view's own ordering it never applied is no change.
+    const canSaveToView = isDirty || isSortDifferent(toDisplayableSort(storedSlice.sort, columns), currentSlice.sort);
     const liveFiltersKey = filtersKey(filters);
     const isDrillDown = activeId === STANDARD_VIEW_ID && drillDownFilters !== undefined && liveFiltersKey === filtersKey(drillDownFilters);
 
