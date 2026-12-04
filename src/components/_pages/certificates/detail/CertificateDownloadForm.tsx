@@ -26,16 +26,18 @@ import KeystoreDownloadDialog, { KEYSTORE_FORMAT_OPTION } from '../KeystoreDownl
 
 const CVC_FILE_EXTENSION = '.cvc';
 
-interface ChainDownloadSwitchState {
-    isDownloadTriggered: boolean;
-    certificateEncoding?: CertificateFormatEncoding;
-    certificateFormat?: CertificateFormat;
-    isCopyTriggered?: boolean;
-    // What names the file, kept from the certificate the download was started for: the response can arrive after the
-    // detail on screen is another certificate's.
-    fileName?: string;
-    isCvc?: boolean;
-}
+type ChainDownloadSwitchState =
+    | { isDownloadTriggered: false }
+    | {
+          isDownloadTriggered: true;
+          certificateEncoding?: CertificateFormatEncoding;
+          certificateFormat?: CertificateFormat;
+          isCopyTriggered?: boolean;
+          // What names the file, kept from the certificate the download was started for: the response can arrive after the
+          // detail on screen is another certificate's.
+          fileName: string;
+          isCvc?: boolean;
+      };
 
 const CertificateDownloadForm = () => {
     const dispatch = useDispatch();
@@ -55,7 +57,6 @@ const CertificateDownloadForm = () => {
     const [isDownloadFormCertificateChain, setIsDownloadFormCertificateChain] = useState<boolean>(false);
     const [certificateFormatValue, setCertificateFormatValue] = useState<string>('');
 
-    const fileNameToDownload = certificateFileBaseName(certificate);
     // A CVC has the raw DER encoding only: nothing is chosen, and it has no chain to download with it.
     const isCvc = certificate?.certificateType === CertificateType.Cvc;
 
@@ -176,11 +177,11 @@ const CertificateDownloadForm = () => {
 
         downloadFile(
             Buffer.from(certificateChainDownloadContent.content ?? '', 'base64'),
-            (chainDownloadSwitch.fileName ?? fileNameToDownload) + '_chain' + extensionFormat,
+            chainDownloadSwitch.fileName + '_chain' + extensionFormat,
         );
 
         setChainDownloadSwitch({ isDownloadTriggered: false });
-    }, [certificateChainDownloadContent, chainDownloadSwitch, fileNameToDownload, certificateChainFormatEncodingMap, dispatch]);
+    }, [certificateChainDownloadContent, chainDownloadSwitch, certificateChainFormatEncodingMap, dispatch]);
 
     useEffect(() => {
         if (
@@ -205,13 +206,10 @@ const CertificateDownloadForm = () => {
             dispatch(alertActions.error('There was some error with the extension format.'));
         }
 
-        downloadFile(
-            Buffer.from(certificateDownloadContent.content ?? '', 'base64'),
-            (certificateDownloadSwitch.fileName ?? fileNameToDownload) + extensionFormat,
-        );
+        downloadFile(Buffer.from(certificateDownloadContent.content ?? '', 'base64'), certificateDownloadSwitch.fileName + extensionFormat);
 
         setCertificateDownloadSwitch({ isDownloadTriggered: false });
-    }, [certificateDownloadContent, certificateDownloadSwitch, fileNameToDownload, certificateFormatEncodingMap, dispatch]);
+    }, [certificateDownloadContent, certificateDownloadSwitch, certificateFormatEncodingMap, dispatch]);
 
     if (isCvc) {
         return (

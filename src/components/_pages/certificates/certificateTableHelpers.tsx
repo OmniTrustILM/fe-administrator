@@ -425,9 +425,8 @@ function buildIssuerCommonNameRows(certificate: CertificateDetailResponseModel):
 }
 
 /**
- * The rows of a CVC that replace the X.509 ones: its holder and authority reference (the authority reference follows the
- * issuer link when the issuer is in the inventory), role, terminal type by name, access rights and the effective and
- * expiration dates as the calendar dates the certificate names.
+ * The rows of a CVC that replace the X.509 ones. The authority reference follows the issuer link when the issuer is in
+ * the inventory, and the dates are the calendar dates the certificate names.
  */
 function buildCvcRows(certificate: CertificateDetailResponseModel): TableDataRow[] {
     const cvc = certificate;

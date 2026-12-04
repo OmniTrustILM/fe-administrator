@@ -82,7 +82,6 @@ function transformCertificateTypeDtoToModel(
     );
 }
 
-// A request of a type reads as the wide model: a field the type does not have is absent
 function transformCertificateRequestDtoToModel(request: CertificateRequestDto): CertificateRequestOfAnyType {
     return { ...request, certificateType: transformCertificateTypeDtoToModel(request.certificateType) } as CertificateRequestOfAnyType;
 }

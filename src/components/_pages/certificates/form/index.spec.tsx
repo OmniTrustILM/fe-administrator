@@ -1202,6 +1202,42 @@ test.describe('CertificateForm — certificate type', () => {
         expect(dispatched.filter((action) => action.type === 'certificates/issueCertificate')).toHaveLength(0);
     });
 
+    test('does not issue a CVC from a pasted request of only whitespace, and asks for one', async ({ mount, page }) => {
+        const dispatched: DispatchedAction[] = [];
+        await mount(
+            <CertificateFormTestWrapper onAction={(action) => dispatched.push(action)} preloadedState={withTypes([CertificateType.Cvc])} />,
+        );
+        await selectRaProfile(page);
+        await page.getByTestId('keySource-trigger').click();
+        await page.getByRole('option', { name: 'External', exact: true }).click();
+        await page.getByLabel('File content').fill('  \n  ');
+
+        await page.getByRole('button', { name: 'Create' }).click();
+
+        await expect(page.getByText('A CV request is required')).toBeVisible();
+        expect(dispatched.filter((action) => action.type === 'certificates/issueCertificate')).toHaveLength(0);
+    });
+
+    test('forgets the parsed request when the upload field goes away', async ({ mount, page }) => {
+        const dispatched: DispatchedAction[] = [];
+        await mount(
+            <CertificateFormTestWrapper
+                onAction={(action) => dispatched.push(action)}
+                preloadedState={{ ...withTypes([CertificateType.X509, CertificateType.Cvc]), ...existingKeyState }}
+            />,
+        );
+        await selectRaProfile(page);
+        await page.getByTestId('keySource-trigger').click();
+        await page.getByRole('option', { name: 'External', exact: true }).click();
+        const resets = () => dispatched.filter((action) => action.type === 'utilsCertificateRequest/reset').length;
+        await expect.poll(resets).toBeGreaterThan(0);
+        const resetsBefore = resets();
+
+        await selectExistingKey(page, 'keySource');
+
+        await expect.poll(resets).toBeGreaterThan(resetsBefore);
+    });
+
     const anotherRaProfile = { ...selectableRaProfile, uuid: 'ra-2', name: 'RA Two' };
     const csr = '-----BEGIN CERTIFICATE REQUEST-----\nMIIBWjCCAQACAQAwFjEUMBIGA1UEAwwLZXhhbXBsZS5jb20=\n-----END CERTIFICATE REQUEST-----';
     const typesLoading = 'Loading the certificate types of the RA profile…';

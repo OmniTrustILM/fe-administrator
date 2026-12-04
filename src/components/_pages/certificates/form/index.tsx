@@ -23,7 +23,7 @@ import { type AttributeDescriptorModel, isDataAttributeModel } from 'types/attri
 import { splitAttributeValidationErrors } from 'utils/raProfileValidation';
 import type { CertificateDetailResponseModel } from '../../../../types/certificate';
 import { CertificateType, PlatformEnum, Resource } from '../../../../types/openapi';
-import { issueRequestFormatFor } from 'utils/certificate';
+import { isBlankUploadContent, issueRequestFormatFor } from 'utils/certificate';
 import { requestAndKeyFields } from './requestAndKeyFields';
 import { selectors as enumSelectors, getEnumLabel } from 'ducks/enums';
 import { collectFormAttributes } from 'utils/attributes/attributes';
@@ -198,17 +198,10 @@ function useExternalKeySourceForCvc(isCvcRequest: boolean, { getValues, setValue
     }, [isCvcRequest, getValues, setValue]);
 }
 
-/** The request goes with the upload field it was loaded into, so a field that comes back starts empty and submits nothing. */
-function useDropRequestWithItsUpload(
-    uploadShown: boolean,
-    setFileContent: (content: string) => void,
-    setRequestMissing: (missing: boolean) => void,
-) {
+function useDropRequestWithItsUpload(uploadShown: boolean, dropRequest: () => void) {
     useEffect(() => {
-        if (uploadShown) return;
-        setFileContent('');
-        setRequestMissing(false);
-    }, [uploadShown, setFileContent, setRequestMissing]);
+        if (!uploadShown) dropRequest();
+    }, [uploadShown, dropRequest]);
 }
 
 interface CertificateFormProps {
@@ -529,7 +522,12 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
     const isExternalSource = uploadCsrSource === 'external';
     const needsUploadedRequest = !isRegister && isExternalSource && !!selectedRaProfile;
 
-    useDropRequestWithItsUpload(needsUploadedRequest, setFileContent, setRequestMissing);
+    const dropRequest = useCallback(() => {
+        setFileContent('');
+        setRequestMissing(false);
+        dispatch(utilsCertificateRequestActions.reset());
+    }, [dispatch]);
+    useDropRequestWithItsUpload(needsUploadedRequest, dropRequest);
 
     // A preview and a parse error belong to the type they were made for, so both go when the request stops or starts being previewed.
     const previewedRequest = useRef(previewsRequest);
@@ -672,7 +670,7 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
                 return;
             }
             // The upload lives outside the form state and the form skips native validation, so a missing request is caught here
-            if (needsUploadedRequest && !fileContent.trim()) {
+            if (needsUploadedRequest && isBlankUploadContent(fileContent)) {
                 setRequestMissing(true);
                 return;
             }
@@ -845,6 +843,7 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
                                         }}
                                         onFileContentLoaded={(uploadedContent) => {
                                             setFileContent(uploadedContent);
+                                            if (!isBlankUploadContent(uploadedContent)) setRequestMissing(false);
                                             dispatch(certificateActions.clearIssueErrors());
                                             // The type may have changed while the file was being read.
                                             if (health && previewedRequest.current) {

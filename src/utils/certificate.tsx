@@ -41,6 +41,15 @@ export function issueRequestFormatFor(certificateType: CertificateType | undefin
     return !certificateType || certificateType === CertificateType.X509 ? CertificateRequestFormat.Pkcs10 : undefined;
 }
 
+/** Whether the content of the upload field holds nothing but whitespace: a pasted text arrives base64-encoded, so a blank paste is not an empty string. */
+export function isBlankUploadContent(content: string): boolean {
+    try {
+        return atob(content).trim() === '';
+    } catch {
+        return content.trim() === '';
+    }
+}
+
 function padBase64(base64: string): string {
     return base64.padEnd(Math.ceil(base64.length / 4) * 4, '=');
 }

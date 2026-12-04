@@ -16,6 +16,7 @@ import {
     getCertificateStatusBadgeColor,
     getCertificateStatusColor,
     downloadFile,
+    isBlankUploadContent,
     isX509Certificate,
     normalizeCvcUploadContent,
     issueRequestFormatFor,
@@ -355,5 +356,21 @@ describe('normalizeCvcUploadContent', () => {
 
     test('returns an empty content as it is', () => {
         expect(normalizeCvcUploadContent('')).toBe('');
+    });
+});
+
+describe('isBlankUploadContent', () => {
+    test.each([
+        ['nothing', ''],
+        ['pasted spaces and line breaks', btoa('  \n \t')],
+    ])('is true for %s', (_name, content) => {
+        expect(isBlankUploadContent(content)).toBe(true);
+    });
+
+    test.each([
+        ['pasted text', btoa('MIIBWjCC')],
+        ['the bytes of a file', btoa(String.fromCharCode(0x7f, 0x21, 0x01, 0x01))],
+    ])('is false for %s', (_name, content) => {
+        expect(isBlankUploadContent(content)).toBe(false);
     });
 });
