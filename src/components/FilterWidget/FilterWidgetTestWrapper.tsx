@@ -11,6 +11,7 @@ import type { SearchFieldListModel, SearchFilterModel } from 'types/certificate'
 
 const conditionEnum = {
     [FilterConditionOperator.Equals]: { code: FilterConditionOperator.Equals, label: 'Equals' },
+    [FilterConditionOperator.NotEquals]: { code: FilterConditionOperator.NotEquals, label: 'Not equals' },
     [FilterConditionOperator.Contains]: { code: FilterConditionOperator.Contains, label: 'Contains' },
     [FilterConditionOperator.Empty]: { code: FilterConditionOperator.Empty, label: 'Empty' },
     [FilterConditionOperator.Matches]: { code: FilterConditionOperator.Matches, label: 'Matches' },
