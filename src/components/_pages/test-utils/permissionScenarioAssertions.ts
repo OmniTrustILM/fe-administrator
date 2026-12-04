@@ -36,3 +36,14 @@ export async function expectOnlyOffered<Control extends string>(
         Promise.resolve(),
     );
 }
+
+/** Asserts an actions-menu entry is offered, or withheld for a missing permission, which the entry names as its description. */
+export async function expectMenuItemOffered(item: Locator, offered: boolean) {
+    await expect(item).toBeVisible();
+    if (offered) {
+        await expect(item).not.toHaveAttribute('aria-disabled', 'true');
+        return;
+    }
+    await expect(item).toHaveAttribute('aria-disabled', 'true');
+    await expect(item).toHaveAccessibleDescription(PERMISSION_DENIAL);
+}
