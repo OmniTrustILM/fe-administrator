@@ -1,8 +1,10 @@
+import { readFileSync } from 'node:fs';
 import type { UnknownAction } from '@reduxjs/toolkit';
 import { test, expect, type Locator, type Page } from '../../../../../playwright/ct-test';
 import { CertificateDownloadFormTestWrapper } from './CertificateDownloadFormTestWrapper';
 import { actions as certificateActions } from 'ducks/certificates';
 import { actions as userInterfaceActions } from 'ducks/user-interface';
+import { CertificateFormat, CertificateFormatEncoding, CertificateType } from 'types/openapi';
 
 const PKCS12_OPTION_LABEL = 'PKCS12 – certificate, private key and chain (.p12)';
 
@@ -178,5 +180,80 @@ test.describe('CertificateDownloadForm', () => {
         await page.getByRole('button', { name: 'Submit' }).click();
 
         expect((await download).suggestedFilename()).toBe('web-01 host key_0a.pem');
+    });
+});
+
+test.describe('CertificateDownloadForm — a CVC', () => {
+    const cvcNaming = {
+        displayName: 'SEILMTERM00001',
+        commonName: undefined,
+        serialNumber: undefined,
+        certificateType: CertificateType.Cvc,
+    };
+
+    test('offers the raw DER only, with no format, encoding or chain to choose', async ({ mount, page }) => {
+        await mount(<CertificateDownloadFormTestWrapper naming={cvcNaming} />);
+
+        await expect(page.getByText('The certificate is downloaded as the raw DER encoding.')).toBeVisible();
+        await expect(page.getByTestId('select-certificateFormat-trigger')).toHaveCount(0);
+        await expect(page.getByTestId('switch-certificateChainSwitch')).toHaveCount(0);
+    });
+
+    test('requests the single certificate in the raw format and the DER encoding', async ({ mount, page }) => {
+        const actions: UnknownAction[] = [];
+        await mount(<CertificateDownloadFormTestWrapper naming={cvcNaming} onAction={(action) => actions.push(action)} />);
+
+        await page.getByRole('button', { name: 'Download' }).click();
+
+        expect(downloadCertificateRequests(actions)).toEqual([
+            { certificateFormat: CertificateFormat.Raw, uuid: 'certificate-uuid', encoding: CertificateFormatEncoding.Der },
+        ]);
+    });
+
+    test('disables the download and says it is downloading while the certificate is fetched', async ({ mount, page }) => {
+        await mount(<CertificateDownloadFormTestWrapper naming={cvcNaming} />);
+
+        await page.getByRole('button', { name: 'Download' }).click();
+
+        await expect(page.getByRole('button', { name: 'Downloading' })).toBeDisabled();
+    });
+
+    test('saves the returned DER under the display name, as a .cvc file', async ({ mount, page }) => {
+        const der = Buffer.from([0x7f, 0x21, 0x03, 0x01, 0x02, 0x03]);
+        await mount(<CertificateDownloadFormTestWrapper naming={cvcNaming} certificateDownloadContent={der.toString('base64')} />);
+        const download = page.waitForEvent('download');
+
+        await page.getByRole('button', { name: 'Download' }).click();
+
+        const saved = await download;
+        expect(saved.suggestedFilename()).toBe('SEILMTERM00001.cvc');
+        expect(readFileSync(await saved.path())).toEqual(der);
+    });
+
+    test('names and saves the download after the certificate it was requested for, though the detail has since changed', async ({
+        mount,
+        page,
+    }) => {
+        const der = Buffer.from([0x7f, 0x21, 0x03, 0x01, 0x02, 0x03]);
+        const otherCertificate = {
+            displayName: 'web-server-01.omnitrust.com',
+            commonName: 'web-server-01.omnitrust.com',
+            serialNumber: undefined,
+            certificateType: CertificateType.X509,
+        };
+        await mount(
+            <CertificateDownloadFormTestWrapper
+                naming={cvcNaming}
+                namingWhenAnswered={otherCertificate}
+                certificateDownloadContent={der.toString('base64')}
+            />,
+        );
+        const download = page.waitForEvent('download');
+
+        await page.getByRole('button', { name: 'Download' }).click();
+
+        const saved = await download;
+        expect(saved.suggestedFilename()).toBe('SEILMTERM00001.cvc');
+        expect(readFileSync(await saved.path())).toEqual(der);
     });
 });

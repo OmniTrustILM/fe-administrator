@@ -269,6 +269,8 @@ export * from './CustomOidEntryRequestDto';
 export * from './CustomOidEntryResponseDto';
 export * from './CustomOidEntryUpdateRequestDto';
 export * from './CustomOidEntryUpdateRequestDtoAdditionalProperties';
+export * from './CvcCertificateDetail';
+export * from './CvcCertificateRequestDetail';
 export * from './DataAttribute';
 export * from './DataAttributeProperties';
 export * from './DataAttributeV2';

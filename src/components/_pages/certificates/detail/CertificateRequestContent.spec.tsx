@@ -94,4 +94,24 @@ test.describe('CertificateRequestContent — downloaded file names', () => {
             expect((await download).suggestedFilename()).toBe(fileName);
         });
     }
+
+    for (const [name, requestType, fileName] of [
+        ['a CVC request a CV request', CertificateType.Cvc, 'web-01 host key_CV_request.req'],
+        ['the request of another known type neutrally', CertificateType.Ssh, 'web-01 host key_request.req'],
+    ] as const) {
+        test(`names the raw file of ${name}`, async ({ mount, page }) => {
+            await mount(
+                <CertificateRequestContentTestWrapper
+                    requestType={requestType}
+                    certificateFields={{ displayName: 'web-01 host key', commonName: 'web-01.example', serialNumber: undefined }}
+                />,
+            );
+            await page.getByRole('button', { name: 'Download' }).click();
+            const download = page.waitForEvent('download');
+
+            await page.getByRole('menuitem', { name: 'REQ (.req)' }).click();
+
+            expect((await download).suggestedFilename()).toBe(fileName);
+        });
+    }
 });

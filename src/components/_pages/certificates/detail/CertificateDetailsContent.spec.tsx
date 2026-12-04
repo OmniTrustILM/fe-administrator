@@ -259,6 +259,17 @@ test.describe('CertificateDetailsContent — actions by supported operation', ()
         });
     }
 
+    test('offers the download but not the PEM copy for a CVC', async ({ mount, page }) => {
+        await mount(
+            <CertificateDetailsContentTestWrapper
+                certificateOverrides={{ certificateContent: 'AAAA', certificateType: CertificateType.Cvc }}
+            />,
+        );
+
+        await expect(page.getByTestId('download-button')).toBeVisible();
+        await expect(page.getByTestId('copy-button')).toHaveCount(0);
+    });
+
     test('offers no X.509 download or copy for a certificate of another type', async ({ mount, page }) => {
         await mount(
             <CertificateDetailsContentTestWrapper
