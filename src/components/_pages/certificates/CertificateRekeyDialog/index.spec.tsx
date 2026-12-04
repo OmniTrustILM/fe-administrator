@@ -36,6 +36,8 @@ const withRenewAndSignatureSchemas = {
     cryptographicOperations: { signatureAttributeDescriptors: [signatureDescriptor], altSignatureAttributeDescriptors: [] },
 };
 
+const loadedRegisterSchemaState = { certificates: { ...testInitialState.certificates, registerAttributes: { 'ra-profile-uuid': [] } } };
+
 const dispatched = async (page: Page): Promise<{ type: string; payload?: unknown }[]> =>
     JSON.parse((await page.getByTestId('dispatched').textContent()) ?? '[]');
 
@@ -453,5 +455,56 @@ test.describe('CertificateRekeyDialog — a CVC', () => {
 
         await expect(page.getByTestId('progress-button')).toBeDisabled();
         await expect.poll(resets).toBeGreaterThan(resetsBefore);
+    });
+
+    test('rekeys with a pasted request in its single base64 encoding', async ({ mount, page }) => {
+        await mount(<CertificateRekeyDialogTestWrapper certificate={cvcCertificate} />);
+
+        await page.getByLabel('File content').fill(requestBytes.toString('base64'));
+        await page.getByTestId('progress-button').click();
+
+        await expect.poll(async () => (await dispatched(page)).some((a) => a.type === 'certificates/rekeyCertificate')).toBe(true);
+        const rekey = (await dispatched(page)).find((a) => a.type === 'certificates/rekeyCertificate');
+        expect(rekey?.payload).toMatchObject({ rekey: { format: 'cvc', request: requestBytes.toString('base64') } });
+    });
+
+    test('does not rekey with a plain CV request, which Core refuses without the outer signature', async ({ mount, page }) => {
+        await mount(<CertificateRekeyDialogTestWrapper certificate={cvcCertificate} />);
+
+        await page
+            .locator('input[type="file"]')
+            .setInputFiles({ name: 'plain.cvreq', mimeType: 'application/octet-stream', buffer: Buffer.from([0x7f, 0x21, 0x05, 0x01]) });
+
+        await expect(page.getByText(/must be authenticated with the key of the current certificate/)).toBeVisible();
+        await expect(page.getByTestId('progress-button')).toBeDisabled();
+    });
+
+    test('asks for no preview of a CV request', async ({ mount, page }) => {
+        await mount(
+            <CertificateRekeyDialogTestWrapper
+                certificate={cvcCertificate}
+                preloadedState={{ ...loadedRegisterSchemaState, utilsActuator: { health: {} } } as never}
+            />,
+        );
+        await page
+            .locator('input[type="file"]')
+            .setInputFiles({ name: 'rekey.cvreq', mimeType: 'application/octet-stream', buffer: requestBytes });
+        await expect(page.getByTestId('progress-button')).toBeEnabled();
+
+        expect((await dispatched(page)).filter((a) => a.type === 'utilsCertificateRequest/parseCertificateRequest')).toHaveLength(0);
+    });
+});
+
+test.describe('CertificateRekeyDialog — an X.509 request', () => {
+    test('asks for a preview of an uploaded CSR', async ({ mount, page }) => {
+        await mount(
+            <CertificateRekeyDialogTestWrapper preloadedState={{ ...loadedRegisterSchemaState, utilsActuator: { health: {} } } as never} />,
+        );
+
+        await chooseExternalCsr(page);
+
+        await expect
+            .poll(async () => (await dispatched(page)).filter((a) => a.type === 'utilsCertificateRequest/parseCertificateRequest').length)
+            .toBe(1);
     });
 });

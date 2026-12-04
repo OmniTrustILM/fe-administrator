@@ -80,6 +80,22 @@ export function normalizeCvcUploadContent(content: string): string {
     }
 }
 
+/**
+ * Whether the content of the upload field is an authenticated CV request, one that its outer signature, made with the
+ * key of the current certificate, wraps (0x67). Renewal and rekey of a CVC accept nothing else.
+ */
+export function isAuthenticatedCvcRequest(content: string | undefined): boolean {
+    if (!content) return false;
+    try {
+        return atob(normalizeCvcUploadContent(content)).charCodeAt(0) === 0x67;
+    } catch {
+        return false;
+    }
+}
+
+export const notAuthenticatedCvcRequestMessage =
+    'The CV request must be authenticated with the key of the current certificate: Renew and Rekey accept no plain request.';
+
 export const emptyCertificate: CertificateDetailResponseModel = {
     uuid: '',
     displayName: '',

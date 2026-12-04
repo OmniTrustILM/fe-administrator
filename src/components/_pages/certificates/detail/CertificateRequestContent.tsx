@@ -30,7 +30,7 @@ type Props = Readonly<{
 
 /**
  * The rows of a CVC request that an X.509 request has no counterpart of: the holder and authority reference it asks for and,
- * when it is authenticated, the reference of the key that authenticated it. A row shows only when the request has its value.
+ * when it is authenticated, the reference of the key that authenticated it.
  */
 function cvcRequestRows(request: NonNullable<CertificateDetailResponseModel['certificateRequest']>): TableDataRow[] {
     const row = (id: string, label: string, value: string | undefined): TableDataRow[] => (value ? [{ id, columns: [label, value] }] : []);
@@ -45,7 +45,7 @@ export default function CertificateRequestContent({ certificate, isBusy, getFres
     const copyToClipboard = useCopyToClipboard();
     const csrDropdownTrigger = useRef<HTMLButtonElement>(null);
 
-    const certificateRequestFormatEnum = useSelector(enumSelectors.platformEnum(PlatformEnum.CertificateFormat));
+    const certificateRequestFormatEnum = useSelector(enumSelectors.platformEnum(PlatformEnum.CertificateRequestFormat));
     const certificateTypeEnum = useSelector(enumSelectors.platformEnum(PlatformEnum.CertificateType));
 
     const detailHeaders: TableHeader[] = useMemo(() => createWidgetDetailHeaders(), []);

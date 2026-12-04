@@ -84,6 +84,7 @@ test.describe('CertificateRequestContent — parts by request type', () => {
         await expect(page.getByText('Holder Reference')).toBeVisible();
         await expect(page.getByText('SEILMTERM00004')).toBeVisible();
         await expect(page.getByText('Authority Reference')).toBeVisible();
+        await expect(page.getByText('SEILMDV00001')).toBeVisible();
         await expect(page.getByText('Authenticated By')).toBeVisible();
         await expect(page.getByText('SEILMTERM00002')).toBeVisible();
         await expect(page.getByText('Subject DN')).toHaveCount(0);

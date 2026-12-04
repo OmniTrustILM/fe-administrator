@@ -15,7 +15,7 @@ import CertificateRAProfileDialog from '../CertificateRAProfileDialog';
 import type { WidgetButtonProps } from 'components/WidgetButtons';
 import { LockWidgetNameEnum } from 'types/user-interface';
 import { createWidgetDetailHeaders } from 'utils/widget';
-import { cvcRequestFromContent, formatPEM, isX509Certificate, supportsOperation } from 'utils/certificate';
+import { normalizeCvcUploadContent, formatPEM, isX509Certificate, supportsOperation } from 'utils/certificate';
 import { useCopyToClipboard } from 'utils/common-hooks';
 import { dateFormatter } from 'utils/dateUtil';
 import { actions, selectors } from 'ducks/certificates';
@@ -168,8 +168,8 @@ export default function CertificateDetailsContent({ certificate, validationResul
         setConfirmDelete(false);
     }, [certificate, dispatch]);
 
-    // The renew and rekey dialogs close themselves once the operation or registration is confirmed; a failure keeps them open.
     const isCvc = certificate?.certificateType === CertificateType.Cvc;
+    // The renew and rekey dialogs close themselves once the operation or registration is confirmed; a failure keeps them open.
     const onRenew = useCallback(
         (data: { fileContent?: string; authorizationSecret?: string; attributes: AttributeRequestModel[] }) => {
             dispatch(
@@ -177,7 +177,7 @@ export default function CertificateDetailsContent({ certificate, validationResul
                     uuid: certificate?.uuid || '',
                     renewRequest: {
                         format: isCvc ? CertificateRequestFormat.Cvc : CertificateRequestFormat.Pkcs10,
-                        request: isCvc && data.fileContent ? cvcRequestFromContent(data.fileContent) : data.fileContent,
+                        request: isCvc && data.fileContent ? normalizeCvcUploadContent(data.fileContent) : data.fileContent,
                         authorizationSecret: data.authorizationSecret,
                         attributes: data.attributes,
                     },
