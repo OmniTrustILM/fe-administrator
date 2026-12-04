@@ -33,6 +33,7 @@ import type {
     CertificateSignRequestModel,
     CertificateUploadDto,
     CertificateUploadModel,
+    CertificateRequestOfAnyType,
     RaProfileSimplifiedDto,
     RaProfileSimplifiedModel,
     SearchFieldDto,
@@ -45,6 +46,12 @@ import type {
     SearchRequestModel,
 } from 'types/certificate';
 import type { OtherProperties } from 'types/flowchart';
+import {
+    CertificateType,
+    type CertificateRequestDto,
+    X509CertificateDetailCertificateTypeEnum,
+    X509CertificateRequestDetailCertificateTypeEnum,
+} from 'types/openapi';
 import type { LocationResponseModel } from 'types/locations';
 import type { RaProfileResponseModel } from 'types/ra-profiles';
 import type { UserResponseModel } from 'types/users';
@@ -70,17 +77,31 @@ export function transformCertificateComplianceResponseDtoToModel(
     return { ...cerCompliance, attributes: cerCompliance.attributes?.map(transformAttributeResponseDtoToModel) };
 }
 
+function transformCertificateTypeDtoToModel(
+    certificateType: CertificateDetailResponseDto['certificateType'] | CertificateRequestDto['certificateType'],
+): CertificateType {
+    return certificateType === X509CertificateDetailCertificateTypeEnum.X509 ||
+        certificateType === X509CertificateRequestDetailCertificateTypeEnum.X509
+        ? CertificateType.X509
+        : CertificateType.Cvc;
+}
+
+// A request of a type reads as the wide model: a field the type does not have is absent
+function transformCertificateRequestDtoToModel(request: CertificateRequestDto): CertificateRequestOfAnyType {
+    return { ...request, certificateType: transformCertificateTypeDtoToModel(request.certificateType) } as CertificateRequestOfAnyType;
+}
+
 export function transformCertificateDetailResponseDtoToModel(dto: CertificateDetailResponseDto): CertificateDetailResponseModel {
-    // The detail of a type reads as the wide model: a field the type does not have is absent
-    const certificate = dto as unknown as CertificateDetailResponseModel;
     return {
-        ...certificate,
-        metadata: certificate.metadata?.map(transformMetadataDtoToModel),
-        raProfile: certificate.raProfile ? transformRaProfileSimplifiedDtoToModel(certificate.raProfile) : undefined,
-        locations: certificate.locations?.map(transformLocationResponseDtoToModel),
-        groups: certificate.groups?.length ? certificate.groups.map(transformCertificateGroupResponseDtoToModel) : undefined,
-        nonCompliantRules: certificate.nonCompliantRules?.map(transformCertificateComplianceResponseDtoToModel),
-        customAttributes: certificate.customAttributes?.map(transformAttributeResponseDtoToModel),
+        ...dto,
+        certificateType: transformCertificateTypeDtoToModel(dto.certificateType),
+        certificateRequest: dto.certificateRequest ? transformCertificateRequestDtoToModel(dto.certificateRequest) : undefined,
+        metadata: dto.metadata?.map(transformMetadataDtoToModel),
+        raProfile: dto.raProfile ? transformRaProfileSimplifiedDtoToModel(dto.raProfile) : undefined,
+        locations: dto.locations?.map(transformLocationResponseDtoToModel),
+        groups: dto.groups?.length ? dto.groups.map(transformCertificateGroupResponseDtoToModel) : undefined,
+        nonCompliantRules: dto.nonCompliantRules?.map(transformCertificateComplianceResponseDtoToModel),
+        customAttributes: dto.customAttributes?.map(transformAttributeResponseDtoToModel),
     };
 }
 

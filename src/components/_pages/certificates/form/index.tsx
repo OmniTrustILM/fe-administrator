@@ -23,7 +23,7 @@ import { type AttributeDescriptorModel, isDataAttributeModel } from 'types/attri
 import { splitAttributeValidationErrors } from 'utils/raProfileValidation';
 import type { CertificateDetailResponseModel } from '../../../../types/certificate';
 import { CertificateType, PlatformEnum, Resource } from '../../../../types/openapi';
-import { cvcRequestFromContent, issueRequestFormatFor } from 'utils/certificate';
+import { normalizeCvcUploadContent, issueRequestFormatFor } from 'utils/certificate';
 import { selectors as enumSelectors, getEnumLabel } from 'ducks/enums';
 import { collectFormAttributes } from 'utils/attributes/attributes';
 import { validateRegistrationChallenge } from 'utils/validators';
@@ -220,6 +220,7 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
     const [altSignatureAttributesCallbackAttributes, setAltSignatureAttributesCallbackAttributes] = useDescriptorState();
     const [registerAttributesCallbackAttributes, setRegisterAttributesCallbackAttributes] = useDescriptorState();
     const [fileContent, setFileContent] = useState<string>('');
+    const [requestMissing, setRequestMissing] = useState(false);
     const [certificate, setCertificate] = useState<CertificateDetailResponseModel | undefined>();
     const [activeRequestTabKey, setActiveRequestTabKey] = useState<string>('request-attributes');
 
@@ -503,6 +504,15 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
     }, [isCvcRequest, getValues, setValue]);
 
     const isExternalSource = uploadCsrSource === 'external';
+    const needsUploadedRequest = !isRegister && isExternalSource && !!selectedRaProfile;
+
+    // The request goes with the upload field it was loaded into, so a field that comes back starts empty and submits nothing
+    useEffect(() => {
+        if (!needsUploadedRequest) {
+            setFileContent('');
+            setRequestMissing(false);
+        }
+    }, [needsUploadedRequest]);
 
     // A preview and a parse error belong to the type they were made for, so both go when the request stops or starts being previewed.
     const previewedRequest = useRef(previewsRequest);
@@ -588,13 +598,17 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
             const csrAttrs = collectFormAttributes('csrAttributes', csrAttributeDescriptors, combinedValues, undefined, {
                 omitEmptyContent: true,
             });
-            const signatureAttrs = collectFormAttributes('signatureAttributes', signatureAttributeDescriptors, combinedValues);
+            // Signature attributes belong to a platform key: an external request is signed outside the platform
+            const signatureAttrs =
+                formValues.uploadCsrSource === 'existing'
+                    ? collectFormAttributes('signatureAttributes', signatureAttributeDescriptors, combinedValues)
+                    : [];
             const customAttrs = collectFormAttributes('customCertificate', resourceCustomAttributes, combinedValues);
 
             const payload: Parameters<typeof certificateActions.issueCertificate>[0]['signRequest'] = {
                 format: issueRequestFormatFor(formValues.certificateType),
                 certificateType: formValues.certificateType,
-                request: formValues.certificateType === CertificateType.Cvc ? cvcRequestFromContent(fileContent) : fileContent,
+                request: formValues.certificateType === CertificateType.Cvc ? normalizeCvcUploadContent(fileContent) : fileContent,
                 attributes: issuanceAttributes,
                 csrAttributes: csrAttrs,
                 signatureAttributes: signatureAttrs,
@@ -603,7 +617,7 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
                 customAttributes: customAttrs,
             };
 
-            if (formValues.includeAltKey) {
+            if (formValues.uploadCsrSource === 'existing' && formValues.includeAltKey) {
                 payload.altKeyUuid = formValues.altKeyUuid;
                 payload.altTokenProfileUuid = formValues.altTokenProfileUuid;
                 payload.altSignatureAttributes = collectFormAttributes(
@@ -650,9 +664,14 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
             if (isFetchingRequestAttributes || isFetchingCertificateTypes || issueWarnings) {
                 return;
             }
+            // The upload lives outside the form state and the form skips native validation, so a missing request is caught here
+            if (needsUploadedRequest && !fileContent.trim()) {
+                setRequestMissing(true);
+                return;
+            }
             void handleSubmit(onSubmit)(event);
         },
-        [handleSubmit, isFetchingRequestAttributes, isFetchingCertificateTypes, issueWarnings, onSubmit],
+        [handleSubmit, isFetchingRequestAttributes, isFetchingCertificateTypes, issueWarnings, onSubmit, needsUploadedRequest, fileContent],
     );
 
     return (
@@ -803,16 +822,20 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
                         </Widget>
 
                         <Widget title="Request Properties" busy={issuingCertificate || isFetchingResourceCustomAttributes}>
-                            {!isRegister && isExternalSource && selectedRaProfile ? (
+                            {needsUploadedRequest ? (
                                 <div className="mb-4">
                                     <FileUpload
                                         editable
                                         required
                                         fileType={isCvcRequest ? 'CV request' : 'CSR'}
-                                        error={parseError}
+                                        error={
+                                            parseError ??
+                                            (requestMissing ? `A ${isCvcRequest ? 'CV request' : 'CSR'} is required` : undefined)
+                                        }
                                         onContentChange={() => {
                                             // The previous CSR goes with its content, so that only a newly loaded one is submitted.
                                             setFileContent('');
+                                            setRequestMissing(false);
                                             dispatch(utilsCertificateRequestActions.reset());
                                             dispatch(certificateActions.clearIssueErrors());
                                         }}

@@ -210,6 +210,14 @@ test.describe('CertificateDownloadForm — a CVC', () => {
         ]);
     });
 
+    test('disables the download and says it is downloading while the certificate is fetched', async ({ mount, page }) => {
+        await mount(<CertificateDownloadFormTestWrapper naming={cvcNaming} />);
+
+        await page.getByRole('button', { name: 'Download' }).click();
+
+        await expect(page.getByRole('button', { name: 'Downloading' })).toBeDisabled();
+    });
+
     test('saves the returned DER under the display name, as a .cvc file', async ({ mount, page }) => {
         const der = Buffer.from([0x7f, 0x21, 0x03, 0x01, 0x02, 0x03]);
         await mount(<CertificateDownloadFormTestWrapper naming={cvcNaming} certificateDownloadContent={der.toString('base64')} />);

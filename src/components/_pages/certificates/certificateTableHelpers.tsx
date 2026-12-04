@@ -25,6 +25,7 @@ import MultiValueCell from 'components/CustomTable/columns/MultiValueCell';
 import type { ColumnDefinition } from 'types/tableColumns';
 import type { ListCellValue } from 'utils/attributes/listCellValues';
 import { isX509Certificate } from 'utils/certificate';
+import { getFormattedDate } from 'utils/dateUtil';
 import { EnumValueDescription } from 'components/EnumDescription';
 import Tooltip from 'components/Tooltip';
 import CertificateStatus from './CertificateStatus';
@@ -391,19 +392,18 @@ const CVC_ROLE_LABELS: Record<string, string> = {
     terminal: 'Terminal',
 };
 
-/** A date without a time (`2026-12-31`) as the calendar date it names, whatever the time zone of the browser. */
-export function formatPlainDate(date: string): string {
-    const parsed = new Date(`${date}T00:00:00Z`);
-    if (Number.isNaN(parsed.getTime())) return date;
-    return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'UTC' }).format(parsed);
-}
+const CVC_TERMINAL_TYPE_LABELS: Record<string, string> = {
+    '0.4.0.127.0.7.3.1.2.1': 'Inspection system',
+    '0.4.0.127.0.7.3.1.2.2': 'Authentication terminal',
+    '0.4.0.127.0.7.3.1.2.3': 'Signature terminal',
+};
 
 /**
  * The rows of a CVC that replace the X.509 ones: its holder and authority reference (the authority reference follows the
- * issuer link when the issuer is in the inventory), role, terminal type, access rights and the effective and expiration
- * dates as plain dates.
+ * issuer link when the issuer is in the inventory), role, terminal type by name, access rights and the effective and
+ * expiration dates as the calendar dates the certificate names.
  */
-export function buildCvcRows(certificate: CertificateDetailResponseModel): TableDataRow[] {
+function buildCvcRows(certificate: CertificateDetailResponseModel): TableDataRow[] {
     const cvc = certificate;
     const authority = cvc.authorityReference ? (
         cvc.issuerCertificateUuid ? (
@@ -420,18 +420,23 @@ export function buildCvcRows(certificate: CertificateDetailResponseModel): Table
         ...row('holderReference', 'Holder Reference', cvc.holderReference ?? '', cvc.holderReference !== undefined),
         ...row('authorityReference', 'Authority Reference', authority, cvc.authorityReference !== undefined),
         ...row('cvcRole', 'Role', cvc.role ? (CVC_ROLE_LABELS[cvc.role] ?? cvc.role) : '', cvc.role !== undefined),
-        ...row('terminalType', 'Terminal Type', cvc.terminalType ?? '', cvc.terminalType !== undefined),
+        ...row(
+            'terminalType',
+            'Terminal Type',
+            cvc.terminalType ? (CVC_TERMINAL_TYPE_LABELS[cvc.terminalType] ?? cvc.terminalType) : '',
+            cvc.terminalType !== undefined,
+        ),
         ...row('accessRights', 'Access Rights', cvc.accessRights ?? '', cvc.accessRights !== undefined),
         ...row(
             'effectiveDate',
             'Effective Date',
-            cvc.effectiveDate ? <span style={{ whiteSpace: 'nowrap' }}>{formatPlainDate(cvc.effectiveDate)}</span> : '',
+            cvc.effectiveDate ? <span style={{ whiteSpace: 'nowrap' }}>{getFormattedDate(cvc.effectiveDate)}</span> : '',
             cvc.effectiveDate !== undefined,
         ),
         ...row(
             'expirationDate',
             'Expiration Date',
-            cvc.expirationDate ? <span style={{ whiteSpace: 'nowrap' }}>{formatPlainDate(cvc.expirationDate)}</span> : '',
+            cvc.expirationDate ? <span style={{ whiteSpace: 'nowrap' }}>{getFormattedDate(cvc.expirationDate)}</span> : '',
             cvc.expirationDate !== undefined,
         ),
     ];

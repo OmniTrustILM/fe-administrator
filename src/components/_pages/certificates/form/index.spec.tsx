@@ -722,8 +722,8 @@ test.describe('CertificateForm', () => {
         const csr =
             '-----BEGIN CERTIFICATE REQUEST-----\nMIIBWjCCAQACAQAwFjEUMBIGA1UEAwwLZXhhbXBsZS5jb20=\n-----END CERTIFICATE REQUEST-----';
         // Each change of the content, with the request then submitted.
-        const contentChanges: [string, (page: Page) => Promise<void>, string][] = [
-            ['sends no earlier CSR once the text is cleared', (page) => page.getByLabel('File content').fill(''), ''],
+        const contentChanges: [string, (page: Page) => Promise<void>, string | null][] = [
+            ['sends no earlier CSR once the text is cleared', (page) => page.getByLabel('File content').fill(''), null],
             [
                 'submits the CSR still shown once a file chosen in its place cannot be read',
                 async (page) => {
@@ -759,6 +759,11 @@ test.describe('CertificateForm', () => {
                 await changeContent(page);
                 await page.getByRole('button', { name: 'Create' }).click();
 
+                if (request === null) {
+                    await expect(page.getByText('A CSR is required')).toBeVisible();
+                    expect(dispatched.find((a) => a.type === 'certificates/issueCertificate')).toBeUndefined();
+                    return;
+                }
                 await expect.poll(() => dispatched.find((a) => a.type === 'certificates/issueCertificate')).toBeTruthy();
                 const action = dispatched.find((a) => a.type === 'certificates/issueCertificate');
                 expect(action?.payload.signRequest.request).toBe(request);
@@ -1108,6 +1113,54 @@ test.describe('CertificateForm — certificate type', () => {
         expect(issued?.payload.signRequest).toMatchObject({ certificateType: 'CVC', request: requestBytes.toString('base64') });
         expect(issued?.payload.signRequest.keyUuid).toBeUndefined();
         expect(issued?.payload.signRequest.tokenProfileUuid).toBeUndefined();
+    });
+
+    test('does not issue a CVC without a CV request and asks for one', async ({ mount, page }) => {
+        const dispatched: DispatchedAction[] = [];
+        await mount(
+            <CertificateFormTestWrapper onAction={(action) => dispatched.push(action)} preloadedState={withTypes([CertificateType.Cvc])} />,
+        );
+        await selectRaProfile(page);
+        await page.getByTestId('keySource-trigger').click();
+        await page.getByRole('option', { name: 'External', exact: true }).click();
+
+        await page.getByRole('button', { name: 'Create' }).click();
+
+        await expect(page.getByText('A CV request is required')).toBeVisible();
+        expect(dispatched.filter((action) => action.type === 'certificates/issueCertificate')).toHaveLength(0);
+    });
+
+    test('forgets an uploaded CV request when the upload field goes away, so the field that comes back submits nothing', async ({
+        mount,
+        page,
+    }) => {
+        const dispatched: DispatchedAction[] = [];
+        await mount(
+            <CertificateFormTestWrapper
+                onAction={(action) => dispatched.push(action)}
+                preloadedState={{ ...withTypes([CertificateType.X509, CertificateType.Cvc]), ...existingKeyState }}
+            />,
+        );
+        await selectRaProfile(page);
+        await page.getByTestId('certificateType-trigger').click();
+        await page.getByRole('option', { name: 'CVC' }).click();
+        await page.getByTestId('keySource-trigger').click();
+        await page.getByRole('option', { name: 'External', exact: true }).click();
+        await page
+            .locator('input[type="file"]')
+            .setInputFiles({ name: 'request.cvreq', mimeType: 'application/octet-stream', buffer: Buffer.from([0x7f, 0x21, 0x01, 0x01]) });
+        await expect(page.getByLabel('File content')).not.toHaveValue('');
+
+        await page.getByTestId('certificateType-trigger').click();
+        await page.getByRole('option', { name: 'X.509' }).click();
+        await selectExistingKey(page, 'keySource');
+        await page.getByTestId('certificateType-trigger').click();
+        await page.getByRole('option', { name: 'CVC' }).click();
+        await expect(page.getByLabel('File content')).toHaveValue('');
+        await page.getByRole('button', { name: 'Create' }).click();
+
+        await expect(page.getByText('A CV request is required')).toBeVisible();
+        expect(dispatched.filter((action) => action.type === 'certificates/issueCertificate')).toHaveLength(0);
     });
 
     const anotherRaProfile = { ...selectableRaProfile, uuid: 'ra-2', name: 'RA Two' };

@@ -83,7 +83,7 @@ export default function CertificateRequestContent({ certificate, isBusy, getFres
                         onClick: () =>
                             downloadFile(
                                 Buffer.from(certificate?.certificateRequest?.content ?? '', 'base64'),
-                                fileNameToDownload + '_CSR' + '.req',
+                                fileNameToDownload + (isX509Request ? '_CSR' : '_CV_request') + '.req',
                             ),
                     },
                 ]}
@@ -97,12 +97,12 @@ export default function CertificateRequestContent({ certificate, isBusy, getFres
             {
                 icon: 'download',
                 disabled: false,
-                tooltip: 'Download CSR',
+                tooltip: isX509Request ? 'Download CSR' : 'Download CV request',
                 custom: downloadCSRDropDown,
                 onClick: () => {},
             },
         ],
-        [downloadCSRDropDown],
+        [downloadCSRDropDown, isX509Request],
     );
 
     const csrPropertiesData: TableDataRow[] = useMemo(() => {

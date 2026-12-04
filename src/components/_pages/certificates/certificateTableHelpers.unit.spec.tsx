@@ -26,7 +26,7 @@ vi.mock('react-router', () => ({
     Link: ({ children }: { children?: React.ReactNode }) => <span>{children}</span>,
 }));
 
-const { buildCertificateDetailBaseRows, formatPlainDate } = await import('./certificateTableHelpers');
+const { buildCertificateDetailBaseRows } = await import('./certificateTableHelpers');
 
 function buildRows(state: CertificateState, resultStatus?: CertificateValidationStatus) {
     return buildCertificateDetailBaseRows(
@@ -402,12 +402,13 @@ describe('buildCertificateDetailBaseRows - certificate type', () => {
     });
 
     describe('a CVC', () => {
+        const INSPECTION_SYSTEM_OID = '0.4.0.127.0.7.3.1.2.1';
         const cvc: Partial<CertificateDetailResponseModel> = {
             certificateType: CertificateType.Cvc,
             holderReference: 'SEILMTERM00001',
             authorityReference: 'SEILMDV00001',
             role: 'terminal' as CertificateDetailResponseModel['role'],
-            terminalType: 'inspection-system',
+            terminalType: INSPECTION_SYSTEM_OID,
             accessRights: '03',
             effectiveDate: '2026-10-30',
             expirationDate: '2027-01-28',
@@ -485,22 +486,49 @@ describe('buildCertificateDetailBaseRows - certificate type', () => {
             expect(role?.columns[1]).toBe('Terminal');
         });
 
+        it('shows the terminal type by its name', () => {
+            const terminalType = rowsOf(cvc).find((row) => row.id === 'terminalType');
+
+            expect(terminalType?.columns[1]).toBe('Inspection system');
+        });
+
+        it('shows a terminal type it has no name for by its object identifier', () => {
+            const unknownOid = '0.4.0.127.0.7.3.1.2.9';
+
+            const terminalType = rowsOf({ ...cvc, terminalType: unknownOid }).find((row) => row.id === 'terminalType');
+
+            expect(terminalType?.columns[1]).toBe(unknownOid);
+        });
+
+        it('shows the holder reference, authority reference and access rights as they are', () => {
+            const columnOf = (id: string) => rowsOf(cvc).find((row) => row.id === id)?.columns[1];
+
+            expect(columnOf('holderReference')).toBe('SEILMTERM00001');
+            expect(columnOf('authorityReference')).toBe('SEILMDV00001');
+            expect(columnOf('accessRights')).toBe('03');
+        });
+
         it.each(['UTC', 'Pacific/Kiritimati', 'America/Los_Angeles'])(
-            'shows the expiration date as the date it names in %s',
+            'shows the effective and expiration date as the dates they name in %s',
             (timeZone) => {
                 const original = process.env.TZ;
                 process.env.TZ = timeZone;
                 try {
-                    const formatted = formatPlainDate('2027-01-28');
+                    const textOf = (id: string) => {
+                        const value = rowsOf(cvc).find((row) => row.id === id)?.columns[1] as React.ReactElement<{
+                            children: string;
+                        }>;
+                        return value.props.children;
+                    };
 
-                    expect(formatted).toBe(
-                        new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'UTC' }).format(
-                            new Date('2027-01-28T00:00:00Z'),
-                        ),
-                    );
-                    expect(formatted).toContain('28');
+                    expect(textOf('effectiveDate')).toBe('2026-10-30');
+                    expect(textOf('expirationDate')).toBe('2027-01-28');
                 } finally {
-                    process.env.TZ = original;
+                    if (original === undefined) {
+                        delete process.env.TZ;
+                    } else {
+                        process.env.TZ = original;
+                    }
                 }
             },
         );

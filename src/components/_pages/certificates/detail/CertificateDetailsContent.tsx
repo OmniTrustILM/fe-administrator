@@ -138,10 +138,10 @@ export default function CertificateDetailsContent({ certificate, validationResul
         [groupsList],
     );
 
-    const certificateTitle = useMemo(
-        () => (certificate?.state === CertStatus.Requested ? 'CSR Properties' : 'Certificate Properties'),
-        [certificate?.state],
-    );
+    const certificateTitle = useMemo(() => {
+        if (certificate?.state !== CertStatus.Requested) return 'Certificate Properties';
+        return certificate?.certificateType === CertificateType.Cvc ? 'CV Request Properties' : 'CSR Properties';
+    }, [certificate?.state, certificate?.certificateType]);
 
     const detailHeaders: TableHeader[] = useMemo(() => createWidgetDetailHeaders(), []);
 

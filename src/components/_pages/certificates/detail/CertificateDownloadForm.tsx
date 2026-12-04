@@ -18,12 +18,12 @@ import { useActionAvailability } from 'utils/useActionAvailability';
 
 import Button from 'components/Button';
 import Container from 'components/Container';
+import ProgressButton from 'components/ProgressButton';
 import DropDownListForm from 'components/DropDownForm';
 import Select from 'components/Select';
 import Switch from 'components/Switch';
 import KeystoreDownloadDialog, { KEYSTORE_FORMAT_OPTION } from '../KeystoreDownloadDialog';
 
-/** The extension of the DER of a CVC. */
 const CVC_FILE_EXTENSION = '.cvc';
 
 interface ChainDownloadSwitchState {
@@ -31,6 +31,10 @@ interface ChainDownloadSwitchState {
     certificateEncoding?: CertificateFormatEncoding;
     certificateFormat?: CertificateFormat;
     isCopyTriggered?: boolean;
+    // What names the file, kept from the certificate the download was started for: the response can arrive after the
+    // detail on screen is another certificate's.
+    fileName?: string;
+    isCvc?: boolean;
 }
 
 const CertificateDownloadForm = () => {
@@ -124,6 +128,7 @@ const CertificateDownloadForm = () => {
                 isDownloadTriggered: true,
                 certificateEncoding: certificateEncoding,
                 certificateFormat: certificateFormat,
+                fileName: certificateFileBaseName(certificate),
             });
         },
         [certificate, dispatch],
@@ -143,6 +148,8 @@ const CertificateDownloadForm = () => {
                 isDownloadTriggered: true,
                 certificateEncoding: certificateEncoding,
                 certificateFormat: certificateFormat,
+                fileName: certificateFileBaseName(certificate),
+                isCvc: certificate.certificateType === CertificateType.Cvc,
             });
         },
         [certificate, dispatch],
@@ -167,7 +174,10 @@ const CertificateDownloadForm = () => {
             return;
         }
 
-        downloadFile(Buffer.from(certificateChainDownloadContent.content ?? '', 'base64'), fileNameToDownload + '_chain' + extensionFormat);
+        downloadFile(
+            Buffer.from(certificateChainDownloadContent.content ?? '', 'base64'),
+            (chainDownloadSwitch.fileName ?? fileNameToDownload) + '_chain' + extensionFormat,
+        );
 
         setChainDownloadSwitch({ isDownloadTriggered: false });
     }, [certificateChainDownloadContent, chainDownloadSwitch, fileNameToDownload, certificateChainFormatEncodingMap, dispatch]);
@@ -187,7 +197,7 @@ const CertificateDownloadForm = () => {
 
         let extensionFormat;
 
-        extensionFormat = isCvc
+        extensionFormat = certificateDownloadSwitch.isCvc
             ? CVC_FILE_EXTENSION
             : certificateFormatEncodingMap[certificateDownloadSwitch.certificateFormat]?.[certificateDownloadSwitch.certificateEncoding];
 
@@ -195,10 +205,13 @@ const CertificateDownloadForm = () => {
             dispatch(alertActions.error('There was some error with the extension format.'));
         }
 
-        downloadFile(Buffer.from(certificateDownloadContent.content ?? '', 'base64'), fileNameToDownload + extensionFormat);
+        downloadFile(
+            Buffer.from(certificateDownloadContent.content ?? '', 'base64'),
+            (certificateDownloadSwitch.fileName ?? fileNameToDownload) + extensionFormat,
+        );
 
         setCertificateDownloadSwitch({ isDownloadTriggered: false });
-    }, [certificateDownloadContent, certificateDownloadSwitch, fileNameToDownload, certificateFormatEncodingMap, isCvc, dispatch]);
+    }, [certificateDownloadContent, certificateDownloadSwitch, fileNameToDownload, certificateFormatEncodingMap, dispatch]);
 
     if (isCvc) {
         return (
@@ -208,12 +221,13 @@ const CertificateDownloadForm = () => {
                     <Button variant="outline" onClick={closeDialog}>
                         Cancel
                     </Button>
-                    <Button
-                        disabled={isFetchingCertificateDownloadContent}
+                    <ProgressButton
+                        type="button"
+                        title="Download"
+                        inProgressTitle="Downloading"
+                        inProgress={isFetchingCertificateDownloadContent}
                         onClick={() => downloadCertificateContent(CertificateFormat.Raw, CertificateFormatEncoding.Der)}
-                    >
-                        Download
-                    </Button>
+                    />
                 </Container>
             </>
         );
