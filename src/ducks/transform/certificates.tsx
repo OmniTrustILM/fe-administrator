@@ -46,12 +46,7 @@ import type {
     SearchRequestModel,
 } from 'types/certificate';
 import type { OtherProperties } from 'types/flowchart';
-import {
-    CertificateType,
-    type CertificateRequestDto,
-    X509CertificateDetailCertificateTypeEnum,
-    X509CertificateRequestDetailCertificateTypeEnum,
-} from 'types/openapi';
+import { CertificateType, type CertificateRequestDto } from 'types/openapi';
 import type { LocationResponseModel } from 'types/locations';
 import type { RaProfileResponseModel } from 'types/ra-profiles';
 import type { UserResponseModel } from 'types/users';

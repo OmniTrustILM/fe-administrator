@@ -404,6 +404,15 @@ function cvcAuthorityReferenceCell(cvc: CertificateDetailResponseModel): React.R
     return <Link to={`../certificates/detail/${cvc.issuerCertificateUuid}`}>{cvc.authorityReference}</Link>;
 }
 
+function buildValidityRows(certificate: CertificateDetailResponseModel, dateFormatter: (d: Date) => string): TableDataRow[] {
+    const date = (value: string | undefined) =>
+        value ? <span style={{ whiteSpace: 'nowrap' }}>{dateFormatter(new Date(value))}</span> : '';
+    return [
+        { id: 'validFrom', columns: ['Valid From', date(certificate.notBefore)] },
+        { id: 'expiresAt', columns: ['Expires At', date(certificate.notAfter)] },
+    ];
+}
+
 function buildIssuerCommonNameRows(certificate: CertificateDetailResponseModel): TableDataRow[] {
     if (certificate.certificateType === CertificateType.Cvc) return [];
     const issuer =
@@ -463,6 +472,7 @@ export function buildCertificateDetailBaseRows(
 ): TableDataRow[] {
     const isX509 = isX509Certificate(certificate);
     const isCvc = certificate.certificateType === CertificateType.Cvc;
+    const isHybridX509 = isX509 && certificate.hybridCertificate;
     // X.509 keeps every row it has always had; another type shows a shared property only when it has a value. A CVC has no
     // issuer common name: its issuer is the authority reference, which follows the issuer link.
     const shown = (value: unknown) => isX509 || (value !== undefined && value !== null);
@@ -485,7 +495,7 @@ export function buildCertificateDetailBaseRows(
             columns: ['Key', certificate.key ? <Link to={`../keys/detail/${certificate.key.uuid}`}>{certificate.key.name}</Link> : ''],
         },
     );
-    if (isX509 && certificate.hybridCertificate) {
+    if (isHybridX509) {
         rows.push({
             id: 'altKey',
             columns: [
@@ -498,32 +508,7 @@ export function buildCertificateDetailBaseRows(
         ...buildIssuerCommonNameRows(certificate),
         ...(isX509 ? [{ id: 'issuerDN', columns: ['Issuer DN', certificate.issuerDn || ''] }] : []),
         ...(shown(certificate.subjectDn) ? [{ id: 'subjectDN', columns: ['Subject DN', certificate.subjectDn] }] : []),
-        ...(isCvc
-            ? buildCvcRows(certificate)
-            : [
-                  {
-                      id: 'validFrom',
-                      columns: [
-                          'Valid From',
-                          certificate.notBefore ? (
-                              <span style={{ whiteSpace: 'nowrap' }}>{dateFormatter(new Date(certificate.notBefore))}</span>
-                          ) : (
-                              ''
-                          ),
-                      ],
-                  },
-                  {
-                      id: 'expiresAt',
-                      columns: [
-                          'Expires At',
-                          certificate.notAfter ? (
-                              <span style={{ whiteSpace: 'nowrap' }}>{dateFormatter(new Date(certificate.notAfter))}</span>
-                          ) : (
-                              ''
-                          ),
-                      ],
-                  },
-              ]),
+        ...(isCvc ? buildCvcRows(certificate) : buildValidityRows(certificate, dateFormatter)),
         ...(certificate.renewalInfo
             ? buildRenewalRows(certificate.renewalInfo, enums.renewalWindowSource, dateFormatter, getEnumLabel)
             : []),
@@ -531,14 +516,14 @@ export function buildCertificateDetailBaseRows(
             ? [{ id: 'publicKeyAlgorithm', columns: ['Public Key Algorithm', certificate.publicKeyAlgorithm] }]
             : []),
     );
-    if (isX509 && certificate.hybridCertificate) {
+    if (isHybridX509) {
         rows.push({
             id: 'altPublicKeyAlgorithm',
             columns: ['Alternative Public Key Algorithm', certificate.altPublicKeyAlgorithm],
         });
     }
     rows.push({ id: 'signatureAlgorithm', columns: ['Signature Algorithm', certificate.signatureAlgorithm] });
-    if (isX509 && certificate.hybridCertificate) {
+    if (isHybridX509) {
         rows.push({
             id: 'altSignatureAlgorithm',
             columns: ['Alternative Signature Algorithm', certificate.altSignatureAlgorithm],
@@ -581,7 +566,7 @@ export function buildCertificateDetailBaseRows(
         { id: 'fingerprintAlgorithm', columns: ['Fingerprint Algorithm', 'SHA256'] },
         ...(shown(certificate.keySize) ? [{ id: 'keySize', columns: ['Key Size', certificate.keySize?.toString() ?? ''] }] : []),
     );
-    if (isX509 && certificate.hybridCertificate) {
+    if (isHybridX509) {
         rows.push({
             id: 'altKeySize',
             columns: ['Alternative Key Size', certificate.altKeySize?.toString()],
