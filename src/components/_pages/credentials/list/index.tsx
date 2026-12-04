@@ -14,9 +14,12 @@ import type { WidgetButtonProps } from 'components/WidgetButtons';
 import CustomTable, { type TableDataRow, type TableHeader } from 'components/CustomTable';
 import Dialog from 'components/Dialog';
 import { LockWidgetNameEnum } from 'types/user-interface';
+import { Resource, ResourceAction } from 'types/openapi';
+import { useActionAvailability } from 'utils/useActionAvailability';
 
 function CredentialList() {
     const dispatch = useDispatch();
+    const can = useActionAvailability(Resource.Credentials);
 
     const checkedRows = useSelector(selectors.checkedRows);
     const credentials = useSelector(selectors.credentials);
@@ -82,6 +85,7 @@ function CredentialList() {
                 icon: 'plus',
                 disabled: false,
                 tooltip: 'Create',
+                requires: can(ResourceAction.Create),
                 onClick: handleOpenAddModal,
             },
             {
@@ -93,7 +97,7 @@ function CredentialList() {
                 },
             },
         ],
-        [checkedRows, handleOpenAddModal],
+        [checkedRows, handleOpenAddModal, can],
     );
 
     const credentialRowHeaders: TableHeader[] = useMemo(
