@@ -13,7 +13,7 @@ import { formatPEM, downloadFile, isX509Certificate } from 'utils/certificate';
 import { certificateFileBaseName } from 'utils/download';
 import { useCopyToClipboard } from 'utils/common-hooks';
 import type { CertificateDetailResponseModel } from 'types/certificate';
-import { PlatformEnum, Resource } from 'types/openapi';
+import { CertificateType, PlatformEnum, Resource } from 'types/openapi';
 import { selectors as enumSelectors, getEnumLabel } from 'ducks/enums';
 import Asn1Dialog from '../Asn1Dialog/Asn1Dialog';
 import type { AttributeResponseModel } from 'types/attributes';
@@ -39,6 +39,10 @@ export default function CertificateRequestContent({ certificate, isBusy, getFres
 
     const fileNameToDownload = certificateFileBaseName(certificate);
     const isX509Request = isX509Certificate(certificate?.certificateRequest);
+    const requestName = (() => {
+        if (isX509Request) return 'CSR';
+        return certificate?.certificateRequest?.certificateType === CertificateType.Cvc ? 'CV request' : 'request';
+    })();
 
     const downloadCSRDropDown = useMemo(
         () => (
@@ -83,13 +87,13 @@ export default function CertificateRequestContent({ certificate, isBusy, getFres
                         onClick: () =>
                             downloadFile(
                                 Buffer.from(certificate?.certificateRequest?.content ?? '', 'base64'),
-                                fileNameToDownload + (isX509Request ? '_CSR' : '_CV_request') + '.req',
+                                fileNameToDownload + '_' + requestName.replace(' ', '_') + '.req',
                             ),
                     },
                 ]}
             />
         ),
-        [certificate, fileNameToDownload, copyToClipboard, isX509Request],
+        [certificate, fileNameToDownload, copyToClipboard, isX509Request, requestName],
     );
 
     const buttonsCSR: WidgetButtonProps[] = useMemo(
@@ -97,12 +101,12 @@ export default function CertificateRequestContent({ certificate, isBusy, getFres
             {
                 icon: 'download',
                 disabled: false,
-                tooltip: isX509Request ? 'Download CSR' : 'Download CV request',
+                tooltip: `Download ${requestName}`,
                 custom: downloadCSRDropDown,
                 onClick: () => {},
             },
         ],
-        [downloadCSRDropDown, isX509Request],
+        [downloadCSRDropDown, requestName],
     );
 
     const csrPropertiesData: TableDataRow[] = useMemo(() => {

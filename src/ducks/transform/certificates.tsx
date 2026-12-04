@@ -78,12 +78,13 @@ export function transformCertificateComplianceResponseDtoToModel(
 }
 
 function transformCertificateTypeDtoToModel(
-    certificateType: CertificateDetailResponseDto['certificateType'] | CertificateRequestDto['certificateType'],
+    certificateType: CertificateDetailResponseDto['certificateType'] | CertificateRequestDto['certificateType'] | undefined,
 ): CertificateType {
-    return certificateType === X509CertificateDetailCertificateTypeEnum.X509 ||
-        certificateType === X509CertificateRequestDetailCertificateTypeEnum.X509
-        ? CertificateType.X509
-        : CertificateType.Cvc;
+    // The enums of the types share the values of CertificateType, so a type of the contract keeps its own value
+    return (
+        Object.values(CertificateType).find((type) => (type as string) === certificateType) ??
+        (certificateType as unknown as CertificateType)
+    );
 }
 
 // A request of a type reads as the wide model: a field the type does not have is absent
