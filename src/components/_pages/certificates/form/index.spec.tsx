@@ -1115,6 +1115,49 @@ test.describe('CertificateForm — certificate type', () => {
         expect(issued?.payload.signRequest.tokenProfileUuid).toBeUndefined();
     });
 
+    test('sends no alternative key and no signature attributes of the existing keys when the type changes to CVC', async ({
+        mount,
+        page,
+    }) => {
+        const dispatched: DispatchedAction[] = [];
+        const keys = [{ uuid: 'key-uuid', name: 'Test Key', tokenProfileUuid: 'token-profile-uuid', items: [] }];
+        await mount(
+            <CertificateFormTestWrapper
+                onAction={(action) => dispatched.push(action)}
+                preloadedState={{
+                    ...withTypes([CertificateType.X509, CertificateType.Cvc]),
+                    ...existingKeyState,
+                    cryptographicKeys: {
+                        ...existingKeyState.cryptographicKeys,
+                        cryptographicKeyPairs: keys,
+                        altCryptographicKeyPairs: keys,
+                    },
+                }}
+            />,
+        );
+        await selectRaProfile(page);
+        await page.getByTestId('certificateType-trigger').click();
+        await page.getByRole('option', { name: 'X.509' }).click();
+        await selectExistingKey(page, 'keySource');
+        await page.getByText('Include Alternative Key').click();
+        await page.getByTestId('select-altTokenProfileUuid-trigger').click();
+        await page.getByRole('option', { name: 'Test Token Profile' }).click();
+        await page.getByTestId('select-altKeyUuid-trigger').click();
+        await page.getByRole('option', { name: 'Test Key' }).click();
+
+        await page.getByTestId('certificateType-trigger').click();
+        await page.getByRole('option', { name: 'CVC' }).click();
+        await page.getByLabel('File content').fill(btoa(String.fromCharCode(0x7f, 0x21, 0x01, 0x01)));
+        await page.getByRole('button', { name: 'Create' }).click();
+
+        await expect.poll(() => dispatched.filter((action) => action.type === 'certificates/issueCertificate').length).toBe(1);
+        const issued = dispatched.find((action) => action.type === 'certificates/issueCertificate');
+        expect(issued?.payload.signRequest.altKeyUuid).toBeUndefined();
+        expect(issued?.payload.signRequest.altTokenProfileUuid).toBeUndefined();
+        expect(issued?.payload.signRequest.altSignatureAttributes).toBeUndefined();
+        expect(issued?.payload.signRequest.signatureAttributes).toEqual([]);
+    });
+
     test('does not issue a CVC without a CV request and asks for one', async ({ mount, page }) => {
         const dispatched: DispatchedAction[] = [];
         await mount(
