@@ -105,6 +105,13 @@ const minTypedNumber = -2147483648;
 const maxTypedNumber = 2147483647;
 const typedNumberError = `Enter a whole number from ${minTypedNumber} to ${maxTypedNumber}`;
 
+// Follows Java's Integer.parseInt, which core uses for a number operand: an optional sign, digits, a 32-bit value.
+function parseTypedNumber(text: string): number | undefined {
+    if (!/^[+-]?\d+$/.test(text)) return undefined;
+    const value = Number(text);
+    return value >= minTypedNumber && value <= maxTypedNumber ? value : undefined;
+}
+
 // Core offers a list field as a plain string or number, without its stored values, to a caller who may not see them
 // all. It keeps the list's conditions, which is what tells it apart from an ordinary text or number field.
 function isTypedListField(field: FieldData | undefined): boolean {
@@ -126,16 +133,16 @@ function acceptsTypedEntries(field: FieldData | undefined, condition: FilterCond
 
 // Entries stay discrete values, never one joined string, because a stored name may itself contain any separator.
 // `saved` keeps the stored value, so an untouched condition is written back exactly as it was read.
-type TypedEntries = { entries: string[]; draft: string; saved?: { entries: string[]; value: unknown } };
+type TypedEntries = { entries: string[]; draft: string; saved?: { entries: string[]; items: unknown[]; value: unknown } };
 
 function isTypedEntries(value: unknown): value is TypedEntries {
     return typeof value === 'object' && value !== null && 'entries' in value && 'draft' in value;
 }
 
 function toTypedEntries(value: unknown): TypedEntries {
-    const saved = Array.isArray(value) ? value : [value];
-    const entries = saved.filter((v) => v != null && v !== '').map(String);
-    return { entries, draft: '', saved: { entries, value } };
+    const items = (Array.isArray(value) ? value : [value]).filter((v) => v != null && v !== '');
+    const entries = items.map(String);
+    return { entries, draft: '', saved: { entries, items, value } };
 }
 
 // A stored name is matched exactly, so only a number entry loses its surrounding whitespace.
@@ -150,32 +157,35 @@ function allTypedEntries({ entries, draft }: TypedEntries, type: FilterFieldType
 }
 
 function isValidTypedEntry(entry: string, type: FilterFieldType | undefined): boolean {
-    if (type !== FilterFieldType.Number) return true;
-    if (!/^-?\d+$/.test(entry)) return false;
-    const value = Number(entry);
-    return value >= minTypedNumber && value <= maxTypedNumber;
+    return type !== FilterFieldType.Number || parseTypedNumber(entry) !== undefined;
 }
 
-function areValidTypedEntries(entries: string[], type: FilterFieldType | undefined): boolean {
-    return entries.length > 0 && entries.every((v) => isValidTypedEntry(v, type));
+// A saved operand is kept as stored, even one a new entry could not take, because core may still accept it.
+function areValidTypedEntries(typed: TypedEntries, type: FilterFieldType | undefined): boolean {
+    const entries = allTypedEntries(typed, type);
+    return entries.length > 0 && entries.every((v) => typed.saved?.entries.includes(v) || isValidTypedEntry(v, type));
 }
 
 function toTypedEntriesValue(typed: TypedEntries, type: FilterFieldType): unknown {
     const entries = allTypedEntries(typed, type);
     const { saved } = typed;
     if (saved && entries.length === saved.entries.length && entries.every((v, i) => v === saved.entries[i])) return saved.value;
-    const values = entries.map((v) => (type === FilterFieldType.Number ? Number(v) : v));
+    const values = entries.map((v) => {
+        const savedIndex = saved?.entries.indexOf(v) ?? -1;
+        if (savedIndex >= 0) return saved?.items[savedIndex];
+        return type === FilterFieldType.Number ? parseTypedNumber(v) : v;
+    });
     if (values.length === 0) return undefined;
     return values.length === 1 ? values[0] : values;
 }
 
-// A whole number saved in its plain form, such as "2048", is read as a number when the field's options are numbers, so it
-// selects the matching option and stays a number on Update even when the caller is not offered it.
+// Saved text that core reads as a number, such as "2048" or "02048", is read as a number when the field's options are numbers,
+// so it selects the matching option and keeps matching the same values on Update even when the caller is not offered it.
 function toListOptionValue(field: FieldData, value: unknown): unknown {
     const options = field.value;
     if (typeof value !== 'string' || !Array.isArray(options) || options.length === 0) return value;
-    const number = Number(value);
-    if (!Number.isSafeInteger(number) || String(number) !== value) return value;
+    const number = parseTypedNumber(value);
+    if (number === undefined) return value;
     return options.every((option) => typeof option === 'number') ? number : value;
 }
 
@@ -605,9 +615,7 @@ export default function FilterWidget({
 
     const isValidValue = useMemo(() => {
         if (acceptsTypedEntries(currentField, filterCondition?.value)) {
-            return (
-                isTypedEntries(filterValue) && areValidTypedEntries(allTypedEntries(filterValue, currentField?.type), currentField?.type)
-            );
+            return isTypedEntries(filterValue) && areValidTypedEntries(filterValue, currentField?.type);
         }
 
         if (checkIfFieldOperatorIsInterval(filterCondition?.value)) return !validateDuration()(filterValue as unknown as string);

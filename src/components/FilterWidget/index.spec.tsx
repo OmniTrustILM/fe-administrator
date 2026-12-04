@@ -627,6 +627,24 @@ test.describe('FilterWidget', () => {
             expect(result.updated[0]?.value).toEqual([-1, 2048]);
         });
 
+        test('keeps a saved key size outside the 32-bit range with Update enabled', async ({ mount, page }) => {
+            const { widget, result } = savedFilterWidget(keySizeFilter('2147483648'));
+            await mount(widget);
+            await openAndUpdate(page, 'Key Size');
+
+            expect(result.updated[0]?.value).toBe('2147483648');
+        });
+
+        test('keeps a saved operand as stored when a typed entry is added beside it', async ({ mount, page }) => {
+            const { widget, result } = savedFilterWidget(keySizeFilter('2147483648'));
+            await mount(widget);
+            await page.getByText("'Key Size'").click();
+            await addTypedEntry(page, '2048');
+            await page.getByRole('button', { name: 'Update', exact: true }).click();
+
+            expect(result.updated[0]?.value).toEqual(['2147483648', 2048]);
+        });
+
         test('applies several typed entries as a list and a single entry as one value', async ({ mount, page }) => {
             let updated: SearchFilterModel[] = [];
             await mount(
@@ -761,9 +779,10 @@ test.describe('FilterWidget', () => {
             await fillEditableInput(page, 'Enter filter value', '2147483648');
             await expect(page.getByRole('button', { name: 'Apply', exact: true })).toBeDisabled();
 
-            await fillEditableInput(page, 'Enter filter value', '2147483647');
+            await addTypedEntry(page, '2147483647');
+            await fillEditableInput(page, 'Enter filter value', '+2048');
             await page.getByRole('button', { name: 'Apply', exact: true }).click();
-            expect(updated[0]?.value).toEqual([-1, 2147483647]);
+            expect(updated[0]?.value).toEqual([-1, 2147483647, 2048]);
         });
 
         test('returns focus to the value input when typed entries are removed with the keyboard', async ({ mount, page }) => {
@@ -871,7 +890,7 @@ test.describe('FilterWidget', () => {
         expect(updated[0]?.value).toEqual([8192]);
     });
 
-    for (const savedText of ['08192', '12345678901234567890']) {
+    for (const savedText of ['2147483648', '12345678901234567890']) {
         test(`keeps the saved text ${savedText} unchanged in a numeric multi-select`, async ({ mount, page }) => {
             let updated: SearchFilterModel[] = [];
             await mount(
@@ -889,6 +908,26 @@ test.describe('FilterWidget', () => {
             await page.getByRole('button', { name: 'Update', exact: true }).click();
 
             expect(updated[0]?.value).toEqual([savedText]);
+        });
+    }
+
+    for (const savedText of ['08192', '+8192']) {
+        test(`reads the saved text ${savedText} as the number core parses it to in a numeric multi-select`, async ({ mount, page }) => {
+            let updated: SearchFilterModel[] = [];
+            await mount(
+                <FilterWidgetTestWrapper
+                    availableFilters={keySizeAsMultiSelect}
+                    initialCurrentFilters={[keySizeFilter(savedText)]}
+                    onFilterUpdate={(filters) => {
+                        updated = filters;
+                    }}
+                />,
+            );
+
+            await page.getByText("'Key Size'").click();
+            await page.getByRole('button', { name: 'Update', exact: true }).click();
+
+            expect(updated[0]?.value).toEqual([8192]);
         });
     }
 
