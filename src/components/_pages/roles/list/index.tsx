@@ -13,9 +13,12 @@ import { useDispatch, useSelector } from 'react-redux';
 import { Link, useNavigate } from 'react-router';
 import { LockWidgetNameEnum } from 'types/user-interface';
 import Badge from 'components/Badge';
+import { Resource, ResourceAction } from 'types/openapi';
+import { useActionAvailability } from 'utils/useActionAvailability';
 
 export default function RolesList() {
     const dispatch = useDispatch();
+    const can = useActionAvailability(Resource.Roles);
     const navigate = useNavigate();
 
     const checkedRows = useSelector(selectors.rolesListCheckedRows);
@@ -106,6 +109,7 @@ export default function RolesList() {
                 icon: 'plus',
                 disabled: isBusy,
                 tooltip: 'Create',
+                requires: can(ResourceAction.Create),
                 onClick: handleOpenAddModal,
             },
             {
@@ -133,7 +137,7 @@ export default function RolesList() {
                 },
             },
         ],
-        [isBusy, checkedRows.length, isSystemRoleSelected, handleOpenAddModal, onEditRolePermissionsClick, onEditRoleUsersClick],
+        [isBusy, checkedRows.length, isSystemRoleSelected, handleOpenAddModal, onEditRolePermissionsClick, onEditRoleUsersClick, can],
     );
 
     const rolesTableHeader: TableHeader[] = useMemo(

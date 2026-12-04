@@ -15,9 +15,12 @@ import StatusBadge from 'components/StatusBadge';
 import Widget from 'components/Widget';
 import type { WidgetButtonProps } from 'components/WidgetButtons';
 import { LockWidgetNameEnum } from 'types/user-interface';
+import { Resource, ResourceAction } from 'types/openapi';
+import { useActionAvailability } from 'utils/useActionAvailability';
 
 export default function AdministratorsList() {
     const dispatch = useDispatch();
+    const can = useActionAvailability(Resource.AcmeProfiles);
 
     const checkedRows = useSelector(selectors.checkedRows);
     const acmeProfiles = useSelector(selectors.acmeProfiles);
@@ -104,6 +107,7 @@ export default function AdministratorsList() {
                 icon: 'plus',
                 disabled: false,
                 tooltip: 'Create',
+                requires: can(ResourceAction.Create),
                 onClick: handleOpenAddModal,
             },
             {
@@ -131,7 +135,7 @@ export default function AdministratorsList() {
                 },
             },
         ],
-        [checkedRows, handleOpenAddModal, onEnableClick, onDisableClick],
+        [checkedRows, handleOpenAddModal, onEnableClick, onDisableClick, can],
     );
 
     const forceDeleteBody = (

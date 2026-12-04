@@ -15,13 +15,15 @@ import Widget from 'components/Widget';
 import CmpProfileForm from '../form';
 import type { WidgetButtonProps } from 'components/WidgetButtons';
 import { selectors as enumSelectors, getEnumLabel } from 'ducks/enums';
-import { PlatformEnum } from 'types/openapi';
+import { PlatformEnum, Resource, ResourceAction } from 'types/openapi';
 import { LockWidgetNameEnum } from 'types/user-interface';
 import Badge from 'components/Badge';
 import { EnumColumnDescription } from 'components/EnumDescription';
+import { useActionAvailability } from 'utils/useActionAvailability';
 
 export default function AdministratorsList() {
     const dispatch = useDispatch();
+    const can = useActionAvailability(Resource.CmpProfiles);
 
     const checkedRows = useSelector(selectors.checkedRows);
     const cmpProfiles = useSelector(selectors.cmpProfiles);
@@ -109,6 +111,7 @@ export default function AdministratorsList() {
                 icon: 'plus',
                 disabled: false,
                 tooltip: 'Create',
+                requires: can(ResourceAction.Create),
                 onClick: handleOpenAddModal,
             },
             {
@@ -136,7 +139,7 @@ export default function AdministratorsList() {
                 },
             },
         ],
-        [checkedRows, handleOpenAddModal, onEnableClick, onDisableClick],
+        [checkedRows, handleOpenAddModal, onEnableClick, onDisableClick, can],
     );
 
     const forceDeleteBody = (

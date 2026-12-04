@@ -15,9 +15,12 @@ import StatusBadge from 'components/StatusBadge';
 import Widget from 'components/Widget';
 import type { WidgetButtonProps } from 'components/WidgetButtons';
 import { LockWidgetNameEnum } from 'types/user-interface';
+import { Resource, ResourceAction } from 'types/openapi';
+import { useActionAvailability } from 'utils/useActionAvailability';
 
 export default function ScepProfiles() {
     const dispatch = useDispatch();
+    const can = useActionAvailability(Resource.ScepProfiles);
 
     const checkedRows = useSelector(selectors.checkedRows);
     const scepProfiles = useSelector(selectors.scepProfiles);
@@ -104,6 +107,7 @@ export default function ScepProfiles() {
                 icon: 'plus',
                 disabled: false,
                 tooltip: 'Create',
+                requires: can(ResourceAction.Create),
                 onClick: handleOpenAddModal,
             },
             {
@@ -131,7 +135,7 @@ export default function ScepProfiles() {
                 },
             },
         ],
-        [checkedRows, handleOpenAddModal, onEnableClick, onDisableClick],
+        [checkedRows, handleOpenAddModal, onEnableClick, onDisableClick, can],
     );
 
     const forceDeleteBody = (

@@ -14,10 +14,11 @@ import ForceDeleteErrorTable from 'components/ForceDeleteErrorTable';
 import StatusBadge from 'components/StatusBadge';
 import Widget from 'components/Widget';
 import type { WidgetButtonProps } from 'components/WidgetButtons';
-import { PlatformEnum } from 'types/openapi';
+import { PlatformEnum, Resource, ResourceAction } from 'types/openapi';
 import { LockWidgetNameEnum } from 'types/user-interface';
 import { useRunOnSuccessfulFinish } from 'utils/common-hooks';
 import EstProfileForm from '../form';
+import { useActionAvailability } from 'utils/useActionAvailability';
 
 const estProfilesTableHeader: TableHeader[] = [
     { id: 'name', content: 'Name', sortable: true, sort: 'asc', width: '10%' },
@@ -30,6 +31,7 @@ const estProfilesTableHeader: TableHeader[] = [
 
 export default function EstProfilesList() {
     const dispatch = useDispatch();
+    const can = useActionAvailability(Resource.EstProfiles);
 
     const checkedRows = useSelector(selectors.checkedRows);
     const estProfiles = useSelector(selectors.estProfiles);
@@ -97,6 +99,7 @@ export default function EstProfilesList() {
                 icon: 'plus',
                 disabled: false,
                 tooltip: 'Create',
+                requires: can(ResourceAction.Create),
                 onClick: () => setIsAddModalOpen(true),
             },
             {
@@ -118,7 +121,7 @@ export default function EstProfilesList() {
                 onClick: () => dispatch(actions.bulkDisableEstProfiles({ uuids: checkedRows })),
             },
         ],
-        [checkedRows, dispatch],
+        [checkedRows, dispatch, can],
     );
 
     const estProfilesTableData: TableDataRow[] = useMemo(
