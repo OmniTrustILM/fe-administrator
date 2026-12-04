@@ -15,7 +15,7 @@ import CertificateRAProfileDialog from '../CertificateRAProfileDialog';
 import type { WidgetButtonProps } from 'components/WidgetButtons';
 import { LockWidgetNameEnum } from 'types/user-interface';
 import { createWidgetDetailHeaders } from 'utils/widget';
-import { formatPEM, isX509Certificate, supportsOperation } from 'utils/certificate';
+import { normalizeCvcUploadContent, formatPEM, isX509Certificate, supportsOperation } from 'utils/certificate';
 import { useCopyToClipboard } from 'utils/common-hooks';
 import { dateFormatter } from 'utils/dateUtil';
 import { actions, selectors } from 'ducks/certificates';
@@ -31,6 +31,7 @@ import {
     CertificateState as CertStatus,
     CertificateOperation,
     CertificateSubjectType,
+    CertificateType,
     type CertificateValidationResultDto,
     PlatformEnum,
     ResourceAction,
@@ -137,10 +138,10 @@ export default function CertificateDetailsContent({ certificate, validationResul
         [groupsList],
     );
 
-    const certificateTitle = useMemo(
-        () => (certificate?.state === CertStatus.Requested ? 'CSR Properties' : 'Certificate Properties'),
-        [certificate?.state],
-    );
+    const certificateTitle = useMemo(() => {
+        if (certificate?.state !== CertStatus.Requested) return 'Certificate Properties';
+        return certificate?.certificateType === CertificateType.Cvc ? 'CV Request Properties' : 'CSR Properties';
+    }, [certificate?.state, certificate?.certificateType]);
 
     const detailHeaders: TableHeader[] = useMemo(() => createWidgetDetailHeaders(), []);
 
@@ -167,6 +168,7 @@ export default function CertificateDetailsContent({ certificate, validationResul
         setConfirmDelete(false);
     }, [certificate, dispatch]);
 
+    const isCvc = certificate?.certificateType === CertificateType.Cvc;
     // The renew and rekey dialogs close themselves once the operation or registration is confirmed; a failure keeps them open.
     const onRenew = useCallback(
         (data: { fileContent?: string; authorizationSecret?: string; attributes: AttributeRequestModel[] }) => {
@@ -174,8 +176,8 @@ export default function CertificateDetailsContent({ certificate, validationResul
                 actions.renewCertificate({
                     uuid: certificate?.uuid || '',
                     renewRequest: {
-                        format: CertificateRequestFormat.Pkcs10,
-                        request: data.fileContent,
+                        format: isCvc ? CertificateRequestFormat.Cvc : CertificateRequestFormat.Pkcs10,
+                        request: isCvc && data.fileContent ? normalizeCvcUploadContent(data.fileContent) : data.fileContent,
                         authorizationSecret: data.authorizationSecret,
                         attributes: data.attributes,
                     },
@@ -184,7 +186,7 @@ export default function CertificateDetailsContent({ certificate, validationResul
                 }),
             );
         },
-        [dispatch, certificate],
+        [dispatch, certificate, isCvc],
     );
 
     const onRegisterSuccessor = useCallback(
@@ -314,7 +316,7 @@ export default function CertificateDetailsContent({ certificate, validationResul
 
         // x509Only: the download formats and the PEM copy are those of X.509, so another type has neither until it brings
         // its own.
-        const typeButtons: Array<WidgetButtonProps & { operation?: CertificateOperation; x509Only?: boolean }> = [
+        const typeButtons: Array<WidgetButtonProps & { operation?: CertificateOperation; x509Only?: boolean; alsoForCvc?: boolean }> = [
             {
                 icon: 'trash',
                 disabled: false,
@@ -389,6 +391,7 @@ export default function CertificateDetailsContent({ certificate, validationResul
                 icon: 'download',
                 tooltip: 'Download',
                 x509Only: true,
+                alsoForCvc: true,
                 disabled: !certificate?.certificateContent,
                 onClick: onDownloadClick,
             },
@@ -425,11 +428,13 @@ export default function CertificateDetailsContent({ certificate, validationResul
             },
         ];
         return typeButtons
-            .filter(({ operation, x509Only }) => {
+            .filter(({ operation, x509Only, alsoForCvc }) => {
                 if (operation && !supportsOperation(certificate, operation)) return false;
-                return !x509Only || isX509Certificate(certificate);
+                return (
+                    !x509Only || isX509Certificate(certificate) || (!!alsoForCvc && certificate?.certificateType === CertificateType.Cvc)
+                );
             })
-            .map(({ operation: _operation, x509Only: _x509Only, ...button }) => button as WidgetButtonProps);
+            .map(({ operation: _operation, x509Only: _x509Only, alsoForCvc: _alsoForCvc, ...button }) => button as WidgetButtonProps);
     }, [certificate, onComplianceCheck, dispatch, onDownloadClick, copyToClipboard, isCertificateArchived, isArchiving, can]);
 
     const detailData: TableDataRow[] = useMemo(() => {

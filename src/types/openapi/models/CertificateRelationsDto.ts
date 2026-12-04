@@ -24,13 +24,13 @@ export interface CertificateRelationsDto {
      */
     certificateUuid: string;
     /**
-     * List of certificates that renew, rekey or replace the subject certificate
+     * List of certificates that renew, rekey or replace the subject certificate. For a CVCA certificate it also lists the link certificate that certifies a new key with the key of the subject certificate
      * @type {Array<CertificateSimpleDto>}
      * @memberof CertificateRelationsDto
      */
     successorCertificates?: Array<CertificateSimpleDto>;
     /**
-     * List of certificates which the subject certificate renews, rekeys or replaces.
+     * List of certificates which the subject certificate renews, rekeys or replaces. For a CVCA link certificate it lists the CVCA certificate whose key signed the link.
      * @type {Array<CertificateSimpleDto>}
      * @memberof CertificateRelationsDto
      */

@@ -18,7 +18,7 @@ import Button from 'components/Button';
 import type { AttributeDescriptorModel } from 'types/attributes';
 import type { CertificateDetailResponseModel, CertificateRegistrationRequestModel } from 'types/certificate';
 import type { CryptographicKeyPairResponseModel } from 'types/cryptographic-keys';
-import { CertificateRegistrationState, CertificateRequestFormat, KeyType } from 'types/openapi';
+import { CertificateRegistrationState, CertificateRequestFormat, CertificateType, KeyType } from 'types/openapi';
 import { collectFormAttributes } from 'utils/attributes/attributes';
 import { buildValidationRules } from 'utils/validators-helper';
 import { validateRequired } from 'utils/validators';
@@ -31,6 +31,12 @@ import {
     selectors as utilsCertificateRequestSelectors,
 } from '../../../../ducks/utilsCertificateRequest';
 import CertificateAttributes from '../../../CertificateAttributes';
+import {
+    isAuthenticatedCvcRequest,
+    isBlankUploadContent,
+    normalizeCvcUploadContent,
+    notAuthenticatedCvcRequestMessage,
+} from 'utils/certificate';
 import FileUpload from '../../../Input/FileUpload/FileUpload';
 import TabLayout from 'components/Layout/TabLayout';
 import Switch from 'components/Switch';
@@ -90,6 +96,8 @@ export default function CertificateRekeyDialog({ onCancel, onDone, onRegister, c
         [],
     );
     const [fileContent, setFileContent] = useState<string>('');
+    // A CV request is built and signed outside the platform, so a CVC is rekeyed from an uploaded request only
+    const isCvc = certificate?.certificateType === CertificateType.Cvc;
     const [certificateRequest, setCertificateRequest] = useState<CertificateDetailResponseModel | undefined>();
     const [registerSuccessor, setRegisterSuccessor] = useState(false);
 
@@ -140,8 +148,8 @@ export default function CertificateRekeyDialog({ onCancel, onDone, onRegister, c
                     raProfileUuid: certificate.raProfile.uuid,
                     authorityUuid: certificate.raProfile.authorityInstanceUuid,
                     rekey: {
-                        request: fileContent || undefined,
-                        format: CertificateRequestFormat.Pkcs10,
+                        request: (isCvc ? normalizeCvcUploadContent(fileContent) : fileContent) || undefined,
+                        format: isCvc ? CertificateRequestFormat.Cvc : CertificateRequestFormat.Pkcs10,
                         authorizationSecret: hasChallenge ? values.authorizationSecret : undefined,
                         signatureAttributes: collectFormAttributes('signatureAttributes', signatureAttributeDescriptors, allValues),
                         attributes: renew.collect(allValues),
@@ -162,7 +170,7 @@ export default function CertificateRekeyDialog({ onCancel, onDone, onRegister, c
                 }),
             );
         },
-        [certificate, dispatch, fileContent, hasChallenge, signatureAttributeDescriptors, altSignatureAttributeDescriptors, renew],
+        [certificate, dispatch, fileContent, hasChallenge, signatureAttributeDescriptors, altSignatureAttributeDescriptors, renew, isCvc],
     );
 
     const onTokenProfileChange = useCallback(
@@ -225,13 +233,14 @@ export default function CertificateRekeyDialog({ onCancel, onDone, onRegister, c
     const defaultValues: FormValues = useMemo(
         () => ({
             pkcs10: null,
+            ...(isCvc ? { uploadCsr: true } : {}),
             includeAltKey: !!certificate?.altKey,
             key: certificate?.key || undefined,
             tokenProfile: certificate?.key?.tokenProfileUuid || undefined,
             altKey: certificate?.altKey || undefined,
             altTokenProfile: certificate?.altKey?.tokenProfileUuid || undefined,
         }),
-        [certificate],
+        [certificate, isCvc],
     );
 
     const methods = useForm<FormValues>({
@@ -285,11 +294,8 @@ export default function CertificateRekeyDialog({ onCancel, onDone, onRegister, c
     }, [defaultValues, onTokenProfileChange]);
 
     const inputOptions = useMemo(
-        () => [
-            { label: 'External', value: 'true' },
-            { label: 'Existing Key', value: 'false' },
-        ],
-        [],
+        () => [{ label: 'External', value: 'true' }, ...(isCvc ? [] : [{ label: 'Existing Key', value: 'false' }])],
+        [isCvc],
     );
 
     const keyUuidToKeyMap = useMemo(() => {
@@ -308,7 +314,7 @@ export default function CertificateRekeyDialog({ onCancel, onDone, onRegister, c
 
     const isRekeyAllowed = useCallback(() => {
         if (watchedUploadCsr) {
-            return !!fileContent;
+            return isCvc ? isAuthenticatedCvcRequest(fileContent) : !!fileContent;
         }
         const currentKey = watchedKey;
         const currentAltKey = watchedAltKey;
@@ -317,7 +323,7 @@ export default function CertificateRekeyDialog({ onCancel, onDone, onRegister, c
             !isObjectSame(currentAltKey as unknown as Record<string, unknown>, defaultValues.altKey as unknown as Record<string, unknown>);
 
         return areValuesSame;
-    }, [watchedUploadCsr, fileContent, watchedKey, watchedAltKey, defaultValues]);
+    }, [watchedUploadCsr, fileContent, watchedKey, watchedAltKey, defaultValues, isCvc]);
 
     const renewAttributesTabs =
         renew.descriptors.length > 0 ? [{ title: 'Renew Attributes', content: <OperationAttributesEditor attributes={renew} /> }] : [];
@@ -400,13 +406,16 @@ export default function CertificateRekeyDialog({ onCancel, onDone, onRegister, c
                         </div>
                     )}
 
-                    <Switch
-                        id="registerSuccessor"
-                        label="Register instead of rekeying now"
-                        checked={registerSuccessor}
-                        onChange={onRegisterSuccessorChange}
-                        disabled={isSubmitting}
-                    />
+                    {/* Registering a successor builds an X.509 registration, which a CVC has no counterpart of */}
+                    {!isCvc && (
+                        <Switch
+                            id="registerSuccessor"
+                            label="Register instead of rekeying now"
+                            checked={registerSuccessor}
+                            onChange={onRegisterSuccessorChange}
+                            disabled={isSubmitting}
+                        />
+                    )}
 
                     {registerSuccessor ? (
                         <SuccessorRegistrationFields successor={successor} />
@@ -466,11 +475,22 @@ export default function CertificateRekeyDialog({ onCancel, onDone, onRegister, c
                                 {watchedUploadCsr && certificate?.raProfile ? (
                                     <>
                                         <FileUpload
-                                            fileType={'CSR'}
+                                            fileType={isCvc ? 'CV request' : 'CSR'}
+                                            error={
+                                                isCvc && fileContent && !isAuthenticatedCvcRequest(fileContent)
+                                                    ? notAuthenticatedCvcRequestMessage
+                                                    : undefined
+                                            }
                                             editable
+                                            // The previous request goes with its content, so that only a newly loaded one is submitted.
+                                            onContentChange={() => {
+                                                setFileContent('');
+                                                dispatch(utilsCertificateRequestActions.reset());
+                                            }}
                                             onFileContentLoaded={(fileContent) => {
-                                                setFileContent(fileContent);
-                                                if (health) {
+                                                setFileContent(isBlankUploadContent(fileContent) ? '' : fileContent);
+                                                // The request preview parses PKCS#10 only
+                                                if (health && !isCvc && !isBlankUploadContent(fileContent)) {
                                                     dispatch(
                                                         utilsCertificateRequestActions.parseCertificateRequest({
                                                             content: fileContent,

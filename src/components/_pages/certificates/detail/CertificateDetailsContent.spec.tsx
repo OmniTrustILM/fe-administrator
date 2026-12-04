@@ -114,6 +114,23 @@ test.describe('CertificateDetailsContent — renew and rekey dialogs', () => {
         });
     });
 
+    test('renews a CVC with a pasted authenticated CV request, in the CV request format and its single base64 encoding', async ({
+        mount,
+        page,
+    }) => {
+        await mount(<CertificateDetailsContentTestWrapper certificateOverrides={{ certificateType: CertificateType.Cvc }} />);
+        const requestBase64 = Buffer.from([0x67, 0x82, 0x01, 0xe9, 0x7f, 0x21, 0x05, 0x01, 0x02, 0x03, 0x04, 0x05]).toString('base64');
+        await page.getByTestId('retweet-button').click();
+
+        await page.getByLabel('File content').fill(requestBase64);
+        await page.getByTestId('renewSubmit').click();
+
+        await expect.poll(() => lastOfType(page, 'certificates/renewCertificate')).toBeTruthy();
+        expect((await lastOfType(page, 'certificates/renewCertificate'))?.payload).toMatchObject({
+            renewRequest: { format: 'cvc', request: requestBase64 },
+        });
+    });
+
     test('dismissing the rekey dialog after a failure refetches the certificate', async ({ mount, page }) => {
         await mount(<CertificateDetailsContentTestWrapper />);
 
@@ -258,6 +275,17 @@ test.describe('CertificateDetailsContent — actions by supported operation', ()
             }
         });
     }
+
+    test('offers the download but not the PEM copy for a CVC', async ({ mount, page }) => {
+        await mount(
+            <CertificateDetailsContentTestWrapper
+                certificateOverrides={{ certificateContent: 'AAAA', certificateType: CertificateType.Cvc }}
+            />,
+        );
+
+        await expect(page.getByTestId('download-button')).toBeVisible();
+        await expect(page.getByTestId('copy-button')).toHaveCount(0);
+    });
 
     test('offers no X.509 download or copy for a certificate of another type', async ({ mount, page }) => {
         await mount(
