@@ -97,6 +97,22 @@ test.describe('ActionsMenu', () => {
         await expect(page.getByTestId('ran')).toHaveText('');
     });
 
+    test('keeps the menu and a long disabled reason within a narrow viewport', async ({ mount, page }) => {
+        await page.setViewportSize({ width: 320, height: 600 });
+        const reason = 'You need the check compliance permission on Certificates to run this action.';
+        await mount(
+            <PageHeaderHarness
+                actions={[{ id: 'check', label: 'Check compliance', icon: 'gavel', disabled: true, disabledReason: reason }]}
+            />,
+        );
+        await page.getByRole('button', { name: 'More actions' }).click();
+
+        const box = await page.getByRole('menu').boundingBox();
+        expect(box!.x).toBeGreaterThanOrEqual(0);
+        expect(box!.x + box!.width).toBeLessThanOrEqual(320);
+        await expect(page.getByRole('menuitem', { name: 'Check compliance' })).toHaveAccessibleDescription(reason);
+    });
+
     test('is operable from the keyboard, reaching disabled entries too', async ({ mount, page }) => {
         await mount(<PageHeaderHarness actions={MENU} />);
         await page.getByRole('button', { name: 'More actions' }).focus();

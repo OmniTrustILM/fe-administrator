@@ -63,6 +63,7 @@ function ActionsMenu({ actions }: Props) {
             ariaLabel="More actions"
             hideArrow
             triggerClassName="p-2.5"
+            menuClassName="min-w-[min(15rem,var(--radix-dropdown-menu-content-available-width))] max-w-(--radix-dropdown-menu-content-available-width)"
             buttonRef={triggerRef}
             menu={
                 <>
