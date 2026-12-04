@@ -197,7 +197,9 @@ export default function CertificateDetail() {
 
     const users = useSelector(userSelectors.users);
     const can = useActionAvailability(Resource.Certificates, id);
-    const mayListLocations = useSelector(authSelectors.profile)?.permissions.allowedListings.includes(Resource.Locations) ?? false;
+    const allowedListings = useSelector(authSelectors.profile)?.permissions.allowedListings;
+    const mayListLocations = allowedListings?.includes(Resource.Locations) ?? false;
+    const mayListApprovals = allowedListings?.includes(Resource.Approvals) ?? false;
     const resourceEnum = useSelector(enumSelectors.platformEnum(PlatformEnum.Resource));
     const eventHistory = useSelector(selectors.certificateHistory);
     const certLocations = useSelector(selectors.certificateLocations);
@@ -387,9 +389,9 @@ export default function CertificateDetail() {
     }, [dispatch, isPushingCertificate, isRemovingCertificate, id, mayListLocations]);
 
     const getFreshApprovalList = useCallback(() => {
-        if (!id) return;
+        if (!id || !mayListApprovals) return;
         dispatch(actions.listCertificateApprovals({ uuid: id }));
-    }, [dispatch, id]);
+    }, [dispatch, id, mayListApprovals]);
 
     const getCertificateChainDetails = useCallback(() => {
         if (!id || !hasChain) return;
@@ -1367,6 +1369,7 @@ export default function CertificateDetail() {
                         },
                         {
                             title: 'Approvals',
+                            hidden: !mayListApprovals,
                             content: (
                                 <Widget
                                     title="Certificate Approvals"

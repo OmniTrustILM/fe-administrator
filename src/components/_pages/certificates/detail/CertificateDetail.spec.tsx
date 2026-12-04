@@ -34,6 +34,22 @@ test.describe('CertificateDetail — permission-aware loading', () => {
         await expect(page.getByTestId('dispatched')).toContainText('certificates/getCertificateDetail');
         await expect(page.getByTestId('dispatched')).not.toContainText('certificates/listCertificateLocations');
     });
+
+    test('shows the Approvals tab and requests the approvals for a user who may list approvals', async ({ mount, page }) => {
+        await mount(<CertificateDetailWithStore allowedListings={[Resource.Certificates, Resource.Approvals]} />);
+
+        await expect(page.getByRole('tab', { name: 'Approvals' })).toBeVisible();
+        await expect(page.getByTestId('dispatched')).toContainText('certificates/listCertificateApprovals');
+    });
+
+    test('hides the Approvals tab and skips the approvals request without approvals list', async ({ mount, page }) => {
+        await mount(<CertificateDetailWithStore allowedListings={[Resource.Certificates]} />);
+
+        await expect(page.getByRole('tab', { name: 'Details' })).toBeVisible();
+        await expect(page.getByRole('tab', { name: 'Approvals' })).toHaveCount(0);
+        await expect(page.getByTestId('dispatched')).toContainText('certificates/getCertificateDetail');
+        await expect(page.getByTestId('dispatched')).not.toContainText('certificates/listCertificateApprovals');
+    });
 });
 
 const allowedActionsRequests = async (page: Page) =>
