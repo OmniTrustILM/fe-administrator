@@ -1,6 +1,7 @@
 import type { AppEpic, AppState, EpicDependencies } from 'ducks';
 import type { UnknownAction } from '@reduxjs/toolkit';
 import { of, forkJoin, type Observable } from 'rxjs';
+import { AjaxError } from 'rxjs/ajax';
 import { catchError, filter, map, mergeMap, switchMap } from 'rxjs/operators';
 
 import { extractError } from 'utils/net';
@@ -481,6 +482,7 @@ const listResourceCustomAttributes: AppEpic = (action$, state$, deps) => {
                     of(
                         slice.actions.listResourceCustomAttributesFailure({
                             error: extractError(err, 'Failed to get Resource Custom Attributes list'),
+                            status: err instanceof AjaxError ? err.status : undefined,
                         }),
                         appRedirectActions.fetchError({ error: err, message: 'Failed to get Resource Custom Attributes list' }),
                         userInterfaceActions.insertWidgetLock(err, LockWidgetNameEnum.CustomAttributeWidget),
@@ -501,6 +503,7 @@ const listSecondaryResourceCustomAttributes: AppEpic = (action$, state$, deps) =
                     of(
                         slice.actions.listSecondaryResourceCustomAttributesFailure({
                             error: extractError(err, 'Failed to get Resource Custom Attributes list'),
+                            status: err instanceof AjaxError ? err.status : undefined,
                         }),
                         appRedirectActions.fetchError({ error: err, message: 'Failed to get Resource Custom Attributes list' }),
                     ),

@@ -82,6 +82,21 @@ describe('customAttributes slice', () => {
         ).toBeUndefined();
     });
 
+    test('keeps the status Core refused a custom attribute listing with, until the next listing', () => {
+        const refusedResource = reducer(initialState, actions.listResourceCustomAttributesFailure({ error: 'err', status: 403 }));
+        const refusedSecondary = reducer(initialState, actions.listSecondaryResourceCustomAttributesFailure({ error: 'err', status: 403 }));
+
+        expect(refusedResource.resourceCustomAttributesErrorStatus).toBe(403);
+        expect(refusedSecondary.secondaryResourceCustomAttributesErrorStatus).toBe(403);
+        expect(
+            reducer(refusedResource, actions.listResourceCustomAttributes(Resource.Keys)).resourceCustomAttributesErrorStatus,
+        ).toBeUndefined();
+        expect(
+            reducer(refusedSecondary, actions.listSecondaryResourceCustomAttributes(Resource.Certificates))
+                .secondaryResourceCustomAttributesErrorStatus,
+        ).toBeUndefined();
+    });
+
     test('createCustomAttribute / Success / Failure', () => {
         let next = reducer(initialState, actions.createCustomAttribute({} as any));
         expect(next.isCreating).toBe(true);
