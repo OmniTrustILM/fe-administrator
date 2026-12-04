@@ -57,14 +57,14 @@ export function normalizeCvcUploadContent(content: string): string {
     if (!content) return content;
     let text: string;
     try {
-        text = new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(atob(content), (c) => c.charCodeAt(0)));
+        text = new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(atob(content), (c) => c.codePointAt(0) ?? 0));
     } catch {
         return content;
     }
     const pasted = text.replace(/\s+/g, '');
     if (!/^[A-Za-z0-9+/]+={0,2}$/.test(pasted)) return content;
     try {
-        const first = atob(pasted).charCodeAt(0);
+        const first = atob(pasted).codePointAt(0);
         return first === 0x7f || first === 0x67 ? padBase64(pasted) : content;
     } catch {
         return content;

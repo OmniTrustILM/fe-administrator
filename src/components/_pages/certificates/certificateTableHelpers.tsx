@@ -398,6 +398,23 @@ const CVC_TERMINAL_TYPE_LABELS: Record<string, string> = {
     '0.4.0.127.0.7.3.1.2.3': 'Signature terminal',
 };
 
+function cvcAuthorityReferenceCell(cvc: CertificateDetailResponseModel): React.ReactNode {
+    if (!cvc.authorityReference) return '';
+    if (!cvc.issuerCertificateUuid) return cvc.authorityReference;
+    return <Link to={`../certificates/detail/${cvc.issuerCertificateUuid}`}>{cvc.authorityReference}</Link>;
+}
+
+function buildIssuerCommonNameRows(certificate: CertificateDetailResponseModel): TableDataRow[] {
+    if (certificate.certificateType === CertificateType.Cvc) return [];
+    const issuer =
+        certificate.issuerCommonName && certificate.issuerCertificateUuid ? (
+            <Link to={`../certificates/detail/${certificate.issuerCertificateUuid}`}>{certificate.issuerCommonName}</Link>
+        ) : (
+            (certificate.issuerCommonName ?? '')
+        );
+    return [{ id: 'issuerCommonName', columns: ['Issuer Common Name', issuer] }];
+}
+
 /**
  * The rows of a CVC that replace the X.509 ones: its holder and authority reference (the authority reference follows the
  * issuer link when the issuer is in the inventory), role, terminal type by name, access rights and the effective and
@@ -405,15 +422,7 @@ const CVC_TERMINAL_TYPE_LABELS: Record<string, string> = {
  */
 function buildCvcRows(certificate: CertificateDetailResponseModel): TableDataRow[] {
     const cvc = certificate;
-    const authority = cvc.authorityReference ? (
-        cvc.issuerCertificateUuid ? (
-            <Link to={`../certificates/detail/${cvc.issuerCertificateUuid}`}>{cvc.authorityReference}</Link>
-        ) : (
-            cvc.authorityReference
-        )
-    ) : (
-        ''
-    );
+    const authority = cvcAuthorityReferenceCell(cvc);
     const row = (id: string, label: string, value: React.ReactNode, show = true): TableDataRow[] =>
         show ? [{ id, columns: [label, value] }] : [];
     return [
@@ -486,26 +495,7 @@ export function buildCertificateDetailBaseRows(
         });
     }
     rows.push(
-        ...(!isCvc
-            ? [
-                  {
-                      id: 'issuerCommonName',
-                      columns: [
-                          'Issuer Common Name',
-                          (() => {
-                              if (certificate?.issuerCommonName && certificate?.issuerCertificateUuid) {
-                                  return (
-                                      <Link to={`../certificates/detail/${certificate.issuerCertificateUuid}`}>
-                                          {certificate.issuerCommonName}
-                                      </Link>
-                                  );
-                              }
-                              return certificate?.issuerCommonName ?? '';
-                          })(),
-                      ],
-                  },
-              ]
-            : []),
+        ...buildIssuerCommonNameRows(certificate),
         ...(isX509 ? [{ id: 'issuerDN', columns: ['Issuer DN', certificate.issuerDn || ''] }] : []),
         ...(shown(certificate.subjectDn) ? [{ id: 'subjectDN', columns: ['Subject DN', certificate.subjectDn] }] : []),
         ...(isCvc

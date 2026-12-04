@@ -17,7 +17,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router';
 
 import Button from 'components/Button';
-import { Controller, FormProvider, useForm, useWatch } from 'react-hook-form';
+import { Controller, FormProvider, useForm, type UseFormReturn, useWatch } from 'react-hook-form';
 
 import { type AttributeDescriptorModel, isDataAttributeModel } from 'types/attributes';
 import { splitAttributeValidationErrors } from 'utils/raProfileValidation';
@@ -177,6 +177,32 @@ function renderRegisterAttributesTabContent(params: {
             Select an RA Profile to see its connector attributes.
         </span>
     );
+}
+
+/** A CV request is built and signed outside the platform, so a CVC leaves the existing key chosen for another type. */
+function useExternalKeySourceForCvc(isCvcRequest: boolean, { getValues, setValue }: UseFormReturn<CertificateFormValues>) {
+    useEffect(() => {
+        if (!isCvcRequest || getValues('uploadCsrSource') !== 'existing') return;
+        setValue('uploadCsrSource', 'external', { shouldValidate: true });
+        setValue('tokenProfileUuid', undefined);
+        setValue('keyUuid', undefined);
+        setValue('includeAltKey', false);
+        setValue('altTokenProfileUuid', undefined);
+        setValue('altKeyUuid', undefined);
+    }, [isCvcRequest, getValues, setValue]);
+}
+
+/** The request goes with the upload field it was loaded into, so a field that comes back starts empty and submits nothing. */
+function useDropRequestWithItsUpload(
+    uploadShown: boolean,
+    setFileContent: (content: string) => void,
+    setRequestMissing: (missing: boolean) => void,
+) {
+    useEffect(() => {
+        if (uploadShown) return;
+        setFileContent('');
+        setRequestMissing(false);
+    }, [uploadShown, setFileContent, setRequestMissing]);
 }
 
 interface CertificateFormProps {
@@ -492,27 +518,12 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
         [isCvcRequest],
     );
 
-    useEffect(() => {
-        if (isCvcRequest && getValues('uploadCsrSource') === 'existing') {
-            setValue('uploadCsrSource', 'external', { shouldValidate: true });
-            setValue('tokenProfileUuid', undefined);
-            setValue('keyUuid', undefined);
-            setValue('includeAltKey', false);
-            setValue('altTokenProfileUuid', undefined);
-            setValue('altKeyUuid', undefined);
-        }
-    }, [isCvcRequest, getValues, setValue]);
+    useExternalKeySourceForCvc(isCvcRequest, methods);
 
     const isExternalSource = uploadCsrSource === 'external';
     const needsUploadedRequest = !isRegister && isExternalSource && !!selectedRaProfile;
 
-    // The request goes with the upload field it was loaded into, so a field that comes back starts empty and submits nothing
-    useEffect(() => {
-        if (!needsUploadedRequest) {
-            setFileContent('');
-            setRequestMissing(false);
-        }
-    }, [needsUploadedRequest]);
+    useDropRequestWithItsUpload(needsUploadedRequest, setFileContent, setRequestMissing);
 
     // A preview and a parse error belong to the type they were made for, so both go when the request stops or starts being previewed.
     const previewedRequest = useRef(previewsRequest);
