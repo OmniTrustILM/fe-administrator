@@ -36,14 +36,19 @@ test.describe('CertificateDetail — permission-aware loading', () => {
     });
 
     test('shows the Approvals tab and requests the approvals for a user who may list approvals', async ({ mount, page }) => {
-        await mount(<CertificateDetailWithStore allowedListings={[Resource.Certificates, Resource.Approvals]} />);
+        await mount(
+            <CertificateDetailWithStore
+                allowedListings={[Resource.Certificates, Resource.Approvals]}
+                profileActions={[{ resource: Resource.Approvals, actions: [ResourceAction.List] }]}
+            />,
+        );
 
         await expect(page.getByRole('tab', { name: 'Approvals' })).toBeVisible();
         await expect(page.getByTestId('dispatched')).toContainText('certificates/listCertificateApprovals');
     });
 
-    test('hides the Approvals tab and skips the approvals request without approvals list', async ({ mount, page }) => {
-        await mount(<CertificateDetailWithStore allowedListings={[Resource.Certificates]} />);
+    test('hides the Approvals tab and skips the approvals request without the approvals list permission', async ({ mount, page }) => {
+        await mount(<CertificateDetailWithStore allowedListings={[Resource.Certificates, Resource.Approvals]} />);
 
         await expect(page.getByRole('tab', { name: 'Details' })).toBeVisible();
         await expect(page.getByRole('tab', { name: 'Approvals' })).toHaveCount(0);
