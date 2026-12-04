@@ -371,6 +371,7 @@ describe('isBlankUploadContent', () => {
     test.each([
         ['pasted text', btoa('MIIBWjCC')],
         ['the bytes of a file', btoa(String.fromCharCode(0x7f, 0x21, 0x01, 0x01))],
+        ['bytes that are not UTF-8 text', btoa(String.fromCharCode(0x67, 0x82, 0x01, 0xe9))],
     ])('is false for %s', (_name, content) => {
         expect(isBlankUploadContent(content)).toBe(false);
     });

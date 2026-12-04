@@ -229,4 +229,31 @@ test.describe('CertificateDownloadForm — a CVC', () => {
         expect(saved.suggestedFilename()).toBe('SEILMTERM00001.cvc');
         expect(readFileSync(await saved.path())).toEqual(der);
     });
+
+    test('names and saves the download after the certificate it was requested for, though the detail has since changed', async ({
+        mount,
+        page,
+    }) => {
+        const der = Buffer.from([0x7f, 0x21, 0x03, 0x01, 0x02, 0x03]);
+        const otherCertificate = {
+            displayName: 'web-server-01.omnitrust.com',
+            commonName: 'web-server-01.omnitrust.com',
+            serialNumber: undefined,
+            certificateType: CertificateType.X509,
+        };
+        await mount(
+            <CertificateDownloadFormTestWrapper
+                naming={cvcNaming}
+                namingWhenAnswered={otherCertificate}
+                certificateDownloadContent={der.toString('base64')}
+            />,
+        );
+        const download = page.waitForEvent('download');
+
+        await page.getByRole('button', { name: 'Download' }).click();
+
+        const saved = await download;
+        expect(saved.suggestedFilename()).toBe('SEILMTERM00001.cvc');
+        expect(readFileSync(await saved.path())).toEqual(der);
+    });
 });
