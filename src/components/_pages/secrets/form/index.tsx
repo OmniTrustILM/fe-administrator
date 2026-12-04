@@ -41,6 +41,8 @@ import {
     loadSecretAttributes as loadVaultSecretAttributes,
     type SecretAttributesLoader,
 } from 'components/_pages/secrets/secretCreationApi';
+import { selectors as authSelectors } from 'ducks/auth';
+import { mayListAll } from 'utils/permissions';
 
 interface SelectOption {
     value: string;
@@ -131,14 +133,22 @@ export default function SecretForm({
 
     const secretTypeEnum = useSelector(enumSelectors.platformEnum(PlatformEnum.SecretType));
 
-    useEffect(() => {
-        dispatch(groupActions.listGroups());
-        dispatch(userActions.list());
-    }, [dispatch]);
+    const profile = useSelector(authSelectors.profile);
+    const mayListUsers = mayListAll(profile, Resource.Users);
+    const mayListGroups = mayListAll(profile, Resource.Groups);
+    const mayListVaultProfiles = mayListAll(profile, Resource.VaultProfiles, Resource.Vaults);
 
     useEffect(() => {
-        dispatch(vaultProfileActions.listVaultProfiles());
-    }, [dispatch]);
+        if (mayListGroups) dispatch(groupActions.listGroups());
+    }, [dispatch, mayListGroups]);
+
+    useEffect(() => {
+        if (mayListUsers) dispatch(userActions.list());
+    }, [dispatch, mayListUsers]);
+
+    useEffect(() => {
+        if (mayListVaultProfiles) dispatch(vaultProfileActions.listVaultProfiles());
+    }, [dispatch, mayListVaultProfiles]);
 
     const usesStoreCustomAttributes = !customAttributeDescriptors;
     useEffect(() => {

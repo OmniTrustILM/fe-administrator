@@ -1,7 +1,7 @@
 import { VAULT_PATH_ATTRIBUTE } from 'components/_pages/acme-profiles/eab/eabKeyFixture';
 import { useMemo, useState } from 'react';
 import { of } from 'rxjs';
-import { type CreateSecretRequest, SecretType } from 'types/openapi';
+import { type CreateSecretRequest, Resource, SecretType } from 'types/openapi';
 import { testReducers } from 'ducks/test-reducers';
 import secretsReducer, { actions as secretsActions } from 'ducks/secrets';
 import vaultProfilesReducer, { actions as vaultProfileActions } from 'ducks/vault-profiles';
@@ -43,10 +43,17 @@ const withoutAttributes = () => {
     return of([]);
 };
 
-type Props = Readonly<{ preset?: Preset; throughStore?: boolean; vaultProfileHasAttribute?: boolean }>;
+const FULL_LISTINGS = [Resource.Users, Resource.Groups, Resource.VaultProfiles, Resource.Vaults];
+
+type Props = Readonly<{ preset?: Preset; throughStore?: boolean; vaultProfileHasAttribute?: boolean; allowedListings?: Resource[] }>;
 
 // Without onCreate the form creates through the store, as the secrets inventory does.
-export default function SecretFormPresetHarness({ preset, throughStore = false, vaultProfileHasAttribute = false }: Props) {
+export default function SecretFormPresetHarness({
+    preset,
+    throughStore = false,
+    vaultProfileHasAttribute = false,
+    allowedListings = FULL_LISTINGS,
+}: Props) {
     // Only the types: a store create carries the secret content.
     const [actionTypes, setActionTypes] = useState<string[]>([]);
     const store = useMemo(() => {
@@ -59,6 +66,12 @@ export default function SecretFormPresetHarness({ preset, throughStore = false, 
                 isFetchingSecretCreationAttributes: false,
             },
             enums: { platformEnums: { SecretType: TYPE_LABELS } },
+            auth: {
+                profile: {
+                    username: 'Test User',
+                    permissions: { allowedListings },
+                },
+            },
         });
         // The vault profile and secret slices are real, and answering their list requests stands in for the epics.
         created.replaceReducer(((state: Parameters<typeof testReducers>[0], action: Parameters<typeof testReducers>[1]) => ({
@@ -79,7 +92,7 @@ export default function SecretFormPresetHarness({ preset, throughStore = false, 
             return result;
         }) as typeof dispatch;
         return created;
-    }, []);
+    }, [allowedListings]);
 
     return withProviders(
         <div>
