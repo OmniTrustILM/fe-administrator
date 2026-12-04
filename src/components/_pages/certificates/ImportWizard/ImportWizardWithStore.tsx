@@ -74,6 +74,7 @@ export function useImportTestStore(
         keyCustomAttributes,
         pendingCustomAttributes,
         failedCustomAttributes,
+        forbiddenCustomAttributes,
         importAnswers,
         onAction,
     }: ImportWizardAnswers,
@@ -92,6 +93,7 @@ export function useImportTestStore(
             keyCustomAttributes,
             pendingCustomAttributes,
             failedCustomAttributes,
+            forbiddenCustomAttributes,
             importAnswers,
             onAction,
         });
@@ -113,6 +115,7 @@ export function useImportTestStore(
         keyCustomAttributes,
         pendingCustomAttributes,
         failedCustomAttributes,
+        forbiddenCustomAttributes,
         importAnswers,
         onAction,
         canImportKeys,
