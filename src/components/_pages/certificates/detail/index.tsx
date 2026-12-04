@@ -74,6 +74,7 @@ import { getValidationPanelState, isValidationTabVisible, validationPanelMessage
 import Label from 'components/Label';
 import ObjectEventHistoryWidget from 'components/_pages/notifications/events-settings/ObjectEventHistoryWidget';
 import CommentPanel from 'components/CommentPanel';
+import { hasResourceAction } from 'utils/permissions';
 
 type LocationPushFormProps = Readonly<{
     onSubmit: (values: FieldValues) => void;
@@ -197,7 +198,10 @@ export default function CertificateDetail() {
 
     const users = useSelector(userSelectors.users);
     const can = useActionAvailability(Resource.Certificates, id);
-    const mayListLocations = useSelector(authSelectors.profile)?.permissions.allowedListings.includes(Resource.Locations) ?? false;
+    const profile = useSelector(authSelectors.profile);
+    const mayListLocations = profile?.permissions.allowedListings.includes(Resource.Locations) ?? false;
+    // Core lists approvals for every profile by default, so only the granted action tells whether this request is allowed.
+    const mayListApprovals = hasResourceAction(profile, Resource.Approvals, ResourceAction.List);
     const resourceEnum = useSelector(enumSelectors.platformEnum(PlatformEnum.Resource));
     const eventHistory = useSelector(selectors.certificateHistory);
     const certLocations = useSelector(selectors.certificateLocations);
@@ -387,9 +391,9 @@ export default function CertificateDetail() {
     }, [dispatch, isPushingCertificate, isRemovingCertificate, id, mayListLocations]);
 
     const getFreshApprovalList = useCallback(() => {
-        if (!id) return;
+        if (!id || !mayListApprovals) return;
         dispatch(actions.listCertificateApprovals({ uuid: id }));
-    }, [dispatch, id]);
+    }, [dispatch, id, mayListApprovals]);
 
     const getCertificateChainDetails = useCallback(() => {
         if (!id || !hasChain) return;
@@ -1367,6 +1371,7 @@ export default function CertificateDetail() {
                         },
                         {
                             title: 'Approvals',
+                            hidden: !mayListApprovals,
                             content: (
                                 <Widget
                                     title="Certificate Approvals"

@@ -21,6 +21,8 @@ type Props = Readonly<{
     allowedListings: Resource[];
     /** What the allowed-actions endpoint answered for the certificate; omitted leaves it loading. */
     allowedActions?: ResourceAction[];
+    /** The resource-level actions the profile grants. */
+    profileActions?: { resource: Resource; actions: ResourceAction[] }[];
     certificateLocations?: LocationResponseModel[];
     pushableLocations?: LocationResponseModel[];
     /** What the allowed-actions endpoint answered for each location; a location left out stays loading. */
@@ -46,6 +48,7 @@ const certificate = {
 } as unknown as CertificateDetailResponseModel;
 
 const NO_ANSWERS: Record<string, ResourceAction[]> = {};
+const NO_PROFILE_ACTIONS: { resource: Resource; actions: ResourceAction[] }[] = [];
 
 const recorded = {
     match: (action: unknown) =>
@@ -54,6 +57,7 @@ const recorded = {
             'certificates/getCertificateChain',
             'certificates/getCertificateValidationResult',
             'certificates/listCertificateLocations',
+            'certificates/listCertificateApprovals',
             'resource/listObjectAllowedActions',
         ].includes((action as { type: string }).type),
 };
@@ -81,6 +85,7 @@ function AnswerPushAttributes() {
 export default function CertificateDetailWithStore({
     allowedListings,
     allowedActions,
+    profileActions = NO_PROFILE_ACTIONS,
     certificateLocations,
     pushableLocations,
     locationAnswers = NO_ANSWERS,
@@ -92,7 +97,10 @@ export default function CertificateDetailWithStore({
 }: Props) {
     const preloadedState = useMemo(
         () => ({
-            auth: { ...testInitialState.auth, profile: { username: 'user', permissions: { allowedListings, allowedActions: [] } } },
+            auth: {
+                ...testInitialState.auth,
+                profile: { username: 'user', permissions: { allowedListings, allowedActions: profileActions } },
+            },
             certificates: {
                 ...certificatesInitialState,
                 ...testInitialState.certificates,
