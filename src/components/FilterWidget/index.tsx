@@ -81,6 +81,118 @@ const noValue: { [condition in FilterConditionOperator]: boolean } = {
 
 type FieldData = NonNullable<SearchFieldListModel['searchFieldData']>[number];
 
+const listConditions: ReadonlySet<FilterConditionOperator> = new Set([
+    FilterConditionOperator.Equals,
+    FilterConditionOperator.NotEquals,
+    FilterConditionOperator.Empty,
+    FilterConditionOperator.NotEmpty,
+    FilterConditionOperator.CountEqual,
+    FilterConditionOperator.CountNotEqual,
+    FilterConditionOperator.CountGreaterThan,
+    FilterConditionOperator.CountLessThan,
+]);
+
+// Core matches only the first of several values on these fields, whose JSON path runs through an array, so they keep a
+// single value even though they are offered with list conditions.
+const singleValueFields: ReadonlySet<string> = new Set([
+    'AUDIT_LOG_RESOURCE_UUID',
+    'AUDIT_LOG_RESOURCE_NAME',
+    'AUDIT_LOG_AFFILIATED_RESOURCE_UUID',
+    'AUDIT_LOG_AFFILIATED_RESOURCE_NAME',
+]);
+
+const minTypedNumber = -2147483648;
+const maxTypedNumber = 2147483647;
+const typedNumberError = `Enter a whole number from ${minTypedNumber} to ${maxTypedNumber}`;
+
+// Follows Java's Integer.parseInt, which core uses for a number operand: an optional sign, digits, a 32-bit value.
+function parseTypedNumber(text: string): number | undefined {
+    if (!/^[+-]?\d+$/.test(text)) return undefined;
+    const value = Number(text);
+    return value >= minTypedNumber && value <= maxTypedNumber ? value : undefined;
+}
+
+// Core offers a list field as a plain string or number, without its stored values, to a caller who may not see them
+// all. It keeps the list's conditions, which is what tells it apart from an ordinary text or number field.
+function isTypedListField(field: FieldData | undefined): boolean {
+    return (
+        !!field &&
+        (field.type === FilterFieldType.String || field.type === FilterFieldType.Number) &&
+        !checkIfFieldAttributeTypeIsDate(field) &&
+        !singleValueFields.has(field.fieldIdentifier) &&
+        !field.multiValue &&
+        !Array.isArray(field.value) &&
+        field.conditions.length > 0 &&
+        field.conditions.every((c) => listConditions.has(c))
+    );
+}
+
+function acceptsTypedEntries(field: FieldData | undefined, condition: FilterConditionOperator | undefined): boolean {
+    return isTypedListField(field) && (condition === FilterConditionOperator.Equals || condition === FilterConditionOperator.NotEquals);
+}
+
+// Entries stay discrete values, never one joined string, because a stored name may itself contain any separator.
+// `saved` keeps the stored value, so an untouched condition is written back exactly as it was read.
+type TypedEntries = { entries: string[]; draft: string; saved?: { entries: string[]; items: unknown[]; value: unknown } };
+
+function isTypedEntries(value: unknown): value is TypedEntries {
+    return typeof value === 'object' && value !== null && 'entries' in value && 'draft' in value;
+}
+
+function toTypedEntries(value: unknown): TypedEntries {
+    const items = (Array.isArray(value) ? value : [value]).filter((v) => v != null && v !== '');
+    const entries = items.map(String);
+    return { entries, draft: '', saved: { entries, items, value } };
+}
+
+// A stored name is matched exactly, so only a number entry loses its surrounding whitespace.
+function toTypedEntry(draft: string, type: FilterFieldType | undefined): string | undefined {
+    if (draft.trim() === '') return undefined;
+    return type === FilterFieldType.Number ? draft.trim() : draft;
+}
+
+function allTypedEntries({ entries, draft }: TypedEntries, type: FilterFieldType | undefined): string[] {
+    const pending = toTypedEntry(draft, type);
+    return pending === undefined ? entries : [...entries, pending];
+}
+
+function isValidTypedEntry(entry: string, type: FilterFieldType | undefined): boolean {
+    return type !== FilterFieldType.Number || parseTypedNumber(entry) !== undefined;
+}
+
+// A saved operand is kept as stored, even one a new entry could not take, because core may still accept it.
+function isAcceptedTypedEntry(entry: string, typed: TypedEntries, type: FilterFieldType | undefined): boolean {
+    return !!typed.saved?.entries.includes(entry) || isValidTypedEntry(entry, type);
+}
+
+function areValidTypedEntries(typed: TypedEntries, type: FilterFieldType | undefined): boolean {
+    const entries = allTypedEntries(typed, type);
+    return entries.length > 0 && entries.every((v) => isAcceptedTypedEntry(v, typed, type));
+}
+
+function toTypedEntriesValue(typed: TypedEntries, type: FilterFieldType): unknown {
+    const entries = allTypedEntries(typed, type);
+    const { saved } = typed;
+    if (saved?.entries.length === entries.length && entries.every((v, i) => v === saved.entries[i])) return saved.value;
+    const values = entries.map((v) => {
+        const savedIndex = saved?.entries.indexOf(v) ?? -1;
+        if (savedIndex >= 0) return saved?.items[savedIndex];
+        return type === FilterFieldType.Number ? parseTypedNumber(v) : v;
+    });
+    if (values.length === 0) return undefined;
+    return values.length === 1 ? values[0] : values;
+}
+
+// Saved text that core reads as a number, such as "2048" or "02048", is read as a number when the field's options are numbers,
+// so it selects the matching option and keeps matching the same values on Update even when the caller is not offered it.
+function toListOptionValue(field: FieldData, value: unknown): unknown {
+    const options = field.value;
+    if (typeof value !== 'string' || !Array.isArray(options) || options.length === 0) return value;
+    const number = parseTypedNumber(value);
+    if (number === undefined) return value;
+    return options.every((option) => typeof option === 'number') ? number : value;
+}
+
 function buildFieldLabelMap(fields: FieldData[], attributeContentTypeEnum: Parameters<typeof getEnumLabel>[0]): Map<string, string> {
     const normalize = (label: string) => label.trim().toLowerCase();
 
@@ -190,6 +302,7 @@ export default function FilterWidget({
 
     const [selectedFilter, setSelectedFilter] = useState<number>(-1);
     const badgeListRef = useRef<HTMLFieldSetElement>(null);
+    const typedEntriesInputRef = useRef<HTMLDivElement>(null);
     // The removed chip takes its focused button with it, so focus moves to the chip now in its place.
     const [chipFocus, setChipFocus] = useState<{ item: number; value: number } | undefined>(undefined);
     const clearChipFocus = useCallback(() => setChipFocus(undefined), []);
@@ -265,6 +378,11 @@ export default function FilterWidget({
             return;
         }
 
+        if (acceptsTypedEntries(field, currentFilters[selectedFilter].condition)) {
+            setFilterValue(toTypedEntries(currentFilters[selectedFilter].value));
+            return;
+        }
+
         if (checkIfFieldAttributeTypeIsDate(field)) {
             if (field.attributeContentType === AttributeContentType.Date) {
                 const dateVal = getFormattedDate(currentFilters[selectedFilter].value);
@@ -320,20 +438,24 @@ export default function FilterWidget({
             return;
         }
 
-        if (Array.isArray(currentFilters[selectedFilter].value)) {
-            const currentValue = currentFilters[selectedFilter]?.value as unknown[];
+        const savedValue = currentFilters[selectedFilter].value;
+        if (savedValue != null && savedValue !== '') {
+            const currentValue: unknown[] = Array.isArray(savedValue) ? savedValue : [savedValue];
             const newFilterValue = currentValue.map((v: unknown) => {
-                const value = v;
+                const value = toListOptionValue(field, v);
                 let label: string;
-                if (typeof v === 'string') {
+                if (typeof value === 'string') {
                     if (checkIfFieldAttributeTypeIsDate(field)) {
-                        label = getFormattedDateTime(v);
+                        label = getFormattedDateTime(value);
                     } else {
-                        label = field.platformEnum ? getEnumLabel(platformEnums[field.platformEnum], v) : v;
+                        label = field.platformEnum ? getEnumLabel(platformEnums[field.platformEnum], value) : value;
                     }
+                } else if (typeof value === 'number') {
+                    label = String(value);
                 } else {
-                    const name = typeof v === 'object' && v !== null && 'name' in v ? (v as { name?: unknown }).name : undefined;
-                    label = name && (typeof name === 'string' || typeof name === 'number') ? String(name) : JSON.stringify(v);
+                    const name =
+                        typeof value === 'object' && value !== null && 'name' in value ? (value as { name?: unknown }).name : undefined;
+                    label = name && (typeof name === 'string' || typeof name === 'number') ? String(name) : JSON.stringify(value);
                 }
                 return { label, value };
             });
@@ -379,6 +501,11 @@ export default function FilterWidget({
 
         const computeValue = (): unknown => {
             if (filterValue == null || filterValue === '') return undefined;
+            if (isTypedEntries(filterValue)) {
+                return field && acceptsTypedEntries(field, filterCondition.value)
+                    ? toTypedEntriesValue(filterValue, field.type)
+                    : undefined;
+            }
             if (typeof filterValue === 'number') return filterValue;
             if (typeof filterValue === 'string') {
                 if (field?.type && checkIfFieldTypeIsDate(field.type) && checkIfFieldOperatorIsInterval(filterCondition.value)) {
@@ -491,6 +618,10 @@ export default function FilterWidget({
     }, [currentFields, filterGroup, fieldLabelMapsBySource]);
 
     const isValidValue = useMemo(() => {
+        if (acceptsTypedEntries(currentField, filterCondition?.value)) {
+            return isTypedEntries(filterValue) && areValidTypedEntries(filterValue, currentField?.type);
+        }
+
         if (checkIfFieldOperatorIsInterval(filterCondition?.value)) return !validateDuration()(filterValue as unknown as string);
 
         const isRegex =
@@ -500,7 +631,7 @@ export default function FilterWidget({
         }
 
         return true;
-    }, [filterCondition, filterValue, regexError]);
+    }, [currentField, filterCondition, filterValue, regexError]);
 
     const objectValueOptions: ObjectValueOptions[] = useMemo(() => {
         if (!currentField) return [];
@@ -626,7 +757,11 @@ export default function FilterWidget({
                         disabled={isDisabled}
                         invalid={isRegex && !!regexError}
                     />
-                    {isRegex && regexError && <p className="mt-1 text-sm text-danger">{regexError}</p>}
+                    {isRegex && regexError && (
+                        <p role="alert" className="mt-1 text-sm text-danger">
+                            {regexError}
+                        </p>
+                    )}
                 </>
             );
         }
@@ -679,6 +814,70 @@ export default function FilterWidget({
                 />
             );
         }
+        function renderTypedEntriesInput() {
+            const typed = isTypedEntries(filterValue) ? filterValue : { entries: [], draft: '' };
+            const pending = toTypedEntry(typed.draft, currentField?.type);
+            const isDraftInvalid = pending !== undefined && !isAcceptedTypedEntry(pending, typed, currentField?.type);
+            const focusInput = () => typedEntriesInputRef.current?.querySelector('input')?.focus();
+            const addDraft = () => {
+                if (pending === undefined || isDraftInvalid) return;
+                setFilterValue({ ...typed, entries: [...typed.entries, pending], draft: '' });
+            };
+            return (
+                <div ref={typedEntriesInputRef}>
+                    <div className="flex gap-2">
+                        <div className="min-w-0 flex-1">
+                            <TextInput
+                                id="valueSelect"
+                                type="text"
+                                inputMode={currentField?.type === FilterFieldType.Number ? 'numeric' : undefined}
+                                value={typed.draft}
+                                onChange={(value) => setFilterValue({ ...typed, draft: value })}
+                                onKeyDown={(event) => {
+                                    if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+                                    event.preventDefault();
+                                    addDraft();
+                                }}
+                                placeholder="Enter filter value"
+                                ariaDescribedBy={isDraftInvalid ? 'valueSelectHelp valueSelectError' : 'valueSelectHelp'}
+                                invalid={isDraftInvalid}
+                            />
+                        </div>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            disabled={pending === undefined || isDraftInvalid}
+                            onClick={() => {
+                                addDraft();
+                                focusInput();
+                            }}
+                        >
+                            Add
+                        </Button>
+                    </div>
+                    {isDraftInvalid && (
+                        <p id="valueSelectError" role="alert" className="mt-1 text-sm text-danger">
+                            {typedNumberError}
+                        </p>
+                    )}
+                    <p id="valueSelectHelp" className="mt-1 text-sm text-content-muted">
+                        Press Enter or select Add to add another value
+                    </p>
+                    {typed.entries.length > 0 && (
+                        <div className="mt-1">
+                            <FilterValueChips
+                                values={typed.entries}
+                                filterLabel={currentField?.fieldLabel}
+                                onRemoveValue={(index) => {
+                                    setFilterValue({ ...typed, entries: typed.entries.filter((_, i) => i !== index) });
+                                    focusInput();
+                                }}
+                            />
+                        </div>
+                    )}
+                </div>
+            );
+        }
         function renderNumberInput() {
             const numericValue = Number(filterValue);
             const displayValue = Number.isNaN(numericValue) ? '' : numericValue;
@@ -703,6 +902,9 @@ export default function FilterWidget({
         }
         if (checkIfFieldOperatorIsInterval(filterCondition?.value) && checkIfFieldTypeIsDate(currentField?.type)) {
             return renderDurationInput();
+        }
+        if (acceptsTypedEntries(currentField, filterCondition?.value)) {
+            return renderTypedEntriesInput();
         }
         if (
             currentField?.type === undefined ||
