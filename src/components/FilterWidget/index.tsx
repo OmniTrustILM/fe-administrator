@@ -173,7 +173,7 @@ function areValidTypedEntries(typed: TypedEntries, type: FilterFieldType | undef
 function toTypedEntriesValue(typed: TypedEntries, type: FilterFieldType): unknown {
     const entries = allTypedEntries(typed, type);
     const { saved } = typed;
-    if (saved && entries.length === saved.entries.length && entries.every((v, i) => v === saved.entries[i])) return saved.value;
+    if (saved?.entries.length === entries.length && entries.every((v, i) => v === saved.entries[i])) return saved.value;
     const values = entries.map((v) => {
         const savedIndex = saved?.entries.indexOf(v) ?? -1;
         if (savedIndex >= 0) return saved?.items[savedIndex];
