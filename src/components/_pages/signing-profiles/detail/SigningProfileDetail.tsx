@@ -17,6 +17,7 @@ import CustomAttributeWidget from 'components/Attributes/CustomAttributeWidget';
 import AttributeViewer from 'components/Attributes/AttributeViewer';
 import TabLayout from 'components/Layout/TabLayout';
 import ContentSigningWorkflowDetail from './ContentSigningWorkflowDetail';
+import RawSigningWorkflowDetail from './RawSigningWorkflowDetail';
 
 import { actions, selectors } from 'ducks/signing-profiles';
 import { selectors as enumSelectors, getEnumLabel } from 'ducks/enums';
@@ -36,10 +37,11 @@ import {
     type StaticKeyManagedSigningDto,
     type TimestampingWorkflowDto,
 } from 'types/openapi';
-import { isContentSigningWorkflow, isStaticKeyManagedSigning, isTimestampingWorkflow } from 'utils/type-guards';
+import { isContentSigningWorkflow, isRawSigningWorkflow, isStaticKeyManagedSigning, isTimestampingWorkflow } from 'utils/type-guards';
 import { LockWidgetNameEnum } from 'types/user-interface';
 import { createWidgetDetailHeaders } from 'utils/widget';
 import { useActionAvailability } from 'utils/useActionAvailability';
+import { isEnabledWithIlmNative } from 'ducks/native-signing';
 
 // ─── Label Helpers ────────────────────────────────────────────────────────────
 
@@ -128,6 +130,8 @@ export default function SigningProfileDetail() {
 
     const workflowType = loadedProfile?.workflow?.type;
     const ilmNativeEnabled = loadedProfile?.enabledProtocols?.includes(SigningProtocol.IlmNative) ?? false;
+    const canSignDocument =
+        workflowType === SigningWorkflowType.ContentSigning && loadedProfile !== undefined && isEnabledWithIlmNative(loadedProfile);
     const ilmNativeRefused = !ilmNativeEnabled && loadedProfile?.signingScheme?.signingScheme === SigningScheme.Delegated;
     const supportedProtocolList = useMemo(() => selectors.supportedProtocolListFor(workflowType), [workflowType]);
     const { protocols: supportedProtocols, failure: failedSupportedProtocolsFetch } = useSelector(supportedProtocolList);
@@ -184,6 +188,11 @@ export default function SigningProfileDetail() {
         dispatch(actions.disableSigningProfile({ uuid: signingProfile.uuid }));
     }, [signingProfile, dispatch]);
 
+    const onSignDocumentClick = useCallback(() => {
+        if (!signingProfile) return;
+        void navigate(`/signdocument/${signingProfile.uuid}`);
+    }, [signingProfile, navigate]);
+
     const onDeleteConfirmed = useCallback(() => {
         if (!signingProfile) return;
         dispatch(actions.deleteSigningProfile({ uuid: signingProfile.uuid }));
@@ -226,8 +235,17 @@ export default function SigningProfileDetail() {
                 tooltip: 'Disable',
                 onClick: onDisableClick,
             },
+            {
+                id: 'signDocument',
+                icon: 'sign',
+                disabled: !canSignDocument,
+                requires: can(ResourceAction.Sign),
+                tooltip: 'Sign document',
+                'aria-label': 'Sign document',
+                onClick: onSignDocumentClick,
+            },
         ],
-        [signingProfile, onEditClick, onEnableClick, onDisableClick, can],
+        [signingProfile, onEditClick, onEnableClick, onDisableClick, canSignDocument, onSignDocumentClick, can],
     );
 
     // ── Table headers ──────────────────────────────────────────────────────────
@@ -668,6 +686,9 @@ export default function SigningProfileDetail() {
         }
         if (loadedProfile && isContentSigningWorkflow(loadedProfile.workflow)) {
             return <ContentSigningWorkflowDetail workflow={loadedProfile.workflow} signingProfileUuid={loadedProfile.uuid} />;
+        }
+        if (loadedProfile && isRawSigningWorkflow(loadedProfile.workflow)) {
+            return <RawSigningWorkflowDetail workflow={loadedProfile.workflow} />;
         }
         return (
             <Widget title="Signing Workflow Configuration" titleSize="large">

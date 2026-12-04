@@ -334,7 +334,8 @@ const TriggerDetails = () => {
     );
 
     const actionsData: TableDataRow[] = useMemo(() => {
-        const isDeleteDisabled = triggerDetails?.actions?.length === 1 || isUpdatingTrigger || isFetchingTriggerDetail;
+        const isLastAction = triggerDetails?.actions?.length === 1;
+        const isDeleteDisabled = isLastAction || isUpdatingTrigger || isFetchingTriggerDetail;
 
         const actionsData = triggerDetails?.actions.length
             ? triggerDetails?.actions.map((action) => {
@@ -349,10 +350,9 @@ const TriggerDetails = () => {
                               key="delete"
                               variant="transparent"
                               color="danger"
-                              title={
-                                  isDeleteDisabled
-                                      ? 'Cannot delete this action as there are no other actions in the trigger'
-                                      : 'Delete Action'
+                              title="Delete Action"
+                              disabledTooltip={
+                                  isLastAction ? 'Cannot delete this action as there are no other actions in the trigger' : undefined
                               }
                               requires={can(ResourceAction.Update)}
                               onClick={() => {

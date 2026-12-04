@@ -5,7 +5,8 @@ const PERMISSION_DENIAL = /You need the .+ permission on .+\.|Your permissions d
 
 /**
  * Asserts a control is offered, or withheld for a missing permission. A withheld control must not be merely loading,
- * and its hover reason must name a permission, since `Button` shows a state-disabled control's reason the same way.
+ * and the reason it shows on keyboard focus must name a permission, since `Button` shows a state-disabled control's
+ * reason the same way.
  */
 export async function expectOffered(control: Locator, offered: boolean) {
     if (offered) {
@@ -15,10 +16,10 @@ export async function expectOffered(control: Locator, offered: boolean) {
     await expect(control).toBeDisabled();
     await expect(control).not.toHaveAttribute('aria-busy');
 
-    const trigger = control.locator('xpath=..');
-    await trigger.hover();
-    await expect(trigger).toHaveAttribute('aria-describedby', /.+/);
-    const tooltipId = await trigger.getAttribute('aria-describedby');
+    await control.focus();
+    await expect(control).toBeFocused();
+    await expect(control).toHaveAttribute('aria-describedby', /.+/);
+    const tooltipId = await control.getAttribute('aria-describedby');
     await expect(control.page().locator(`[id="${tooltipId}"]`)).toHaveText(PERMISSION_DENIAL);
 }
 
@@ -29,7 +30,7 @@ export async function expectOnlyOffered<Control extends string>(
     offered: readonly Control[],
     locate: (root: Locator, control: Control) => Locator = (scope, control) => scope.getByTestId(`${control}-button`),
 ) {
-    // Hovering for each denial reason must not overlap, so the checks run one after another.
+    // Each denial reason opens a tooltip, and two open at once would collide, so the checks run one after another.
     await controls.reduce<Promise<void>>(
         (previous, control) => previous.then(() => expectOffered(locate(root, control), offered.includes(control))),
         Promise.resolve(),

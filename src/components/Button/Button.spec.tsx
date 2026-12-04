@@ -114,19 +114,143 @@ test.describe('Button', () => {
         await expect(component.getByText('Hover Me')).toBeVisible();
     });
 
-    test('should show the reason for a disabled button, which cannot host the tooltip trigger itself', async ({ mount, page }) => {
+    test('should show the reason for a disabled button on hover', async ({ mount, page }) => {
         const component = await mount(
             <Button disabled disabledTooltip="A retry is already in flight">
                 Retry
             </Button>,
         );
 
-        const button = component.getByText('Retry').locator('..').locator('button').first();
+        const button = component.getByRole('button', { name: 'Retry' });
         await expect(button).toBeDisabled();
 
-        // The button takes no pointer events while disabled, so the wrapper around it is what the pointer reaches.
-        await component.locator('span.inline-flex').hover();
+        await button.hover();
         await expect(page.getByRole('tooltip')).toHaveText('A retry is already in flight');
+    });
+
+    test('should keep a button disabled for a reason in the focus order and show the reason on focus', async ({ mount, page }) => {
+        const component = await mount(
+            <div>
+                <button type="button">Before</button>
+                <Button
+                    requires={{ available: false, hidden: false, loading: false, reason: 'You need the Delete permission on Secrets.' }}
+                >
+                    Delete
+                </Button>
+            </div>,
+        );
+
+        await component.getByRole('button', { name: 'Before' }).focus();
+        await page.keyboard.press('Tab');
+
+        const button = component.getByRole('button', { name: 'Delete' });
+        await expect(button).toBeFocused();
+        await expect(button).toHaveAttribute('aria-disabled', 'true');
+        await expect(button).toBeDisabled();
+        await expect(page.getByRole('tooltip')).toHaveText('You need the Delete permission on Secrets.');
+        await expect(button).toHaveAccessibleDescription('You need the Delete permission on Secrets.');
+    });
+
+    test('should keep the reason visible when Tab scrolls the button into view, until Escape', async ({ mount, page }) => {
+        await page.setViewportSize({ width: 800, height: 400 });
+        const component = await mount(
+            <div>
+                <button type="button">Before</button>
+                <div style={{ height: 2000 }} />
+                <Button disabled disabledTooltip="Already running">
+                    Run
+                </Button>
+            </div>,
+        );
+
+        await component.getByRole('button', { name: 'Before' }).focus();
+        await page.keyboard.press('Tab');
+
+        await expect(component.getByRole('button', { name: 'Run' })).toBeFocused();
+        await page.waitForFunction(() => window.scrollY > 0);
+        await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        await expect(page.getByRole('tooltip')).toHaveText('Already running');
+
+        await page.keyboard.press('Escape');
+        await expect(page.getByRole('tooltip')).toHaveCount(0);
+    });
+
+    test('should ignore a click, Enter and Space on a button disabled for a reason', async ({ mount }) => {
+        let clicks = 0;
+        const component = await mount(
+            <Button disabled disabledTooltip="Already running" onClick={() => clicks++}>
+                Run
+            </Button>,
+        );
+
+        const button = component.getByRole('button', { name: 'Run' });
+        await button.click({ force: true });
+        await button.focus();
+        await button.press('Enter');
+        await button.press('Space');
+
+        expect(clicks).toBe(0);
+    });
+
+    test('should keep a click on a button disabled for a reason from reaching its ancestors', async ({ mount }) => {
+        let rowClicks = 0;
+        const component = await mount(
+            // biome-ignore lint/a11y/noStaticElementInteractions: stands in for a clickable table row
+            <div onClick={() => rowClicks++} onKeyDown={() => {}}>
+                <Button disabled disabledTooltip="Already running">
+                    Run
+                </Button>
+            </div>,
+        );
+
+        const button = component.getByRole('button', { name: 'Run' });
+        await button.click({ force: true });
+        await button.focus();
+        await button.press('Enter');
+        await button.press('Space');
+
+        expect(rowClicks).toBe(0);
+    });
+
+    test('should not submit its form when a submit button is disabled for a reason', async ({ mount }) => {
+        let submits = 0;
+        const component = await mount(
+            <form
+                onSubmit={(event) => {
+                    event.preventDefault();
+                    submits++;
+                }}
+            >
+                <input aria-label="Name" />
+                <Button type="submit" disabled disabledTooltip="Fill in the name">
+                    Save
+                </Button>
+            </form>,
+        );
+
+        await component.getByRole('button', { name: 'Save' }).click({ force: true });
+        await component.getByRole('textbox', { name: 'Name' }).press('Enter');
+
+        expect(submits).toBe(0);
+    });
+
+    test('should keep a button disabled without a reason out of the focus order', async ({ mount }) => {
+        const component = await mount(<Button disabled>Edit</Button>);
+
+        await expect(component).toHaveAttribute('disabled', '');
+        await expect(component).not.toHaveAttribute('aria-disabled');
+    });
+
+    test('should still show its title on a button disabled without a reason', async ({ mount, page }) => {
+        const component = await mount(
+            <Button disabled title="Delete">
+                Delete
+            </Button>,
+        );
+
+        await expect(component.getByRole('button')).toBeDisabled();
+        await component.locator('span.inline-flex').hover();
+        await expect(page.getByRole('tooltip')).toHaveText('Delete');
     });
 
     test('should disable a button its requirement denies and show the missing permission', async ({ mount, page }) => {
@@ -137,8 +261,51 @@ test.describe('Button', () => {
         );
 
         await expect(component.getByRole('button', { name: 'Edit' })).toBeDisabled();
-        await component.locator('span.inline-flex').hover();
+        await component.getByRole('button').hover();
         await expect(page.getByRole('tooltip')).toHaveText('You need the Update permission on Secrets.');
+    });
+
+    test('should name an icon-only button its requirement denies after its title', async ({ mount, page }) => {
+        const component = await mount(
+            <Button
+                title="Remove owner"
+                requires={{ available: false, hidden: false, loading: false, reason: 'You need the Update permission on Certificates.' }}
+            >
+                <svg aria-hidden="true" width="16" height="16" />
+            </Button>,
+        );
+
+        const button = component.getByRole('button', { name: 'Remove owner' });
+        await expect(button).toBeDisabled();
+        await button.focus();
+        await expect(page.getByRole('tooltip')).toHaveText('You need the Update permission on Certificates.');
+    });
+
+    test('should name an enabled icon-only button after its title', async ({ mount }) => {
+        const component = await mount(
+            <Button title="Delete Trigger">
+                <svg aria-hidden="true" width="16" height="16" />
+            </Button>,
+        );
+
+        await expect(component.getByRole('button', { name: 'Delete Trigger' })).toBeEnabled();
+    });
+
+    test('should keep the visible text as the name of a button with a title', async ({ mount }) => {
+        const component = await mount(<Button title="Save the profile">Save</Button>);
+
+        await expect(component.getByRole('button', { name: 'Save', exact: true })).toBeVisible();
+    });
+
+    test('should keep wrapped visible text as the name of a button with a title', async ({ mount }) => {
+        const component = await mount(
+            <Button title="Persist changes">
+                <svg aria-hidden="true" width="16" height="16" />
+                <span>Save</span>
+            </Button>,
+        );
+
+        await expect(component.getByRole('button', { name: 'Save', exact: true })).toBeVisible();
     });
 
     test('should render nothing for a button its requirement hides', async ({ mount }) => {
@@ -154,6 +321,18 @@ test.describe('Button', () => {
 
         await expect(component).toHaveRole('button');
         await expect(component).toBeDisabled();
+    });
+
+    test('should show its title on hover while its requirement loads', async ({ mount, page }) => {
+        const component = await mount(
+            <Button title="Edit secret" requires={{ available: false, hidden: false, loading: true }}>
+                Edit
+            </Button>,
+        );
+
+        await expect(component.getByRole('button', { name: 'Edit' })).toBeDisabled();
+        await component.locator('span.inline-flex').hover();
+        await expect(page.getByRole('tooltip')).toHaveText('Edit secret');
     });
 
     test('should not dim a button while its requirement loads, so a permitted action does not flash disabled', async ({ mount }) => {
@@ -219,7 +398,7 @@ test.describe('Button', () => {
         );
 
         await expect(component.getByRole('button', { name: 'Run' })).toBeDisabled();
-        await component.locator('span.inline-flex').hover();
+        await component.getByRole('button').hover();
         await expect(page.getByRole('tooltip')).toHaveText('Already running');
     });
 

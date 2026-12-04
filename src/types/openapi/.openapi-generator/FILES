@@ -40,6 +40,7 @@ apis/InternalNotificationApi.ts
 apis/ListViewApi.ts
 apis/LocalOperationsApi.ts
 apis/LocationManagementApi.ts
+apis/NativeSigningApi.ts
 apis/NotificationProfileInventoryApi.ts
 apis/OAuth2LoginManagementV2Api.ts
 apis/ProxyManagementApi.ts
@@ -305,7 +306,6 @@ models/ConnectorSummaryDto.ts
 models/ConnectorUpdateRequestDto.ts
 models/ConnectorUpdateRequestDtoV2.ts
 models/ConnectorVersion.ts
-models/ContentSigningFormattingAttributes.ts
 models/ContentSigningWorkflowDto.ts
 models/ContentSigningWorkflowRequestDto.ts
 models/CoreInfoResponseDto.ts
@@ -684,10 +684,21 @@ models/SecretUpdateRequestDto.ts
 models/SecretVersionDto.ts
 models/SignDataRequestDto.ts
 models/SignDataResponseDto.ts
+models/SignDocumentItem.ts
+models/SignDocumentRequestBody.ts
+models/SignDocumentResponse.ts
+models/SignDocumentResult.ts
+models/SignRawItem.ts
+models/SignRawRequestBody.ts
+models/SignRawResponse.ts
+models/SignRawResult.ts
 models/SignatureAlgorithm.ts
 models/SignatureFamily.ts
 models/SignatureFamilyDeclaration.ts
 models/SignatureFamilyParameterGroups.ts
+models/SignatureFormattingAttributes.ts
+models/SignatureFormattingDeclaration.ts
+models/SignatureInputMode.ts
 models/SignatureLevel.ts
 models/SignatureLevelDeclaration.ts
 models/SignatureParameterGroup.ts
@@ -723,6 +734,7 @@ models/StatisticsDto.ts
 models/StringAttributeContentV2.ts
 models/StringAttributeContentV3.ts
 models/SubjectPermissionsDto.ts
+models/SupportedCertificateTypeDto.ts
 models/SyncVaultProfileDto.ts
 models/TextAttributeContentV2.ts
 models/TextAttributeContentV3.ts

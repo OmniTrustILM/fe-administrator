@@ -7,7 +7,7 @@ import { testInitialState } from 'ducks/test-reducers';
 
 import type { CertificateDetailResponseModel } from 'types/certificate';
 import type { UserProfileDetailModel } from 'types/auth';
-import { type CertificateRegistrationState, CertificateState, Resource, type ResourceAction } from 'types/openapi';
+import { type CertificateRegistrationState, CertificateState, CertificateType, Resource, type ResourceAction } from 'types/openapi';
 import { resolveAvailability } from 'utils/availability';
 import type { ActionAvailability } from 'utils/useActionAvailability';
 import { overlaySliceReducer, useRecordingStore } from 'utils/test-helpers';
@@ -30,6 +30,7 @@ const testCertificate = (registrationState: CertificateRegistrationState | undef
         commonName: 'app.example',
         subjectDn: 'CN=app.example',
         state: CertificateState.Issued,
+        certificateType: CertificateType.X509,
         privateKeyAvailability: true,
         raProfile: { uuid: 'ra-profile-uuid', name: 'Test RA Profile', authorityInstanceUuid: 'authority-uuid' },
         registration: registrationState ? { state: registrationState, failedAttempts: 0 } : undefined,

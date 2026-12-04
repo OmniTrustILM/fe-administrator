@@ -238,7 +238,7 @@ test.describe('PendingActionButtons', () => {
                 return;
             }
             await expect(cancel).toBeDisabled();
-            await cancel.locator('..').hover();
+            await cancel.hover();
             await expect(page.getByRole('tooltip')).toContainText(missing as RegExp);
         });
     }

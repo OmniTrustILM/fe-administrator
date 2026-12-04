@@ -836,6 +836,8 @@ export type CertificatesTestState = {
     cancelingPendingCertificateUuids: string[];
     issuanceAttributes: Record<string, any[]>;
     registerAttributes: Record<string, any[]>;
+    supportedCertificateTypes: Record<string, any[]>;
+    isFetchingSupportedCertificateTypes: Record<string, boolean>;
     isFetchingRegisterAttributes: boolean;
     csrAttributeDescriptors: any[];
     isFetchingCsrAttributes: boolean;
@@ -863,6 +865,8 @@ const certificatesTestInitialState: CertificatesTestState = {
     cancelingPendingCertificateUuids: [],
     issuanceAttributes: {},
     registerAttributes: {},
+    supportedCertificateTypes: {},
+    isFetchingSupportedCertificateTypes: {},
     isFetchingRegisterAttributes: false,
     csrAttributeDescriptors: [],
     isFetchingCsrAttributes: false,
@@ -1136,12 +1140,11 @@ function tokenProfilesTestReducer(state: TokenProfilesTestState | undefined, _ac
 // Reducer key must match the real slice.name ('tokenKeys') so the key pages' onboarding selectors find this state.
 export type TokenKeysTestState = {
     isListingTokenKeys: boolean;
-    isOnboardingTokenKeys: boolean;
+    onboardingRequestId?: string;
 };
 
 const tokenKeysTestInitialState: TokenKeysTestState = {
     isListingTokenKeys: false,
-    isOnboardingTokenKeys: false,
 };
 
 function tokenKeysTestReducer(state: TokenKeysTestState | undefined, _action: UnknownAction): TokenKeysTestState {

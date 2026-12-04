@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { CertificateRegistrationState, CertificateState, ResourceAction } from 'types/openapi';
+import { CertificateOperation, CertificateRegistrationState, CertificateState, CertificateType, ResourceAction } from 'types/openapi';
 import { expect, test } from '../../../../../playwright/ct-test';
 import { CertificateDetailHeaderTestWrapper } from './CertificateDetailHeaderTestWrapper';
 
@@ -58,6 +58,65 @@ test.describe('CertificateDetailHeader — actions', () => {
             'The certificate has no content',
         );
         await expect(page.getByRole('menuitem', { name: 'Renew', exact: true })).not.toHaveAttribute('aria-disabled', 'true');
+    });
+});
+
+test.describe('CertificateDetailHeader — actions by supported operation', () => {
+    const operationActions = ['Renew', 'Rekey', 'Revoke', 'Check compliance'];
+    const otherActions = ['Archive', 'Copy certificate content', 'Delete'];
+
+    const menuItem = (page: Page, label: string) => page.getByRole('menuitem', { name: label, exact: true });
+    const openMenu = (page: Page) => page.getByRole('button', { name: 'More actions' }).click();
+    const download = (page: Page) => page.getByTestId('page-header-actions').getByRole('button', { name: 'Download' });
+
+    test('offers every action for a certificate whose type supports every operation', async ({ mount, page }) => {
+        await mount(
+            <CertificateDetailHeaderTestWrapper certificateOverrides={{ supportedOperations: Object.values(CertificateOperation) }} />,
+        );
+
+        await expect(download(page)).toBeVisible();
+        await openMenu(page);
+        for (const label of [...operationActions, ...otherActions]) {
+            await expect(menuItem(page, label)).toBeVisible();
+        }
+    });
+
+    test('offers no action whose operation the type does not support, and keeps the others', async ({ mount, page }) => {
+        await mount(<CertificateDetailHeaderTestWrapper certificateOverrides={{ supportedOperations: [] }} />);
+        await openMenu(page);
+
+        for (const label of operationActions) {
+            await expect(menuItem(page, label)).toHaveCount(0);
+        }
+        for (const label of otherActions) {
+            await expect(menuItem(page, label)).toBeVisible();
+        }
+    });
+
+    for (const [operation, ownAction] of [
+        [CertificateOperation.Renew, 'Renew'],
+        [CertificateOperation.Rekey, 'Rekey'],
+        [CertificateOperation.Revoke, 'Revoke'],
+        [CertificateOperation.CheckCompliance, 'Check compliance'],
+    ] as const) {
+        test(`offers only its own action for a type that supports ${operation} alone`, async ({ mount, page }) => {
+            await mount(<CertificateDetailHeaderTestWrapper certificateOverrides={{ supportedOperations: [operation] }} />);
+            await openMenu(page);
+
+            await expect(menuItem(page, ownAction)).toBeVisible();
+            for (const label of operationActions.filter((each) => each !== ownAction)) {
+                await expect(menuItem(page, label)).toHaveCount(0);
+            }
+        });
+    }
+
+    test('offers no X.509 download or copy for a certificate of another type', async ({ mount, page }) => {
+        await mount(<CertificateDetailHeaderTestWrapper certificateOverrides={{ certificateType: CertificateType.Ssh }} />);
+
+        await expect(download(page)).toHaveCount(0);
+        await openMenu(page);
+        await expect(menuItem(page, 'Delete')).toBeVisible();
+        await expect(menuItem(page, 'Copy certificate content')).toHaveCount(0);
     });
 });
 

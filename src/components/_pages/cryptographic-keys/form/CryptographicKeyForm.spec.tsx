@@ -77,7 +77,9 @@ async function selectKeyToOnboard(page: Page, profile: TokenProfileResponseModel
     await page.getByRole('tab', { name: 'Onboard from token' }).click();
     await page.getByTestId('select-onboardTokenProfileSelect-trigger').click();
     await page.getByRole('option', { name: `${profile.tokenInstanceName} / ${profile.name}` }).click();
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
     await page.getByRole('checkbox', { name: 'Select signer' }).click();
+    await page.getByRole('button', { name: 'Review 1 key', exact: true }).click();
 }
 
 const viewedKey = {
@@ -418,9 +420,9 @@ test.describe('CryptographicKeyForm', () => {
         );
 
         await selectKeyToOnboard(page, profile);
-        await page.getByRole('button', { name: 'Onboard', exact: true }).click();
+        await page.getByRole('button', { name: 'Onboard 1 key', exact: true }).click();
 
-        await expect(page.getByRole('button', { name: 'Onboarding...' })).toBeVisible();
+        await expect(page.getByRole('button', { name: /Onboarding\.\.\.$/ })).toBeVisible();
         await expect(page.getByRole('tab', { name: 'Generate new' })).toBeDisabled();
         await expect(page.getByRole('tab', { name: 'Import material' })).toBeDisabled();
     });
@@ -450,7 +452,7 @@ test.describe('CryptographicKeyForm', () => {
         );
 
         await selectKeyToOnboard(page, profile);
-        await page.getByRole('button', { name: 'Onboard', exact: true }).click();
+        await page.getByRole('button', { name: 'Onboard 1 key', exact: true }).click();
         await page.getByRole('button', { name: 'Done' }).click();
 
         await expect.poll(() => succeededCount).toBe(1);

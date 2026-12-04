@@ -8,8 +8,14 @@ import { actions, selectors } from 'ducks/certificates';
 import { actions as userInterfaceActions } from 'ducks/user-interface';
 import type { AttributeRequestModel } from 'types/attributes';
 import type { CertificateDetailResponseModel, CertificateRegistrationRequestModel } from 'types/certificate';
-import { CertificateRegistrationState, CertificateRequestFormat, CertificateState as CertStatus, ResourceAction } from 'types/openapi';
-import { formatPEM } from 'utils/certificate';
+import {
+    CertificateOperation,
+    CertificateRegistrationState,
+    CertificateRequestFormat,
+    CertificateState as CertStatus,
+    ResourceAction,
+} from 'types/openapi';
+import { formatPEM, isX509Certificate, supportsOperation } from 'utils/certificate';
 import { LockWidgetNameEnum } from 'types/user-interface';
 import { useCopyToClipboard } from 'utils/common-hooks';
 import type { ActionAvailability } from 'utils/useActionAvailability';
@@ -211,7 +217,9 @@ export default function CertificateDetailHeader({ certificate, breadcrumbs, getF
             ...blocked(noContent),
             onClick: onDownloadClick,
         };
-        const rest: PageAction[] = [
+        // x509Only: the download formats and the PEM copy are those of X.509, so another type has neither until it brings
+        // its own.
+        const rest: Array<PageAction & { operation?: CertificateOperation; x509Only?: boolean }> = [
             {
                 id: 'issue',
                 label: 'Issue',
@@ -229,6 +237,7 @@ export default function CertificateDetailHeader({ certificate, breadcrumbs, getF
             },
             {
                 id: 'renew',
+                operation: CertificateOperation.Renew,
                 label: 'Renew',
                 icon: 'retweet',
                 ...blocked(issuedBlocker),
@@ -240,6 +249,7 @@ export default function CertificateDetailHeader({ certificate, breadcrumbs, getF
             },
             {
                 id: 'rekey',
+                operation: CertificateOperation.Rekey,
                 label: 'Rekey',
                 icon: 'rekey',
                 ...blocked(issuedBlocker),
@@ -261,6 +271,7 @@ export default function CertificateDetailHeader({ certificate, breadcrumbs, getF
             },
             {
                 id: 'check-compliance',
+                operation: CertificateOperation.CheckCompliance,
                 label: 'Check compliance',
                 icon: 'gavel',
                 ...blocked(complianceBlocker),
@@ -269,6 +280,7 @@ export default function CertificateDetailHeader({ certificate, breadcrumbs, getF
             },
             {
                 id: 'copy',
+                x509Only: true,
                 label: 'Copy certificate content',
                 icon: 'copy',
                 ...blocked(noContent),
@@ -297,6 +309,7 @@ export default function CertificateDetailHeader({ certificate, breadcrumbs, getF
             },
             {
                 id: 'revoke',
+                operation: CertificateOperation.Revoke,
                 label: 'Revoke',
                 icon: 'minus-square',
                 destructive: true,
@@ -313,7 +326,11 @@ export default function CertificateDetailHeader({ certificate, breadcrumbs, getF
                 onClick: () => setConfirmDelete(true),
             },
         ];
-        return { primaryAction: download, menuActions: rest };
+        const isX509 = isX509Certificate(certificate);
+        const menuActions = rest
+            .filter(({ operation, x509Only }) => (!operation || supportsOperation(certificate, operation)) && (!x509Only || isX509))
+            .map(({ operation: _operation, x509Only: _x509Only, ...action }) => action);
+        return { primaryAction: isX509 ? download : undefined, menuActions };
     }, [certificate, isArchiving, dispatch, onDownloadClick, onComplianceCheck, copyToClipboard, can, expiryTick]);
 
     return (

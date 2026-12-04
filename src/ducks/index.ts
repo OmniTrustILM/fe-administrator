@@ -50,6 +50,7 @@ import schedulerEpics from './scheduler-epics';
 import signingProfilesEpics from './signing-profiles-epics';
 import signingRecordsEpics from './signing-records-epics';
 import signingRecordsDashboardEpics from './signing-records-dashboard-epics';
+import nativeSigningEpics from './native-signing-epics';
 import cryptoAssetsDashboardEpics from './crypto-assets-dashboard-epics';
 import settingsEpics from './settings-epics';
 import raProfileRequestAttributesEpics from './raProfileRequestAttributes-epics';
@@ -124,6 +125,7 @@ export const epics = combineEpics(
     ...signingProfilesEpics,
     ...signingRecordsEpics,
     ...signingRecordsDashboardEpics,
+    ...nativeSigningEpics,
     ...cryptoAssetsDashboardEpics,
     ...profileApprovalEpics,
     ...approvalsEpic,

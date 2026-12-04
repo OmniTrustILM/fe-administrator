@@ -2,8 +2,6 @@ import { type ReactElement, useEffect, useMemo, useRef, useState } from 'react';
 import { type FieldValues, useController, useFormContext, useWatch } from 'react-hook-form';
 import { useDispatch, useSelector } from 'react-redux';
 import AttributeEditor from 'components/Attributes/AttributeEditor';
-import HostnameListInput from 'components/Input/HostnameListInput';
-import Switch from 'components/Switch';
 import Widget from 'components/Widget';
 import { isListedFor, actions as signingProfileActions, selectors as signingProfileSelectors } from 'ducks/signing-profiles';
 import {
@@ -29,8 +27,9 @@ import {
     collectFormAttributes,
     resolveAttributeVersion,
 } from 'utils/attributes/attributes';
-import { validateOid, validateRequired } from 'utils/validators';
+import { validateRequired } from 'utils/validators';
 import { buildValidationRules } from 'utils/validators-helper';
+import CertificatePurposeFields, { type CertificatePurposeFormValues } from './CertificatePurposeFields';
 import ContentSigningFormattingFields, { type ContentSigningFormattingDraft } from './ContentSigningFormattingFields';
 import AllowedRequestAttributeSwitch from './AllowedRequestAttributeSwitch';
 import {
@@ -80,22 +79,21 @@ function clearedAttributes(descriptors: AttributeDescriptorModel[], collected: A
 }
 
 /** Form values the content-signing workflow tab owns; the connector shares `signatureFormattingConnectorUuid` with timestamping. */
-export interface ContentSigningFormValues {
+export interface ContentSigningFormValues extends CertificatePurposeFormValues {
     signatureFormattingConnectorUuid: string;
     signatureFamilyCode: string;
     signatureLevel: SignatureLevel | '';
-    requireNonRepudiation: boolean;
-    requiredExtendedKeyUsageOids: string[];
     timestampSourceProfileUuid: string;
     /** Request-attribute groups and ungrouped request attributes a signing request may set. */
     allowedRequestAttributes: string[];
 }
 
-export const emptyContentSigningFormValues: Omit<ContentSigningFormValues, 'signatureFormattingConnectorUuid'> = {
+export const emptyContentSigningFormValues: Omit<
+    ContentSigningFormValues,
+    'signatureFormattingConnectorUuid' | keyof CertificatePurposeFormValues
+> = {
     signatureFamilyCode: '',
     signatureLevel: '',
-    requireNonRepudiation: false,
-    requiredExtendedKeyUsageOids: [],
     timestampSourceProfileUuid: '',
     allowedRequestAttributes: [],
 };
@@ -112,9 +110,13 @@ export function contentSigningFormValuesOf(workflow: ContentSigningWorkflowDto):
     };
 }
 
-/** The saved workflow while the chosen connector is the saved one. Its attribute values and allowed names belong to that connector. */
-function savedForConnector(connectorUuid: string, saved: ContentSigningWorkflowDto | undefined): ContentSigningWorkflowDto | undefined {
-    return saved?.signatureFormattingConnector?.uuid === connectorUuid ? saved : undefined;
+/** The saved workflow while the chosen connector and family match it. Its attribute values and allowed names belong to that family. */
+function savedForFormatting(
+    connectorUuid: string,
+    familyCode: string,
+    saved: ContentSigningWorkflowDto | undefined,
+): ContentSigningWorkflowDto | undefined {
+    return saved?.signatureFormattingConnector?.uuid === connectorUuid && saved.family === familyCode ? saved : undefined;
 }
 
 /** A level above SIGNED embeds a timestamp and so needs a timestamp source. */
@@ -184,7 +186,11 @@ export default function ContentSigningWorkflowFields({ signingProfileUuid, saved
         .filter((descriptor) => ungroupedRequestAttributeNames.has(descriptor.name) && allowedNames.includes(descriptor.name))
         .map(labelOf);
     // The editor unmounts while a listing is pending. These values hold the draft, so the editor shows it again when it reloads.
-    const [draftAttributes, setDraftAttributes] = useState<{ connectorUuid: string; attributes: AttributeResponseModel[] }>();
+    const [draftAttributes, setDraftAttributes] = useState<{
+        connectorUuid: string;
+        familyCode: string;
+        attributes: AttributeResponseModel[];
+    }>();
     const { field: connector } = useController({ control, name: 'signatureFormattingConnectorUuid', rules: required });
     const { field: family } = useController({ control, name: 'signatureFamilyCode', rules: required });
     // The rule reads the picker's verdict through this ref. A Controller captures its rules at registration.
@@ -195,12 +201,6 @@ export default function ContentSigningWorkflowFields({ signingProfileUuid, saved
         control,
         name: 'signatureLevel',
         rules: buildValidationRules([validateRequired(), () => selectionErrorRef.current]),
-    });
-    const { field: nonRepudiation } = useController({ control, name: 'requireNonRepudiation' });
-    const { field: ekuOids, fieldState: ekuOidsState } = useController({
-        control,
-        name: 'requiredExtendedKeyUsageOids',
-        rules: buildValidationRules([validateOid()]),
     });
 
     useEffect(() => {
@@ -219,17 +219,22 @@ export default function ContentSigningWorkflowFields({ signingProfileUuid, saved
         );
     }, [dispatch, connector.value, family.value, level.value, signingProfileUuid]);
 
-    // Clearing the connector keeps the draft. Choosing the same connector again resumes it.
-    const chosenConnectorRef = useRef(connector.value);
+    // Clearing the connector or family keeps the draft. Choosing the same pair again resumes it, and another connector
+    // or family starts from its own saved values.
+    const chosenFormattingRef = useRef({ connectorUuid: connector.value, familyCode: family.value });
     useEffect(() => {
-        const previousConnector = chosenConnectorRef.current;
-        if (!connector.value || previousConnector === connector.value) return;
-        chosenConnectorRef.current = connector.value;
-        const isFirstChosenConnector = !previousConnector;
+        const previous = chosenFormattingRef.current;
+        if (!connector.value || !family.value) return;
+        if (previous.connectorUuid === connector.value && previous.familyCode === family.value) return;
+        chosenFormattingRef.current = { connectorUuid: connector.value, familyCode: family.value };
+        const isFirstChosenConnector = !previous.connectorUuid;
         if (isFirstChosenConnector) return;
         setDraftAttributes(undefined);
-        setValue('allowedRequestAttributes', savedForConnector(connector.value, savedWorkflow)?.allowedRequestAttributes ?? []);
-    }, [connector.value, savedWorkflow, setValue]);
+        setValue(
+            'allowedRequestAttributes',
+            savedForFormatting(connector.value, family.value, savedWorkflow)?.allowedRequestAttributes ?? [],
+        );
+    }, [connector.value, family.value, savedWorkflow, setValue]);
 
     // biome-ignore lint/correctness/useExhaustiveDependencies: the level is re-validated whenever the picker's verdict changes.
     useEffect(() => {
@@ -241,8 +246,11 @@ export default function ContentSigningWorkflowFields({ signingProfileUuid, saved
         familyCode: family.value || undefined,
         level: level.value || undefined,
     };
-    const savedAttributes = savedForConnector(connector.value, savedWorkflow)?.signatureFormattingConnectorAttributes;
-    const shownAttributes = draftAttributes?.connectorUuid === connector.value ? draftAttributes.attributes : savedAttributes;
+    const savedAttributes = savedForFormatting(connector.value, family.value, savedWorkflow)?.signatureFormattingConnectorAttributes;
+    const shownAttributes =
+        draftAttributes?.connectorUuid === connector.value && draftAttributes.familyCode === family.value
+            ? draftAttributes.attributes
+            : savedAttributes;
     const keepEditorValues = () => {
         const shown = { connectorUuid: connector.value, family: family.value, level: level.value };
         if (!isListedFor(listedFor, shown)) return;
@@ -253,7 +261,7 @@ export default function ContentSigningWorkflowFields({ signingProfileUuid, saved
             formattingAttributeModels,
         );
         const unlisted = (shownAttributes ?? []).filter((attribute) => !listedNames.has(attribute.name));
-        setDraftAttributes({ connectorUuid: connector.value, attributes: [...edited, ...unlisted] });
+        setDraftAttributes({ connectorUuid: connector.value, familyCode: family.value, attributes: [...edited, ...unlisted] });
     };
     const changeDraft = (next: ContentSigningFormattingDraft) => {
         keepEditorValues();
@@ -320,29 +328,7 @@ export default function ContentSigningWorkflowFields({ signingProfileUuid, saved
                     )}
                 </Widget>
             )}
-            <Switch
-                id="requireNonRepudiation"
-                checked={nonRepudiation.value}
-                onChange={nonRepudiation.onChange}
-                secondaryLabel="Require Non-Repudiation"
-            />
-            <div className="flex flex-col gap-1">
-                <label htmlFor="requiredExtendedKeyUsageOidInput" className="block text-sm font-medium text-content-muted">
-                    Required Extended Key Usages
-                </label>
-                <HostnameListInput
-                    id="requiredExtendedKeyUsageOidInput"
-                    values={ekuOids.value}
-                    onValuesChange={ekuOids.onChange}
-                    placeholder="Enter an OID and press Add"
-                    validateValue={validateOid()}
-                    invalid={!!ekuOidsState.error}
-                />
-                {ekuOidsState.error && <p className="text-xs text-danger mt-0.5">{ekuOidsState.error.message}</p>}
-                {ekuOids.value.length === 0 && (
-                    <p className="text-xs text-content-subtle">A certificate with any extended key usage qualifies.</p>
-                )}
-            </div>
+            <CertificatePurposeFields />
         </div>
     );
 }

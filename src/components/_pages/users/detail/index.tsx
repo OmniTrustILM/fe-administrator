@@ -137,7 +137,8 @@ export default function UserDetail() {
                 icon: 'trash',
                 requires: can(ResourceAction.Delete),
                 disabled: user?.systemUser || isCurrentUser || false,
-                tooltip: isCurrentUser ? 'You cannot delete your own account' : 'Delete',
+                tooltip: 'Delete',
+                disabledTooltip: isCurrentUser ? 'You cannot delete your own account' : undefined,
                 onClick: () => {
                     setConfirmDelete(true);
                 },
@@ -146,7 +147,8 @@ export default function UserDetail() {
                 icon: 'check',
                 requires: can(ResourceAction.Enable),
                 disabled: user?.enabled || user?.systemUser || isCurrentUser || false,
-                tooltip: isCurrentUser ? 'You cannot enable your own account' : 'Enable',
+                tooltip: 'Enable',
+                disabledTooltip: isCurrentUser ? 'You cannot enable your own account' : undefined,
                 onClick: () => {
                     onEnableClick();
                 },
@@ -155,7 +157,8 @@ export default function UserDetail() {
                 icon: 'times',
                 requires: can(ResourceAction.Enable),
                 disabled: !(user?.enabled || false) || user?.systemUser || isCurrentUser || false,
-                tooltip: isCurrentUser ? 'You cannot disable your own account' : 'Disable',
+                tooltip: 'Disable',
+                disabledTooltip: isCurrentUser ? 'You cannot disable your own account' : undefined,
                 onClick: () => {
                     onDisableClick();
                 },
