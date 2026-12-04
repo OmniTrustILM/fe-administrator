@@ -88,7 +88,7 @@
         ]
     },
     "devDependencies": {
-        "@biomejs/biome": "2.6.9",
+        "@biomejs/biome": "2.6.10",
         "@openapitools/openapi-generator-cli": "^2.31.1",
         "@playwright/experimental-ct-react": "1.62.1",
         "@playwright/test": "1.62.1",
