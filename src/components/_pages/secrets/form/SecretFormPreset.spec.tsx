@@ -202,14 +202,25 @@ test.describe('SecretForm preset', () => {
         await expect(page.getByTestId('store-action-types')).toContainText('certificateGroups/listGroups');
     });
 
-    test('skips the owner, group and vault profile lists for a user who may not list them', async ({ mount, page }) => {
-        await mount(<SecretFormPresetHarness allowedListings={[Resource.VaultProfiles]} />);
+    test('skips the owner and group lists for a user who may not list them', async ({ mount, page }) => {
+        await mount(<SecretFormPresetHarness allowedListings={[Resource.VaultProfiles, Resource.Vaults]} />);
 
-        await expect(page.getByLabel('Name')).toBeVisible();
-        await expect(page.getByTestId('store-action-types')).not.toContainText('vaultProfiles/listVaultProfiles');
+        await expect(page.getByTestId('store-action-types')).toContainText('vaultProfiles/listVaultProfiles');
         await expect(page.getByTestId('store-action-types')).not.toContainText('users/list');
         await expect(page.getByTestId('store-action-types')).not.toContainText('certificateGroups/listGroups');
     });
+
+    for (const missing of [Resource.VaultProfiles, Resource.Vaults]) {
+        test(`skips the vault profile list without the ${missing} listing`, async ({ mount, page }) => {
+            const allowedListings = [Resource.Users, Resource.Groups, Resource.VaultProfiles, Resource.Vaults].filter(
+                (resource) => resource !== missing,
+            );
+            await mount(<SecretFormPresetHarness allowedListings={allowedListings} />);
+
+            await expect(page.getByTestId('store-action-types')).toContainText('users/list');
+            await expect(page.getByTestId('store-action-types')).not.toContainText('vaultProfiles/listVaultProfiles');
+        });
+    }
 
     test("loads a vault profile's attributes without the store when creating directly", async ({ mount, page }) => {
         await mount(<SecretFormPresetHarness preset={{ type: SecretType.Generic }} vaultProfileHasAttribute />);

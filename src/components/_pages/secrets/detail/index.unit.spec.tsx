@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';
 
 import SecretDetail from './index';
-import { PlatformEnum, Resource } from 'types/openapi';
+import { PlatformEnum, Resource, ResourceAction } from 'types/openapi';
 import { actions as approvalActions } from 'ducks/approvals';
 import { actions as userActions } from 'ducks/users';
 import { actions as groupActions } from 'ducks/certificateGroups';
@@ -25,8 +25,9 @@ const LOOKUP_LISTS = [
     { name: 'users', type: userActions.list.type, listings: [Resource.Users] },
     { name: 'groups', type: groupActions.listGroups.type, listings: [Resource.Groups] },
     { name: 'vault profiles', type: vaultProfileActions.listVaultProfiles.type, listings: [Resource.VaultProfiles, Resource.Vaults] },
-    { name: 'approvals', type: approvalActions.listApprovals.type, listings: [Resource.Approvals] },
 ];
+
+const APPROVALS_LIST = [{ resource: Resource.Approvals, actions: [ResourceAction.List] }];
 
 const dispatchedTypes = (dispatch: ReturnType<typeof vi.fn>) => dispatch.mock.calls.map(([action]) => (action as { type: string }).type);
 
@@ -191,7 +192,7 @@ describe('SecretDetail compliance integration', () => {
             users: COMMON_USERS_STATE,
             certificateGroups: COMMON_GROUPS_STATE,
             vaultProfiles: COMMON_VAULT_PROFILES_STATE,
-            auth: { profile: { permissions: { allowedListings: FULL_LISTINGS } } },
+            auth: { profile: { permissions: { allowedListings: FULL_LISTINGS, allowedActions: APPROVALS_LIST } } },
             approvals: {
                 approvals: [
                     {
@@ -243,12 +244,22 @@ describe('SecretDetail compliance integration', () => {
         });
     }
 
-    it('hides the Approvals tab without approvals listing', async () => {
-        state.auth.profile.permissions.allowedListings = FULL_LISTINGS.filter((resource) => resource !== Resource.Approvals);
+    it('requests the approvals and shows their tab for a user granted the approvals list', async () => {
         await act(async () => {
             root.render(<SecretDetail />);
         });
 
+        expect(dispatchedTypes(dispatch)).toContain(approvalActions.listApprovals.type);
+        expect(container.querySelector('[data-testid="tab-Approvals"]')).not.toBeNull();
+    });
+
+    it('skips the approvals and hides their tab without the approvals list permission, which Core lists by default', async () => {
+        state.auth.profile.permissions.allowedActions = [];
+        await act(async () => {
+            root.render(<SecretDetail />);
+        });
+
+        expect(dispatchedTypes(dispatch)).not.toContain(approvalActions.listApprovals.type);
         expect(container.querySelector('[data-testid="tab-Approvals"]')).toBeNull();
         expect(container.querySelector('[data-testid="tab-Details"]')).not.toBeNull();
     });

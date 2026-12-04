@@ -43,7 +43,7 @@ import SecretForm from '../form';
 import SecretStateBadge from '../SecretStateBadge';
 import { SyncVaultProfileDialog } from '../SyncVaultProfileDialog/SyncVaultProfileDialog';
 import { selectors as authSelectors } from 'ducks/auth';
-import { mayListAll } from 'utils/permissions';
+import { hasResourceAction, mayListAll } from 'utils/permissions';
 
 function SecretDetail() {
     const dispatch = useDispatch();
@@ -92,7 +92,8 @@ function SecretDetail() {
     const mayListUsers = mayListAll(profile, Resource.Users);
     const mayListGroups = mayListAll(profile, Resource.Groups);
     const mayListVaultProfiles = mayListAll(profile, Resource.VaultProfiles, Resource.Vaults);
-    const mayListApprovals = mayListAll(profile, Resource.Approvals);
+    // Core lists approvals for every profile by default, so only the granted action tells whether this request is allowed.
+    const mayListApprovals = hasResourceAction(profile, Resource.Approvals, ResourceAction.List);
 
     const getFreshSecretDetails = useCallback(() => {
         if (!id) return;
