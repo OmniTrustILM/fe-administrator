@@ -186,6 +186,17 @@ test.describe('CertificateRenewDialog — challenge', () => {
         expect(renewals).toHaveLength(0);
     });
 
+    test('renews an X.509 certificate without a platform key and no upload, so the stored CSR is used', async ({ mount, page }) => {
+        const renewals: { fileContent?: string }[] = [];
+        await mount(<CertificateRenewDialogTestWrapper allowWithoutFile={false} onRenew={(data) => renewals.push(data)} />);
+
+        await expect(page.getByTestId('renewSubmit')).toBeEnabled();
+        await page.getByTestId('renewSubmit').click();
+
+        await expect.poll(() => renewals).toHaveLength(1);
+        expect(renewals[0].fileContent).toBeUndefined();
+    });
+
     test('a CSR is not sent once the upload switch is turned back off', async ({ mount, page }) => {
         const renewals: { fileContent?: string }[] = [];
         await mount(<CertificateRenewDialogTestWrapper onRenew={(data) => renewals.push(data)} />);
