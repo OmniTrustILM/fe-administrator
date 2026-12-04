@@ -21,7 +21,6 @@ const LIST_FILTER_KEY = WorkflowListKey.executions;
 const ExecutionsList = () => {
     const executions = useSelector(rulesSelectors.executions);
     const dispatch = useDispatch();
-    const can = useActionAvailability(Resource.Actions);
     const { canReset, resetView } = useListViewReset(LIST_FILTER_KEY);
     const navigate = useNavigate();
 
@@ -56,6 +55,7 @@ const ExecutionsList = () => {
     }, [getFreshListActionGroups]);
 
     const { resourceOptionsWithRuleEvaluator } = useRuleEvaluatorResourceOptions();
+    const can = useActionAvailability(Resource.Actions);
 
     const executionsDataHeaders: TableHeader[] = useMemo(
         () => [

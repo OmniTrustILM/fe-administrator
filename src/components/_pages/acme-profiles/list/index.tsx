@@ -17,6 +17,7 @@ import type { WidgetButtonProps } from 'components/WidgetButtons';
 import { LockWidgetNameEnum } from 'types/user-interface';
 import { Resource, ResourceAction } from 'types/openapi';
 import { useActionAvailability } from 'utils/useActionAvailability';
+import { profileListButtons } from 'components/_pages/profileListButtons';
 
 export default function AdministratorsList() {
     const dispatch = useDispatch();
@@ -102,39 +103,15 @@ export default function AdministratorsList() {
     }, [dispatch, checkedRows]);
 
     const buttons: WidgetButtonProps[] = useMemo(
-        () => [
-            {
-                icon: 'plus',
-                disabled: false,
-                tooltip: 'Create',
-                requires: can(ResourceAction.Create),
-                onClick: handleOpenAddModal,
-            },
-            {
-                icon: 'trash',
-                disabled: checkedRows.length === 0,
-                tooltip: 'Delete',
-                onClick: () => {
-                    setConfirmDelete(true);
-                },
-            },
-            {
-                icon: 'check',
-                disabled: checkedRows.length === 0,
-                tooltip: 'Enable',
-                onClick: () => {
-                    onEnableClick();
-                },
-            },
-            {
-                icon: 'times',
-                disabled: checkedRows.length === 0,
-                tooltip: 'Disable',
-                onClick: () => {
-                    onDisableClick();
-                },
-            },
-        ],
+        () =>
+            profileListButtons({
+                checkedCount: checkedRows.length,
+                createRequires: can(ResourceAction.Create),
+                onCreate: handleOpenAddModal,
+                onDelete: () => setConfirmDelete(true),
+                onEnable: onEnableClick,
+                onDisable: onDisableClick,
+            }),
         [checkedRows, handleOpenAddModal, onEnableClick, onDisableClick, can],
     );
 
