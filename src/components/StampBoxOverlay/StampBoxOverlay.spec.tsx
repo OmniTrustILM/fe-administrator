@@ -30,6 +30,21 @@ async function interruptedDrag(browser: Page, overlay: Locator, interrupt: () =>
     await browser.mouse.up();
 }
 
+/** The overlay over a field-sized child button, recording the boxes it draws and the clicks the button takes. */
+const overField = (drawn: unknown[], clicks: string[]) => (
+    <div style={frame}>
+        <StampBoxOverlay {...page} onBoxDrawn={(box) => drawn.push(box)}>
+            <button
+                type="button"
+                style={{ position: 'absolute', left: 0, top: 0, width: 300, height: 200 }}
+                onClick={() => clicks.push('field')}
+            >
+                Field
+            </button>
+        </StampBoxOverlay>
+    </div>
+);
+
 test.describe('StampBoxOverlay', () => {
     test('reports the box a drag draws, whichever way it went', async ({ mount, page: browser }) => {
         const drawn: unknown[] = [];
@@ -63,19 +78,7 @@ test.describe('StampBoxOverlay', () => {
     test('lets a click reach a child, and draws a box from a drag that starts on it', async ({ mount, page: browser }) => {
         const drawn: unknown[] = [];
         const clicks: string[] = [];
-        const component = await mount(
-            <div style={frame}>
-                <StampBoxOverlay {...page} onBoxDrawn={(box) => drawn.push(box)}>
-                    <button
-                        type="button"
-                        style={{ position: 'absolute', left: 0, top: 0, width: 300, height: 200 }}
-                        onClick={() => clicks.push('field')}
-                    >
-                        Field
-                    </button>
-                </StampBoxOverlay>
-            </div>,
-        );
+        const component = await mount(overField(drawn, clicks));
         const overlay = component.getByTestId('stamp-box-overlay');
         await component.getByRole('button', { name: 'Field' }).click({ position: { x: 50, y: 50 } });
         await dragOver(browser, overlay, [20, 30], [200, 90]);
@@ -87,19 +90,7 @@ test.describe('StampBoxOverlay', () => {
     test('lets a press on a child that moves less than the smallest box side reach the child', async ({ mount, page: browser }) => {
         const drawn: unknown[] = [];
         const clicks: string[] = [];
-        const component = await mount(
-            <div style={frame}>
-                <StampBoxOverlay {...page} onBoxDrawn={(box) => drawn.push(box)}>
-                    <button
-                        type="button"
-                        style={{ position: 'absolute', left: 0, top: 0, width: 300, height: 200 }}
-                        onClick={() => clicks.push('field')}
-                    >
-                        Field
-                    </button>
-                </StampBoxOverlay>
-            </div>,
-        );
+        const component = await mount(overField(drawn, clicks));
         await dragOver(browser, component.getByTestId('stamp-box-overlay'), [20, 30], [25, 35]);
 
         expect(clicks).toEqual(['field']);

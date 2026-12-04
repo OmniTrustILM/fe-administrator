@@ -269,64 +269,45 @@ test.describe('SignDocumentPage', () => {
         await expect(component.getByRole('button', { name: 'Provider' })).toHaveAttribute('aria-pressed', 'true');
     });
 
-    test('puts the field back and sends none when the tester picks another document', async ({ mount }) => {
-        const component = await mount(<SignDocumentPageTestWrapper core={signCore} route={`/signdocument/${placingProfile.uuid}`} />);
-        await chooseDocument(component, 'draft.pdf', await contractWithField());
-        await component.getByRole('button', { name: 'Provider' }).click();
-        await expect(component.getByLabel('Signature Field')).toHaveValue('Provider');
+    for (const { what, profileValue, label, seeded, chosen } of [
+        { what: 'the field', profileValue: undefined, label: 'Signature Field', seeded: '', chosen: 'Provider' },
+        {
+            what: "the profile's field",
+            profileValue: { name: 'placementFieldId', content: [{ data: 'Customer' }] },
+            label: 'Signature Field',
+            seeded: 'Customer',
+            chosen: 'Provider',
+        },
+        {
+            what: "the profile's anchor",
+            profileValue: { name: 'placementZoom', content: [{ data: 150 }] },
+            label: 'Stamp Zoom',
+            seeded: '150',
+            chosen: '',
+        },
+    ]) {
+        test(`puts ${what} back and sends none when the tester picks another document`, async ({ mount }) => {
+            const profileValues = profileValue ? [...visibleSignatureValues, profileValue] : visibleSignatureValues;
+            const profile = {
+                ...placingProfile,
+                workflow: { ...placingProfile.workflow, signatureFormattingConnectorAttributes: profileValues },
+            };
+            const core = { ...signCore, profiles: [profile, reasonOnlyProfile] };
+            const component = await mount(<SignDocumentPageTestWrapper core={core} route={`/signdocument/${placingProfile.uuid}`} />);
+            await chooseDocument(component, 'draft.pdf', await contractWithField());
+            await expect(component.getByLabel(label)).toHaveValue(seeded);
+            await component.getByRole('button', { name: 'Provider' }).click();
+            await expect(component.getByLabel(label)).toHaveValue(chosen);
 
-        await chooseDocument(component, 'contract.pdf', await contractWithField());
-        await expect(component.getByText(/^contract\.pdf, /)).toBeVisible();
-        await expect(component.getByLabel('Signature Field')).toHaveValue('');
-        await component.getByRole('button', { name: 'Sign', exact: true }).click();
+            await chooseDocument(component, 'contract.pdf', await contractWithField());
+            await expect(component.getByText(/^contract\.pdf, /)).toBeVisible();
+            await expect(component.getByLabel(label)).toHaveValue(seeded);
+            await component.getByRole('button', { name: 'Sign', exact: true }).click();
 
-        const [request] = await signRequestsOf(component);
-        expect(request.request.requestAttributes).toBeUndefined();
-    });
-
-    test("puts the profile's field back when the tester picks another document", async ({ mount }) => {
-        const profileValues = [...visibleSignatureValues, { name: 'placementFieldId', content: [{ data: 'Customer' }] }];
-        const profile = {
-            ...placingProfile,
-            workflow: { ...placingProfile.workflow, signatureFormattingConnectorAttributes: profileValues },
-        };
-        const core = { ...signCore, profiles: [profile, reasonOnlyProfile] };
-        const component = await mount(<SignDocumentPageTestWrapper core={core} route={`/signdocument/${placingProfile.uuid}`} />);
-        await chooseDocument(component, 'draft.pdf', await contractWithField());
-        await expect(component.getByLabel('Signature Field')).toHaveValue('Customer');
-        await component.getByRole('button', { name: 'Provider' }).click();
-        await expect(component.getByLabel('Signature Field')).toHaveValue('Provider');
-
-        await chooseDocument(component, 'contract.pdf', await contractWithField());
-        await expect(component.getByText(/^contract\.pdf, /)).toBeVisible();
-        await expect(component.getByLabel('Signature Field')).toHaveValue('Customer');
-        await component.getByRole('button', { name: 'Sign', exact: true }).click();
-
-        const [request] = await signRequestsOf(component);
-        expect(request.request.requestAttributes).toBeUndefined();
-    });
-
-    test("puts the profile's anchor back when the tester picks another document", async ({ mount }) => {
-        const profileValues = [...visibleSignatureValues, { name: 'placementZoom', content: [{ data: 150 }] }];
-        const profile = {
-            ...placingProfile,
-            workflow: { ...placingProfile.workflow, signatureFormattingConnectorAttributes: profileValues },
-        };
-        const core = { ...signCore, profiles: [profile, reasonOnlyProfile] };
-        const component = await mount(<SignDocumentPageTestWrapper core={core} route={`/signdocument/${placingProfile.uuid}`} />);
-        await chooseDocument(component, 'draft.pdf', await contractWithField());
-        await expect(component.getByLabel('Stamp Zoom')).toHaveValue('150');
-        await component.getByRole('button', { name: 'Provider' }).click();
-        await expect(component.getByLabel('Stamp Zoom')).toHaveValue('');
-
-        await chooseDocument(component, 'contract.pdf', await contractWithField());
-        await expect(component.getByText(/^contract\.pdf, /)).toBeVisible();
-        await expect(component.getByLabel('Stamp Zoom')).toHaveValue('150');
-        await component.getByRole('button', { name: 'Sign', exact: true }).click();
-
-        const [request] = await signRequestsOf(component);
-        expect(request.request.requestAttributes).toBeUndefined();
-    });
+            const [request] = await signRequestsOf(component);
+            expect(request.request.requestAttributes).toBeUndefined();
+        });
+    }
 
     test('empties the anchor the tester set when a field is chosen or a box is drawn', async ({ mount, page: browser }) => {
         const component = await mount(<SignDocumentPageTestWrapper core={signCore} route={`/signdocument/${placingProfile.uuid}`} />);
