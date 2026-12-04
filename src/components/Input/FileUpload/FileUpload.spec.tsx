@@ -193,6 +193,24 @@ test.describe('FileUpload', () => {
         expect(calls.slice(calls.indexOf(base64('chosen')))).not.toContain(btoa('pasted'));
     });
 
+    test('does not report the earlier content on a blur while a replacement file is still being read', async ({ mount, page }) => {
+        const calls: string[] = [];
+        const component = await mount(<FileUpload editable onFileContentLoaded={(content) => calls.push(content)} />);
+        await holdFileReads(page);
+        const input = component.locator('input[type="file"]');
+        await input.setInputFiles(aFile('first.pem', 'first'));
+        await completeFileRead(page, 0);
+        await component.locator('textarea').focus();
+        await input.setInputFiles(aFile('second.pem', 'second'));
+        const reported = calls.length;
+
+        await component.locator('textarea').blur();
+
+        expect(calls).toHaveLength(reported);
+        await completeFileRead(page, 1);
+        expect(calls.at(-1)).toBe(base64('second'));
+    });
+
     test('ignores the read of an earlier file that completes after a newer one', async ({ mount, page }) => {
         const calls: string[] = [];
         const component = await mount(<FileUpload onFileContentLoaded={(content) => calls.push(content)} />);

@@ -15,7 +15,11 @@ type RenewData = { fileContent?: string; authorizationSecret?: string; attribute
 const recordedActions = {
     match: (action: unknown) => {
         const { type } = action as { type: string };
-        return type.startsWith('certificates/') || type === 'utilsCertificateRequest/reset';
+        return (
+            type.startsWith('certificates/') ||
+            type === 'utilsCertificateRequest/reset' ||
+            type === 'utilsCertificateRequest/parseCertificateRequest'
+        );
     },
 };
 

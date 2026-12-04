@@ -18,6 +18,7 @@ import {
     downloadFile,
     isBlankUploadContent,
     isX509Certificate,
+    isAuthenticatedCvcRequest,
     normalizeCvcUploadContent,
     issueRequestFormatFor,
     supportsOperation,
@@ -374,5 +375,23 @@ describe('isBlankUploadContent', () => {
         ['bytes that are not UTF-8 text', btoa(String.fromCharCode(0x67, 0x82, 0x01, 0xe9))],
     ])('is false for %s', (_name, content) => {
         expect(isBlankUploadContent(content)).toBe(false);
+    });
+});
+
+describe('isAuthenticatedCvcRequest', () => {
+    const authenticated = btoa(String.fromCharCode(0x67, 0x82, 0x01, 0xe9, 0x7f, 0x21, 0x05, 0x01));
+    const plain = btoa(String.fromCharCode(0x7f, 0x21, 0x05, 0x01));
+
+    test('accepts a request that its outer signature wraps, as a file and as pasted text', () => {
+        expect(isAuthenticatedCvcRequest(authenticated)).toBe(true);
+        expect(isAuthenticatedCvcRequest(btoa(authenticated))).toBe(true);
+    });
+
+    test('refuses a plain request, an empty one and content that is no base64', () => {
+        expect(isAuthenticatedCvcRequest(plain)).toBe(false);
+        expect(isAuthenticatedCvcRequest(btoa(plain))).toBe(false);
+        expect(isAuthenticatedCvcRequest('')).toBe(false);
+        expect(isAuthenticatedCvcRequest(undefined)).toBe(false);
+        expect(isAuthenticatedCvcRequest('not base64!')).toBe(false);
     });
 });

@@ -23,6 +23,7 @@ import OperationAttributesEditor from '../OperationAttributesEditor';
 import { useOperationAttributes } from '../OperationAttributesEditor/useOperationAttributes';
 import SuccessorRegistrationFields from '../SuccessorRegistration';
 import { type SuccessorFormValues, useSuccessorRegistration } from '../SuccessorRegistration/useSuccessorRegistration';
+import { isAuthenticatedCvcRequest, notAuthenticatedCvcRequestMessage } from 'utils/certificate';
 
 type Props = {
     certificate: CertificateDetailResponseModel;
@@ -54,7 +55,8 @@ export default function CertificateRenewDialog({ certificate, onCancel, onDone, 
 
     // A CV request is built and signed outside the platform, so the platform cannot renew a CVC without one
     const isCvc = certificate.certificateType === CertificateType.Cvc;
-    const requestRequired = isCvc || !allowWithoutFile;
+    const alwaysShowRequestUpload = isCvc || !allowWithoutFile;
+    const showsRequestUpload = alwaysShowRequestUpload || uploadCsr;
 
     const raProfileUuid = certificate.raProfile?.uuid;
     const authorityUuid = certificate.raProfile?.authorityInstanceUuid;
@@ -118,7 +120,11 @@ export default function CertificateRenewDialog({ certificate, onCancel, onDone, 
         dispatch(certificateActions.clearRenewErrors());
     };
 
-    const canRenew = (!hasChallenge || !!authorizationSecret?.trim()) && !renew.isFetching && (!isCvc || !!fileContent);
+    const canRenew =
+        (!hasChallenge || !!authorizationSecret?.trim()) &&
+        !renew.isFetching &&
+        (!showsRequestUpload || !!fileContent) &&
+        (!isCvc || isAuthenticatedCvcRequest(fileContent));
     const canSubmit = !isSubmitting && (registerSuccessor ? successor.canRegister : canRenew);
 
     const onSubmit = (values: RenewFormValues) => {
@@ -129,7 +135,7 @@ export default function CertificateRenewDialog({ certificate, onCancel, onDone, 
         }
         onRenew({
             // A CSR counts only while the upload section is shown.
-            fileContent: requestRequired || uploadCsr ? fileContent : undefined,
+            fileContent: showsRequestUpload ? fileContent : undefined,
             authorizationSecret: hasChallenge ? values.authorizationSecret : undefined,
             attributes: renew.collect(values as FieldValues),
         });
@@ -192,11 +198,16 @@ export default function CertificateRenewDialog({ certificate, onCancel, onDone, 
                                 <Switch id="uploadCsr" label="Upload new CSR ?" checked={uploadCsr} onChange={setUploadCsr} />
                             ) : null}
 
-                            {requestRequired || uploadCsr ? (
+                            {showsRequestUpload ? (
                                 <>
                                     <FileUpload
                                         editable
                                         fileType={isCvc ? 'CV request' : 'CSR'}
+                                        error={
+                                            isCvc && fileContent && !isAuthenticatedCvcRequest(fileContent)
+                                                ? notAuthenticatedCvcRequestMessage
+                                                : undefined
+                                        }
                                         // The previous request goes with its content, so that only a newly loaded one is submitted.
                                         onContentChange={() => {
                                             setFileContent(undefined);

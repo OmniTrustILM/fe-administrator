@@ -31,7 +31,7 @@ import {
     selectors as utilsCertificateRequestSelectors,
 } from '../../../../ducks/utilsCertificateRequest';
 import CertificateAttributes from '../../../CertificateAttributes';
-import { cvcRequestFromContent } from 'utils/certificate';
+import { isAuthenticatedCvcRequest, normalizeCvcUploadContent, notAuthenticatedCvcRequestMessage } from 'utils/certificate';
 import FileUpload from '../../../Input/FileUpload/FileUpload';
 import TabLayout from 'components/Layout/TabLayout';
 import Switch from 'components/Switch';
@@ -143,7 +143,7 @@ export default function CertificateRekeyDialog({ onCancel, onDone, onRegister, c
                     raProfileUuid: certificate.raProfile.uuid,
                     authorityUuid: certificate.raProfile.authorityInstanceUuid,
                     rekey: {
-                        request: (isCvc ? cvcRequestFromContent(fileContent) : fileContent) || undefined,
+                        request: (isCvc ? normalizeCvcUploadContent(fileContent) : fileContent) || undefined,
                         format: isCvc ? CertificateRequestFormat.Cvc : CertificateRequestFormat.Pkcs10,
                         authorizationSecret: hasChallenge ? values.authorizationSecret : undefined,
                         signatureAttributes: collectFormAttributes('signatureAttributes', signatureAttributeDescriptors, allValues),
@@ -309,7 +309,7 @@ export default function CertificateRekeyDialog({ onCancel, onDone, onRegister, c
 
     const isRekeyAllowed = useCallback(() => {
         if (watchedUploadCsr) {
-            return !!fileContent;
+            return isCvc ? isAuthenticatedCvcRequest(fileContent) : !!fileContent;
         }
         const currentKey = watchedKey;
         const currentAltKey = watchedAltKey;
@@ -318,7 +318,7 @@ export default function CertificateRekeyDialog({ onCancel, onDone, onRegister, c
             !isObjectSame(currentAltKey as unknown as Record<string, unknown>, defaultValues.altKey as unknown as Record<string, unknown>);
 
         return areValuesSame;
-    }, [watchedUploadCsr, fileContent, watchedKey, watchedAltKey, defaultValues]);
+    }, [watchedUploadCsr, fileContent, watchedKey, watchedAltKey, defaultValues, isCvc]);
 
     const renewAttributesTabs =
         renew.descriptors.length > 0 ? [{ title: 'Renew Attributes', content: <OperationAttributesEditor attributes={renew} /> }] : [];
@@ -471,6 +471,11 @@ export default function CertificateRekeyDialog({ onCancel, onDone, onRegister, c
                                     <>
                                         <FileUpload
                                             fileType={isCvc ? 'CV request' : 'CSR'}
+                                            error={
+                                                isCvc && fileContent && !isAuthenticatedCvcRequest(fileContent)
+                                                    ? notAuthenticatedCvcRequestMessage
+                                                    : undefined
+                                            }
                                             editable
                                             // The previous request goes with its content, so that only a newly loaded one is submitted.
                                             onContentChange={() => {
