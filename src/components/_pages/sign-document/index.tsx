@@ -39,7 +39,7 @@ import {
     placementNames,
     seededPlacementFields,
     withoutAnchorNames,
-    withoutPlacementNames,
+    withoutPagePlacementNames,
 } from './stampPlacement';
 
 // At three columns, the input and a signed result share three grid rows: the titles, what sits above each page, and the pages.
@@ -180,7 +180,7 @@ export default function SignDocumentPage() {
         setPageCount(0);
         for (const [name, value] of seededPlacementFields(signDocumentAttributesEditorId, allowedDescriptors, profileAttributes))
             methods.resetField(name, { defaultValue: value });
-        setEditedNames(withoutPlacementNames);
+        setEditedNames(withoutPagePlacementNames);
         dispatch(nativeSigningActions.clearSignDocumentOutcome());
     };
 

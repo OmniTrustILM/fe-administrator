@@ -1,6 +1,7 @@
 import { getAttributeEditorAttributeKey, getAttributeEditorAttributesKey } from 'components/Attributes/AttributeEditor/attributeEditorKeys';
 import type { FieldValues } from 'react-hook-form';
 import type { AttributeDescriptorModel, AttributeResponseModel } from 'types/attributes';
+import { mapAttributeContentToOptionValue } from 'utils/attributes/attributes';
 import { AttributeContentType } from 'types/openapi';
 import type { CoordinatePlacement } from 'utils/pdf/pdfPlacement';
 
@@ -90,25 +91,42 @@ export function drawnPlacementValues(editorId: string, placement: CoordinatePlac
 /** Every placement attribute the page fills, whether by drawing a box or by choosing a field. */
 export const placementNames: ReadonlySet<string> = new Set([...Object.values(coordinateAttributeNames), fieldIdAttributeName]);
 
-/** The placement fields as the editor seeds them: each with the profile's value, else the connector's default, else nothing. */
+/** Every placement attribute the page sets: the ones a box or a field fills, and the anchors they empty. */
+const pagePlacementNames: ReadonlySet<string> = new Set([...placementNames, ...anchorAttributeNames]);
+
+/** The placement and anchor fields as the editor seeds them: each with the profile's value, else the connector's default, else nothing. */
 export function seededPlacementFields(
     editorId: string,
     allowedDescriptors: AttributeDescriptorModel[],
     profileAttributes: AttributeResponseModel[] = [],
 ): Array<[string, unknown]> {
-    return [...placementNames].map((name) => {
+    return [...pagePlacementNames].map((name) => {
         const descriptor = allowedDescriptors.find((candidate) => candidate.name === name);
-        const defaultContent =
-            descriptor && 'content' in descriptor ? (descriptor.content?.[0] as { data?: unknown } | undefined) : undefined;
-        return [getAttributeEditorAttributeKey(editorId, name), profileValueOf(profileAttributes, name) ?? defaultContent?.data];
+        return [getAttributeEditorAttributeKey(editorId, name), seededValue(descriptor, profileContentOf(profileAttributes, name))];
     });
 }
 
-const profileValueOf = (profileAttributes: AttributeResponseModel[], name: string) =>
-    (profileAttributes.find((attribute) => attribute.name === name)?.content?.[0] as { data?: unknown } | undefined)?.data;
+/** A select holds the option for the profile's value and has no default, since its descriptor's content lists the options. */
+function seededValue(descriptor: AttributeDescriptorModel | undefined, profileContent: AttributeContent | undefined): unknown {
+    if (descriptor && 'properties' in descriptor && 'list' in descriptor.properties && descriptor.properties.list) {
+        return (
+            profileContent &&
+            mapAttributeContentToOptionValue(profileContent, descriptor as Parameters<typeof mapAttributeContentToOptionValue>[1])
+        );
+    }
+    const defaultContent = descriptor && 'content' in descriptor ? (descriptor.content?.[0] as AttributeContent | undefined) : undefined;
+    return profileContent?.data ?? defaultContent?.data;
+}
 
-export function withoutPlacementNames(names: ReadonlySet<string>): Set<string> {
-    return new Set([...names].filter((name) => !placementNames.has(name)));
+type AttributeContent = Parameters<typeof mapAttributeContentToOptionValue>[0];
+
+const profileContentOf = (profileAttributes: AttributeResponseModel[], name: string) =>
+    profileAttributes.find((attribute) => attribute.name === name)?.content?.[0] as AttributeContent | undefined;
+
+const profileValueOf = (profileAttributes: AttributeResponseModel[], name: string) => profileContentOf(profileAttributes, name)?.data;
+
+export function withoutPagePlacementNames(names: ReadonlySet<string>): Set<string> {
+    return new Set([...names].filter((name) => !pagePlacementNames.has(name)));
 }
 
 export function withoutAnchorNames(names: ReadonlySet<string>): Set<string> {

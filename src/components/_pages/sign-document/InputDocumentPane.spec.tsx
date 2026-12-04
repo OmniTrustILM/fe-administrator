@@ -191,6 +191,18 @@ test.describe('InputDocumentPane', () => {
         });
     });
 
+    test('keeps a field outside the drawing region a page that blocks drawing disables', async ({ mount }) => {
+        const component = await mount(
+            <InputDocumentPaneTestWrapper
+                pages={[{ size: [200, 300], userUnit: 2, signatureFields: [{ name: 'Scaled', area: [10, 20, 50, 40] }] }]}
+            />,
+        );
+        const field = component.getByRole('button', { name: 'Scaled' });
+        await expect(field).toBeEnabled();
+
+        await expect(field.locator('xpath=ancestor::*[@aria-disabled="true"]')).toHaveCount(0);
+    });
+
     test('names the field a click chooses and shows it as chosen', async ({ mount }) => {
         const component = await mount(
             <InputDocumentPaneTestWrapper
@@ -264,7 +276,7 @@ test.describe('InputDocumentPane', () => {
     });
 
     test('outlines nothing on a PDF without signature fields', async ({ mount }) => {
-        const component = await mount(<InputDocumentPaneTestWrapper pages={[{ size: [595, 842] }]} />);
+        const component = await mount(<InputDocumentPaneTestWrapper pages={[{ size: [595, 842] }]} fieldChoosingAllowed={false} />);
         await expect(component.getByTestId('stamp-box-overlay')).toBeVisible();
 
         await expect(component.getByTestId('signature-widget')).toHaveCount(0);

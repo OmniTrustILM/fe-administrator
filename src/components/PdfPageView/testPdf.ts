@@ -92,7 +92,7 @@ const redJpeg2000 = base64ToBytes(
     '/0//UQAvAAAAAAAIAAAACAAAAAAAAAAAAAAACAAAAAgAAAAAAAAAAAADBwEBBwEBBwEB/1IADAAAAAEBAAQEAAH/XAAEQED/ZAAlAAFDcmVhdGVkIGJ5IE9wZW5KUEVHIHZlcnNpb24gMi41LjT/kAAKAAAAAAAoAAH/k8+0OBFQVKNuUoQAAAABhIR/gN+AKBQAXK+H/9k=',
 );
 
-/** Builds a PDF of the given pages in the browser. A test then controls each page's boxes and rotation. */
+/** Builds a PDF of the given pages, so a test controls each page's boxes, rotation, marks and signature fields. */
 export async function testPdf(pages: TestPage[]): Promise<Uint8Array<ArrayBuffer>> {
     const document = await PDFDocument.create();
     const parents = new Map<string, PDFRef>();

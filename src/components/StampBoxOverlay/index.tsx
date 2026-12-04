@@ -1,6 +1,6 @@
 import cn from 'classnames';
 import { type PointerEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
-import { boxBetween, type CssRect, isDrawnBox, type Point } from 'utils/pdf/pdfPlacement';
+import { boxBetween, type CssRect, isDrawnBox, minimumStampSide, type Point } from 'utils/pdf/pdfPlacement';
 
 type Props = {
     width: number;
@@ -12,16 +12,17 @@ type Props = {
     /** Whether drawing is paused, as it is while the document is being signed. */
     locked?: boolean;
     onBoxDrawn: (box: CssRect) => void;
-    /** Shown above the drawing surface. A press on a child that moves draws a box, and one that stays put reaches the child. */
+    /**
+     * Shown above the drawing surface, outside the region a screen reader sees as disabled. A press on a child that moves draws a box,
+     * and one that stays put reaches the child.
+     */
     children?: ReactNode;
 };
 
 type Drag = { pointerId: number; start: Point; moving: boolean };
 
-/** How far, in CSS pixels, a press moves before it becomes a drag. A shorter press stays a click. */
-const dragThreshold = 3;
-
-const movedPast = (start: Point, point: Point) => Math.max(Math.abs(point.x - start.x), Math.abs(point.y - start.y)) >= dragThreshold;
+/** A press becomes a drag once it moves as far as the smallest box side. A shorter press stays a click. */
+const movedPast = (start: Point, point: Point) => Math.max(Math.abs(point.x - start.x), Math.abs(point.y - start.y)) >= minimumStampSide;
 
 /** A layer over a rendered page that takes one box drawn by dragging, and shows the box the form holds. */
 export default function StampBoxOverlay({ width, height, box, blockedReason, locked = false, onBoxDrawn, children }: Readonly<Props>) {
@@ -56,9 +57,6 @@ export default function StampBoxOverlay({ width, height, box, blockedReason, loc
 
     return (
         <div
-            role="application"
-            aria-label="Stamp placement: drag over the page to draw the box"
-            aria-disabled={disabled}
             data-testid="stamp-box-overlay"
             className={cn('absolute inset-0 touch-none', disabled ? 'cursor-not-allowed' : 'cursor-crosshair')}
             onPointerDown={(event) => {
@@ -93,22 +91,29 @@ export default function StampBoxOverlay({ width, height, box, blockedReason, loc
                 if (event.target === event.currentTarget && drag.current?.pointerId === event.pointerId) abandon();
             }}
         >
-            {blockedReason && (
-                <output className="absolute inset-x-0 top-0 m-2 block rounded bg-warning-surface p-2 text-xs text-warning">
-                    {blockedReason}
-                </output>
-            )}
-            {shown && (
-                <div
-                    data-testid="stamp-box"
-                    className="pointer-events-none absolute border-2 border-brand bg-brand-subtle/60"
-                    style={{ left: shown.x, top: shown.y, width: shown.width, height: shown.height }}
-                >
-                    <span className="absolute left-1 top-1 rounded bg-brand-solid px-1.5 py-0.5 text-[10px] text-content-on-brand">
-                        Stamp placement
-                    </span>
-                </div>
-            )}
+            <div
+                role="application"
+                aria-label="Stamp placement: drag over the page to draw the box"
+                aria-disabled={disabled}
+                className="absolute inset-0"
+            >
+                {blockedReason && (
+                    <output className="absolute inset-x-0 top-0 m-2 block rounded bg-warning-surface p-2 text-xs text-warning">
+                        {blockedReason}
+                    </output>
+                )}
+                {shown && (
+                    <div
+                        data-testid="stamp-box"
+                        className="pointer-events-none absolute border-2 border-brand bg-brand-subtle/60"
+                        style={{ left: shown.x, top: shown.y, width: shown.width, height: shown.height }}
+                    >
+                        <span className="absolute left-1 top-1 rounded bg-brand-solid px-1.5 py-0.5 text-[10px] text-content-on-brand">
+                            Stamp placement
+                        </span>
+                    </div>
+                )}
+            </div>
             {children}
         </div>
     );

@@ -265,8 +265,7 @@ test.describe('SignDocumentPage', () => {
         const component = await mount(<SignDocumentPageTestWrapper core={signCore} route={`/signdocument/${placingProfile.uuid}`} />);
         await chooseDocument(component, 'contract.pdf', await contractWithField());
 
-        await component.getByLabel('Signature Field').click();
-        await component.getByLabel('Signature Field').fill('Provider');
+        await typeInto(component.getByLabel('Signature Field'), 'Provider');
         await expect(component.getByRole('button', { name: 'Provider' })).toHaveAttribute('aria-pressed', 'true');
     });
 
@@ -301,6 +300,28 @@ test.describe('SignDocumentPage', () => {
         await chooseDocument(component, 'contract.pdf', await contractWithField());
         await expect(component.getByText(/^contract\.pdf, /)).toBeVisible();
         await expect(component.getByLabel('Signature Field')).toHaveValue('Customer');
+        await component.getByRole('button', { name: 'Sign', exact: true }).click();
+
+        const [request] = await signRequestsOf(component);
+        expect(request.request.requestAttributes).toBeUndefined();
+    });
+
+    test("puts the profile's anchor back when the tester picks another document", async ({ mount }) => {
+        const profileValues = [...visibleSignatureValues, { name: 'placementZoom', content: [{ data: 150 }] }];
+        const profile = {
+            ...placingProfile,
+            workflow: { ...placingProfile.workflow, signatureFormattingConnectorAttributes: profileValues },
+        };
+        const core = { ...signCore, profiles: [profile, reasonOnlyProfile] };
+        const component = await mount(<SignDocumentPageTestWrapper core={core} route={`/signdocument/${placingProfile.uuid}`} />);
+        await chooseDocument(component, 'draft.pdf', await contractWithField());
+        await expect(component.getByLabel('Stamp Zoom')).toHaveValue('150');
+        await component.getByRole('button', { name: 'Provider' }).click();
+        await expect(component.getByLabel('Stamp Zoom')).toHaveValue('');
+
+        await chooseDocument(component, 'contract.pdf', await contractWithField());
+        await expect(component.getByText(/^contract\.pdf, /)).toBeVisible();
+        await expect(component.getByLabel('Stamp Zoom')).toHaveValue('150');
         await component.getByRole('button', { name: 'Sign', exact: true }).click();
 
         const [request] = await signRequestsOf(component);
@@ -549,7 +570,7 @@ test.describe('SignDocumentPage', () => {
         await chooseDocument(component, 'contract.pdf', await pdfBytes());
         await component.getByRole('button', { name: 'Sign', exact: true }).click();
 
-        await expect(component.getByTestId('stamp-box-overlay')).toHaveAttribute('aria-disabled', 'true');
+        await expect(component.getByRole('application', { name: /^Stamp placement/ })).toHaveAttribute('aria-disabled', 'true');
         await expect(component.getByTestId('stamp-box-overlay').getByRole('status')).toHaveCount(0);
         await expect(component.getByTestId('select-signingProfile-trigger')).toBeDisabled();
     });

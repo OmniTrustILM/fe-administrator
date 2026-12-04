@@ -14,7 +14,7 @@ import {
     fieldNameInForm,
     seededPlacementFields,
     withoutAnchorNames,
-    withoutPlacementNames,
+    withoutPagePlacementNames,
 } from './stampPlacement';
 
 const descriptor = (name: string, contentType: AttributeContentType) =>
@@ -119,6 +119,9 @@ describe('seededPlacementFields', () => {
             ['__attributes__editor__.placementWidth', undefined],
             ['__attributes__editor__.placementHeight', undefined],
             ['__attributes__editor__.placementFieldId', undefined],
+            ['__attributes__editor__.placementAlignmentHorizontal', undefined],
+            ['__attributes__editor__.placementAlignmentVertical', undefined],
+            ['__attributes__editor__.placementZoom', undefined],
         ]);
     });
 
@@ -133,6 +136,41 @@ describe('seededPlacementFields', () => {
             ['__attributes__editor__.placementWidth', undefined],
             ['__attributes__editor__.placementHeight', undefined],
             ['__attributes__editor__.placementFieldId', undefined],
+            ['__attributes__editor__.placementAlignmentHorizontal', undefined],
+            ['__attributes__editor__.placementAlignmentVertical', undefined],
+            ['__attributes__editor__.placementZoom', undefined],
+        ]);
+    });
+
+    test("puts back the profile's anchor, with an alignment as the option its select holds", () => {
+        const alignment = {
+            ...descriptor('placementAlignmentHorizontal', AttributeContentType.String),
+            content: [{ data: 'LEFT' }, { data: 'RIGHT' }],
+            properties: { required: false, label: 'Horizontal anchor', readOnly: false, visible: true, list: true },
+        } as unknown as AttributeDescriptorModel;
+        const profileValues = [
+            { name: 'placementAlignmentHorizontal', content: [{ data: 'RIGHT' }] },
+            { name: 'placementZoom', content: [{ data: 150 }] },
+        ] as unknown as AttributeResponseModel[];
+
+        expect(seededPlacementFields(editorId, [alignment], profileValues)).toEqual(
+            expect.arrayContaining([
+                ['__attributes__editor__.placementAlignmentHorizontal', { label: 'RIGHT', value: { data: 'RIGHT' } }],
+                ['__attributes__editor__.placementZoom', 150],
+            ]),
+        );
+    });
+
+    test("leaves a select empty without a profile value, since its descriptor's content lists the options", () => {
+        const alignment = {
+            ...descriptor('placementAlignmentVertical', AttributeContentType.String),
+            content: [{ data: 'TOP' }, { data: 'BOTTOM' }],
+            properties: { required: false, label: 'Vertical anchor', readOnly: false, visible: true, list: true },
+        } as unknown as AttributeDescriptorModel;
+
+        expect(seededPlacementFields(editorId, [alignment])).toContainEqual([
+            '__attributes__editor__.placementAlignmentVertical',
+            undefined,
         ]);
     });
 
@@ -143,11 +181,13 @@ describe('seededPlacementFields', () => {
     });
 });
 
-describe('withoutPlacementNames', () => {
-    test('keeps the attribute names outside the placement', () => {
-        expect(withoutPlacementNames(new Set(['reason', fieldIdAttributeName, ...Object.values(coordinateAttributeNames)]))).toEqual(
-            new Set(['reason']),
-        );
+describe('withoutPagePlacementNames', () => {
+    test('keeps the attribute names outside the placement and the anchor', () => {
+        expect(
+            withoutPagePlacementNames(
+                new Set(['reason', fieldIdAttributeName, ...Object.values(coordinateAttributeNames), ...anchorAttributeNames]),
+            ),
+        ).toEqual(new Set(['reason']));
     });
 });
 

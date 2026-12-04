@@ -84,6 +84,28 @@ test.describe('StampBoxOverlay', () => {
         expect(drawn).toEqual([{ x: 20, y: 30, width: 180, height: 60 }]);
     });
 
+    test('lets a press on a child that moves less than the smallest box side reach the child', async ({ mount, page: browser }) => {
+        const drawn: unknown[] = [];
+        const clicks: string[] = [];
+        const component = await mount(
+            <div style={frame}>
+                <StampBoxOverlay {...page} onBoxDrawn={(box) => drawn.push(box)}>
+                    <button
+                        type="button"
+                        style={{ position: 'absolute', left: 0, top: 0, width: 300, height: 200 }}
+                        onClick={() => clicks.push('field')}
+                    >
+                        Field
+                    </button>
+                </StampBoxOverlay>
+            </div>,
+        );
+        await dragOver(browser, component.getByTestId('stamp-box-overlay'), [20, 30], [25, 35]);
+
+        expect(clicks).toEqual(['field']);
+        expect(drawn).toEqual([]);
+    });
+
     test('drops a press released outside before it moved far enough, and draws the next drag', async ({ mount, page: browser }) => {
         const drawn: unknown[] = [];
         const component = await mount(
@@ -228,7 +250,7 @@ test.describe('StampBoxOverlay', () => {
                 <StampBoxOverlay {...page} locked onBoxDrawn={(box) => drawn.push(box)} />
             </div>,
         );
-        await expect(component.getByTestId('stamp-box-overlay')).toHaveAttribute('aria-disabled', 'true');
+        await expect(component.getByRole('application', { name: /^Stamp placement/ })).toHaveAttribute('aria-disabled', 'true');
         const bounds = (await component.getByTestId('stamp-box-overlay').boundingBox())!;
         await browser.mouse.move(bounds.x + 20, bounds.y + 100);
         await browser.mouse.down();
