@@ -161,9 +161,13 @@ function isValidTypedEntry(entry: string, type: FilterFieldType | undefined): bo
 }
 
 // A saved operand is kept as stored, even one a new entry could not take, because core may still accept it.
+function isAcceptedTypedEntry(entry: string, typed: TypedEntries, type: FilterFieldType | undefined): boolean {
+    return !!typed.saved?.entries.includes(entry) || isValidTypedEntry(entry, type);
+}
+
 function areValidTypedEntries(typed: TypedEntries, type: FilterFieldType | undefined): boolean {
     const entries = allTypedEntries(typed, type);
-    return entries.length > 0 && entries.every((v) => typed.saved?.entries.includes(v) || isValidTypedEntry(v, type));
+    return entries.length > 0 && entries.every((v) => isAcceptedTypedEntry(v, typed, type));
 }
 
 function toTypedEntriesValue(typed: TypedEntries, type: FilterFieldType): unknown {
@@ -813,7 +817,7 @@ export default function FilterWidget({
         function renderTypedEntriesInput() {
             const typed = isTypedEntries(filterValue) ? filterValue : { entries: [], draft: '' };
             const pending = toTypedEntry(typed.draft, currentField?.type);
-            const isDraftInvalid = pending !== undefined && !isValidTypedEntry(pending, currentField?.type);
+            const isDraftInvalid = pending !== undefined && !isAcceptedTypedEntry(pending, typed, currentField?.type);
             const focusInput = () => typedEntriesInputRef.current?.querySelector('input')?.focus();
             const addDraft = () => {
                 if (pending === undefined || isDraftInvalid) return;

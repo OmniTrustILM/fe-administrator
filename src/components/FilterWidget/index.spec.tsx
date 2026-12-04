@@ -645,6 +645,21 @@ test.describe('FilterWidget', () => {
             expect(result.updated[0]?.value).toEqual(['2147483648', 2048]);
         });
 
+        test('accepts a saved operand typed back in after its chip is removed', async ({ mount, page }) => {
+            const { widget, result } = savedFilterWidget(keySizeFilter(['2147483648', 2048]));
+            await mount(widget);
+            await page.getByText("'Key Size'").click();
+
+            const editor = page.locator('div:has(> #valueSelectHelp)');
+            await editor.getByRole('button', { name: 'Remove 2147483648 from Key Size' }).click();
+            await addTypedEntry(page, '2147483648');
+            await expect(page.getByRole('alert')).toHaveCount(0);
+            await expect(editor.getByTestId('filter-value-chip')).toHaveText(['2048', '2147483648']);
+            await page.getByRole('button', { name: 'Update', exact: true }).click();
+
+            expect(result.updated[0]?.value).toEqual([2048, '2147483648']);
+        });
+
         test('applies several typed entries as a list and a single entry as one value', async ({ mount, page }) => {
             let updated: SearchFilterModel[] = [];
             await mount(
