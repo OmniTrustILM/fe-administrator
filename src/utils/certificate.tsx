@@ -87,7 +87,7 @@ export function normalizeCvcUploadContent(content: string): string {
 export function isAuthenticatedCvcRequest(content: string | undefined): boolean {
     if (!content) return false;
     try {
-        return atob(normalizeCvcUploadContent(content)).charCodeAt(0) === 0x67;
+        return atob(normalizeCvcUploadContent(content)).codePointAt(0) === 0x67;
     } catch {
         return false;
     }

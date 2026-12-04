@@ -504,11 +504,8 @@ test.describe('CertificateRenewDialog — a CVC', () => {
         await page.getByText('Upload new CSR ?').click();
         await page.getByLabel('File content').fill('-----BEGIN CERTIFICATE REQUEST-----\nMIIB\n-----END CERTIFICATE REQUEST-----');
 
-        await expect
-            .poll(
-                async () =>
-                    (await dispatchedTypes(page)).filter((type) => type === 'utilsCertificateRequest/parseCertificateRequest').length,
-            )
-            .toBe(1);
+        const parses = async () =>
+            (await dispatchedTypes(page)).filter((type) => type === 'utilsCertificateRequest/parseCertificateRequest').length;
+        await expect.poll(parses).toBe(1);
     });
 });

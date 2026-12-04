@@ -503,8 +503,8 @@ test.describe('CertificateRekeyDialog — an X.509 request', () => {
 
         await chooseExternalCsr(page);
 
-        await expect
-            .poll(async () => (await dispatched(page)).filter((a) => a.type === 'utilsCertificateRequest/parseCertificateRequest').length)
-            .toBe(1);
+        const parses = async () =>
+            (await dispatched(page)).filter((a) => a.type === 'utilsCertificateRequest/parseCertificateRequest').length;
+        await expect.poll(parses).toBe(1);
     });
 });
