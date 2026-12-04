@@ -23,7 +23,8 @@ import { type AttributeDescriptorModel, isDataAttributeModel } from 'types/attri
 import { splitAttributeValidationErrors } from 'utils/raProfileValidation';
 import type { CertificateDetailResponseModel } from '../../../../types/certificate';
 import { CertificateType, PlatformEnum, Resource } from '../../../../types/openapi';
-import { normalizeCvcUploadContent, issueRequestFormatFor } from 'utils/certificate';
+import { issueRequestFormatFor } from 'utils/certificate';
+import { requestAndKeyFields } from './requestAndKeyFields';
 import { selectors as enumSelectors, getEnumLabel } from 'ducks/enums';
 import { collectFormAttributes } from 'utils/attributes/attributes';
 import { validateRegistrationChallenge } from 'utils/validators';
@@ -177,6 +178,11 @@ function renderRegisterAttributesTabContent(params: {
             Select an RA Profile to see its connector attributes.
         </span>
     );
+}
+
+function missingRequestMessage(requestMissing: boolean, isCvcRequest: boolean): string | undefined {
+    if (!requestMissing) return undefined;
+    return `A ${isCvcRequest ? 'CV request' : 'CSR'} is required`;
 }
 
 /** A CV request is built and signed outside the platform, so a CVC leaves the existing key chosen for another type. */
@@ -609,34 +615,24 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
             const csrAttrs = collectFormAttributes('csrAttributes', csrAttributeDescriptors, combinedValues, undefined, {
                 omitEmptyContent: true,
             });
-            // Signature attributes belong to a platform key: an external request is signed outside the platform
-            const signatureAttrs =
-                formValues.uploadCsrSource === 'existing'
-                    ? collectFormAttributes('signatureAttributes', signatureAttributeDescriptors, combinedValues)
-                    : [];
             const customAttrs = collectFormAttributes('customCertificate', resourceCustomAttributes, combinedValues);
 
             const payload: Parameters<typeof certificateActions.issueCertificate>[0]['signRequest'] = {
                 format: issueRequestFormatFor(formValues.certificateType),
                 certificateType: formValues.certificateType,
-                request: formValues.certificateType === CertificateType.Cvc ? normalizeCvcUploadContent(fileContent) : fileContent,
                 attributes: issuanceAttributes,
                 csrAttributes: csrAttrs,
-                signatureAttributes: signatureAttrs,
+                ...requestAndKeyFields(
+                    formValues,
+                    combinedValues,
+                    fileContent,
+                    signatureAttributeDescriptors,
+                    altSignatureAttributeDescriptors,
+                ),
                 keyUuid: formValues.keyUuid,
                 tokenProfileUuid: formValues.tokenProfileUuid,
                 customAttributes: customAttrs,
             };
-
-            if (formValues.uploadCsrSource === 'existing' && formValues.includeAltKey) {
-                payload.altKeyUuid = formValues.altKeyUuid;
-                payload.altTokenProfileUuid = formValues.altTokenProfileUuid;
-                payload.altSignatureAttributes = collectFormAttributes(
-                    'altSignatureAttributes',
-                    altSignatureAttributeDescriptors,
-                    combinedValues,
-                );
-            }
 
             dispatch(
                 certificateActions.issueCertificate({
@@ -839,10 +835,7 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
                                         editable
                                         required
                                         fileType={isCvcRequest ? 'CV request' : 'CSR'}
-                                        error={
-                                            parseError ??
-                                            (requestMissing ? `A ${isCvcRequest ? 'CV request' : 'CSR'} is required` : undefined)
-                                        }
+                                        error={parseError ?? missingRequestMessage(requestMissing, isCvcRequest)}
                                         onContentChange={() => {
                                             // The previous CSR goes with its content, so that only a newly loaded one is submitted.
                                             setFileContent('');

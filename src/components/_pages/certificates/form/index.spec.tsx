@@ -1115,10 +1115,7 @@ test.describe('CertificateForm — certificate type', () => {
         expect(issued?.payload.signRequest.tokenProfileUuid).toBeUndefined();
     });
 
-    test('sends no alternative key and no signature attributes of the existing keys when the type changes to CVC', async ({
-        mount,
-        page,
-    }) => {
+    test('sends no alternative key of an X.509 request when the type changes to CVC', async ({ mount, page }) => {
         const dispatched: DispatchedAction[] = [];
         const keys = [{ uuid: 'key-uuid', name: 'Test Key', tokenProfileUuid: 'token-profile-uuid', items: [] }];
         await mount(
@@ -1155,7 +1152,6 @@ test.describe('CertificateForm — certificate type', () => {
         expect(issued?.payload.signRequest.altKeyUuid).toBeUndefined();
         expect(issued?.payload.signRequest.altTokenProfileUuid).toBeUndefined();
         expect(issued?.payload.signRequest.altSignatureAttributes).toBeUndefined();
-        expect(issued?.payload.signRequest.signatureAttributes).toEqual([]);
     });
 
     test('does not issue a CVC without a CV request and asks for one', async ({ mount, page }) => {

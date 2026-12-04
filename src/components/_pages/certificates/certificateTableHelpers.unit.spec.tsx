@@ -508,6 +508,17 @@ describe('buildCertificateDetailBaseRows - certificate type', () => {
             expect(columnOf('accessRights')).toBe('03');
         });
 
+        it('links the authority reference to the issuer in the inventory, and shows it as plain text without one', () => {
+            const linked = rowsOf({ ...cvc, issuerCertificateUuid: 'issuer-uuid' }).find((row) => row.id === 'authorityReference')
+                ?.columns[1] as React.ReactElement<{ to: string; children: string }>;
+
+            expect(linked.props.to).toBe('../certificates/detail/issuer-uuid');
+            expect(linked.props.children).toBe('SEILMDV00001');
+            expect(rowsOf({ ...cvc, issuerCertificateUuid: undefined }).find((row) => row.id === 'authorityReference')?.columns[1]).toBe(
+                'SEILMDV00001',
+            );
+        });
+
         it.each(['UTC', 'Pacific/Kiritimati', 'America/Los_Angeles'])(
             'shows the effective and expiration date as the dates they name in %s',
             (timeZone) => {
