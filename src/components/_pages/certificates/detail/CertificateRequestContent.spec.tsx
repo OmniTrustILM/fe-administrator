@@ -21,6 +21,12 @@ test.describe('CertificateRequestContent', () => {
         expect((toastBox?.x ?? 0) + (toastBox?.width ?? 0) / 2).toBeCloseTo((triggerBox?.x ?? 0) + (triggerBox?.width ?? 0) / 2, 0);
         expect((toastBox?.y ?? 0) + (toastBox?.height ?? 0)).toBeLessThanOrEqual(triggerBox?.y ?? 0);
     });
+
+    test('names the CSR download apart from the certificate download in the page header', async ({ mount, page }) => {
+        await mount(<CertificateRequestContentTestWrapper />);
+
+        await expect(page.getByRole('button', { name: 'Download CSR', exact: true })).toBeVisible();
+    });
 });
 
 test.describe('CertificateRequestContent — parts by request type', () => {
