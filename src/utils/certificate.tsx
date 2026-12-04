@@ -44,7 +44,7 @@ export function issueRequestFormatFor(certificateType: CertificateType | undefin
 /** Whether the content of the upload field holds nothing but whitespace: a pasted text arrives base64-encoded, so a blank paste is not an empty string. */
 export function isBlankUploadContent(content: string): boolean {
     try {
-        return atob(content).trim() === '';
+        return new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(atob(content), (c) => c.codePointAt(0) ?? 0)).trim() === '';
     } catch {
         return content.trim() === '';
     }

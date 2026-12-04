@@ -363,6 +363,7 @@ describe('isBlankUploadContent', () => {
     test.each([
         ['nothing', ''],
         ['pasted spaces and line breaks', btoa('  \n \t')],
+        ['a pasted non-breaking space and byte order mark', btoa(String.fromCharCode(...new TextEncoder().encode('\u00a0\ufeff')))],
     ])('is true for %s', (_name, content) => {
         expect(isBlankUploadContent(content)).toBe(true);
     });
