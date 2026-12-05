@@ -14,6 +14,7 @@ import * as slice from './certificates';
 import { transformAttributeDescriptorDtoToModel, transformAttributeRequestModelToDto } from './transform/attributes';
 
 import { store } from '../App';
+import type { CertificateChainResponseModel } from 'types/certificate';
 import { BulkOperationResponseStatusEnum, Resource } from 'types/openapi';
 import { LockWidgetNameEnum } from 'types/user-interface';
 import { EntityType } from './filters';
@@ -1486,7 +1487,9 @@ const getCertificateChain: AppEpic = (action$, state$, deps) => {
         filter(slice.actions.getCertificateChain.match),
         switchMap((action) =>
             deps.apiClients.certificates.getCertificateChain(action.payload).pipe(
-                map((response) => slice.actions.getCertificateChainSuccess({ certificateChain: response })),
+                map((response) =>
+                    slice.actions.getCertificateChainSuccess({ certificateChain: response as unknown as CertificateChainResponseModel }),
+                ),
 
                 catchError((error) =>
                     of(

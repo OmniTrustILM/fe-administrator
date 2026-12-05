@@ -4,6 +4,7 @@ import { actions as keyActions, slice as keySlice, type State as KeyState } from
 import { type AuthTestState, testInitialState, testReducers } from 'ducks/test-reducers';
 import { slice as userInterfaceSlice, type State as UserInterfaceState } from 'ducks/user-interface';
 import { type BaseAttributeDto, Resource, ResourceAction } from 'types/openapi';
+import type { CertificateDetailResponseModel } from 'types/certificate';
 import { nth, type SchemaAnswer } from './testAnswers';
 
 type SharedState = Omit<ReturnType<typeof testReducers>, 'certificates' | 'cryptographicKeys' | 'userInterface'> & {
@@ -71,6 +72,8 @@ export type ExportDialogAnswers = Readonly<{
     exportAnswer?: ExportAnswer;
     /** Base64 content every plain certificate download is answered with; a download stays in flight when absent. */
     certificateDownloadContent?: string;
+    /** The detail that replaces the certificate's just before a plain download is answered, as when the page has moved on. */
+    detailWhenDownloadAnswered?: CertificateDetailResponseModel;
     onAction?: (action: UnknownAction) => void;
 }>;
 
@@ -81,7 +84,14 @@ export type ExportDialogAnswers = Readonly<{
  * since a store built in the test body does not cross the Playwright CT boundary.
  */
 export function exportDialogTestStore(
-    { exportAttributeDescriptors = [], exportAttributeListings, exportAnswer, certificateDownloadContent, onAction }: ExportDialogAnswers,
+    {
+        exportAttributeDescriptors = [],
+        exportAttributeListings,
+        exportAnswer,
+        certificateDownloadContent,
+        detailWhenDownloadAnswered,
+        onAction,
+    }: ExportDialogAnswers,
     preloadedState: Partial<ExportDialogState> = {},
 ) {
     let listingsAnswered = 0;
@@ -105,6 +115,9 @@ export function exportDialogTestStore(
             );
         } else if (certificateActions.downloadCertificate.match(action) && certificateDownloadContent !== undefined) {
             const { certificateFormat: format, encoding } = action.payload;
+            if (detailWhenDownloadAnswered) {
+                api.dispatch(certificateActions.getCertificateDetailSuccess({ certificate: detailWhenDownloadAnswered }));
+            }
             api.dispatch(
                 certificateActions.downloadCertificateSuccess({
                     certificateDownloadContent: { content: certificateDownloadContent, format, encoding },

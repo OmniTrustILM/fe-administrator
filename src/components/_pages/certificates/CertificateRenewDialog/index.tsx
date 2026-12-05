@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Controller, type FieldValues, FormProvider, useForm, useWatch } from 'react-hook-form';
 import { useDispatch, useSelector } from 'react-redux';
 import type { AttributeRequestModel } from 'types/attributes';
-import { CertificateRegistrationState } from 'types/openapi';
+import { CertificateRegistrationState, CertificateType } from 'types/openapi';
 import { ParseRequestRequestDtoParseTypeEnum } from 'types/openapi/utils';
 import { transformParseRequestResponseDtoToCertificateResponseDetailModel } from '../../../../ducks/transform/utilsCertificateRequest';
 import {
@@ -23,6 +23,7 @@ import OperationAttributesEditor from '../OperationAttributesEditor';
 import { useOperationAttributes } from '../OperationAttributesEditor/useOperationAttributes';
 import SuccessorRegistrationFields from '../SuccessorRegistration';
 import { type SuccessorFormValues, useSuccessorRegistration } from '../SuccessorRegistration/useSuccessorRegistration';
+import { isAuthenticatedCvcRequest, isBlankUploadContent, notAuthenticatedCvcRequestMessage } from 'utils/certificate';
 
 type Props = {
     certificate: CertificateDetailResponseModel;
@@ -51,6 +52,11 @@ export default function CertificateRenewDialog({ certificate, onCancel, onDone, 
     const health = useSelector(utilsActuatorSelectors.health);
     const isRenewing = useSelector(certificateSelectors.isRenewing);
     const renewErrorMessage = useSelector(certificateSelectors.renewErrorMessage);
+
+    // A CV request is built and signed outside the platform, so the platform cannot renew a CVC without one
+    const isCvc = certificate.certificateType === CertificateType.Cvc;
+    const alwaysShowRequestUpload = isCvc || !allowWithoutFile;
+    const showsRequestUpload = alwaysShowRequestUpload || uploadCsr;
 
     const raProfileUuid = certificate.raProfile?.uuid;
     const authorityUuid = certificate.raProfile?.authorityInstanceUuid;
@@ -114,7 +120,11 @@ export default function CertificateRenewDialog({ certificate, onCancel, onDone, 
         dispatch(certificateActions.clearRenewErrors());
     };
 
-    const canRenew = (!hasChallenge || !!authorizationSecret?.trim()) && !renew.isFetching;
+    const canRenew =
+        (!hasChallenge || !!authorizationSecret?.trim()) &&
+        !renew.isFetching &&
+        (!(isCvc || uploadCsr) || !!fileContent) &&
+        (!isCvc || isAuthenticatedCvcRequest(fileContent));
     const canSubmit = !isSubmitting && (registerSuccessor ? successor.canRegister : canRenew);
 
     const onSubmit = (values: RenewFormValues) => {
@@ -125,7 +135,7 @@ export default function CertificateRenewDialog({ certificate, onCancel, onDone, 
         }
         onRenew({
             // A CSR counts only while the upload section is shown.
-            fileContent: !allowWithoutFile || uploadCsr ? fileContent : undefined,
+            fileContent: showsRequestUpload ? fileContent : undefined,
             authorizationSecret: hasChallenge ? values.authorizationSecret : undefined,
             attributes: renew.collect(values as FieldValues),
         });
@@ -152,13 +162,16 @@ export default function CertificateRenewDialog({ certificate, onCancel, onDone, 
                         </div>
                     )}
 
-                    <Switch
-                        id="registerSuccessor"
-                        label="Register instead of renewing now"
-                        checked={registerSuccessor}
-                        onChange={onRegisterSuccessorChange}
-                        disabled={isSubmitting}
-                    />
+                    {/* Registering a successor builds an X.509 registration, which a CVC has no counterpart of */}
+                    {!isCvc && (
+                        <Switch
+                            id="registerSuccessor"
+                            label="Register instead of renewing now"
+                            checked={registerSuccessor}
+                            onChange={onRegisterSuccessorChange}
+                            disabled={isSubmitting}
+                        />
+                    )}
 
                     {registerSuccessor ? (
                         <SuccessorRegistrationFields successor={successor} />
@@ -181,18 +194,31 @@ export default function CertificateRenewDialog({ certificate, onCancel, onDone, 
                                 />
                             )}
 
-                            {allowWithoutFile ? (
+                            {allowWithoutFile && !isCvc ? (
                                 <Switch id="uploadCsr" label="Upload new CSR ?" checked={uploadCsr} onChange={setUploadCsr} />
                             ) : null}
 
-                            {!allowWithoutFile || uploadCsr ? (
+                            {showsRequestUpload ? (
                                 <>
                                     <FileUpload
                                         editable
-                                        fileType={'CSR'}
+                                        fileType={isCvc ? 'CV request' : 'CSR'}
+                                        error={
+                                            isCvc && fileContent && !isAuthenticatedCvcRequest(fileContent)
+                                                ? notAuthenticatedCvcRequestMessage
+                                                : undefined
+                                        }
+                                        // The previous request goes with its content, so that only a newly loaded one is submitted.
+                                        // A replacement that was begun must be waited for, so it counts as an upload from then on.
+                                        onContentChange={() => {
+                                            setUploadCsr(true);
+                                            setFileContent(undefined);
+                                            dispatch(utilsCertificateRequestActions.reset());
+                                        }}
                                         onFileContentLoaded={(fileContent) => {
-                                            setFileContent(fileContent);
-                                            if (health) {
+                                            setFileContent(isBlankUploadContent(fileContent) ? undefined : fileContent);
+                                            // The request preview parses PKCS#10 only
+                                            if (health && !isCvc && !isBlankUploadContent(fileContent)) {
                                                 dispatch(
                                                     utilsCertificateRequestActions.parseCertificateRequest({
                                                         content: fileContent,

@@ -108,9 +108,12 @@ export type CertificateDownloadFormTestWrapperProps = Readonly<{
     /** Whether the signed-in user holds the key export permission. */
     canExportKeys?: boolean;
     /** Display name, common name and serial number the certificate has in place of the fixture's. */
-    naming?: Pick<CertificateDetailResponseModel, 'displayName' | 'commonName' | 'serialNumber'>;
+    naming?: Pick<CertificateDetailResponseModel, 'displayName' | 'commonName' | 'serialNumber'> &
+        Partial<Pick<CertificateDetailResponseModel, 'certificateType'>>;
     /** Base64 content a plain download is answered with; it stays in flight when absent. */
     certificateDownloadContent?: string;
+    /** Naming of the certificate the detail holds by the time the download is answered. */
+    namingWhenAnswered?: CertificateDownloadFormTestWrapperProps['naming'];
     onAction?: (action: UnknownAction) => void;
 }>;
 
@@ -125,12 +128,20 @@ export function CertificateDownloadFormTestWrapper({
     canExportKeys = true,
     naming,
     certificateDownloadContent,
+    namingWhenAnswered,
     onAction,
 }: CertificateDownloadFormTestWrapperProps) {
     const store = useMemo(
         () =>
             exportDialogTestStore(
-                { exportAttributeDescriptors, exportAnswer, certificateDownloadContent, onAction },
+                {
+                    exportAttributeDescriptors,
+                    exportAnswer,
+                    certificateDownloadContent,
+                    detailWhenDownloadAnswered:
+                        namingWhenAnswered && testCertificate(keystoreAvailable, hasPrivateKeyItem, namingWhenAnswered),
+                    onAction,
+                },
                 {
                     auth: keyPermissionsAuth({ exportKey: canExportKeys }),
                     enums: { platformEnums },
@@ -150,6 +161,7 @@ export function CertificateDownloadFormTestWrapper({
             canExportKeys,
             naming,
             certificateDownloadContent,
+            namingWhenAnswered,
             onAction,
         ],
     );
