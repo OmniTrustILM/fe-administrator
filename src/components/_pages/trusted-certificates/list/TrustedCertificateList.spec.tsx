@@ -3,6 +3,7 @@ import { expect, test } from '../../../../../playwright/ct-test';
 import { expectOnlyOffered } from 'components/_pages/test-utils/permissionScenarioAssertions';
 import type { CertificateListResponseModel } from 'types/certificate';
 import {
+    type PlatformBundleCertificateDto,
     ResourceAction,
     TrustedCertificateApplyState,
     TrustedCertificatePlatformSource,
@@ -34,14 +35,22 @@ const saas = {
 };
 const selfHosted = { managed: false, source: TrustedCertificatePlatformSource.None, certificates: [] };
 
-const bundleCert = (subject: string) => ({
+const bundleCert = (subject: string, overrides: Partial<PlatformBundleCertificateDto> = {}): PlatformBundleCertificateDto => ({
     subject,
     issuer: subject,
     serialNumber: '01',
-    fingerprint: 'ab',
+    fingerprint: `fp-${subject}`,
     notBefore: '2026-01-01T00:00:00Z',
     notAfter: '2031-01-01T00:00:00Z',
     expiring: false,
+    purposes: [TrustedCertificatePurpose.Platform],
+    ...overrides,
+});
+
+const deploymentWith = (...certificates: PlatformBundleCertificateDto[]) => ({
+    managed: false,
+    source: TrustedCertificatePlatformSource.Deployment,
+    certificates,
 });
 
 const tick = (page: Page, uuid: string) => page.locator(`tr[data-id="${uuid}"]`).getByRole('checkbox').check();
@@ -110,6 +119,71 @@ test.describe('TrustedCertificatesList', () => {
         await expect(bundle).toContainText('CN=Bundle Two');
         await expect(bundle).toContainText('Change the bundle in your Helm values or the Platform resource');
         await expect(page.getByText('Platform trust comes from the deployment bundle below and cannot be changed here.')).toBeVisible();
+    });
+
+    test('links a bundle certificate to its inventory certificate and shows what each is trusted for', async ({ mount, page }) => {
+        const deployment = deploymentWith(
+            bundleCert('CN=In Inventory', {
+                fingerprint: 'fp-in',
+                certificateUuid: 'cert-in',
+                purposes: [TrustedCertificatePurpose.Validation, TrustedCertificatePurpose.Platform],
+            }),
+            bundleCert('CN=Bundle Only', { fingerprint: 'fp-out' }),
+        );
+        await mount(<TrustedCertificateListWithStore platform={deployment} rows={[row('tc-1')]} trustActions={ALL} />);
+
+        const bundle = page.getByTestId('trusted-certificates-bundle');
+        await expect(bundle.getByRole('columnheader', { name: 'Trusted for' })).toBeVisible();
+        const link = page.getByTestId('trusted-certificates-bundle-link-fp-in');
+        await expect(link).toHaveText('CN=In Inventory');
+        await expect(link).toHaveAttribute('href', '/certificates/detail/cert-in');
+        const inInventory = bundle.locator('tr[data-id="fp-in"]');
+        await expect(inInventory).toContainText('Validation');
+        await expect(inInventory).toContainText('Platform');
+
+        const bundleOnly = bundle.locator('tr[data-id="fp-out"]');
+        await expect(bundleOnly).toContainText('CN=Bundle Only');
+        await expect(bundleOnly.getByRole('link')).toHaveCount(0);
+        await expect(bundleOnly).toContainText('Platform');
+        await expect(bundleOnly).not.toContainText('Validation');
+    });
+
+    test('trusts a bundle certificate for the platform when Core reports no purposes', async ({ mount, page }) => {
+        const deployment = deploymentWith(bundleCert('CN=Older Core', { fingerprint: 'fp-old', purposes: undefined }));
+        await mount(<TrustedCertificateListWithStore platform={deployment} rows={[row('tc-1')]} trustActions={ALL} />);
+
+        await expect(page.getByTestId('trusted-certificates-bundle').locator('tr[data-id="fp-old"]')).toContainText('Platform');
+    });
+
+    test('shows a bundle certificate serial number shortened, with the full value on hover and copy', async ({ mount, page }) => {
+        const serial = '7c1e3a5f6b8c9d0e1f2a3b4c5d6e7f804f2a9c0b';
+        await page.evaluate(() => {
+            const copied: string[] = [];
+            Object.assign(window, { copied });
+            navigator.clipboard.writeText = (text: string) => {
+                copied.push(text);
+                return Promise.resolve();
+            };
+        });
+        const deployment = deploymentWith(bundleCert('CN=Bundle One', { fingerprint: 'fp-1', serialNumber: serial }));
+        await mount(<TrustedCertificateListWithStore platform={deployment} rows={[row('tc-1')]} trustActions={ALL} />);
+
+        await expect(page.getByTestId('trusted-certificates-bundle').getByRole('columnheader', { name: 'Serial number' })).toBeVisible();
+        const value = page.getByTestId('trusted-certificates-serial-bundle-fp-1');
+        await expect(value).toHaveText(serial);
+        await expect(value).toHaveAttribute('title', serial);
+        expect(await value.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
+
+        await page.getByTestId('trusted-certificates-serial-copy-bundle-fp-1').click();
+        expect(await page.evaluate(() => (window as unknown as { copied: string[] }).copied)).toEqual([serial]);
+    });
+
+    test('keeps the expiry warning on a bundle certificate Core marks as expiring', async ({ mount, page }) => {
+        const inTenDays = new Date(Date.now() + 10 * 24 * 3600_000 - 60_000).toISOString();
+        const deployment = deploymentWith(bundleCert('CN=Expiring', { fingerprint: 'fp-exp', notAfter: inTenDays, expiring: true }));
+        await mount(<TrustedCertificateListWithStore platform={deployment} rows={[row('tc-1')]} trustActions={ALL} />);
+
+        await expect(page.getByTestId('trusted-certificates-bundle').locator('tr[data-id="fp-exp"]')).toContainText('expires in 10 days');
     });
 
     test('hides actions without permissions', async ({ mount, page }) => {

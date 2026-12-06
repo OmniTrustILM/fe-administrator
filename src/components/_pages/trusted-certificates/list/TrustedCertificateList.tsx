@@ -178,7 +178,7 @@ export const TrustedCertificatesList = () => {
                         <span key="issuer" title={row.issuer} data-testid={`trusted-certificates-issuer-${row.uuid}`}>
                             {formatTrustedCertificateValue(row.issuer)}
                         </span>,
-                        <SerialNumberCell key="serial" uuid={row.uuid} serialNumber={row.serialNumber} />,
+                        <SerialNumberCell key="serial" id={row.uuid} serialNumber={row.serialNumber} />,
                         <PurposeChips key="purposes" purposes={row.purposes} />,
                         row.notAfter ? dateFormatter(row.notAfter) : '-',
                         <span key="status" className="inline-flex flex-wrap gap-1" data-testid={`trusted-certificates-status-${row.uuid}`}>

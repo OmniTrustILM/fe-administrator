@@ -10,6 +10,8 @@
  * Do not edit the class manually.
  */
 
+import type { TrustedCertificatePurpose } from './';
+
 /**
  * Certificate of the deployment\'s platform trust bundle
  * @export
@@ -58,4 +60,16 @@ export interface PlatformBundleCertificateDto {
      * @memberof PlatformBundleCertificateDto
      */
     expiring: boolean;
+    /**
+     * UUID of the inventory certificate with the same fingerprint; absent when the certificate is not in the inventory
+     * @type {string}
+     * @memberof PlatformBundleCertificateDto
+     */
+    certificateUuid?: string;
+    /**
+     * Purposes the certificate is trusted for: always platform, and validation when its inventory certificate is trusted for validation
+     * @type {Array<TrustedCertificatePurpose>}
+     * @memberof PlatformBundleCertificateDto
+     */
+    purposes?: Array<TrustedCertificatePurpose>;
 }

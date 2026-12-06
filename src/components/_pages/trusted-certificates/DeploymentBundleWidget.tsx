@@ -1,20 +1,55 @@
 import { useMemo } from 'react';
+import { Link } from 'react-router';
 
 import CustomTable, { type TableDataRow, type TableHeader } from 'components/CustomTable';
 import Widget from 'components/Widget';
-import type { PlatformBundleCertificateDto } from 'types/openapi';
+import { type PlatformBundleCertificateDto, TrustedCertificatePurpose } from 'types/openapi';
 import { dateFormatter } from 'utils/dateUtil';
 import { expiryWarning } from 'utils/trusted-certificate';
+
+import PurposeChips from './PurposeChips';
+import SerialNumberCell from './SerialNumberCell';
 
 type Props = {
     certificates: PlatformBundleCertificateDto[];
 };
 
+const SUBJECT_MAX_WIDTH = 300;
+const ISSUER_MAX_WIDTH = 220;
+
 const headers: TableHeader[] = [
-    { id: 'subject', content: 'Subject DN', sortable: true, sort: 'asc' },
-    { id: 'issuer', content: 'Issuer DN', sortable: true },
+    // Cells do not wrap, so a long DN is cut short with its full value on hover, leaving room for the other columns.
+    { id: 'subject', content: 'Subject DN', sortable: true, sort: 'asc', maxWidth: SUBJECT_MAX_WIDTH },
+    { id: 'issuer', content: 'Issuer DN', sortable: true, maxWidth: ISSUER_MAX_WIDTH },
+    { id: 'serialNumber', content: 'Serial number' },
+    { id: 'purposes', content: 'Trusted for' },
     { id: 'notAfter', content: 'Expires', sortable: true },
 ];
+
+// The bundle is platform trust, so an entry is trusted for the platform whatever else Core reports.
+const purposesOf = (certificate: PlatformBundleCertificateDto) => certificate.purposes ?? [TrustedCertificatePurpose.Platform];
+
+// The cell keeps the subject as its text, which the table sorts by.
+function subjectCell(certificate: PlatformBundleCertificateDto) {
+    if (!certificate.certificateUuid) {
+        return (
+            <span key="subject" title={certificate.subject}>
+                {certificate.subject}
+            </span>
+        );
+    }
+
+    return (
+        <Link
+            key="subject"
+            to={`/certificates/detail/${certificate.certificateUuid}`}
+            title={certificate.subject}
+            data-testid={`trusted-certificates-bundle-link-${certificate.fingerprint}`}
+        >
+            {certificate.subject}
+        </Link>
+    );
+}
 
 export default function DeploymentBundleWidget({ certificates }: Readonly<Props>) {
     const data: TableDataRow[] = useMemo(
@@ -24,8 +59,12 @@ export default function DeploymentBundleWidget({ certificates }: Readonly<Props>
                 return {
                     id: certificate.fingerprint,
                     columns: [
-                        certificate.subject,
-                        certificate.issuer,
+                        subjectCell(certificate),
+                        <span key="issuer" title={certificate.issuer}>
+                            {certificate.issuer}
+                        </span>,
+                        <SerialNumberCell key="serial" id={`bundle-${certificate.fingerprint}`} serialNumber={certificate.serialNumber} />,
+                        <PurposeChips key="purposes" purposes={purposesOf(certificate)} />,
                         <span key="expires">
                             {dateFormatter(certificate.notAfter)}
                             {warning && <span className="ml-2 text-warning">{warning}</span>}
