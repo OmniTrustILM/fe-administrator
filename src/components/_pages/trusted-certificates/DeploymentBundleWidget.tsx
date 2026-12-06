@@ -5,7 +5,7 @@ import CustomTable, { type TableDataRow, type TableHeader } from 'components/Cus
 import Widget from 'components/Widget';
 import { type PlatformBundleCertificateDto, TrustedCertificatePurpose } from 'types/openapi';
 import { dateFormatter } from 'utils/dateUtil';
-import { expiryWarning } from 'utils/trusted-certificate';
+import { expiryWarning, formatTrustedCertificateValue } from 'utils/trusted-certificate';
 
 import PurposeChips from './PurposeChips';
 import SerialNumberCell from './SerialNumberCell';
@@ -26,7 +26,7 @@ const headers: TableHeader[] = [
     { id: 'notAfter', content: 'Expires', sortable: true },
 ];
 
-// The bundle is platform trust, so an entry is trusted for the platform whatever else Core reports.
+// A Core without this field sends no purposes; a bundle entry is always trusted for the platform.
 const purposesOf = (certificate: PlatformBundleCertificateDto) => certificate.purposes ?? [TrustedCertificatePurpose.Platform];
 
 // The cell keeps the subject as its text, which the table sorts by.
@@ -34,7 +34,7 @@ function subjectCell(certificate: PlatformBundleCertificateDto) {
     if (!certificate.certificateUuid) {
         return (
             <span key="subject" title={certificate.subject}>
-                {certificate.subject}
+                {formatTrustedCertificateValue(certificate.subject)}
             </span>
         );
     }
@@ -46,7 +46,7 @@ function subjectCell(certificate: PlatformBundleCertificateDto) {
             title={certificate.subject}
             data-testid={`trusted-certificates-bundle-link-${certificate.fingerprint}`}
         >
-            {certificate.subject}
+            {formatTrustedCertificateValue(certificate.subject, true)}
         </Link>
     );
 }

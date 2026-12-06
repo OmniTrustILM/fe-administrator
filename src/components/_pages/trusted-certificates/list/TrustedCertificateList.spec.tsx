@@ -148,6 +148,15 @@ test.describe('TrustedCertificatesList', () => {
         await expect(bundleOnly).not.toContainText('Validation');
     });
 
+    test('keeps the inventory link clickable when the bundle certificate has an empty subject', async ({ mount, page }) => {
+        const deployment = deploymentWith(bundleCert('', { fingerprint: 'fp-empty', certificateUuid: 'cert-empty' }));
+        await mount(<TrustedCertificateListWithStore platform={deployment} rows={[row('tc-1')]} trustActions={ALL} />);
+
+        const link = page.getByTestId('trusted-certificates-bundle-link-fp-empty');
+        await expect(link).toHaveText('<empty>');
+        await expect(link).toHaveAttribute('href', '/certificates/detail/cert-empty');
+    });
+
     test('trusts a bundle certificate for the platform when Core reports no purposes', async ({ mount, page }) => {
         const deployment = deploymentWith(bundleCert('CN=Older Core', { fingerprint: 'fp-old', purposes: undefined }));
         await mount(<TrustedCertificateListWithStore platform={deployment} rows={[row('tc-1')]} trustActions={ALL} />);

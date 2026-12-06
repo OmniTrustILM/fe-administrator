@@ -4,7 +4,7 @@ import Button from 'components/Button';
 import { useCopyToClipboard } from 'utils/common-hooks';
 
 type Props = {
-    /** Names the test ids: the trusted certificate's uuid, or `bundle-` and the fingerprint for a deployment bundle certificate. */
+    /** Suffix of the serial and copy-button test ids, unique per row. */
     id: string;
     serialNumber?: string;
 };
