@@ -187,12 +187,25 @@ test.describe('TrustedCertificatesList', () => {
         expect(await page.evaluate(() => (window as unknown as { copied: string[] }).copied)).toEqual([serial]);
     });
 
-    test('keeps the expiry warning on a bundle certificate Core marks as expiring', async ({ mount, page }) => {
+    test('shows the expiry badge in the Status column of a bundle certificate Core marks as expiring', async ({ mount, page }) => {
         const inTenDays = new Date(Date.now() + 10 * 24 * 3600_000 - 60_000).toISOString();
         const deployment = deploymentWith(bundleCert('CN=Expiring', { fingerprint: 'fp-exp', notAfter: inTenDays, expiring: true }));
         await mount(<TrustedCertificateListWithStore platform={deployment} rows={[row('tc-1')]} trustActions={ALL} />);
 
-        await expect(page.getByTestId('trusted-certificates-bundle').locator('tr[data-id="fp-exp"]')).toContainText('expires in 10 days');
+        await expect(page.getByTestId('trusted-certificates-bundle').getByRole('columnheader', { name: 'Status' })).toBeVisible();
+        await expect(
+            page.getByTestId('trusted-certificates-bundle-status-fp-exp').getByTestId('trusted-certificates-bundle-expiry-fp-exp'),
+        ).toHaveText('Expires in 10 days');
+    });
+
+    test('marks a passed bundle expiry as expired though Core also flags it as expiring', async ({ mount, page }) => {
+        const yesterday = new Date(Date.now() - 24 * 3600_000).toISOString();
+        const deployment = deploymentWith(bundleCert('CN=Expired', { fingerprint: 'fp-old', notAfter: yesterday, expiring: true }));
+        await mount(<TrustedCertificateListWithStore platform={deployment} rows={[row('tc-1')]} trustActions={ALL} />);
+
+        await expect(
+            page.getByTestId('trusted-certificates-bundle-status-fp-old').getByTestId('trusted-certificates-bundle-expiry-fp-old'),
+        ).toHaveText('Expired');
     });
 
     test('hides actions without permissions', async ({ mount, page }) => {

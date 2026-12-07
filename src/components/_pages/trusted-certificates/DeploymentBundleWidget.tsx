@@ -1,11 +1,12 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router';
 
+import Badge from 'components/Badge';
 import CustomTable, { type TableDataRow, type TableHeader } from 'components/CustomTable';
 import Widget from 'components/Widget';
 import type { PlatformBundleCertificateDto } from 'types/openapi';
 import { dateFormatter } from 'utils/dateUtil';
-import { expiryWarning, formatTrustedCertificateValue } from 'utils/trusted-certificate';
+import { expiryBadge, formatTrustedCertificateValue } from 'utils/trusted-certificate';
 
 import PurposeChips from './PurposeChips';
 import SerialNumberCell from './SerialNumberCell';
@@ -24,6 +25,7 @@ const headers: TableHeader[] = [
     { id: 'serialNumber', content: 'Serial number' },
     { id: 'purposes', content: 'Trusted for' },
     { id: 'notAfter', content: 'Expires', sortable: true },
+    { id: 'status', content: 'Status' },
 ];
 
 // The cell keeps the subject as its text, which the table sorts by.
@@ -52,7 +54,7 @@ export default function DeploymentBundleWidget({ certificates }: Readonly<Props>
     const data: TableDataRow[] = useMemo(
         () =>
             certificates.map((certificate) => {
-                const warning = expiryWarning(new Date(certificate.notAfter), certificate.expiring);
+                const expiry = expiryBadge(new Date(certificate.notAfter), certificate.expiring);
                 return {
                     id: certificate.fingerprint,
                     columns: [
@@ -66,9 +68,21 @@ export default function DeploymentBundleWidget({ certificates }: Readonly<Props>
                         </span>,
                         <SerialNumberCell key="serial" id={`bundle-${certificate.fingerprint}`} serialNumber={certificate.serialNumber} />,
                         <PurposeChips key="purposes" purposes={certificate.purposes} />,
-                        <span key="expires">
-                            {dateFormatter(certificate.notAfter)}
-                            {warning && <span className="ml-2 text-warning">{warning}</span>}
+                        dateFormatter(certificate.notAfter),
+                        <span
+                            key="status"
+                            className="inline-flex flex-wrap gap-1"
+                            data-testid={`trusted-certificates-bundle-status-${certificate.fingerprint}`}
+                        >
+                            {expiry && (
+                                <Badge
+                                    color={expiry.color}
+                                    size="small"
+                                    dataTestId={`trusted-certificates-bundle-expiry-${certificate.fingerprint}`}
+                                >
+                                    {expiry.label}
+                                </Badge>
+                            )}
                         </span>,
                     ],
                 };
