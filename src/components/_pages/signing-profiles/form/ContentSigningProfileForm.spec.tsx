@@ -76,7 +76,7 @@ const savedNames = (workflow: { signatureFormattingConnectorAttributes: { name: 
     workflow.signatureFormattingConnectorAttributes.map((attribute) => attribute.name);
 
 async function requireDocumentSigningPurpose(page: Page) {
-    await page.getByRole('tab', { name: TAB_CONTENT_SIGNING }).click();
+    await page.getByRole('tab', { name: TAB_SIGNING_SCHEME }).click();
     await toggleSwitch(page, 'requireNonRepudiation', true);
     await addExtendedKeyUsage(page, DOCUMENT_SIGNING_EKU);
 }
@@ -107,6 +107,45 @@ test.describe('SigningProfileForm - content signing workflow', () => {
             .toEqual({ workflowType: SigningWorkflowType.ContentSigning, requireNonRepudiation: false, requiredExtendedKeyUsageOids: [] });
     });
 
+    test('offers the certificate purpose above the certificate on the Signing Scheme tab', async ({ mount, page }) => {
+        await mount(<ContentSigningProfileFormTestWrapper core={core} />);
+        await chooseWorkflow(page, 'Content Signing');
+
+        await page.getByRole('tab', { name: TAB_CONTENT_SIGNING }).click();
+        await expect(page.getByTestId('select-contentSigningFormattingConnector-trigger')).toBeVisible();
+        await expect(page.locator('label[for="requireNonRepudiation"]').first()).toBeHidden();
+        await expect(page.getByTestId('hostname-list-input-requiredExtendedKeyUsageOidInput')).toBeHidden();
+
+        await page.getByRole('tab', { name: TAB_SIGNING_SCHEME }).click();
+        const extendedKeyUsageInput = page.getByTestId('hostname-list-input-requiredExtendedKeyUsageOidInput');
+        await expect(page.locator('label[for="requireNonRepudiation"]').first()).toBeVisible();
+        await expect(extendedKeyUsageInput).toBeVisible();
+        const purposeBottom = await extendedKeyUsageInput.evaluate((element) => element.getBoundingClientRect().bottom);
+        const certificateTop = await page
+            .getByTestId('select-certificateUuid-trigger')
+            .evaluate((element) => element.getBoundingClientRect().top);
+        expect(purposeBottom).toBeLessThan(certificateTop);
+    });
+
+    test('leaves the raw-signing note off the Signing Scheme tab', async ({ mount, page }) => {
+        await mount(<ContentSigningProfileFormTestWrapper core={core} />);
+        await chooseWorkflow(page, 'Content Signing');
+        await page.getByRole('tab', { name: TAB_SIGNING_SCHEME }).click();
+
+        await expect(page.getByTestId('select-certificateUuid-trigger')).toBeVisible();
+        await expect(page.getByText('Integrators sign through the ILM Native API.', { exact: false })).toHaveCount(0);
+    });
+
+    test('offers no certificate purpose to timestamping', async ({ mount, page }) => {
+        await mount(<ContentSigningProfileFormTestWrapper core={core} />);
+        await chooseWorkflow(page, 'Timestamping');
+        await page.getByRole('tab', { name: TAB_SIGNING_SCHEME }).click();
+
+        await expect(page.getByTestId('select-certificateUuid-trigger')).toBeVisible();
+        await expect(page.locator('#requireNonRepudiation')).toHaveCount(0);
+        await expect(page.getByTestId('hostname-list-input-requiredExtendedKeyUsageOidInput')).toHaveCount(0);
+    });
+
     test('asks again for the certificates when a certificate-purpose knob changes', async ({ mount, page }) => {
         await mount(<ContentSigningProfileFormTestWrapper core={core} />);
         await chooseWorkflow(page, 'Content Signing');
@@ -128,7 +167,7 @@ test.describe('SigningProfileForm - content signing workflow', () => {
     test('asks again for the certificates when only non-repudiation changes', async ({ mount, page }) => {
         await mount(<ContentSigningProfileFormTestWrapper core={core} />);
         await chooseWorkflow(page, 'Content Signing');
-        await page.getByRole('tab', { name: TAB_CONTENT_SIGNING }).click();
+        await page.getByRole('tab', { name: TAB_SIGNING_SCHEME }).click();
 
         await toggleSwitch(page, 'requireNonRepudiation', true);
 
@@ -622,10 +661,10 @@ test.describe('SigningProfileForm - content signing workflow', () => {
         await expect(page.getByTestId('select-signatureFamily-trigger')).toContainText('PAdES');
         await expect(page.getByTestId('select-signatureLevel-trigger')).toContainText('PAdES-B-T');
         await expect(page.getByTestId('select-timestampSource-trigger')).toContainText('Durable TSA');
-        await expect(page.locator('#requireNonRepudiation')).toBeChecked();
-        await expect(page.getByRole('button', { name: `Remove ${DOCUMENT_SIGNING_EKU}` })).toBeVisible();
         await expect(page.getByLabel('Signing Reason')).toHaveValue('Contract');
         await page.getByRole('tab', { name: TAB_SIGNING_SCHEME }).click();
+        await expect(page.locator('#requireNonRepudiation')).toBeChecked();
+        await expect(page.getByRole('button', { name: `Remove ${DOCUMENT_SIGNING_EKU}` })).toBeVisible();
         await expect(page.getByTestId('select-certificateUuid-trigger')).toContainText('Qualified Cert (2)');
     });
 

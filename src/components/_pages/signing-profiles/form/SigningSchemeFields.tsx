@@ -4,7 +4,9 @@ import { useDispatch, useSelector } from 'react-redux';
 import AttributeEditor from 'components/Attributes/AttributeEditor';
 import Widget from 'components/Widget';
 import { actions as signingProfileActions, selectors as signingProfileSelectors } from 'ducks/signing-profiles';
-import { ManagedSigningType, type ResponseAttribute, SigningScheme } from 'types/openapi';
+import { ManagedSigningType, type ResponseAttribute, SigningScheme, SigningWorkflowType } from 'types/openapi';
+import { isCertificatePurposeWorkflowType } from 'utils/type-guards';
+import CertificatePurposeFields from './CertificatePurposeFields';
 import OptionCards from './OptionCards';
 import SigningCertificateField from './SigningCertificateField';
 import { type SigningProfileFormValues, signingOperationAttributesEditorId } from './signingProfileFormValues';
@@ -13,15 +15,19 @@ const signingSchemeOptions = [{ value: SigningScheme.Managed, label: 'Managed (I
 
 const managedSigningTypeOptions = [{ value: ManagedSigningType.StaticKey, label: 'Static Key — use an existing certificate' }];
 
+const RAW_SIGNING_ALGORITHM_NOTE =
+    "Integrators sign through the ILM Native API. The certificate's key and the Signing Operation Attributes below set the signature algorithm. Each request must name the digest algorithm that goes with it.";
+
 interface Props {
     savedSigningOperationAttributes?: ResponseAttribute[];
 }
 
-/** Signing scheme, managed signing type and the static key's certificate with its signing operation attributes. */
+/** For raw and content signing, the certificate purpose shown above the certificate filters its list. */
 export default function SigningSchemeFields({ savedSigningOperationAttributes }: Readonly<Props>): ReactElement {
     const { control, setValue } = useFormContext<SigningProfileFormValues>();
     const signingScheme = useWatch({ control, name: 'signingScheme' });
     const managedSigningType = useWatch({ control, name: 'managedSigningType' });
+    const workflowType = useWatch({ control, name: 'workflowType' });
 
     return (
         <div className="space-y-4">
@@ -43,6 +49,10 @@ export default function SigningSchemeFields({ savedSigningOperationAttributes }:
             )}
             {signingScheme === SigningScheme.Managed && managedSigningType === ManagedSigningType.StaticKey && (
                 <>
+                    {workflowType === SigningWorkflowType.RawSigning && (
+                        <p className="text-sm text-content-muted">{RAW_SIGNING_ALGORITHM_NOTE}</p>
+                    )}
+                    {isCertificatePurposeWorkflowType(workflowType) && <CertificatePurposeFields key={workflowType} />}
                     <SigningCertificateField />
                     <SigningOperationAttributes savedAttributes={savedSigningOperationAttributes} />
                 </>

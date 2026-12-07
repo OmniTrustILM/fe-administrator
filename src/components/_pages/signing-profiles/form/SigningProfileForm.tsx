@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { FormProvider, useForm, useWatch } from 'react-hook-form';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate, useParams } from 'react-router';
@@ -19,7 +19,6 @@ import { isContentSigningWorkflow, isStaticKeyManagedSigning, isTimestampingWork
 
 import ContentSigningWorkflowFields, { embedsTimestamp } from './ContentSigningWorkflowFields';
 import GeneralFields, { workflowTypeLabels } from './GeneralFields';
-import RawSigningWorkflowFields from './RawSigningWorkflowFields';
 import RecordPolicyFields from './RecordPolicyFields';
 import SigningSchemeFields from './SigningSchemeFields';
 import {
@@ -31,6 +30,16 @@ import {
 } from './signingProfileFormValues';
 import TimestampingWorkflowFields, { timestampingConnectorList } from './TimestampingWorkflowFields';
 import { signingProfileCustomAttributes, useSigningProfileRequest } from './useSigningProfileRequest';
+
+interface FormTab {
+    tabKey: string;
+    title: string;
+    content: ReactNode;
+}
+
+function numberedTabs(tabs: (FormTab | undefined)[]): FormTab[] {
+    return tabs.filter((tab): tab is FormTab => tab !== undefined).map((tab, index) => ({ ...tab, title: `${index + 1} · ${tab.title}` }));
+}
 
 export default function SigningProfileForm() {
     const dispatch = useDispatch();
@@ -72,7 +81,7 @@ export default function SigningProfileForm() {
         name: ['workflowType', 'signatureFormattingConnectorUuid', 'signatureFamilyCode', 'signatureLevel'],
     });
     const buildRequest = useSigningProfileRequest();
-    const [activeTab, setActiveTab] = useState(0);
+    const [activeTabKey, setActiveTabKey] = useState('general');
 
     useEffect(() => {
         dispatch(
@@ -123,19 +132,31 @@ export default function SigningProfileForm() {
             // Keyed by profile, so each profile's edit page starts from that profile's saved values.
             <ContentSigningWorkflowFields key={id} signingProfileUuid={id} savedWorkflow={savedContentSigningWorkflow} />
         ),
-        [SigningWorkflowType.RawSigning]: <RawSigningWorkflowFields />,
+        // Raw signing's only setting, the certificate purpose, sits on the Signing Scheme tab.
+        [SigningWorkflowType.RawSigning]: undefined,
     }[workflowType];
+    const workflowTab: FormTab | undefined = workflowFields && {
+        tabKey: 'workflow',
+        title: `${workflowTypeLabels[workflowType]} Properties`,
+        content: workflowFields,
+    };
 
-    const tabs = [
+    const tabs = numberedTabs([
         {
-            title: '1 · General',
+            tabKey: 'general',
+            title: 'General',
             content: <GeneralFields enabledProtocols={savedProfile?.enabledProtocols ?? []} />,
         },
-        { title: `2 · ${workflowTypeLabels[workflowType] ?? 'Signing Workflow'} Properties`, content: workflowFields },
-        { title: '3 · Signing Scheme', content: <SigningSchemeFields savedSigningOperationAttributes={savedSigningOperationAttributes} /> },
-        { title: '4 · Record Policy', content: <RecordPolicyFields /> },
+        workflowTab,
         {
-            title: '5 · Custom Attributes',
+            tabKey: 'signing-scheme',
+            title: 'Signing Scheme',
+            content: <SigningSchemeFields savedSigningOperationAttributes={savedSigningOperationAttributes} />,
+        },
+        { tabKey: 'record-policy', title: 'Record Policy', content: <RecordPolicyFields /> },
+        {
+            tabKey: 'custom-attributes',
+            title: 'Custom Attributes',
             content: (
                 <Widget title="Custom Attributes" noBorder busy={isFetchingCustomAttributes}>
                     <AttributeEditor
@@ -146,7 +167,7 @@ export default function SigningProfileForm() {
                 </Widget>
             ),
         },
-    ];
+    ]);
 
     const formTitle = editMode ? 'Edit Signing Profile' : 'Create Signing Profile';
 
@@ -164,7 +185,12 @@ export default function SigningProfileForm() {
             <FormProvider {...methods}>
                 <form onSubmit={handleSubmit(onSubmit)}>
                     <Widget title={formTitle} busy={isBusy} titleSize="large">
-                        <TabLayout selectedTab={activeTab} onTabChange={setActiveTab} onlyActiveTabContent={false} tabs={tabs} />
+                        <TabLayout
+                            selectedTabKey={activeTabKey}
+                            onTabKeyChange={setActiveTabKey}
+                            onlyActiveTabContent={false}
+                            tabs={tabs}
+                        />
                         <Container className="flex-row justify-end mt-4" gap={4}>
                             <Button variant="outline" onClick={() => void navigate(-1)} disabled={isSubmitting} type="button">
                                 Cancel
