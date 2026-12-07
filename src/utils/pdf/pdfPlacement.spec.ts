@@ -4,6 +4,7 @@ import {
     type ConvertibleBoxes,
     type CoordinatePlacement,
     cssRectOf,
+    cssRectOfPdfBox,
     isConvertible,
     isDrawnBox,
     minimumStampSide,
@@ -153,5 +154,16 @@ describe('cssRectOf', () => {
 
     test('multiplies by the zoom', () => {
         expect(cssRectOf(placement, 2, a4)).toEqual({ x: 80, y: 100, width: 200, height: 120 });
+    });
+});
+
+describe('cssRectOfPdfBox', () => {
+    test('flips the y axis of an upright page at the zoom', () => {
+        expect(cssRectOfPdfBox([100, 700, 300, 760], [2, 0, 0, -2, 0, 1684])).toEqual({ x: 200, y: 164, width: 400, height: 120 });
+    });
+
+    test('turns a box with a page rotated a quarter, measuring it from the corner pdf.js draws first', () => {
+        // pdf.js draws a [10, 20, 180, 290] CropBox turned a quarter clockwise with this matrix.
+        expect(cssRectOfPdfBox([30, 40, 80, 140], [0, 1, 1, 0, -20, -10])).toEqual({ x: 20, y: 20, width: 100, height: 50 });
     });
 });

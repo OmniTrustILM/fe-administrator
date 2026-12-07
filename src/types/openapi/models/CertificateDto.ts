@@ -200,7 +200,7 @@ export interface CertificateDto {
      */
     privateKeyAvailability: boolean;
     /**
-     * Indicator whether CA is marked as trusted, set to null if certificate is not CA
+     * Trusted for validation; null when the certificate is not a CA or self-signed certificate
      * @type {boolean}
      * @memberof CertificateDto
      */
