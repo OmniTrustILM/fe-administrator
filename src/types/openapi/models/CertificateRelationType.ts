@@ -20,4 +20,5 @@ export enum CertificateRelationType {
     Rekey = 'rekey',
     Replacement = 'replacement',
     Pending = 'pending',
+    Link = 'link',
 }

@@ -54,7 +54,7 @@ export interface ClientCertificateRequestDto {
      */
     request?: string;
     /**
-     * Certificate signing request format
+     * Format of the request, which says how to read it: pkcs10 or crmf. When absent, pkcs10 applies. This submission has no certificate type and always takes an X.509 request
      * @type {CertificateRequestFormat}
      * @memberof ClientCertificateRequestDto
      */
