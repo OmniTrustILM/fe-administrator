@@ -67,6 +67,14 @@ test.describe('CertificateRequestContent — parts by request type', () => {
         });
     }
 
+    test('shows the format of an X.509 request by its label from the request format enum', async ({ mount, page }) => {
+        const pkcs10 = 'pkcs10';
+        await mount(<CertificateRequestContentTestWrapper requestFields={{ certificateRequestFormat: pkcs10 }} withRequestFormatLabels />);
+
+        await expect(page.getByText('PKCS#10')).toBeVisible();
+        await expect(page.getByText(pkcs10, { exact: true })).toHaveCount(0);
+    });
+
     test('shows the holder and authority reference of a CVC request, and who authenticated it', async ({ mount, page }) => {
         await mount(
             <CertificateRequestContentTestWrapper
