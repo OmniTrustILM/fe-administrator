@@ -13,7 +13,7 @@
 import type { SignatureLevel } from './';
 
 /**
- * Level a family reaches, with the name the family gives it
+ * Level a family reaches, with any name the family gives it
  * @export
  * @interface SignatureLevelDeclaration
  */
@@ -25,9 +25,9 @@ export interface SignatureLevelDeclaration {
      */
     level: SignatureLevel;
     /**
-     * Name the family gives the level
+     * Name the family gives the level, such as `PAdES-B-T`; a connector may leave it out, and Core always fills it in its own API
      * @type {string}
      * @memberof SignatureLevelDeclaration
      */
-    name: string;
+    name?: string;
 }

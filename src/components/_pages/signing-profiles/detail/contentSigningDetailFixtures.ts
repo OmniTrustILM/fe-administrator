@@ -38,6 +38,13 @@ export const signedProfile: SigningProfileDto = {
     } as ContentSigningWorkflowDto,
 };
 
+/** A SIGNED profile on a connector whose family declares only the SIGNED level. */
+export const signedOnlyCore: DetailCoreAnswers = {
+    ...detailCore,
+    profile: signedProfile,
+    declarations: [{ code: 'pades', label: 'PAdES', levels: [{ level: SignatureLevel.Signed, name: 'PAdES-B-B' }], transferModes: [] }],
+};
+
 export const timestampingProfile: SigningProfileDto = {
     ...savedProfile,
     workflow: { type: SigningWorkflowType.Timestamping, signatureFormattingConnector: { uuid: 'c-tsp', name: 'Timestamp Connector' } },

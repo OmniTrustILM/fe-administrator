@@ -6,8 +6,9 @@ import CustomTable, { type TableDataRow } from 'components/CustomTable';
 import Widget from 'components/Widget';
 import { getEnumLabel, selectors as enumSelectors } from 'ducks/enums';
 import { actions as signingProfileActions, selectors as signingProfileSelectors } from 'ducks/signing-profiles';
-import { type ContentSigningWorkflowDto, PlatformEnum, Resource } from 'types/openapi';
+import { type ContentSigningWorkflowDto, PlatformEnum, Resource, SignatureLevel } from 'types/openapi';
 import { createWidgetDetailHeaders } from 'utils/widget';
+import { embedsTimestamp } from 'components/_pages/signing-profiles/form/ContentSigningWorkflowFields';
 import { permissionTitleOf } from 'components/_pages/signing-profiles/form/signingRequestAttributePermissions';
 import { absent, chips } from './detailCells';
 
@@ -18,8 +19,8 @@ interface Props {
 }
 
 /**
- * Content-signing workflow widgets: the configuration under the connector's own family and level names, and the formatting
- * connector's attribute values.
+ * Shows the family label and Core's name for the level, or the family code and level label when Core's declarations are unavailable.
+ * The level row shows only when it or a level the connector offers is above SIGNED, because a SIGNED-only family has no level to choose.
  */
 export default function ContentSigningWorkflowDetail({ workflow, signingProfileUuid }: Readonly<Props>): ReactElement {
     const dispatch = useDispatch();
@@ -57,11 +58,33 @@ export default function ContentSigningWorkflowDetail({ workflow, signingProfileU
         const connectorDeclarations = connector && declarations?.connectorUuid === connector.uuid ? declarations.declarations : [];
         const familyDeclaration = connectorDeclarations.find((declaration) => declaration.code === workflow.family);
         const levelName = familyDeclaration?.levels.find((declared) => declared.level === workflow.level)?.name;
+        const offersLevelAboveSigned = familyDeclaration?.levels.some((declared) => declared.level !== SignatureLevel.Signed) ?? false;
+        const levelRows: TableDataRow[] =
+            workflow.level && (embedsTimestamp(workflow.level) || offersLevelAboveSigned)
+                ? [{ id: 'level', columns: ['Signature Level', levelName ?? getEnumLabel(levelEnum, workflow.level)] }]
+                : [];
         const timestampSource = workflow.timestampSource?.signingProfile;
         const allowedSigningRequestAttributes = workflow.allowedSigningRequestAttributes ?? [];
         const listsThisWorkflow =
             listedFor?.connectorUuid === connector?.uuid && listedFor?.family === workflow.family && listedFor?.level === workflow.level;
         const signingRequestAttributeDescriptors = listsThisWorkflow ? listedSigningRequestAttributes : [];
+        const timestampSourceRows: TableDataRow[] = embedsTimestamp(workflow.level ?? '')
+            ? [
+                  {
+                      id: 'timestampSource',
+                      columns: [
+                          'Timestamp Source',
+                          timestampSource ? (
+                              <Link key="value" to={`/${Resource.SigningProfiles.toLowerCase()}/detail/${timestampSource.uuid}`}>
+                                  {timestampSource.name}
+                              </Link>
+                          ) : (
+                              absent('None')
+                          ),
+                      ],
+                  },
+              ]
+            : [];
 
         return [
             {
@@ -78,27 +101,9 @@ export default function ContentSigningWorkflowDetail({ workflow, signingProfileU
                 ],
             },
             { id: 'connectorUuid', columns: ['Content Signing Formatting Connector UUID', connector?.uuid ?? absent('—')] },
-            {
-                id: 'family',
-                columns: ['Signature Family', familyDeclaration?.label ?? (workflow.family || absent('—'))],
-            },
-            {
-                id: 'level',
-                columns: ['Signature Level', levelName ?? (workflow.level ? getEnumLabel(levelEnum, workflow.level) : absent('—'))],
-            },
-            {
-                id: 'timestampSource',
-                columns: [
-                    'Timestamp Source',
-                    timestampSource ? (
-                        <Link key="value" to={`/${Resource.SigningProfiles.toLowerCase()}/detail/${timestampSource.uuid}`}>
-                            {timestampSource.name}
-                        </Link>
-                    ) : (
-                        absent('None')
-                    ),
-                ],
-            },
+            { id: 'family', columns: ['Signature Family', familyDeclaration?.label ?? (workflow.family || absent('—'))] },
+            ...levelRows,
+            ...timestampSourceRows,
             {
                 id: 'allowedSigningRequestAttributes',
                 columns: [
