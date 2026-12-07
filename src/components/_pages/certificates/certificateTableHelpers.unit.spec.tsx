@@ -400,4 +400,155 @@ describe('buildCertificateDetailBaseRows - certificate type', () => {
         }
         expect(without).toEqual(expect.arrayContaining(['serialNumber', 'certState', 'fingerprint', 'archivationStatus']));
     });
+
+    describe('a CVC', () => {
+        const INSPECTION_SYSTEM_OID = '0.4.0.127.0.7.3.1.2.1';
+        const cvc: Partial<CertificateDetailResponseModel> = {
+            certificateType: CertificateType.Cvc,
+            holderReference: 'SEILMTERM00001',
+            authorityReference: 'SEILMDV00001',
+            role: 'terminal' as CertificateDetailResponseModel['role'],
+            terminalType: INSPECTION_SYSTEM_OID,
+            accessRights: '03',
+            effectiveDate: '2026-10-30',
+            expirationDate: '2027-01-28',
+        };
+
+        function rowsOf(certificate: Partial<CertificateDetailResponseModel>) {
+            return buildCertificateDetailBaseRows(
+                {
+                    uuid: 'cert-1',
+                    displayName: 'SEILMTERM00001',
+                    state: CertificateState.Issued,
+                    ...certificate,
+                } as CertificateDetailResponseModel,
+                undefined,
+                false,
+                { certificateKeyUsage: {}, qcType: {}, renewalWindowSource: {} },
+                (d: Date) => d.toISOString(),
+                (_enumMap, key: string) => key,
+                () => undefined,
+            );
+        }
+
+        const idsOf = (certificate: Partial<CertificateDetailResponseModel>) => rowsOf(certificate).map((row) => row.id);
+
+        it('shows its holder and authority reference, role, terminal type, access rights and dates', () => {
+            const ids = idsOf(cvc);
+
+            expect(ids).toEqual(
+                expect.arrayContaining([
+                    'holderReference',
+                    'authorityReference',
+                    'cvcRole',
+                    'terminalType',
+                    'accessRights',
+                    'effectiveDate',
+                    'expirationDate',
+                ]),
+            );
+        });
+
+        it('shows none of the X.509 rows or the instants of the validity', () => {
+            const ids = idsOf({
+                ...cvc,
+                notBefore: '2026-10-30T00:00:00Z',
+                notAfter: '2027-01-29T00:00:00Z',
+                issuerCommonName: 'SEILMDV00001',
+            });
+
+            expect(ids).not.toEqual(expect.arrayContaining(['validFrom']));
+            expect(ids).not.toContain('expiresAt');
+            expect(ids).not.toContain('serialNumber');
+            expect(ids).not.toContain('issuerCommonName');
+            expect(ids).not.toContain('issuerDN');
+            expect(ids).not.toContain('subjectDN');
+        });
+
+        it('leaves out a CVC row whose value the detail does not have', () => {
+            const ids = idsOf({ certificateType: CertificateType.Cvc, holderReference: 'SEILMTERM00001' });
+
+            expect(ids).toContain('holderReference');
+            expect(ids).not.toContain('authorityReference');
+            expect(ids).not.toContain('terminalType');
+        });
+
+        it('leaves out the date rows of a CVC whose detail has no dates', () => {
+            const ids = idsOf({ certificateType: CertificateType.Cvc, holderReference: 'SEILMTERM00001' });
+
+            expect(ids).not.toContain('effectiveDate');
+            expect(ids).not.toContain('expirationDate');
+        });
+
+        it('shows the role by its label', () => {
+            const role = rowsOf(cvc).find((row) => row.id === 'cvcRole');
+
+            expect(role?.columns[1]).toBe('Terminal');
+        });
+
+        it('shows the terminal type by its name', () => {
+            const terminalType = rowsOf(cvc).find((row) => row.id === 'terminalType');
+
+            expect(terminalType?.columns[1]).toBe('Inspection system');
+        });
+
+        it('shows a terminal type it has no name for by its object identifier', () => {
+            const unknownOid = '0.4.0.127.0.7.3.1.2.9';
+
+            const terminalType = rowsOf({ ...cvc, terminalType: unknownOid }).find((row) => row.id === 'terminalType');
+
+            expect(terminalType?.columns[1]).toBe(unknownOid);
+        });
+
+        it('shows the holder reference, authority reference and access rights as they are', () => {
+            const columnOf = (id: string) => rowsOf(cvc).find((row) => row.id === id)?.columns[1];
+
+            expect(columnOf('holderReference')).toBe('SEILMTERM00001');
+            expect(columnOf('authorityReference')).toBe('SEILMDV00001');
+            expect(columnOf('accessRights')).toBe('03');
+        });
+
+        it('links the authority reference to the issuer in the inventory, and shows it as plain text without one', () => {
+            const linked = rowsOf({ ...cvc, issuerCertificateUuid: 'issuer-uuid' }).find((row) => row.id === 'authorityReference')
+                ?.columns[1] as React.ReactElement<{ to: string; children: string }>;
+
+            expect(linked.props.to).toBe('../certificates/detail/issuer-uuid');
+            expect(linked.props.children).toBe('SEILMDV00001');
+            expect(rowsOf({ ...cvc, issuerCertificateUuid: undefined }).find((row) => row.id === 'authorityReference')?.columns[1]).toBe(
+                'SEILMDV00001',
+            );
+        });
+
+        it.each(['UTC', 'Pacific/Kiritimati', 'America/Los_Angeles'])(
+            'shows the effective and expiration date as the dates they name in %s',
+            (timeZone) => {
+                const original = process.env.TZ;
+                process.env.TZ = timeZone;
+                try {
+                    const textOf = (id: string) => {
+                        const value = rowsOf(cvc).find((row) => row.id === id)?.columns[1] as React.ReactElement<{
+                            children: string;
+                        }>;
+                        return value.props.children;
+                    };
+
+                    expect(textOf('effectiveDate')).toBe('2026-10-30');
+                    expect(textOf('expirationDate')).toBe('2027-01-28');
+                } finally {
+                    if (original === undefined) {
+                        delete process.env.TZ;
+                    } else {
+                        process.env.TZ = original;
+                    }
+                }
+            },
+        );
+
+        it('keeps the X.509 rows of an X.509 certificate', () => {
+            const ids = idsOf({ certificateType: CertificateType.X509, serialNumber: '01' });
+
+            expect(ids).toEqual(expect.arrayContaining(['serialNumber', 'validFrom', 'expiresAt']));
+            expect(ids).not.toContain('holderReference');
+        });
+    });
 });

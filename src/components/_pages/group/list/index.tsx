@@ -11,9 +11,12 @@ import GroupForm from '../form';
 import Widget from 'components/Widget';
 import type { WidgetButtonProps } from 'components/WidgetButtons';
 import { LockWidgetNameEnum } from 'types/user-interface';
+import { Resource, ResourceAction } from 'types/openapi';
+import { useActionAvailability } from 'utils/useActionAvailability';
 
 export default function GroupList() {
     const dispatch = useDispatch();
+    const can = useActionAvailability(Resource.Groups);
 
     const checkedRows = useSelector(selectors.checkedRows);
     const groups = useSelector(selectors.certificateGroups);
@@ -77,6 +80,7 @@ export default function GroupList() {
                 icon: 'plus',
                 disabled: false,
                 tooltip: 'Create',
+                requires: can(ResourceAction.Create),
                 onClick: handleOpenAddModal,
             },
             {
@@ -88,7 +92,7 @@ export default function GroupList() {
                 },
             },
         ],
-        [checkedRows, handleOpenAddModal],
+        [checkedRows, handleOpenAddModal, can],
     );
 
     const groupsTableHeaders: TableHeader[] = useMemo(

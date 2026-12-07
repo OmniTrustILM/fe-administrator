@@ -12,8 +12,9 @@ import { WorkflowListKey, useListViewReset } from 'utils/listViewState';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import Select from 'components/Select';
-import { PlatformEnum, type Resource } from 'types/openapi';
+import { PlatformEnum, Resource, ResourceAction } from 'types/openapi';
 import { useRuleEvaluatorResourceOptions } from 'utils/rules';
+import { useActionAvailability } from 'utils/useActionAvailability';
 
 const LIST_FILTER_KEY = WorkflowListKey.executions;
 
@@ -54,6 +55,7 @@ const ExecutionsList = () => {
     }, [getFreshListActionGroups]);
 
     const { resourceOptionsWithRuleEvaluator } = useRuleEvaluatorResourceOptions();
+    const can = useActionAvailability(Resource.Actions);
 
     const executionsDataHeaders: TableHeader[] = useMemo(
         () => [
@@ -132,6 +134,7 @@ const ExecutionsList = () => {
                 icon: 'plus',
                 disabled: false,
                 tooltip: 'Create',
+                requires: can(ResourceAction.Create),
                 onClick: () => navigate(`../executions/add`),
             },
             {
@@ -141,7 +144,7 @@ const ExecutionsList = () => {
                 onClick: () => setConfirmDelete(true),
             },
         ],
-        [checkedRows, resourceOptionsWithRuleEvaluator, navigate, selectedResource, setSelectedResource],
+        [checkedRows, resourceOptionsWithRuleEvaluator, navigate, selectedResource, setSelectedResource, can],
     );
 
     return (

@@ -62,6 +62,7 @@ export default function FileUpload({
             const contentType = fileInfo.split(',')[0].split(':')[1].split(';')[0];
             const fileContent = fileInfo.split(',')[1];
 
+            readerRef.current = undefined;
             reportedContentRef.current = fileContent;
             setFileContent(fileContent);
             setFileName(fileName);
@@ -82,6 +83,7 @@ export default function FileUpload({
             };
             reader.onerror = () => {
                 if (readerRef.current !== reader) return;
+                readerRef.current = undefined;
                 setReadError(`The file ${file.name} could not be read.`);
                 // A failed read changes nothing, so the content still shown is reported again to a caller that dropped it.
                 if (reportedContentRef.current) onFileContentLoaded(reportedContentRef.current);
@@ -131,7 +133,8 @@ export default function FileUpload({
     );
 
     const onFileInputTextBlurred = useCallback(() => {
-        if (!reportedContentRef.current) return;
+        // The content reported so far belongs to the file that a read still running replaces
+        if (readerRef.current || !reportedContentRef.current) return;
         onFileContentLoaded(reportedContentRef.current);
     }, [onFileContentLoaded]);
 

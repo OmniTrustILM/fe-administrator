@@ -11,11 +11,12 @@
  */
 
 /**
- *
+ * Format of a certificate request. The request is always sent Base64-encoded. pkcs10 and crmf are the DER of the PKCS#10 or CRMF structure and apply to X.509. cvc is the DER of the complete card verifiable certificate request, including the authentication data object around it when the request is authenticated, and applies to CVC
  * @export
  * @enum {string}
  */
 export enum CertificateRequestFormat {
     Pkcs10 = 'pkcs10',
     Crmf = 'crmf',
+    Cvc = 'cvc',
 }

@@ -16,7 +16,10 @@ import {
     getCertificateStatusBadgeColor,
     getCertificateStatusColor,
     downloadFile,
+    isBlankUploadContent,
     isX509Certificate,
+    isAuthenticatedCvcRequest,
+    normalizeCvcUploadContent,
     issueRequestFormatFor,
     supportsOperation,
 } from './certificate';
@@ -298,7 +301,97 @@ describe('issueRequestFormatFor', () => {
         expect(issueRequestFormatFor(certificateType)).toBe(CertificateRequestFormat.Pkcs10);
     });
 
+    test('names the CV request for a CVC', () => {
+        expect(issueRequestFormatFor(CertificateType.Cvc)).toBe(CertificateRequestFormat.Cvc);
+    });
+
     test('names no format for another type, leaving the default of that type to Core', () => {
         expect(issueRequestFormatFor(CertificateType.Ssh)).toBeUndefined();
+    });
+});
+
+describe('normalizeCvcUploadContent', () => {
+    // 7F 21 05 01 02 03 04 05: the start of a certificate request, with arbitrary content
+    const requestBytes = Uint8Array.from([0x7f, 0x21, 0x05, 0x01, 0x02, 0x03, 0x04, 0x05]);
+    const requestBase64 = btoa(String.fromCharCode(...requestBytes));
+    const textAsReported = (text: string) => btoa(text);
+
+    test('keeps the content of a chosen file, which already is the base64 of the request', () => {
+        expect(normalizeCvcUploadContent(requestBase64)).toBe(requestBase64);
+    });
+
+    test('takes pasted base64 text for the request it names', () => {
+        expect(normalizeCvcUploadContent(textAsReported(requestBase64))).toBe(requestBase64);
+    });
+
+    test('takes pasted base64 text without its padding for the padded request', () => {
+        const unpadded = requestBase64.replace(/=+$/, '');
+        expect(unpadded).not.toBe(requestBase64);
+
+        expect(normalizeCvcUploadContent(textAsReported(unpadded))).toBe(requestBase64);
+    });
+
+    test('ignores the line breaks of pasted base64 text', () => {
+        const wrapped = `${requestBase64.slice(0, 4)}\n${requestBase64.slice(4)}\n`;
+
+        expect(normalizeCvcUploadContent(textAsReported(wrapped))).toBe(requestBase64);
+    });
+
+    test('keeps the content of a file that holds an authenticated request', () => {
+        const authenticated = btoa(String.fromCharCode(0x67, 0x82, 0x01, 0xe9, 0x7f, 0x21));
+
+        expect(normalizeCvcUploadContent(authenticated)).toBe(authenticated);
+    });
+
+    test('takes a pasted authenticated request for its own base64', () => {
+        const authenticated = btoa(String.fromCharCode(0x67, 0x82, 0x01, 0xe9, 0x7f, 0x21));
+
+        expect(normalizeCvcUploadContent(textAsReported(authenticated))).toBe(authenticated);
+    });
+
+    test('keeps pasted text that does not name a CV request', () => {
+        const other = textAsReported('MIIBIjANBgkqhkiG9w0B');
+
+        expect(normalizeCvcUploadContent(other)).toBe(other);
+    });
+
+    test('returns an empty content as it is', () => {
+        expect(normalizeCvcUploadContent('')).toBe('');
+    });
+});
+
+describe('isBlankUploadContent', () => {
+    test.each([
+        ['nothing', ''],
+        ['pasted spaces and line breaks', btoa('  \n \t')],
+        ['a pasted non-breaking space and byte order mark', btoa(String.fromCharCode(...new TextEncoder().encode('\u00a0\ufeff')))],
+    ])('is true for %s', (_name, content) => {
+        expect(isBlankUploadContent(content)).toBe(true);
+    });
+
+    test.each([
+        ['pasted text', btoa('MIIBWjCC')],
+        ['the bytes of a file', btoa(String.fromCharCode(0x7f, 0x21, 0x01, 0x01))],
+        ['bytes that are not UTF-8 text', btoa(String.fromCharCode(0x67, 0x82, 0x01, 0xe9))],
+    ])('is false for %s', (_name, content) => {
+        expect(isBlankUploadContent(content)).toBe(false);
+    });
+});
+
+describe('isAuthenticatedCvcRequest', () => {
+    const authenticated = btoa(String.fromCharCode(0x67, 0x82, 0x01, 0xe9, 0x7f, 0x21, 0x05, 0x01));
+    const plain = btoa(String.fromCharCode(0x7f, 0x21, 0x05, 0x01));
+
+    test('accepts a request that its outer signature wraps, as a file and as pasted text', () => {
+        expect(isAuthenticatedCvcRequest(authenticated)).toBe(true);
+        expect(isAuthenticatedCvcRequest(btoa(authenticated))).toBe(true);
+    });
+
+    test('refuses a plain request, an empty one and content that is no base64', () => {
+        expect(isAuthenticatedCvcRequest(plain)).toBe(false);
+        expect(isAuthenticatedCvcRequest(btoa(plain))).toBe(false);
+        expect(isAuthenticatedCvcRequest('')).toBe(false);
+        expect(isAuthenticatedCvcRequest(undefined)).toBe(false);
+        expect(isAuthenticatedCvcRequest('not base64!')).toBe(false);
     });
 });
