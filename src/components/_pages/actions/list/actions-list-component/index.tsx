@@ -11,7 +11,7 @@ import { WorkflowListKey, useListViewReset } from 'utils/listViewState';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRunOnSuccessfulFinish } from 'utils/common-hooks';
 import { Link } from 'react-router';
-import { PlatformEnum, type Resource } from 'types/openapi';
+import { PlatformEnum, Resource } from 'types/openapi';
 
 import { useRuleEvaluatorResourceOptions } from 'utils/rules';
 import { useResourceFilterButtons } from '../../../rules/list/useResourceFilterButtons';
@@ -119,6 +119,7 @@ const ActionsList = () => {
     );
 
     const buttons = useResourceFilterButtons({
+        ownerResource: Resource.Actions,
         resourceOptionsWithRuleEvaluator,
         selectedResource,
         setSelectedResource,

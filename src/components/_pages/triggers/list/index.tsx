@@ -13,16 +13,18 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRunOnSuccessfulFinish } from 'utils/common-hooks';
 import { Link } from 'react-router';
 import Select from 'components/Select';
-import { PlatformEnum, type Resource } from 'types/openapi';
+import { PlatformEnum, Resource, ResourceAction } from 'types/openapi';
 
 import { actions as resourceActions, selectors as resourceSelectors } from 'ducks/resource';
 import TriggerForm from '../form';
+import { useActionAvailability } from 'utils/useActionAvailability';
 
 const LIST_FILTER_KEY = WorkflowListKey.triggers;
 
 const TriggerList = () => {
     const triggers = useSelector(rulesSelectors.triggers);
     const dispatch = useDispatch();
+    const can = useActionAvailability(Resource.Triggers);
     const { canReset, resetView } = useListViewReset(LIST_FILTER_KEY);
 
     const resourceTypeEnum = useSelector(enumSelectors.platformEnum(PlatformEnum.Resource));
@@ -179,6 +181,7 @@ const TriggerList = () => {
                 icon: 'plus',
                 disabled: false,
                 tooltip: 'Create',
+                requires: can(ResourceAction.Create),
                 onClick: handleOpenAddModal,
             },
             {
@@ -188,7 +191,7 @@ const TriggerList = () => {
                 onClick: () => setConfirmDelete(true),
             },
         ],
-        [checkedRows, triggerResourceOptions, selectedResource, setSelectedResource, handleOpenAddModal],
+        [checkedRows, triggerResourceOptions, selectedResource, setSelectedResource, handleOpenAddModal, can],
     );
 
     return (
