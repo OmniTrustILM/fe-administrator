@@ -7,7 +7,7 @@ type MockButton = {
     icon?: string;
     onClick?: () => void;
     disabled?: boolean;
-    requires?: { available: boolean };
+    requires?: { available: boolean; reason?: string };
 };
 
 type MockDialogButton = {
@@ -72,6 +72,7 @@ export const widgetMockModule = () => ({
                     title={button.tooltip}
                     onClick={button.onClick}
                     disabled={button.disabled || button.requires?.available === false}
+                    data-reason={button.requires?.reason}
                 >
                     {button.icon}
                 </button>
