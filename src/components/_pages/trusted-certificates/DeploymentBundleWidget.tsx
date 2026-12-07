@@ -60,8 +60,12 @@ export default function DeploymentBundleWidget({ certificates }: Readonly<Props>
                     id: certificate.fingerprint,
                     columns: [
                         subjectCell(certificate),
-                        <span key="issuer" title={certificate.issuer}>
-                            {certificate.issuer}
+                        <span
+                            key="issuer"
+                            title={certificate.issuer}
+                            data-testid={`trusted-certificates-bundle-issuer-${certificate.fingerprint}`}
+                        >
+                            {formatTrustedCertificateValue(certificate.issuer)}
                         </span>,
                         <SerialNumberCell key="serial" id={`bundle-${certificate.fingerprint}`} serialNumber={certificate.serialNumber} />,
                         <PurposeChips key="purposes" purposes={purposesOf(certificate)} />,

@@ -157,6 +157,13 @@ test.describe('TrustedCertificatesList', () => {
         await expect(link).toHaveAttribute('href', '/certificates/detail/cert-empty');
     });
 
+    test('shows the list placeholder for an empty bundle issuer', async ({ mount, page }) => {
+        const deployment = deploymentWith(bundleCert('CN=Leaf', { fingerprint: 'fp-no-issuer', issuer: '' }));
+        await mount(<TrustedCertificateListWithStore platform={deployment} rows={[row('tc-1')]} trustActions={ALL} />);
+
+        await expect(page.getByTestId('trusted-certificates-bundle-issuer-fp-no-issuer')).toHaveText('-');
+    });
+
     test('trusts a bundle certificate for the platform when Core reports no purposes', async ({ mount, page }) => {
         const deployment = deploymentWith(bundleCert('CN=Older Core', { fingerprint: 'fp-old', purposes: undefined }));
         await mount(<TrustedCertificateListWithStore platform={deployment} rows={[row('tc-1')]} trustActions={ALL} />);
