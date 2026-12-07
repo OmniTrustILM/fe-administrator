@@ -26,13 +26,6 @@ const expiryOf = (notAfter: Date | undefined, expiring: boolean, now: Date): Exp
 
 const inDays = (days: number) => `in ${days} day${days === 1 ? '' : 's'}`;
 
-/** The expiry warning of a trusted certificate, written to follow its expiry date. */
-export const expiryWarning = (notAfter: Date | undefined, expiring: boolean, now: Date = new Date()): string | undefined => {
-    const expiry = expiryOf(notAfter, expiring, now);
-    if (!expiry) return undefined;
-    return expiry.expired ? 'expired' : `expires ${inDays(expiry.daysLeft)}`;
-};
-
 /** The expiry badge of a trusted certificate, for its Status column. */
 export const expiryBadge = (
     notAfter: Date | undefined,
