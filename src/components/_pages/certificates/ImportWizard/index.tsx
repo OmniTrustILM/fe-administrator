@@ -109,7 +109,8 @@ const asksForPassword = (readWithPassword: boolean, status: number | undefined) 
 
 /**
  * Why a custom attribute listing failed. A user whom Core refuses the listing (403) has no custom attributes to fill in,
- * which is no failure to wait for or retry: if a required one exists, Core refuses the import itself.
+ * which is no failure to wait for or retry. Core skips custom attribute validation for an empty list, so such an import
+ * can succeed without a required custom attribute.
  */
 const listingFailure = (error: string | undefined, status: number | undefined) => (status === 403 ? undefined : error);
 
