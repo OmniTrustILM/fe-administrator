@@ -113,7 +113,7 @@ export type CertificateDownloadFormTestWrapperProps = Readonly<{
     /** Base64 content a plain download is answered with; it stays in flight when absent. */
     certificateDownloadContent?: string;
     /** Naming of the certificate the detail holds by the time the download is answered. */
-    namingWhenAnswered?: CertificateDownloadFormTestWrapperProps['naming'];
+    namingWhenAnswered?: NonNullable<CertificateDownloadFormTestWrapperProps['naming']>;
     onAction?: (action: UnknownAction) => void;
 }>;
 

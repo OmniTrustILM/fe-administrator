@@ -28,11 +28,24 @@ type Props = Readonly<{
     setSelectedAttributesInfo: (attributes: AttributeResponseModel[] | null) => void;
 }>;
 
+/**
+ * The rows of a CVC request that an X.509 request has no counterpart of: the holder and authority reference it asks for and,
+ * when it is authenticated, the reference of the key that authenticated it.
+ */
+function cvcRequestRows(request: NonNullable<CertificateDetailResponseModel['certificateRequest']>): TableDataRow[] {
+    const row = (id: string, label: string, value: string | undefined): TableDataRow[] => (value ? [{ id, columns: [label, value] }] : []);
+    return [
+        ...row('holderReference', 'Holder Reference', request.holderReference),
+        ...row('authorityReference', 'Authority Reference', request.authorityReference),
+        ...row('authenticatedBy', 'Authenticated By', request.authenticatedBy),
+    ];
+}
+
 export default function CertificateRequestContent({ certificate, isBusy, getFreshCertificateDetail, setSelectedAttributesInfo }: Props) {
     const copyToClipboard = useCopyToClipboard();
     const csrDropdownTrigger = useRef<HTMLButtonElement>(null);
 
-    const certificateRequestFormatEnum = useSelector(enumSelectors.platformEnum(PlatformEnum.CertificateFormat));
+    const certificateRequestFormatEnum = useSelector(enumSelectors.platformEnum(PlatformEnum.CertificateRequestFormat));
     const certificateTypeEnum = useSelector(enumSelectors.platformEnum(PlatformEnum.CertificateType));
 
     const detailHeaders: TableHeader[] = useMemo(() => createWidgetDetailHeaders(), []);
@@ -145,6 +158,7 @@ export default function CertificateRequestContent({ certificate, isBusy, getFres
                           ),
                       ],
                   },
+                  ...cvcRequestRows(certificate.certificateRequest),
                   shown(certificate.certificateRequest.publicKeyAlgorithm)
                       ? {
                             id: 'publicKeyAlgorithm',

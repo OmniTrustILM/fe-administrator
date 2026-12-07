@@ -204,6 +204,43 @@ function useDropRequestWithItsUpload(uploadShown: boolean, dropRequest: () => vo
     }, [uploadShown, dropRequest]);
 }
 
+/** What the upload field of the request reports: the content it drops and the content it holds once loaded. */
+function useRequestUploadHandlers(
+    dropRequest: () => void,
+    setFileContent: (content: string) => void,
+    setRequestMissing: (missing: boolean) => void,
+    previewedRequest: React.RefObject<boolean>,
+    health: unknown,
+) {
+    const dispatch = useDispatch();
+
+    const onContentChange = useCallback(() => {
+        // The previous CSR goes with its content, so that only a newly loaded one is submitted.
+        dropRequest();
+        dispatch(certificateActions.clearIssueErrors());
+    }, [dropRequest, dispatch]);
+
+    const onFileContentLoaded = useCallback(
+        (uploadedContent: string) => {
+            setFileContent(uploadedContent);
+            if (!isBlankUploadContent(uploadedContent)) setRequestMissing(false);
+            dispatch(certificateActions.clearIssueErrors());
+            // The type may have changed while the file was being read.
+            if (health && previewedRequest.current) {
+                dispatch(
+                    utilsCertificateRequestActions.parseCertificateRequest({
+                        content: uploadedContent,
+                        requestParseType: ParseRequestRequestDtoParseTypeEnum.Basic,
+                    }),
+                );
+            }
+        },
+        [setFileContent, setRequestMissing, previewedRequest, health, dispatch],
+    );
+
+    return { onContentChange, onFileContentLoaded };
+}
+
 interface CertificateFormProps {
     onCancel?: () => void;
 }
@@ -531,6 +568,13 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
 
     // A preview and a parse error belong to the type they were made for, so both go when the request stops or starts being previewed.
     const previewedRequest = useRef(previewsRequest);
+    const { onContentChange, onFileContentLoaded } = useRequestUploadHandlers(
+        dropRequest,
+        setFileContent,
+        setRequestMissing,
+        previewedRequest,
+        health,
+    );
     useEffect(() => {
         if (previewedRequest.current === previewsRequest) return;
         previewedRequest.current = previewsRequest;
@@ -834,27 +878,8 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
                                         required
                                         fileType={isCvcRequest ? 'CV request' : 'CSR'}
                                         error={parseError ?? missingRequestMessage(requestMissing, isCvcRequest)}
-                                        onContentChange={() => {
-                                            // The previous CSR goes with its content, so that only a newly loaded one is submitted.
-                                            setFileContent('');
-                                            setRequestMissing(false);
-                                            dispatch(utilsCertificateRequestActions.reset());
-                                            dispatch(certificateActions.clearIssueErrors());
-                                        }}
-                                        onFileContentLoaded={(uploadedContent) => {
-                                            setFileContent(uploadedContent);
-                                            if (!isBlankUploadContent(uploadedContent)) setRequestMissing(false);
-                                            dispatch(certificateActions.clearIssueErrors());
-                                            // The type may have changed while the file was being read.
-                                            if (health && previewedRequest.current) {
-                                                dispatch(
-                                                    utilsCertificateRequestActions.parseCertificateRequest({
-                                                        content: uploadedContent,
-                                                        requestParseType: ParseRequestRequestDtoParseTypeEnum.Basic,
-                                                    }),
-                                                );
-                                            }
-                                        }}
+                                        onContentChange={onContentChange}
+                                        onFileContentLoaded={onFileContentLoaded}
                                     />
 
                                     {certificate && <CertificateAttributes csr certificate={certificate} />}

@@ -12,6 +12,17 @@ import CertificateRenewDialog from './index';
 
 type RenewData = { fileContent?: string; authorizationSecret?: string; attributes?: unknown[] };
 
+const recordedActions = {
+    match: (action: unknown) => {
+        const { type } = action as { type: string };
+        return (
+            type.startsWith('certificates/') ||
+            type === 'utilsCertificateRequest/reset' ||
+            type === 'utilsCertificateRequest/parseCertificateRequest'
+        );
+    },
+};
+
 export type CertificateRenewDialogTestWrapperProps = Readonly<{
     /** Replaces the generated certificate entirely (registrationState and identity are then ignored). */
     certificate?: CertificateDetailResponseModel;
@@ -104,7 +115,7 @@ export function CertificateRenewDialogTestWrapper({
     );
     const [renewPayload, setRenewPayload] = useState<RenewData>();
 
-    const { store, dispatched } = useRecordingStore(preloadedState ?? loadedRegisterSchema, 'certificates/', rootReducer);
+    const { store, dispatched } = useRecordingStore(preloadedState ?? loadedRegisterSchema, recordedActions, rootReducer);
 
     const [open, setOpen] = useState(true);
 
