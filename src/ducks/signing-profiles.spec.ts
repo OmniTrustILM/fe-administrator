@@ -511,7 +511,7 @@ describe('signingProfiles slice', () => {
         test('names the selection Core listed', () => {
             const next = reducer(
                 listing,
-                actions.listContentSigningProfileAttributesSuccess({ profileAttributes: [], requestAttributes: [] }),
+                actions.listContentSigningProfileAttributesSuccess({ signingProfileAttributes: [], signingRequestAttributes: [] }),
             );
 
             expect(listedFor(next)).toEqual(selection);

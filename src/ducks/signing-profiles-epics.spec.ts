@@ -1076,7 +1076,7 @@ describe('signingProfiles epics', () => {
                 signingProfiles: {
                     listSignatureFormattingConnectorContentSigningAttributes: (args: any) => {
                         capturedArgs = args;
-                        return of({ profileAttributes: [], requestAttributes: [] });
+                        return of({ signingProfileAttributes: [], signingRequestAttributes: [] });
                     },
                 },
             },
@@ -1116,7 +1116,7 @@ describe('signingProfiles epics', () => {
             {
                 signingProfiles: {
                     listSignatureFormattingConnectorContentSigningAttributes: () =>
-                        of({ profileAttributes: [listDescriptor], requestAttributes: [{ uuid: 'r-1' }] }),
+                        of({ signingProfileAttributes: [listDescriptor], signingRequestAttributes: [{ uuid: 'r-1' }] }),
                 },
             },
             1,
@@ -1125,15 +1125,15 @@ describe('signingProfiles epics', () => {
 
         expect(emitted[0]).toEqual(
             signingProfileActions.listContentSigningProfileAttributesSuccess({
-                profileAttributes: [listDescriptor] as any,
-                requestAttributes: [{ uuid: 'r-1' }] as any,
+                signingProfileAttributes: [listDescriptor] as any,
+                signingRequestAttributes: [{ uuid: 'r-1' }] as any,
             }),
         );
     });
 
     test('listContentSigningProfileAttributes answers only the newest of overlapping requests', async () => {
         const { default: epics } = await import('./signing-profiles-epics');
-        const answers: Record<string, Subject<{ profileAttributes: any[]; requestAttributes: any[] }>> = {
+        const answers: Record<string, Subject<{ signingProfileAttributes: any[]; signingRequestAttributes: any[] }>> = {
             [SignatureLevel.Signed]: new Subject(),
             [SignatureLevel.Timestamped]: new Subject(),
         };
@@ -1153,13 +1153,13 @@ describe('signingProfiles epics', () => {
             signingProfileActions.listContentSigningProfileAttributes({ connectorUuid: 'cn-1', family: 'pades', level });
         action$.next(select(SignatureLevel.Signed));
         action$.next(select(SignatureLevel.Timestamped));
-        answers[SignatureLevel.Timestamped].next({ profileAttributes: [{ uuid: 'tsa-url' }], requestAttributes: [] });
-        answers[SignatureLevel.Signed].next({ profileAttributes: [{ uuid: 'stale' }], requestAttributes: [] });
+        answers[SignatureLevel.Timestamped].next({ signingProfileAttributes: [{ uuid: 'tsa-url' }], signingRequestAttributes: [] });
+        answers[SignatureLevel.Signed].next({ signingProfileAttributes: [{ uuid: 'stale' }], signingRequestAttributes: [] });
 
         expect(emitted).toEqual([
             signingProfileActions.listContentSigningProfileAttributesSuccess({
-                profileAttributes: [{ uuid: 'tsa-url' }] as any,
-                requestAttributes: [],
+                signingProfileAttributes: [{ uuid: 'tsa-url' }] as any,
+                signingRequestAttributes: [],
             }),
         ]);
     });

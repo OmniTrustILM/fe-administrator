@@ -417,10 +417,10 @@ const listContentSigningProfileAttributes: AppEpic = (action$, state$, deps) => 
         filter(slice.actions.listContentSigningProfileAttributes.match),
         switchMap((action) =>
             deps.apiClients.signingProfiles.listSignatureFormattingConnectorContentSigningAttributes(action.payload).pipe(
-                map(({ profileAttributes, requestAttributes }) =>
+                map(({ signingProfileAttributes, signingRequestAttributes }) =>
                     slice.actions.listContentSigningProfileAttributesSuccess({
-                        profileAttributes: profileAttributes ?? [],
-                        requestAttributes: requestAttributes ?? [],
+                        signingProfileAttributes: signingProfileAttributes ?? [],
+                        signingRequestAttributes: signingRequestAttributes ?? [],
                     }),
                 ),
                 catchError((error) => of(slice.actions.listContentSigningProfileAttributesFailure({ reason: extractErrorReason(error) }))),

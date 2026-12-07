@@ -2,12 +2,12 @@ import type { AttributeDescriptorModel } from 'types/attributes';
 import type { BaseAttributeDto } from 'types/openapi';
 import { describe, expect, it } from 'vitest';
 import {
-    allowedRequestAttributeDescriptorsOf,
+    allowedSigningRequestAttributeDescriptorsOf,
     permissionTitleOf,
     readableGroupTitle,
     withPanesByKind,
     withPermission,
-} from './requestAttributePermissions';
+} from './signingRequestAttributePermissions';
 
 describe('readableGroupTitle', () => {
     it('reads a snake_case group code as a sentence', () => {
@@ -29,7 +29,7 @@ describe('permissionTitleOf', () => {
         expect(permissionTitleOf('signature_appearance', declared)).toBe('Signature appearance');
     });
 
-    it('names an ungrouped request attribute by its label', () => {
+    it('names an ungrouped signing request attribute by its label', () => {
         expect(permissionTitleOf('timestamp-policy', declared)).toBe('Timestamp policy');
     });
 
@@ -73,7 +73,7 @@ describe('withPanesByKind', () => {
         ]);
     });
 
-    it("moves a request group's profile attributes into a pane of their own right after the group", () => {
+    it("moves a request group's signing profile attributes into a pane of their own right after the group", () => {
         const page = descriptor('page', 'appearance');
 
         const regrouped = withPanesByKind(
@@ -92,20 +92,20 @@ describe('withPanesByKind', () => {
         const page = descriptor('page', 'appearance');
         const corner = descriptor('corner', 'placement');
         const image = descriptor('image', 'appearance');
-        const requestAttributes = [page, corner, image] as unknown as BaseAttributeDto[];
+        const signingRequestAttributes = [page, corner, image] as unknown as BaseAttributeDto[];
 
-        const regrouped = withPanesByKind([descriptor('font', 'appearance'), page, corner, image], requestAttributes);
+        const regrouped = withPanesByKind([descriptor('font', 'appearance'), page, corner, image], signingRequestAttributes);
 
         const paneOrder = [...new Set(panes(regrouped).map(([, group]) => group))];
         expect(paneOrder).toEqual(['appearance', '__profile__:appearance', 'placement']);
     });
 
-    it('keeps a group that holds only profile attributes in one pane', () => {
+    it('keeps a group that holds only signing profile attributes in one pane', () => {
         expect(panes(withPanesByKind([descriptor('font', 'appearance')], []))).toEqual([['font', 'appearance']]);
     });
 });
 
-describe('allowedRequestAttributeDescriptorsOf', () => {
+describe('allowedSigningRequestAttributeDescriptorsOf', () => {
     const descriptor = (name: string, group?: string) => ({ name, properties: { label: name, group } }) as unknown as BaseAttributeDto;
     const names = (descriptors: BaseAttributeDto[]) => descriptors.map((allowed) => allowed.name);
 
@@ -115,15 +115,15 @@ describe('allowedRequestAttributeDescriptorsOf', () => {
             descriptor('placementWidth', 'placement'),
             descriptor('reason', 'context'),
         ];
-        expect(names(allowedRequestAttributeDescriptorsOf(descriptors, ['placement']))).toEqual(['placementPage', 'placementWidth']);
+        expect(names(allowedSigningRequestAttributeDescriptorsOf(descriptors, ['placement']))).toEqual(['placementPage', 'placementWidth']);
     });
 
     it('keeps an attribute without a group that is allowed by its own name', () => {
         const descriptors = [descriptor('visibleSignature'), descriptor('location')];
-        expect(names(allowedRequestAttributeDescriptorsOf(descriptors, ['location']))).toEqual(['location']);
+        expect(names(allowedSigningRequestAttributeDescriptorsOf(descriptors, ['location']))).toEqual(['location']);
     });
 
     it('drops a grouped attribute allowed only by its own name', () => {
-        expect(allowedRequestAttributeDescriptorsOf([descriptor('reason', 'context')], ['reason'])).toEqual([]);
+        expect(allowedSigningRequestAttributeDescriptorsOf([descriptor('reason', 'context')], ['reason'])).toEqual([]);
     });
 });
