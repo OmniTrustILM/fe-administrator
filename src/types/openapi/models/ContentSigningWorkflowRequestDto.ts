@@ -13,7 +13,7 @@
 import type { RequestAttribute, SignatureLevel, SigningWorkflowType, TimestampSourceRequestDto } from './';
 
 /**
- * Content signing workflow configuration request. The validation material that LONG_TERM and ARCHIVAL embed is fetched by the Signature Formatting Provider and needs no configuration here.
+ * Content signing workflow configuration request
  * @export
  * @interface ContentSigningWorkflowRequestDto
  */
