@@ -1,6 +1,7 @@
 import { type ReactElement, useEffect } from 'react';
 import { useFormContext, useWatch } from 'react-hook-form';
 import { useDispatch, useSelector } from 'react-redux';
+import { useParams } from 'react-router';
 import AttributeEditor from 'components/Attributes/AttributeEditor';
 import Widget from 'components/Widget';
 import { actions as signingProfileActions, selectors as signingProfileSelectors } from 'ducks/signing-profiles';
@@ -28,6 +29,7 @@ export default function SigningSchemeFields({ savedSigningOperationAttributes }:
     const signingScheme = useWatch({ control, name: 'signingScheme' });
     const managedSigningType = useWatch({ control, name: 'managedSigningType' });
     const workflowType = useWatch({ control, name: 'workflowType' });
+    const { id } = useParams();
 
     return (
         <div className="space-y-4">
@@ -52,7 +54,7 @@ export default function SigningSchemeFields({ savedSigningOperationAttributes }:
                     {workflowType === SigningWorkflowType.RawSigning && (
                         <p className="text-sm text-content-muted">{RAW_SIGNING_ALGORITHM_NOTE}</p>
                     )}
-                    {isCertificatePurposeWorkflowType(workflowType) && <CertificatePurposeFields key={workflowType} />}
+                    {isCertificatePurposeWorkflowType(workflowType) && <CertificatePurposeFields key={`${workflowType}:${id ?? ''}`} />}
                     <SigningCertificateField />
                     <SigningOperationAttributes savedAttributes={savedSigningOperationAttributes} />
                 </>

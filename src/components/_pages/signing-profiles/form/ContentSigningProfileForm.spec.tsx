@@ -146,6 +146,21 @@ test.describe('SigningProfileForm - content signing workflow', () => {
         await expect(page.getByTestId('hostname-list-input-requiredExtendedKeyUsageOidInput')).toHaveCount(0);
     });
 
+    test("drops a half-entered OID when another profile's edit page opens", async ({ mount, page }) => {
+        await mount(
+            <ContentSigningProfileFormTestWrapper core={{ ...core, editedProfile: savedProfile, linkedProfile: invoiceSigningProfile }} />,
+        );
+        await expect(page.locator('#signingProfileName')).toHaveValue('DocumentSigning');
+        await page.getByRole('tab', { name: TAB_SIGNING_SCHEME }).click();
+        await page.getByTestId('hostname-list-input-requiredExtendedKeyUsageOidInput').fill('1.3.6');
+
+        await page.getByRole('link', { name: 'Edit InvoiceSigning' }).click();
+
+        await expect(page.locator('#signingProfileName')).toHaveValue('InvoiceSigning');
+        await page.getByRole('tab', { name: TAB_SIGNING_SCHEME }).click();
+        await expect(page.getByTestId('hostname-list-input-requiredExtendedKeyUsageOidInput')).toHaveValue('');
+    });
+
     test('asks again for the certificates when a certificate-purpose knob changes', async ({ mount, page }) => {
         await mount(<ContentSigningProfileFormTestWrapper core={core} />);
         await chooseWorkflow(page, 'Content Signing');

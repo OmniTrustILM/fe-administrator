@@ -67,7 +67,7 @@ export interface CoreAnswers {
     saveRefusal?: string;
     /** Formatting-attribute listing another profile's edit page left in the store, of the PAdES family. */
     cachedListing?: { connectorUuid: string; level: SignatureLevel };
-    /** Custom attributes a signing profile carries. */
+    /** Custom attribute definitions available to signing profiles. */
     customAttributes?: CustomAttributeModel[];
 }
 
