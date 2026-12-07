@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 
 import CustomTable, { type TableDataRow, type TableHeader } from 'components/CustomTable';
 import Widget from 'components/Widget';
-import { type PlatformBundleCertificateDto, TrustedCertificatePurpose } from 'types/openapi';
+import type { PlatformBundleCertificateDto } from 'types/openapi';
 import { dateFormatter } from 'utils/dateUtil';
 import { expiryWarning, formatTrustedCertificateValue } from 'utils/trusted-certificate';
 
@@ -25,9 +25,6 @@ const headers: TableHeader[] = [
     { id: 'purposes', content: 'Trusted for' },
     { id: 'notAfter', content: 'Expires', sortable: true },
 ];
-
-// A Core without this field sends no purposes; a bundle entry is always trusted for the platform.
-const purposesOf = (certificate: PlatformBundleCertificateDto) => certificate.purposes ?? [TrustedCertificatePurpose.Platform];
 
 // The cell keeps the subject as its text, which the table sorts by.
 function subjectCell(certificate: PlatformBundleCertificateDto) {
@@ -68,7 +65,7 @@ export default function DeploymentBundleWidget({ certificates }: Readonly<Props>
                             {formatTrustedCertificateValue(certificate.issuer)}
                         </span>,
                         <SerialNumberCell key="serial" id={`bundle-${certificate.fingerprint}`} serialNumber={certificate.serialNumber} />,
-                        <PurposeChips key="purposes" purposes={purposesOf(certificate)} />,
+                        <PurposeChips key="purposes" purposes={certificate.purposes} />,
                         <span key="expires">
                             {dateFormatter(certificate.notAfter)}
                             {warning && <span className="ml-2 text-warning">{warning}</span>}

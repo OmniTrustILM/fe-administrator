@@ -71,5 +71,5 @@ export interface PlatformBundleCertificateDto {
      * @type {Array<TrustedCertificatePurpose>}
      * @memberof PlatformBundleCertificateDto
      */
-    purposes?: Array<TrustedCertificatePurpose>;
+    purposes: Array<TrustedCertificatePurpose>;
 }
