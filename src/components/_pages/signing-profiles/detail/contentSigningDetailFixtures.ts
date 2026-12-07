@@ -9,6 +9,7 @@ import {
     type SigningProfileDto,
     SigningProtocol,
     SigningScheme,
+    SigningWorkflowType,
     type StaticKeyManagedSigningDto,
 } from 'types/openapi';
 import type { DetailCoreAnswers } from './ContentSigningProfileDetailTestWrapper';
@@ -36,6 +37,11 @@ export const signedProfile: SigningProfileDto = {
         allowedRequestAttributes: [],
     } as ContentSigningWorkflowDto,
 };
+
+export const timestampingProfile: SigningProfileDto = {
+    ...savedProfile,
+    workflow: { type: SigningWorkflowType.Timestamping, signatureFormattingConnector: { uuid: 'c-tsp', name: 'Timestamp Connector' } },
+} as SigningProfileDto;
 
 export const ilmNativeProfile: SigningProfileDto = { ...savedProfile, enabledProtocols: [SigningProtocol.IlmNative] };
 

@@ -5,14 +5,16 @@ import { Link, MemoryRouter, Route, Routes } from 'react-router';
 import connectorsReducer from 'ducks/connectors';
 import userInterfaceReducer from 'ducks/user-interface';
 import signingProfilesReducer, { actions } from 'ducks/signing-profiles';
-import type {
-    BaseAttributeDto,
-    CertificateDto,
-    NameAndUuidDto,
-    SignatureFamilyDeclaration,
-    SignatureLevel,
-    SigningProfileDto,
-    SigningWorkflowType,
+import type { CustomAttributeModel } from 'types/attributes';
+import {
+    type BaseAttributeDto,
+    type CertificateDto,
+    type NameAndUuidDto,
+    Resource,
+    type SignatureFamilyDeclaration,
+    type SignatureLevel,
+    type SigningProfileDto,
+    type SigningWorkflowType,
 } from 'types/openapi';
 import type { ConnectorResponseModel } from 'types/connectors';
 import SigningProfileForm from './SigningProfileForm';
@@ -65,6 +67,8 @@ export interface CoreAnswers {
     saveRefusal?: string;
     /** Formatting-attribute listing another profile's edit page left in the store, of the PAdES family. */
     cachedListing?: { connectorUuid: string; level: SignatureLevel };
+    /** Custom attribute definitions available to signing profiles. */
+    customAttributes?: CustomAttributeModel[];
 }
 
 /** Requests the form sends, in order, as the action type without the slice prefix and its payload. */
@@ -148,7 +152,7 @@ function coreStandIn(core: CoreAnswers, onRequest: (request: RecordedRequest) =>
 
 /** The signing-profile form over a store whose Core answers from `core`. Its requests are printed for assertions. */
 export function ContentSigningProfileFormTestWrapper({ core }: Readonly<{ core: CoreAnswers }>) {
-    const { editedProfile, linkedProfile, cachedProfile, cachedListing } = core;
+    const { editedProfile, linkedProfile, cachedProfile, cachedListing, customAttributes = [] } = core;
     const editedUuid = editedProfile?.uuid ?? core.pendingProfileUuid;
     const [requests, setRequests] = useState<RecordedRequest[]>([]);
     const [store] = useState(() => {
@@ -157,7 +161,10 @@ export function ContentSigningProfileFormTestWrapper({ core }: Readonly<{ core: 
                 enums: identity({ platformEnums: {} }),
                 signingProfiles: signingProfilesReducer,
                 timeQualityConfigurations: identity({ timeQualityConfigurations: [], isFetchingList: false }),
-                customAttributes: identity({ resourceCustomAttributesContents: [], isFetchingResourceCustomAttributes: false }),
+                customAttributes: identity({
+                    resourceCustomAttributesContents: [{ resource: Resource.SigningProfiles, resourceUuid: '', customAttributes }],
+                    isFetchingResourceCustomAttributes: false,
+                }),
                 connectors: connectorsReducer,
                 userInterface: userInterfaceReducer,
             }),
