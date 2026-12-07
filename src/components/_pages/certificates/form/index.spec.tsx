@@ -1230,12 +1230,16 @@ test.describe('CertificateForm — certificate type', () => {
         await page.getByTestId('keySource-trigger').click();
         await page.getByRole('option', { name: 'External', exact: true }).click();
         const resets = () => dispatched.filter((action) => action.type === 'utilsCertificateRequest/reset').length;
-        await expect.poll(resets).toBeGreaterThan(0);
+        await expect(async () => {
+            expect(resets()).toBeGreaterThan(0);
+        }).toPass();
         const resetsBefore = resets();
 
         await selectExistingKey(page, 'keySource');
 
-        await expect.poll(resets).toBeGreaterThan(resetsBefore);
+        await expect(async () => {
+            expect(resets()).toBeGreaterThan(resetsBefore);
+        }).toPass();
     });
 
     const anotherRaProfile = { ...selectableRaProfile, uuid: 'ra-2', name: 'RA Two' };

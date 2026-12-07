@@ -539,7 +539,9 @@ test.describe('CertificateRenewDialog — a CVC', () => {
 
         const parses = async () =>
             (await dispatchedTypes(page)).filter((type) => type === 'utilsCertificateRequest/parseCertificateRequest').length;
-        await expect.poll(parses).toBe(1);
+        await expect(async () => {
+            expect(await parses()).toBe(1);
+        }).toPass();
     });
 
     test('asks for no preview of a pasted CSR of only whitespace', async ({ mount, page }) => {
@@ -549,10 +551,12 @@ test.describe('CertificateRenewDialog — a CVC', () => {
         const parses = async () =>
             (await dispatchedTypes(page)).filter((type) => type === 'utilsCertificateRequest/parseCertificateRequest').length;
         await expect.poll(parses).toBe(1);
+        const resets = async () => (await dispatchedTypes(page)).filter((type) => type === 'utilsCertificateRequest/reset').length;
+        const resetsBefore = await resets();
 
         await page.getByLabel('File content').fill('  \n  ');
 
-        await page.waitForTimeout(300);
+        await expect.poll(resets).toBeGreaterThan(resetsBefore);
         expect(await parses()).toBe(1);
     });
 });
