@@ -409,7 +409,7 @@ describe('buildCertificateDetailBaseRows - certificate type', () => {
             authorityReference: 'SEILMDV00001',
             role: 'terminal' as CertificateDetailResponseModel['role'],
             terminalType: INSPECTION_SYSTEM_OID,
-            terminalTypeName: 'Inspection system',
+            terminalTypeName: 'Inspection system (Core label)',
             accessRights: '03',
             accessRightNames: ['Read DG3 (fingerprint)', 'Read DG4 (iris)'],
             effectiveDate: '2026-10-30',
@@ -491,7 +491,7 @@ describe('buildCertificateDetailBaseRows - certificate type', () => {
         it('shows the terminal type by its name', () => {
             const terminalType = rowsOf(cvc).find((row) => row.id === 'terminalType');
 
-            expect(terminalType?.columns[1]).toBe('Inspection system');
+            expect(terminalType?.columns[1]).toBe('Inspection system (Core label)');
         });
 
         it('shows a terminal type it has no name for by its object identifier', () => {
@@ -514,7 +514,9 @@ describe('buildCertificateDetailBaseRows - certificate type', () => {
         it('shows the access rights by the names of the rights they grant', () => {
             const accessRights = rowsOf(cvc).find((row) => row.id === 'accessRights');
 
-            expect(accessRights?.columns[1]).toBe('Read DG3 (fingerprint), Read DG4 (iris)');
+            const cell = accessRights?.columns[1] as React.ReactElement<{ className: string; children: string }>;
+            expect(cell.props.children).toBe('Read DG3 (fingerprint), Read DG4 (iris)');
+            expect(cell.props.className).toBe('whitespace-normal break-words');
         });
 
         it('shows the access rights as they are, when no names come with them', () => {

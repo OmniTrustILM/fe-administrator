@@ -392,8 +392,9 @@ const CVC_ROLE_LABELS: Record<string, string> = {
     terminal: 'Terminal',
 };
 
-function cvcAccessRightsCell(cvc: CertificateDetailResponseModel): string {
-    return cvc.accessRightNames?.length ? cvc.accessRightNames.join(', ') : (cvc.accessRights ?? '');
+function cvcAccessRightsCell(cvc: CertificateDetailResponseModel): React.ReactNode {
+    if (!cvc.accessRightNames?.length) return cvc.accessRights ?? '';
+    return <span className="whitespace-normal break-words">{cvc.accessRightNames.join(', ')}</span>;
 }
 
 function cvcAuthorityReferenceCell(cvc: CertificateDetailResponseModel): React.ReactNode {
