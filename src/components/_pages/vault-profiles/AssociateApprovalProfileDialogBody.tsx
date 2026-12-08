@@ -8,7 +8,11 @@ import Label from 'components/Label';
 import Select from 'components/Select';
 import Spinner from 'components/Spinner';
 
-import { actions as approvalProfileActions, selectors as approvalProfileSelectors } from 'ducks/approval-profiles';
+import {
+    ALL_APPROVAL_PROFILES_PAGE,
+    actions as approvalProfileActions,
+    selectors as approvalProfileSelectors,
+} from 'ducks/approval-profiles';
 
 import cn from 'classnames';
 
@@ -49,7 +53,7 @@ export default function AssociateApprovalProfileDialogBody({
 
     useEffect(() => {
         if (!visible) return;
-        dispatch(approvalProfileActions.listApprovalProfiles());
+        dispatch(approvalProfileActions.listApprovalProfiles(ALL_APPROVAL_PROFILES_PAGE));
     }, [dispatch, visible]);
 
     const optionsForApprovalProfiles = useMemo(
@@ -111,6 +115,7 @@ export default function AssociateApprovalProfileDialogBody({
                                     <Select
                                         id="associate-approval-profile-select"
                                         options={optionsForApprovalProfiles}
+                                        isSearchable
                                         value={field.value || ''}
                                         onChange={(value) => field.onChange(value)}
                                         placeholder="Select Approval profile to be associated"
