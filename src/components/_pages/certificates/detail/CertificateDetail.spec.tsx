@@ -24,6 +24,7 @@ test.describe('CertificateDetail — permission-aware loading', () => {
 
         await expect(page.getByRole('tab', { name: 'Locations' })).toBeVisible();
         await expect(page.getByTestId('dispatched')).toContainText('certificates/listCertificateLocations');
+        await expect(page.getByTestId('dispatched')).toContainText('locations/listLocations');
     });
 
     test('hides the Locations tab and skips the locations request without locations list', async ({ mount, page }) => {
@@ -33,6 +34,7 @@ test.describe('CertificateDetail — permission-aware loading', () => {
         await expect(page.getByRole('tab', { name: 'Locations' })).toHaveCount(0);
         await expect(page.getByTestId('dispatched')).toContainText('certificates/getCertificateDetail');
         await expect(page.getByTestId('dispatched')).not.toContainText('certificates/listCertificateLocations');
+        await expect(page.getByTestId('dispatched')).not.toContainText('locations/listLocations');
     });
 
     test('shows the Approvals tab and requests the approvals for a user who may list approvals', async ({ mount, page }) => {
@@ -242,6 +244,21 @@ test.describe('CertificateDetail — permission to change each location', () => 
         await expect(dialog.getByRole('row', { name: /Fourth location/ })).toHaveCount(0);
         await checkRow(dialog, 'Third location');
         await expect(dialog.getByRole('button', { name: 'Push' })).toBeEnabled();
+    });
+
+    test('leaves Push to location to the server when the locations could not be listed', async ({ mount, page }) => {
+        await mount(
+            <CertificateDetailWithStore
+                allowedListings={listings}
+                allowedActions={[ResourceAction.Detail]}
+                certificateLocations={certificateLocations}
+                locationAnswers={answers}
+                locationListFailed
+            />,
+        );
+        await page.getByRole('tab', { name: 'Locations' }).click();
+
+        await expect(page.getByTestId('plus-button')).toBeEnabled();
     });
 
     test('disables Push to location when no location allows update, even with object access', async ({ mount, page }) => {
