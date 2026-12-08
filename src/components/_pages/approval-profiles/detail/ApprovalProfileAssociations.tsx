@@ -147,6 +147,7 @@ export default function ApprovalProfileAssociations({ approvalProfileUuid, requi
                 widgetButtons={widgetButtons}
                 refreshAction={getFreshData}
                 widgetLockName={LockWidgetNameEnum.ApprovalProfileAssociations}
+                refreshThroughLock
             >
                 <CustomTable headers={headers} data={rows} />
             </Widget>

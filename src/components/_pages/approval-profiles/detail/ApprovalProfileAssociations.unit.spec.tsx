@@ -7,6 +7,7 @@ import { actions as approvalProfileActions } from 'ducks/approval-profiles';
 import { actions as raProfileActions } from 'ducks/ra-profiles';
 import { actions as vaultProfileActions } from 'ducks/vault-profiles';
 import { Resource } from 'types/openapi';
+import { LockWidgetNameEnum } from 'types/user-interface';
 import { setupReactActEnvironment } from '../../test-utils/reactActEnvironment';
 import { useDispatchMock, useSelectorMock } from '../../test-utils/reactReduxMockModule';
 
@@ -210,6 +211,13 @@ describe('ApprovalProfileAssociations', () => {
             .filter((props) => props['data-testid'] === 'remove-association-button');
         expect(removeButtons.length).toBeGreaterThan(0);
         expect(removeButtons.every((props) => props.color === 'danger' && props.variant === 'transparent')).toBe(true);
+    });
+
+    it('keeps refresh available while the associations widget is locked', async () => {
+        await render();
+        const props = widgetProps.mock.calls.at(-1)![0];
+        expect(props.widgetLockName).toBe(LockWidgetNameEnum.ApprovalProfileAssociations);
+        expect(props.refreshThroughLock).toBe(true);
     });
 
     it('passes update availability to buttons', async () => {
