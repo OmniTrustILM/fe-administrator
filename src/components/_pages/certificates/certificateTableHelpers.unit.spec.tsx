@@ -409,7 +409,9 @@ describe('buildCertificateDetailBaseRows - certificate type', () => {
             authorityReference: 'SEILMDV00001',
             role: 'terminal' as CertificateDetailResponseModel['role'],
             terminalType: INSPECTION_SYSTEM_OID,
+            terminalTypeName: 'Inspection system',
             accessRights: '03',
+            accessRightNames: ['Read DG3 (fingerprint)', 'Read DG4 (iris)'],
             effectiveDate: '2026-10-30',
             expirationDate: '2027-01-28',
         };
@@ -495,17 +497,40 @@ describe('buildCertificateDetailBaseRows - certificate type', () => {
         it('shows a terminal type it has no name for by its object identifier', () => {
             const unknownOid = '0.4.0.127.0.7.3.1.2.9';
 
-            const terminalType = rowsOf({ ...cvc, terminalType: unknownOid }).find((row) => row.id === 'terminalType');
+            const terminalType = rowsOf({ ...cvc, terminalType: unknownOid, terminalTypeName: undefined }).find(
+                (row) => row.id === 'terminalType',
+            );
 
             expect(terminalType?.columns[1]).toBe(unknownOid);
         });
 
-        it('shows the holder reference, authority reference and access rights as they are', () => {
+        it('shows the holder reference and authority reference as they are', () => {
             const columnOf = (id: string) => rowsOf(cvc).find((row) => row.id === id)?.columns[1];
 
             expect(columnOf('holderReference')).toBe('SEILMTERM00001');
             expect(columnOf('authorityReference')).toBe('SEILMDV00001');
-            expect(columnOf('accessRights')).toBe('03');
+        });
+
+        it('shows the access rights by the names of the rights they grant', () => {
+            const accessRights = rowsOf(cvc).find((row) => row.id === 'accessRights');
+
+            expect(accessRights?.columns[1]).toBe('Read DG3 (fingerprint), Read DG4 (iris)');
+        });
+
+        it('shows the access rights as they are, when no names come with them', () => {
+            const withoutNames = { ...cvc, accessRightNames: undefined };
+
+            const accessRights = rowsOf(withoutNames).find((row) => row.id === 'accessRights');
+
+            expect(accessRights?.columns[1]).toBe('03');
+        });
+
+        it('shows the access rights as they are, when no right they hold has a name', () => {
+            const noNamedRight = { ...cvc, accessRights: '30', accessRightNames: [] };
+
+            const accessRights = rowsOf(noNamedRight).find((row) => row.id === 'accessRights');
+
+            expect(accessRights?.columns[1]).toBe('30');
         });
 
         it('links the authority reference to the issuer in the inventory, and shows it as plain text without one', () => {
