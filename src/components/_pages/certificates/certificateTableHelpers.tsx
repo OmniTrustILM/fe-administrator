@@ -392,11 +392,10 @@ const CVC_ROLE_LABELS: Record<string, string> = {
     terminal: 'Terminal',
 };
 
-const CVC_TERMINAL_TYPE_LABELS: Record<string, string> = {
-    '0.4.0.127.0.7.3.1.2.1': 'Inspection system',
-    '0.4.0.127.0.7.3.1.2.2': 'Authentication terminal',
-    '0.4.0.127.0.7.3.1.2.3': 'Signature terminal',
-};
+function cvcAccessRightsCell(cvc: CertificateDetailResponseModel): React.ReactNode {
+    if (!cvc.accessRightNames?.length) return cvc.accessRights ?? '';
+    return <span className="whitespace-normal break-words">{cvc.accessRightNames.join(', ')}</span>;
+}
 
 function cvcAuthorityReferenceCell(cvc: CertificateDetailResponseModel): React.ReactNode {
     if (!cvc.authorityReference) return '';
@@ -440,10 +439,10 @@ function buildCvcRows(certificate: CertificateDetailResponseModel): TableDataRow
         ...row(
             'terminalType',
             'Terminal Type',
-            cvc.terminalType ? (CVC_TERMINAL_TYPE_LABELS[cvc.terminalType] ?? cvc.terminalType) : '',
+            cvc.terminalType ? (cvc.terminalTypeName ?? cvc.terminalType) : '',
             cvc.terminalType !== undefined,
         ),
-        ...row('accessRights', 'Access Rights', cvc.accessRights ?? '', cvc.accessRights !== undefined),
+        ...row('accessRights', 'Access Rights', cvcAccessRightsCell(cvc), cvc.accessRights !== undefined),
         ...row(
             'effectiveDate',
             'Effective Date',

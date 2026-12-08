@@ -93,7 +93,15 @@ type CertificateDetailOfAnyType = Omit<import('./openapi').X509CertificateDetail
 } & Partial<
         Pick<
             import('./openapi').CvcCertificateDetail,
-            'holderReference' | 'authorityReference' | 'role' | 'terminalType' | 'accessRights' | 'effectiveDate' | 'expirationDate'
+            | 'holderReference'
+            | 'authorityReference'
+            | 'role'
+            | 'terminalType'
+            | 'terminalTypeName'
+            | 'accessRights'
+            | 'accessRightNames'
+            | 'effectiveDate'
+            | 'expirationDate'
         >
     >;
 

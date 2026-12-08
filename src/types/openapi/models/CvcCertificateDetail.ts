@@ -373,11 +373,23 @@ export interface CvcCertificateDetail {
      */
     terminalType?: string;
     /**
+     * Name of the terminal type: Inspection system, Authentication terminal or Signature terminal. Absent for a terminal type this platform does not know
+     * @type {string}
+     * @memberof CvcCertificateDetail
+     */
+    terminalTypeName?: string;
+    /**
      * Access rights of the certificate holder as the certificate states them, hexadecimal
      * @type {string}
      * @memberof CvcCertificateDetail
      */
     accessRights?: string;
+    /**
+     * The rights the access rights grant, by name. Absent for a terminal type this platform does not know; a bit with no defined meaning is not listed
+     * @type {Array<string>}
+     * @memberof CvcCertificateDetail
+     */
+    accessRightNames?: Array<string>;
     /**
      * First day the certificate is valid, a UTC date in format yyyy-MM-dd. The inherited notBefore is midnight UTC at the start of this day
      * @type {string}
