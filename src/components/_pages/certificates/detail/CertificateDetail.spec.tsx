@@ -265,6 +265,28 @@ test.describe('CertificateDetail — permission to change each location', () => 
         await expect(page.getByTestId('plus-button')).toBeEnabled();
     });
 
+    test('lists the locations again when the push dialog opens after the list failed', async ({ mount, page }) => {
+        await mount(
+            <CertificateDetailWithStore
+                allowedListings={listings}
+                allowedActions={[ResourceAction.Detail]}
+                certificateLocations={certificateLocations}
+                locationAnswers={answers}
+                locationListFailed
+            />,
+        );
+        await page.getByRole('tab', { name: 'Locations' }).click();
+        const locationListRequests = async () =>
+            (JSON.parse((await page.getByTestId('dispatched').textContent()) ?? '[]') as string[]).filter(
+                (type) => type === 'locations/listLocations',
+            ).length;
+        await expect.poll(locationListRequests).toBe(1);
+
+        await page.getByTestId('plus-button').click();
+
+        await expect.poll(locationListRequests).toBe(2);
+    });
+
     test('shows Push to location as loading while the locations are listed again, whatever rows were kept', async ({ mount, page }) => {
         await mount(
             <CertificateDetailWithStore

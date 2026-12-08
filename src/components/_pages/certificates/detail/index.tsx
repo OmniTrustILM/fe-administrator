@@ -565,6 +565,7 @@ export default function CertificateDetail() {
             requires: canPushToLocation,
             tooltip: 'Push to location',
             onClick: () => {
+                if (locationListFailed) dispatch(locationActions.listLocations({}));
                 setSelectLocationsCheckedRows([]);
                 setAddCertToLocation(true);
             },
@@ -579,7 +580,7 @@ export default function CertificateDetail() {
             },
         };
         return supportsOperation(certificate, CertificateOperation.PushToLocation) ? [pushToLocation, remove] : [remove];
-    }, [certificate, locationsCheckedRows, isCertificateArchived, canOnLocations, canPushToLocation]);
+    }, [certificate, locationsCheckedRows, isCertificateArchived, canOnLocations, canPushToLocation, locationListFailed, dispatch]);
 
     const historyHeaders: TableHeader[] = useMemo(
         () => [
