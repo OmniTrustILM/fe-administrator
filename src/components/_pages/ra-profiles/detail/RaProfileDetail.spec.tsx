@@ -72,8 +72,8 @@ test.describe('RaProfileDetail actions by permission', () => {
             <RaProfileDetailWithStore
                 objectAccess={[Resource.ComplianceProfiles]}
                 complianceProfiles={[
-                    { uuid: 'cp-1', name: 'Updatable', allowedActions: [ResourceAction.Detail, ResourceAction.Update] },
                     { uuid: 'cp-2', name: 'Readable', allowedActions: [ResourceAction.Detail] },
+                    { uuid: 'cp-1', name: 'Updatable', allowedActions: [ResourceAction.Detail, ResourceAction.Update] },
                     { uuid: 'cp-3', name: 'Associated readable', allowedActions: [ResourceAction.Detail], associated: true },
                     {
                         uuid: 'cp-4',
