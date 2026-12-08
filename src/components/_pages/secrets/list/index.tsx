@@ -24,13 +24,13 @@ import { buildSecretCellRegistry, SECRET_COLUMNS } from '../secretTableHelpers';
 import SecretForm from '../form';
 import { useActionAvailability } from 'utils/useActionAvailability';
 import { selectors as authSelectors } from 'ducks/auth';
-import { mayListAll } from 'utils/permissions';
+import { hasResourceAction, mayListAll } from 'utils/permissions';
 
 export default function SecretsList() {
     const dispatch = useDispatch();
     const can = useActionAvailability(Resource.Secrets);
     const profile = useSelector(authSelectors.profile);
-    const mayListUsers = mayListAll(profile, Resource.Users);
+    const mayListUsers = hasResourceAction(profile, Resource.Users, ResourceAction.List);
     const mayListGroups = mayListAll(profile, Resource.Groups);
     const mayListVaultProfiles = mayListAll(profile, Resource.VaultProfiles, Resource.Vaults);
 

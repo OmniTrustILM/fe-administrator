@@ -89,7 +89,7 @@ function SecretDetail() {
     const [selectedVaultProfileUuid, setSelectedVaultProfileUuid] = useState('');
 
     const profile = useSelector(authSelectors.profile);
-    const mayListUsers = mayListAll(profile, Resource.Users);
+    const mayListUsers = hasResourceAction(profile, Resource.Users, ResourceAction.List);
     const mayListGroups = mayListAll(profile, Resource.Groups);
     const mayListVaultProfiles = mayListAll(profile, Resource.VaultProfiles, Resource.Vaults);
     // Core lists approvals for every profile by default, so only the granted action tells whether this request is allowed.

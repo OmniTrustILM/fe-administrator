@@ -22,12 +22,15 @@ setupReactActEnvironment();
 const FULL_LISTINGS = [Resource.Users, Resource.Groups, Resource.VaultProfiles, Resource.Vaults, Resource.Approvals];
 
 const LOOKUP_LISTS = [
-    { name: 'users', type: userActions.list.type, listings: [Resource.Users] },
+    { name: 'users', type: userActions.list.type, listings: [] },
     { name: 'groups', type: groupActions.listGroups.type, listings: [Resource.Groups] },
     { name: 'vault profiles', type: vaultProfileActions.listVaultProfiles.type, listings: [Resource.VaultProfiles, Resource.Vaults] },
 ];
 
-const APPROVALS_LIST = [{ resource: Resource.Approvals, actions: [ResourceAction.List] }];
+const LIST_GRANTS = [
+    { resource: Resource.Approvals, actions: [ResourceAction.List] },
+    { resource: Resource.Users, actions: [ResourceAction.List] },
+];
 
 const dispatchedTypes = (dispatch: ReturnType<typeof vi.fn>) => dispatch.mock.calls.map(([action]) => (action as { type: string }).type);
 
@@ -192,7 +195,7 @@ describe('SecretDetail compliance integration', () => {
             users: COMMON_USERS_STATE,
             certificateGroups: COMMON_GROUPS_STATE,
             vaultProfiles: COMMON_VAULT_PROFILES_STATE,
-            auth: { profile: { permissions: { allowedListings: FULL_LISTINGS, allowedActions: APPROVALS_LIST } } },
+            auth: { profile: { permissions: { allowedListings: FULL_LISTINGS, allowedActions: LIST_GRANTS } } },
             approvals: {
                 approvals: [
                     {
@@ -243,6 +246,15 @@ describe('SecretDetail compliance integration', () => {
             expect(dispatchedTypes(dispatch)).toContain(lookup.type);
         });
     }
+
+    it('does not request the users when they are listed only through a group membership, without the Users List action', async () => {
+        state.auth.profile.permissions.allowedActions = LIST_GRANTS.filter((grant) => grant.resource !== Resource.Users);
+        await act(async () => {
+            root.render(<SecretDetail />);
+        });
+
+        expect(dispatchedTypes(dispatch)).not.toContain(userActions.list.type);
+    });
 
     it('requests the approvals and shows their tab for a user granted the approvals list', async () => {
         await act(async () => {

@@ -203,11 +203,30 @@ test.describe('SecretForm preset', () => {
     });
 
     test('skips the owner and group lists for a user who may not list them', async ({ mount, page }) => {
-        await mount(<SecretFormPresetHarness allowedListings={[Resource.VaultProfiles, Resource.Vaults]} />);
+        await mount(<SecretFormPresetHarness allowedListings={[Resource.VaultProfiles, Resource.Vaults]} allowedActions={[]} />);
 
         await expect(page.getByTestId('store-action-types')).toContainText('vaultProfiles/listVaultProfiles');
         await expect(page.getByTestId('store-action-types')).not.toContainText('users/list');
         await expect(page.getByTestId('store-action-types')).not.toContainText('certificateGroups/listGroups');
+    });
+
+    test('skips the owner list when users are listed only through a group membership, without the Users List action', async ({
+        mount,
+        page,
+    }) => {
+        await mount(<SecretFormPresetHarness allowedActions={[]} />);
+
+        await expect(page.getByTestId('store-action-types')).toContainText('certificateGroups/listGroups');
+        await expect(page.getByTestId('store-action-types')).not.toContainText('users/list');
+    });
+
+    test('requests the same 100-item vault profile page as the secret detail, so opening Edit there keeps its list', async ({
+        mount,
+        page,
+    }) => {
+        await mount(<SecretFormPresetHarness />);
+
+        await expect(page.getByTestId('vault-profile-page-sizes')).toHaveText('100');
     });
 
     for (const missing of [Resource.VaultProfiles, Resource.Vaults]) {
