@@ -42,6 +42,7 @@ async function runEpic(
     action: any,
     depsOverrides: Partial<EpicDeps['apiClients']['approvalProfiles']> = {},
     takeCount = 1,
+    state: unknown = {},
 ): Promise<UnknownAction[]> {
     const { default: epics } = await import('./approval-profiles-epics');
 
@@ -67,7 +68,7 @@ async function runEpic(
     };
 
     const epic = (epics as any)[epicIndex];
-    const output$ = epic(of(action), of({}) as any, deps as any);
+    const output$ = epic(of(action), { value: state } as any, deps as any);
     return firstValueFrom(output$.pipe(take(takeCount), toArray()));
 }
 
@@ -363,6 +364,34 @@ describe('approvalProfiles epics', () => {
 
         expect(emitted[0]).toEqual(userInterfaceActions.insertWidgetLock(err, LockWidgetNameEnum.ApprovalProfileAssociations));
         expect(emitted[1].type).toBe(approvalProfileActions.getApprovalProfileAssociationsFailure.type);
+    });
+
+    test.each([
+        ['associate', ApprovalProfilesEpicIndex.Associate, approvalProfileActions.associateApprovalProfileToResource],
+        ['dissociate', ApprovalProfilesEpicIndex.Dissociate, approvalProfileActions.dissociateApprovalProfileFromResource],
+    ] as const)('%s success re-reads the shown associations', async (_name, index, actionCreator) => {
+        const emitted = await runEpic(
+            index,
+            actionCreator({ uuid: 'ap-1', resource: Resource.RaProfiles, associationObjectUuid: 'ra-1' }),
+            {},
+            3,
+            { approvalProfiles: { approvalProfileAssociationsUuid: 'ap-1' } },
+        );
+        expect(emitted[2]).toEqual(approvalProfileActions.getApprovalProfileAssociations({ uuid: 'ap-1' }));
+    });
+
+    test.each([
+        ['associate', ApprovalProfilesEpicIndex.Associate, approvalProfileActions.associateApprovalProfileToResource],
+        ['dissociate', ApprovalProfilesEpicIndex.Dissociate, approvalProfileActions.dissociateApprovalProfileFromResource],
+    ] as const)('%s success leaves associations of another approval profile alone', async (_name, index, actionCreator) => {
+        const emitted = await runEpic(
+            index,
+            actionCreator({ uuid: 'ap-1', resource: Resource.RaProfiles, associationObjectUuid: 'ra-1' }),
+            {},
+            3,
+            { approvalProfiles: { approvalProfileAssociationsUuid: 'ap-2' } },
+        );
+        expect(emitted).toHaveLength(2);
     });
 
     test.each([

@@ -189,6 +189,15 @@ describe('approval-profiles associations', () => {
 
     const ofApprovalProfile = (uuid: string) => reducer(initialState, actions.getApprovalProfileAssociations({ uuid }));
 
+    test('getApprovalProfileAssociations keeps the rows when refreshing the same approval profile', () => {
+        const next = reducer(
+            { ...initialState, approvalProfileAssociationsUuid: 'ap-1', approvalProfileAssociations: [raAssociation] },
+            actions.getApprovalProfileAssociations({ uuid: 'ap-1' }),
+        );
+        expect(next.approvalProfileAssociations).toEqual([raAssociation]);
+        expect(next.isFetchingAssociations).toBe(true);
+    });
+
     test('getApprovalProfileAssociations clears list and sets fetching', () => {
         const next = reducer(
             { ...initialState, approvalProfileAssociations: [raAssociation] },

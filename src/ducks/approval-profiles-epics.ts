@@ -1,4 +1,4 @@
-import type { AppEpic } from 'ducks';
+import type { AppEpic, AppState } from 'ducks';
 import { of } from 'rxjs';
 import { catchError, filter, mergeMap, switchMap } from 'rxjs/operators';
 import { actions as appRedirectActions } from './app-redirect';
@@ -177,6 +177,10 @@ const getAssociatedApprovalProfilesForResource: AppEpic = (action$, state$, deps
     );
 };
 
+// A read started before the change may answer after it, so the shown list is read again once the change succeeds.
+const rereadShownAssociations = (state: AppState | undefined, uuid: string) =>
+    state?.approvalProfiles?.approvalProfileAssociationsUuid === uuid ? [slice.actions.getApprovalProfileAssociations({ uuid })] : [];
+
 const associateApprovalProfileToResource: AppEpic = (action$, state$, deps) => {
     return action$.pipe(
         filter(slice.actions.associateApprovalProfileToResource.match),
@@ -195,6 +199,7 @@ const associateApprovalProfileToResource: AppEpic = (action$, state$, deps) => {
                                 resource: action.payload.resource,
                                 associationObjectUuid: action.payload.associationObjectUuid,
                             }),
+                            ...rereadShownAssociations(state$.value, action.payload.uuid),
                         ),
                     ),
                     catchError((err) =>
@@ -228,6 +233,7 @@ const dissociateApprovalProfileFromResource: AppEpic = (action$, state$, deps) =
                                 resource: action.payload.resource,
                                 associationObjectUuid: action.payload.associationObjectUuid,
                             }),
+                            ...rereadShownAssociations(state$.value, action.payload.uuid),
                         ),
                     ),
                     catchError((err) =>

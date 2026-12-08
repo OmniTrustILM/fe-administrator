@@ -137,7 +137,7 @@ export const slice = createSlice({
         },
 
         getApprovalProfileAssociations: (state, action: PayloadAction<{ uuid: string }>) => {
-            state.approvalProfileAssociations = [];
+            if (action.payload.uuid !== state.approvalProfileAssociationsUuid) state.approvalProfileAssociations = [];
             state.approvalProfileAssociationsUuid = action.payload.uuid;
             state.isFetchingAssociations = true;
         },
