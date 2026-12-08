@@ -338,6 +338,42 @@ test.describe('CertificateDetail — permission to change each location', () => 
         await pushToLocation.hover();
         await expect(page.getByRole('tooltip')).toContainText('You need the update permission on locations.');
     });
+
+    test('disables Push to location when no location is left to push to, whatever the profile grants', async ({ mount, page }) => {
+        await mount(
+            <CertificateDetailWithStore
+                allowedListings={listings}
+                allowedActions={[ResourceAction.Detail]}
+                profileActions={[{ resource: Resource.Locations, actions: [ResourceAction.Detail, ResourceAction.Update] }]}
+                certificateLocations={certificateLocations}
+                pushableLocations={[certificateLocations[0]]}
+                locationAnswers={answers}
+            />,
+        );
+        await page.getByRole('tab', { name: 'Locations' }).click();
+
+        const pushToLocation = page.getByTestId('plus-button');
+        await expect(pushToLocation).toBeDisabled();
+        await pushToLocation.hover();
+        await expect(page.getByRole('tooltip')).toContainText('There is no location to push the certificate to.');
+    });
+
+    test('lists the locations to push to once while a push runs', async ({ mount, page }) => {
+        await mountLocations(mount);
+        await page.getByRole('tab', { name: 'Locations' }).click();
+        const locationListRequests = async () =>
+            (JSON.parse((await page.getByTestId('dispatched').textContent()) ?? '[]') as string[]).filter(
+                (type) => type === 'locations/listLocations',
+            ).length;
+        await page.getByTestId('plus-button').click();
+        const dialog = page.getByRole('dialog');
+        await checkRow(dialog, 'Third location');
+
+        await dialog.getByRole('button', { name: 'Push' }).click();
+        await page.waitForTimeout(500);
+
+        expect(await locationListRequests()).toBe(1);
+    });
 });
 
 test.describe('CertificateDetail — validation result of the certificate shown before', () => {

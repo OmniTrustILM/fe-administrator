@@ -236,8 +236,8 @@ export default function CertificateDetail() {
             ),
         [pushCandidateUuids, canOnPushableLocations],
     );
-    // Core checks Update on the location itself, so pushing is offered when at least one location allows it. With no
-    // location left to push to, the resource-level grants in the profile decide; without a list, the server does.
+    // Core checks Update on the location itself, so pushing is offered when at least one location allows it. Without a
+    // list, the server decides.
     const canPushToLocation: Availability = useMemo(() => {
         const perLocation = pushCandidateUuids.map((uuid) =>
             canOnPushableLocations(ResourceAction.Update, { onObjects: true, objects: [uuid] }),
@@ -251,8 +251,17 @@ export default function CertificateDetail() {
         }
         if (isFetchingLocationList || isFetchingLocations) return { available: false, hidden: false, loading: true };
         if (locationListFailed) return canOnLocations(ResourceAction.Update, { onObjects: true, objects: [] });
-        return canOnLocations(ResourceAction.Update, { objects: [] });
-    }, [pushCandidateUuids, canOnPushableLocations, isFetchingLocationList, isFetchingLocations, locationListFailed, canOnLocations]);
+        if (!mayListLocations) return canOnLocations(ResourceAction.Update, { objects: [] });
+        return { available: false, hidden: false, loading: false, reason: 'There is no location to push the certificate to.' };
+    }, [
+        pushCandidateUuids,
+        canOnPushableLocations,
+        isFetchingLocationList,
+        isFetchingLocations,
+        locationListFailed,
+        mayListLocations,
+        canOnLocations,
+    ]);
 
     const [groupAttributesCallbackAttributes, setGroupAttributesCallbackAttributes] = useState<AttributeDescriptorModel[]>([]);
 
@@ -451,12 +460,15 @@ export default function CertificateDetail() {
         getFreshRelatedCertificates();
         getFreshApprovalList();
         getFreshCertificateLocations();
-        if (mayListLocations) dispatch(locationActions.listLocations({}));
-    }, [dispatch, id, getFreshApprovalList, getFreshCertificateLocations, getFreshRelatedCertificates, mayListLocations]);
+    }, [dispatch, id, getFreshApprovalList, getFreshCertificateLocations, getFreshRelatedCertificates]);
 
     useEffect(() => {
         getFreshCertificateDetail();
     }, [getFreshCertificateDetail, id]);
+
+    useEffect(() => {
+        if (id && mayListLocations) dispatch(locationActions.listLocations({}));
+    }, [dispatch, id, mayListLocations]);
 
     // The hook asks for the allowed actions once on mount; a later refetch has to ask again or the answer goes stale.
     const refreshCertificateDetail = useCallback(() => {
