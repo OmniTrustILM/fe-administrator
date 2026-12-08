@@ -577,7 +577,7 @@ export default function CertificateDetail() {
             },
         };
         return supportsOperation(certificate, CertificateOperation.PushToLocation) ? [pushToLocation, remove] : [remove];
-    }, [certificate, locationsCheckedRows, isCertificateArchived, dispatch, canOnLocations, canPushToLocation]);
+    }, [certificate, locationsCheckedRows, isCertificateArchived, canOnLocations, canPushToLocation]);
 
     const historyHeaders: TableHeader[] = useMemo(
         () => [
