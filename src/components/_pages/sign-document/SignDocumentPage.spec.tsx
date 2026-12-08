@@ -56,8 +56,9 @@ async function typeInto(input: Locator, text: string) {
 const contractWithField = async () =>
     Buffer.from(await testPdf([{ size: a4, signatureFields: [{ name: 'Provider', area: [0, 742, 300, 100] }] }]));
 
-const requestAttributesOf = (request: { request: { requestAttributes?: Array<{ name: string; content: Array<{ data: unknown }> }> } }) =>
-    Object.fromEntries((request.request.requestAttributes ?? []).map(({ name, content }) => [name, content[0].data]));
+const signingRequestAttributesOf = (request: {
+    request: { signingRequestAttributes?: Array<{ name: string; content: Array<{ data: unknown }> }> };
+}) => Object.fromEntries((request.request.signingRequestAttributes ?? []).map(({ name, content }) => [name, content[0].data]));
 
 const signRequestsOf = async (component: Locator) => JSON.parse((await component.getByTestId('sign-requests').textContent()) || '[]');
 
@@ -104,16 +105,16 @@ test.describe('SignDocumentPage', () => {
         await expect(component.getByRole('button', { name: 'Sign', exact: true })).toBeDisabled();
     });
 
-    test('offers Sign above the request attributes', async ({ mount }) => {
+    test('offers Sign above the signing request attributes', async ({ mount }) => {
         const component = await mount(<SignDocumentPageTestWrapper core={signCore} route={`/signdocument/${placingProfile.uuid}`} />);
         await expect(component.getByLabel('Stamp Left')).toBeVisible();
 
         const sign = (await component.getByRole('button', { name: 'Sign', exact: true }).boundingBox())!;
-        const attributes = (await component.getByRole('heading', { name: 'Request Attributes' }).boundingBox())!;
+        const attributes = (await component.getByRole('heading', { name: 'Signing Request Attributes' }).boundingBox())!;
         expect(sign.y + sign.height).toBeLessThan(attributes.y);
     });
 
-    test('folds a request attribute group and still sends its values', async ({ mount }) => {
+    test('folds a signing request attribute group and still sends its values', async ({ mount }) => {
         const component = await mount(<SignDocumentPageTestWrapper core={signCore} route={`/signdocument/${placingProfile.uuid}`} />);
         await chooseDocument(component, 'contract.pdf', await pdfBytes());
         await component.getByLabel('Stamp Left').click();
@@ -125,7 +126,9 @@ test.describe('SignDocumentPage', () => {
 
         await component.getByRole('button', { name: 'Sign', exact: true }).click();
         const [request] = await signRequestsOf(component);
-        expect(request.request.requestAttributes).toEqual([expect.objectContaining({ name: 'placementOriginX', content: [{ data: 40 }] })]);
+        expect(request.request.signingRequestAttributes).toEqual([
+            expect.objectContaining({ name: 'placementOriginX', content: [{ data: 40 }] }),
+        ]);
     });
 
     test('follows the profile a new route names', async ({ mount }) => {
@@ -145,7 +148,9 @@ test.describe('SignDocumentPage', () => {
         await component.getByRole('button', { name: 'Sign', exact: true }).click();
 
         const [request] = await signRequestsOf(component);
-        expect(request.request.requestAttributes).toEqual([expect.objectContaining({ name: 'reason', content: [{ data: 'Approved' }] })]);
+        expect(request.request.signingRequestAttributes).toEqual([
+            expect.objectContaining({ name: 'reason', content: [{ data: 'Approved' }] }),
+        ]);
     });
 
     test('sends a stamp image the tester picked', async ({ mount }) => {
@@ -159,7 +164,7 @@ test.describe('SignDocumentPage', () => {
         await component.getByRole('button', { name: 'Sign', exact: true }).click();
 
         const [request] = await signRequestsOf(component);
-        expect(request.request.requestAttributes).toEqual([expect.objectContaining({ name: 'visibleSignatureImage' })]);
+        expect(request.request.signingRequestAttributes).toEqual([expect.objectContaining({ name: 'visibleSignatureImage' })]);
     });
 
     test("shows the profile's own values and sends none of them", async ({ mount, page: browser }) => {
@@ -183,7 +188,7 @@ test.describe('SignDocumentPage', () => {
         await component.getByRole('button', { name: 'Sign', exact: true }).click();
 
         const [request] = await signRequestsOf(component);
-        expect(request.request.requestAttributes).toBeUndefined();
+        expect(request.request.signingRequestAttributes).toBeUndefined();
     });
 
     test('fills the placement fields from a drawn box and sends them with the document', async ({ mount, page: browser }) => {
@@ -200,7 +205,7 @@ test.describe('SignDocumentPage', () => {
         const [request] = await signRequestsOf(component);
         expect(request.signingProfileUuid).toBe(placingProfile.uuid);
         expect(request.request.items).toEqual([{ identifier: 'contract.pdf', document: expect.any(String) }]);
-        expect(request.request.requestAttributes.map((attribute: { name: string }) => attribute.name).sort()).toEqual([
+        expect(request.request.signingRequestAttributes.map((attribute: { name: string }) => attribute.name).sort()).toEqual([
             'placementHeight',
             'placementOriginX',
             'placementOriginY',
@@ -222,7 +227,7 @@ test.describe('SignDocumentPage', () => {
         await component.getByRole('button', { name: 'Sign', exact: true }).click();
 
         const [request] = await signRequestsOf(component);
-        expect(request.request.requestAttributes).toBeUndefined();
+        expect(request.request.signingRequestAttributes).toBeUndefined();
     });
 
     test('signs into the field a click chooses, in place of a box drawn before', async ({ mount, page: browser }) => {
@@ -238,7 +243,7 @@ test.describe('SignDocumentPage', () => {
         await component.getByRole('button', { name: 'Sign', exact: true }).click();
 
         const [request] = await signRequestsOf(component);
-        expect(requestAttributesOf(request)).toEqual({ placementFieldId: 'Provider' });
+        expect(signingRequestAttributesOf(request)).toEqual({ placementFieldId: 'Provider' });
     });
 
     test('drops the chosen field when a box is drawn', async ({ mount, page: browser }) => {
@@ -252,7 +257,7 @@ test.describe('SignDocumentPage', () => {
         await component.getByRole('button', { name: 'Sign', exact: true }).click();
 
         const [request] = await signRequestsOf(component);
-        expect(Object.keys(requestAttributesOf(request)).sort()).toEqual([
+        expect(Object.keys(signingRequestAttributesOf(request)).sort()).toEqual([
             'placementHeight',
             'placementOriginX',
             'placementOriginY',
@@ -305,7 +310,7 @@ test.describe('SignDocumentPage', () => {
             await component.getByRole('button', { name: 'Sign', exact: true }).click();
 
             const [request] = await signRequestsOf(component);
-            expect(request.request.requestAttributes).toBeUndefined();
+            expect(request.request.signingRequestAttributes).toBeUndefined();
         });
     }
 
@@ -322,7 +327,7 @@ test.describe('SignDocumentPage', () => {
         await component.getByRole('button', { name: 'Sign', exact: true }).click();
 
         const [request] = await signRequestsOf(component);
-        expect(Object.keys(requestAttributesOf(request))).not.toContain('placementZoom');
+        expect(Object.keys(signingRequestAttributesOf(request))).not.toContain('placementZoom');
     });
 
     test('says the placement has no effect for a profile that draws no visible signature', async ({ mount }) => {
@@ -367,7 +372,7 @@ test.describe('SignDocumentPage', () => {
     test('sends no default the editor filled in after the tester takes back a choice', async ({ mount, page: browser }) => {
         const component = await mount(<SignDocumentPageTestWrapper core={signCore} route={`/signdocument/${placingProfile.uuid}`} />);
         await chooseDocument(component, 'contract.pdf', await pdfBytes());
-        await component.getByTestId('select-__attributes__signDocumentRequestAttributes__.commitmentsSelect-trigger').click();
+        await component.getByTestId('select-__attributes__signDocumentSigningRequestAttributes__.commitmentsSelect-trigger').click();
         await browser.getByRole('option', { name: 'Approval' }).click();
         await browser.getByRole('option', { name: 'Approval' }).click();
         await browser.keyboard.press('Escape');
@@ -375,7 +380,7 @@ test.describe('SignDocumentPage', () => {
         await component.getByRole('button', { name: 'Sign', exact: true }).click();
 
         const [request] = await signRequestsOf(component);
-        expect(request.request.requestAttributes).toBeUndefined();
+        expect(request.request.signingRequestAttributes).toBeUndefined();
     });
 
     test('turns drawing off for a profile that withholds part of the placement', async ({ mount }) => {
@@ -457,7 +462,7 @@ test.describe('SignDocumentPage', () => {
 
         await expect(component.locator('input[value="stamp.png"]')).toHaveCount(0);
         const [request] = await signRequestsOf(component);
-        expect(request.request.requestAttributes).toBeUndefined();
+        expect(request.request.signingRequestAttributes).toBeUndefined();
     });
 
     test('previews a signed PDF and downloads it under a signed name', async ({ mount, page: browser }) => {

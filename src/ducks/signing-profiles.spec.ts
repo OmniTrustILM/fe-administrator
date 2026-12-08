@@ -511,7 +511,7 @@ describe('signingProfiles slice', () => {
         test('names the selection Core listed', () => {
             const next = reducer(
                 listing,
-                actions.listContentSigningProfileAttributesSuccess({ profileAttributes: [], requestAttributes: [] }),
+                actions.listContentSigningProfileAttributesSuccess({ signingProfileAttributes: [], signingRequestAttributes: [] }),
             );
 
             expect(listedFor(next)).toEqual(selection);
@@ -522,6 +522,20 @@ describe('signingProfiles slice', () => {
 
             expect(listedFor(next)).toBeUndefined();
         });
+    });
+
+    test('contentSigningProfileAndSigningRequestAttributeModels lists the signing profile attributes before the signing request attributes', () => {
+        const next = reducer(
+            initialState,
+            actions.listContentSigningProfileAttributesSuccess({
+                signingProfileAttributes: [{ uuid: 'p-1', name: 'reason', type: 'data', contentType: 'string' }] as any,
+                signingRequestAttributes: [{ uuid: 'r-1', name: 'location', type: 'data', contentType: 'string' }] as any,
+            }),
+        );
+
+        const models = selectors.contentSigningProfileAndSigningRequestAttributeModels({ signingProfiles: next } as any);
+
+        expect(models.map((model) => model.uuid)).toEqual(['p-1', 'r-1']);
     });
 
     test('listSignatureAttributesForCertificate sets flag and clears previous descriptors', () => {

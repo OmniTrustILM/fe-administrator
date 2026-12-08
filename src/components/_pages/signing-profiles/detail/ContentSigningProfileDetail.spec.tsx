@@ -42,11 +42,11 @@ test.describe('Content-signing profile detail', () => {
         });
     });
 
-    test('names the allowed request attributes as the form does, with the saved name as the tooltip', async ({ mount, page }) => {
+    test('names the allowed signing request attributes as the form does, with the saved name as the tooltip', async ({ mount, page }) => {
         await mount(<ContentSigningProfileDetailTestWrapper core={detailCore} />);
         await openTab(page, 'Content Signing Properties');
 
-        const allowed = row(page, 'Allowed Request Attributes');
+        const allowed = row(page, 'Allowed Signing Request Attributes');
         await expect(allowed.getByText('Signature appearance', { exact: true })).toHaveAttribute('title', 'signature_appearance');
         await expect(allowed.getByText('Timestamp policy', { exact: true })).toHaveAttribute('title', 'timestamp-policy');
         expect(await requests(page)).toContainEqual({
@@ -55,14 +55,14 @@ test.describe('Content-signing profile detail', () => {
         });
     });
 
-    test('shows the saved request attribute names when the connector’s attributes cannot be read', async ({ mount, page }) => {
+    test('shows the saved signing request attribute names when the connector’s attributes cannot be read', async ({ mount, page }) => {
         await mount(
-            <ContentSigningProfileDetailTestWrapper core={{ ...detailCore, requestAttributes: { refusal: 'Connector is down' } }} />,
+            <ContentSigningProfileDetailTestWrapper core={{ ...detailCore, signingRequestAttributes: { refusal: 'Connector is down' } }} />,
         );
         await openTab(page, 'Content Signing Properties');
         await expect.poll(() => answers(page)).toContain('listContentSigningProfileAttributesFailure');
 
-        const allowed = row(page, 'Allowed Request Attributes');
+        const allowed = row(page, 'Allowed Signing Request Attributes');
         await expect(allowed.getByText('signature_appearance', { exact: true })).not.toHaveAttribute('title');
         await expect(allowed.getByText('timestamp-policy', { exact: true })).toBeVisible();
     });
@@ -81,7 +81,7 @@ test.describe('Content-signing profile detail', () => {
         await openTab(page, 'Content Signing Properties');
 
         await expect(row(page, 'Timestamp Source')).toContainText('None');
-        await expect(row(page, 'Allowed Request Attributes')).toContainText('None');
+        await expect(row(page, 'Allowed Signing Request Attributes')).toContainText('None');
     });
 
     test('shows the certificate purpose on the Signing Scheme tab', async ({ mount, page }) => {

@@ -541,11 +541,11 @@ export const slice = createSlice({
 
         listContentSigningProfileAttributesSuccess: (
             state,
-            action: PayloadAction<{ profileAttributes: BaseAttributeDto[]; requestAttributes: BaseAttributeDto[] }>,
+            action: PayloadAction<{ signingProfileAttributes: BaseAttributeDto[]; signingRequestAttributes: BaseAttributeDto[] }>,
         ) => {
             state.isFetchingContentSigningProfileAttributes = false;
-            state.contentSigningProfileAttributeDescriptors = action.payload.profileAttributes;
-            state.contentSigningRequestAttributeDescriptors = action.payload.requestAttributes;
+            state.contentSigningProfileAttributeDescriptors = action.payload.signingProfileAttributes;
+            state.contentSigningRequestAttributeDescriptors = action.payload.signingRequestAttributes;
         },
 
         listContentSigningProfileAttributesFailure: (state, action: PayloadAction<{ reason: string | undefined }>) => {
@@ -673,10 +673,11 @@ const failedSignatureFormattingConnectorDeclarationsFetch = createSelector(
 const signingRecords = createSelector(state, (state) => state.signingRecords);
 const contentSigningProfileAttributeDescriptors = createSelector(state, (state) => state.contentSigningProfileAttributeDescriptors);
 const contentSigningRequestAttributeDescriptors = createSelector(state, (state) => state.contentSigningRequestAttributeDescriptors);
-/** Profile attributes and request attributes of the listed formatting, as the one attribute editor shows them. */
-const contentSigningProfileAndRequestAttributeModels = createSelector(
+/** Signing profile attributes and signing request attributes of the listed formatting, as the one attribute editor shows them. */
+const contentSigningProfileAndSigningRequestAttributeModels = createSelector(
     [contentSigningProfileAttributeDescriptors, contentSigningRequestAttributeDescriptors],
-    (profileAttributes, requestAttributes) => [...profileAttributes, ...requestAttributes].map(transformAttributeDescriptorDtoToModel),
+    (signingProfileAttributes, signingRequestAttributes) =>
+        [...signingProfileAttributes, ...signingRequestAttributes].map(transformAttributeDescriptorDtoToModel),
 );
 const isFetchingContentSigningProfileAttributes = createSelector(state, (state) => state.isFetchingContentSigningProfileAttributes);
 const failedContentSigningProfileAttributesFetch = createSelector(state, (state) => state.failedContentSigningProfileAttributesFetch);
@@ -770,7 +771,7 @@ export const selectors = {
     failedSignatureFormattingConnectorDeclarationsFetch,
     signingRecords,
     contentSigningRequestAttributeDescriptors,
-    contentSigningProfileAndRequestAttributeModels,
+    contentSigningProfileAndSigningRequestAttributeModels,
     contentSigningAttributesListedFor,
     isFetchingContentSigningProfileAttributes,
     failedContentSigningProfileAttributesFetch,

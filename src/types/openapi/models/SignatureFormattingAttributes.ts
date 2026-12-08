@@ -23,11 +23,11 @@ export interface SignatureFormattingAttributes {
      * @type {Array<BaseAttributeDto>}
      * @memberof SignatureFormattingAttributes
      */
-    profileAttributes: Array<BaseAttributeDto>;
+    signingProfileAttributes: Array<BaseAttributeDto>;
     /**
      * Definitions of the data attributes a signing request may override where the Signing Profile allows it; `properties.group` names each attribute\'s permission group
      * @type {Array<BaseAttributeDto>}
      * @memberof SignatureFormattingAttributes
      */
-    requestAttributes: Array<BaseAttributeDto>;
+    signingRequestAttributes: Array<BaseAttributeDto>;
 }
