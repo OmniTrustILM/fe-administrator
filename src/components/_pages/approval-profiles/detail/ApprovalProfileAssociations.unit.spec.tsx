@@ -6,7 +6,7 @@ import ApprovalProfileAssociations from './ApprovalProfileAssociations';
 import { actions as approvalProfileActions } from 'ducks/approval-profiles';
 import { actions as raProfileActions } from 'ducks/ra-profiles';
 import { actions as vaultProfileActions } from 'ducks/vault-profiles';
-import { Resource, ResourceAction } from 'types/openapi';
+import { Resource } from 'types/openapi';
 import { setupReactActEnvironment } from '../../test-utils/reactActEnvironment';
 import { useDispatchMock, useSelectorMock } from '../../test-utils/reactReduxMockModule';
 
@@ -87,10 +87,8 @@ describe('ApprovalProfileAssociations', () => {
             auth: {
                 profile: {
                     permissions: {
-                        allowedActions: [
-                            { resource: Resource.RaProfiles, actions: [ResourceAction.List] },
-                            { resource: Resource.VaultProfiles, actions: [ResourceAction.List] },
-                        ],
+                        allowedListings: [Resource.RaProfiles, Resource.VaultProfiles],
+                        allowedActions: [],
                     },
                 },
             },
@@ -127,7 +125,7 @@ describe('ApprovalProfileAssociations', () => {
     });
 
     it('does not list profiles the user may not list', async () => {
-        state.auth.profile.permissions.allowedActions = [{ resource: Resource.RaProfiles, actions: [ResourceAction.List] }];
+        state.auth.profile.permissions.allowedListings = [Resource.RaProfiles];
         await render();
         expect(dispatch).toHaveBeenCalledWith(raProfileActions.listRaProfiles());
         expect(dispatch).not.toHaveBeenCalledWith(

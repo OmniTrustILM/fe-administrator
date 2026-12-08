@@ -15,10 +15,9 @@ import { selectors as enumSelectors, getEnumLabel } from 'ducks/enums';
 import { actions as raProfileActions, selectors as raProfileSelectors } from 'ducks/ra-profiles';
 import { actions as vaultProfileActions, selectors as vaultProfileSelectors } from 'ducks/vault-profiles';
 
-import { PlatformEnum, Resource, ResourceAction, type ResourceObjectDto } from 'types/openapi';
+import { PlatformEnum, Resource, type ResourceObjectDto } from 'types/openapi';
 import { LockWidgetNameEnum } from 'types/user-interface';
 import type { Availability } from 'utils/availability';
-import { hasResourceAction } from 'utils/permissions';
 
 import ApprovalProfileAssociationsDialog from './ApprovalProfileAssociationsDialog';
 
@@ -46,8 +45,8 @@ export default function ApprovalProfileAssociations({ approvalProfileUuid, requi
     const [associationToRemove, setAssociationToRemove] = useState<ResourceObjectDto>();
 
     const profile = useSelector(authSelectors.profile);
-    const mayListRaProfiles = hasResourceAction(profile, Resource.RaProfiles, ResourceAction.List);
-    const mayListVaultProfiles = hasResourceAction(profile, Resource.VaultProfiles, ResourceAction.List);
+    const mayListRaProfiles = !!profile?.permissions?.allowedListings?.includes(Resource.RaProfiles);
+    const mayListVaultProfiles = !!profile?.permissions?.allowedListings?.includes(Resource.VaultProfiles);
 
     const getFreshData = useCallback(() => {
         dispatch(approvalProfileActions.getApprovalProfileAssociations({ uuid: approvalProfileUuid }));
