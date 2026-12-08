@@ -36,23 +36,23 @@ export function setupApprovalProfilePicker(state: object, renderDialog: () => Re
         container.remove();
     });
 
-    const render = async () => {
-        await act(() => root.render(renderDialog()));
+    const render = () => {
+        act(() => root.render(renderDialog()));
         return selectPropsMock.mock.calls.at(-1)![0];
     };
 
     return {
-        expectsAllApprovalProfilesRequested: async () => {
-            await render();
+        expectsAllApprovalProfilesRequested: () => {
+            render();
             expect(dispatch).toHaveBeenCalledWith(approvalProfileActions.listApprovalProfiles({ itemsPerPage: 1000, pageNumber: 1 }));
         },
-        expectsEleventhApprovalProfileOffered: async () => {
-            const { options } = await render();
+        expectsEleventhApprovalProfileOffered: () => {
+            const { options } = render();
             expect(options).toHaveLength(10);
             expect(options).toContainEqual({ value: 'ap-11', label: 'Approval 11' });
         },
-        expectsSearchableSelect: async () => {
-            const { isSearchable } = await render();
+        expectsSearchableSelect: () => {
+            const { isSearchable } = render();
             expect(isSearchable).toBe(true);
         },
     };
