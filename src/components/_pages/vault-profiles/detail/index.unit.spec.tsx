@@ -107,6 +107,8 @@ describe('VaultProfileDetail compliance integration', () => {
             complianceProfiles: {
                 associatedComplianceProfiles: [{ uuid: 'cp-1', name: 'Compliance A', description: 'A' }],
                 isFetchingAssociatedComplianceProfiles: false,
+                complianceProfiles: [],
+                isFetchingList: false,
             },
             approvalProfiles: {
                 associatedApprovalProfiles: [{ uuid: 'ap-1', name: 'Approval A', description: 'A', expiry: 24 }],

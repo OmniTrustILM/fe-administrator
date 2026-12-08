@@ -49,6 +49,50 @@ test.describe('RaProfileDetail actions by permission', () => {
         await expect(page.getByTestId('check-compliance-button')).toBeDisabled();
     });
 
+    test('withholds Associate Compliance Profile when no listed compliance profile allows Update, even with object access', async ({
+        mount,
+        page,
+    }) => {
+        await mount(
+            <RaProfileDetailWithStore
+                objectAccess={[Resource.ComplianceProfiles]}
+                complianceProfiles={[{ uuid: 'cp-1', name: 'Readable', allowedActions: [ResourceAction.Detail] }]}
+            />,
+        );
+
+        const associate = page.getByTestId('associate-compliance-profile-button');
+        await expect(associate).toBeDisabled();
+        await associate.focus();
+        const tooltipId = await associate.getAttribute('aria-describedby');
+        await expect(page.locator(`[id="${tooltipId}"]`)).toHaveText(/permission/);
+    });
+
+    test('offers to associate only the compliance profiles the user may update, and to remove only those', async ({ mount, page }) => {
+        await mount(
+            <RaProfileDetailWithStore
+                objectAccess={[Resource.ComplianceProfiles]}
+                complianceProfiles={[
+                    { uuid: 'cp-1', name: 'Updatable', allowedActions: [ResourceAction.Detail, ResourceAction.Update] },
+                    { uuid: 'cp-2', name: 'Readable', allowedActions: [ResourceAction.Detail] },
+                    { uuid: 'cp-3', name: 'Associated readable', allowedActions: [ResourceAction.Detail], associated: true },
+                    {
+                        uuid: 'cp-4',
+                        name: 'Associated updatable',
+                        allowedActions: [ResourceAction.Detail, ResourceAction.Update],
+                        associated: true,
+                    },
+                ]}
+            />,
+        );
+
+        await expect(page.getByTestId('racp-3-button')).toBeDisabled();
+        await expect(page.getByTestId('racp-4-button')).toBeEnabled();
+
+        await page.getByTestId('associate-compliance-profile-button').click();
+        await page.getByTestId('select-associate-compliance-profile-select-trigger').click();
+        await expect(page.getByRole('option')).toHaveText(['Updatable']);
+    });
+
     test('offers the actions addressed by authority on a profile under one', async ({ mount, page }) => {
         await mount(<RaProfileDetailWithStore objectAccess={[Resource.ApprovalProfiles]} />);
 

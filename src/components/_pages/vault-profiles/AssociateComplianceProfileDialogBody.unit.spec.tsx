@@ -73,7 +73,7 @@ describe('AssociateComplianceProfileDialogBody', () => {
                     onClose={() => {}}
                     resource={Resource.VaultProfiles}
                     resourceObject={{ uuid: 'vp-1', name: 'Vault Profile One' }}
-                    availableComplianceProfileUuids={['cp-1']}
+                    offeredComplianceProfileUuids={['cp-2']}
                 />,
             );
         });
