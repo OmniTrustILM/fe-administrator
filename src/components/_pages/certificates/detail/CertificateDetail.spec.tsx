@@ -246,12 +246,16 @@ test.describe('CertificateDetail — permission to change each location', () => 
         await expect(dialog.getByRole('button', { name: 'Push' })).toBeEnabled();
     });
 
-    test('leaves Push to location to the server when the locations could not be listed', async ({ mount, page }) => {
+    test('leaves Push to location to the server when the locations could not be listed, whatever rows were kept', async ({
+        mount,
+        page,
+    }) => {
         await mount(
             <CertificateDetailWithStore
                 allowedListings={listings}
                 allowedActions={[ResourceAction.Detail]}
                 certificateLocations={certificateLocations}
+                pushableLocations={[location('loc-4', 'Fourth location')]}
                 locationAnswers={answers}
                 locationListFailed
             />,
@@ -259,6 +263,39 @@ test.describe('CertificateDetail — permission to change each location', () => 
         await page.getByRole('tab', { name: 'Locations' }).click();
 
         await expect(page.getByTestId('plus-button')).toBeEnabled();
+    });
+
+    test('shows Push to location as loading while the locations are listed again, whatever rows were kept', async ({ mount, page }) => {
+        await mount(
+            <CertificateDetailWithStore
+                allowedListings={listings}
+                allowedActions={[ResourceAction.Detail]}
+                certificateLocations={certificateLocations}
+                pushableLocations={[location('loc-4', 'Fourth location')]}
+                locationAnswers={answers}
+                locationListPending
+            />,
+        );
+        await page.getByRole('tab', { name: 'Locations' }).click();
+
+        await expect(page.getByTestId('plus-button')).toHaveAttribute('aria-busy', 'true');
+    });
+
+    test('asks about no location to push to while the certificate locations reload', async ({ mount, page }) => {
+        await mount(
+            <CertificateDetailWithStore
+                allowedListings={listings}
+                allowedActions={[ResourceAction.Detail]}
+                certificateLocations={[]}
+                pushableLocations={[certificateLocations[0], location('loc-3', 'Third location')]}
+                locationAnswers={answers}
+                certificateLocationsPending
+            />,
+        );
+
+        await expect.poll(() => allowedActionsRequests(page)).toBe(1);
+        await page.waitForTimeout(500);
+        expect(await allowedActionsRequests(page)).toBe(1);
     });
 
     test('disables Push to location when no location allows update, even with object access', async ({ mount, page }) => {

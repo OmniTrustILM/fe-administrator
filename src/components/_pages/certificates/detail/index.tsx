@@ -221,10 +221,12 @@ export default function CertificateDetail() {
     const locationListFailed = useSelector((state: AppState) =>
         userInterfaceSelectors.selectWidgetLocks(state).some((lock) => lock.widgetName === LockWidgetNameEnum.LocationsStore),
     );
-    // While the certificate's own locations reload they read as none, which would ask about every listed location.
+    // The locations slice is shared and keeps its last rows through a reload or a failure, and the certificate's own
+    // locations read as none while they reload, so neither decides until both lists are in.
+    const locationListsSettled = !isFetchingLocationList && !locationListFailed && !isFetchingLocations;
     const pushCandidateUuids = useMemo(
-        () => (isFetchingLocations ? [] : locations.map((location) => location.uuid).filter((uuid) => !certLocationUuids.includes(uuid))),
-        [isFetchingLocations, locations, certLocationUuids],
+        () => (locationListsSettled ? locations.map((location) => location.uuid).filter((uuid) => !certLocationUuids.includes(uuid)) : []),
+        [locationListsSettled, locations, certLocationUuids],
     );
     const canOnPushableLocations = useActionAvailability(Resource.Locations, pushCandidateUuids);
     const pushableLocationUuids = useMemo(
