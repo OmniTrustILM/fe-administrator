@@ -524,7 +524,7 @@ describe('signingProfiles slice', () => {
         });
     });
 
-    test('signingProfileAndSigningRequestAttributeModels lists the signing profile attributes before the signing request attributes', () => {
+    test('contentSigningProfileAndSigningRequestAttributeModels lists the signing profile attributes before the signing request attributes', () => {
         const next = reducer(
             initialState,
             actions.listContentSigningProfileAttributesSuccess({
@@ -533,7 +533,7 @@ describe('signingProfiles slice', () => {
             }),
         );
 
-        const models = selectors.signingProfileAndSigningRequestAttributeModels({ signingProfiles: next } as any);
+        const models = selectors.contentSigningProfileAndSigningRequestAttributeModels({ signingProfiles: next } as any);
 
         expect(models.map((model) => model.uuid)).toEqual(['p-1', 'r-1']);
     });

@@ -166,7 +166,7 @@ const requestMaySetNote = (allowedLabels: string[]) =>
 
 export default function ContentSigningWorkflowFields({ signingProfileUuid, savedWorkflow }: Readonly<Props>): ReactElement {
     const dispatch = useDispatch();
-    const formattingAttributeModels = useSelector(signingProfileSelectors.signingProfileAndSigningRequestAttributeModels);
+    const formattingAttributeModels = useSelector(signingProfileSelectors.contentSigningProfileAndSigningRequestAttributeModels);
     const isFetchingFormattingAttributes = useSelector(signingProfileSelectors.isFetchingContentSigningProfileAttributes);
     const failedFormattingAttributesFetch = useSelector(signingProfileSelectors.failedContentSigningProfileAttributesFetch);
     const signingRequestAttributeDescriptors = useSelector(signingProfileSelectors.contentSigningRequestAttributeDescriptors);

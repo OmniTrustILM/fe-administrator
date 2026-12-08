@@ -24,7 +24,7 @@ export function useSigningProfileRequest(): (values: SigningProfileFormValues) =
     const customAttributeDescriptors = useSelector(signingProfileCustomAttributes)[Resource.SigningProfiles];
     const signingOperationDescriptors = useSelector(signingProfileSelectors.signingOperationAttributeModels);
     const timestampingDescriptors = useSelector(signingProfileSelectors.signatureFormattingConnectorAttributeModels);
-    const contentSigningDescriptors = useSelector(signingProfileSelectors.signingProfileAndSigningRequestAttributeModels);
+    const contentSigningDescriptors = useSelector(signingProfileSelectors.contentSigningProfileAndSigningRequestAttributeModels);
     const signingRequestAttributeDescriptors = useSelector(signingProfileSelectors.contentSigningRequestAttributeDescriptors);
 
     const workflowRequest = useCallback(

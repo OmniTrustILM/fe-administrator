@@ -674,7 +674,7 @@ const signingRecords = createSelector(state, (state) => state.signingRecords);
 const contentSigningProfileAttributeDescriptors = createSelector(state, (state) => state.contentSigningProfileAttributeDescriptors);
 const contentSigningRequestAttributeDescriptors = createSelector(state, (state) => state.contentSigningRequestAttributeDescriptors);
 /** Signing profile attributes and signing request attributes of the listed formatting, as the one attribute editor shows them. */
-const signingProfileAndSigningRequestAttributeModels = createSelector(
+const contentSigningProfileAndSigningRequestAttributeModels = createSelector(
     [contentSigningProfileAttributeDescriptors, contentSigningRequestAttributeDescriptors],
     (signingProfileAttributes, signingRequestAttributes) =>
         [...signingProfileAttributes, ...signingRequestAttributes].map(transformAttributeDescriptorDtoToModel),
@@ -771,7 +771,7 @@ export const selectors = {
     failedSignatureFormattingConnectorDeclarationsFetch,
     signingRecords,
     contentSigningRequestAttributeDescriptors,
-    signingProfileAndSigningRequestAttributeModels,
+    contentSigningProfileAndSigningRequestAttributeModels,
     contentSigningAttributesListedFor,
     isFetchingContentSigningProfileAttributes,
     failedContentSigningProfileAttributesFetch,
