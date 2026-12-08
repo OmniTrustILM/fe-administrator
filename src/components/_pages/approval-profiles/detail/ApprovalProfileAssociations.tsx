@@ -62,8 +62,10 @@ export default function ApprovalProfileAssociations({ approvalProfileUuid, requi
     const detailPath = useCallback(
         (association: ResourceObjectDto): string | undefined => {
             if (association.resource === Resource.RaProfiles) {
-                const authorityUuid = raProfiles.find((profile) => profile.uuid === association.objectUuid)?.authorityInstanceUuid;
-                return authorityUuid ? `/raprofiles/detail/${authorityUuid}/${association.objectUuid}` : undefined;
+                const raProfile = raProfiles.find((profile) => profile.uuid === association.objectUuid);
+                return raProfile
+                    ? `/raprofiles/detail/${raProfile.authorityInstanceUuid || 'unknown'}/${association.objectUuid}`
+                    : undefined;
             }
             if (association.resource === Resource.VaultProfiles) {
                 const vaultUuid = vaultProfiles.find((profile) => profile.uuid === association.objectUuid)?.vaultInstance?.uuid;

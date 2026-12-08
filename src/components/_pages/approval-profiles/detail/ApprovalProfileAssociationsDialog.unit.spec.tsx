@@ -102,6 +102,23 @@ describe('ApprovalProfileAssociationsDialog', () => {
         expect(selectProps['association-object-select'].options).toEqual([{ value: 'vp-1', label: 'Vault 1' }]);
     });
 
+    it('shows the required message after the resource select is left empty', async () => {
+        await render();
+        await act(async () => {
+            selectProps['association-resource-select'].onBlur();
+        });
+        expect(container.textContent).toContain('Required Field');
+    });
+
+    it('shows the required message after the object select is left empty', async () => {
+        await render();
+        await chooseResource(Resource.RaProfiles);
+        await act(async () => {
+            selectProps['association-object-select'].onBlur();
+        });
+        expect(container.textContent).toContain('Required Field');
+    });
+
     it('object select is searchable', async () => {
         await render();
         await chooseResource(Resource.RaProfiles);

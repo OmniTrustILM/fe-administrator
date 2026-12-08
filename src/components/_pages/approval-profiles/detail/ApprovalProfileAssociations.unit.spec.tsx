@@ -150,6 +150,12 @@ describe('ApprovalProfileAssociations', () => {
         expect(link?.textContent).toBe('RA 1');
     });
 
+    it('links a loaded RA profile without authority through the unknown segment', async () => {
+        state.raprofiles.raProfiles = [{ uuid: 'ra-1', name: 'RA 1' }];
+        await render();
+        expect(container.querySelector('a')?.getAttribute('href')).toBe('/raprofiles/detail/unknown/ra-1');
+    });
+
     it('renders name without link when object is not loaded', async () => {
         await render();
         const rows = container.querySelectorAll('[data-testid="association-row"]');

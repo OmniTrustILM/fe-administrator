@@ -285,6 +285,55 @@ describe('approval-profiles associations', () => {
         );
         expect(next.approvalProfileAssociations).toEqual([vaultAssociation]);
     });
+
+    const associateRa1 = actions.associateApprovalProfileToResourceSuccess({
+        uuid: 'ap-1',
+        resource: Resource.RaProfiles,
+        associationObjectUuid: 'ra-1',
+        associationObjectName: 'RA 1',
+    });
+
+    const shownWithCount = (associations: (typeof raAssociation)[], count: number) => ({
+        ...initialState,
+        profileApprovalDetail: { uuid: 'ap-1', associations: count } as any,
+        approvalProfileAssociationsUuid: 'ap-1',
+        approvalProfileAssociations: associations,
+    });
+
+    test('associate success does not duplicate an association already listed', () => {
+        const next = reducer(shownWithCount([raAssociation], 1), associateRa1);
+        expect(next.approvalProfileAssociations).toEqual([raAssociation]);
+    });
+
+    test('associate success updates the shown association count', () => {
+        const next = reducer(shownWithCount([], 0), associateRa1);
+        expect(next.profileApprovalDetail?.associations).toBe(1);
+    });
+
+    test('dissociate success updates the shown association count', () => {
+        const next = reducer(
+            shownWithCount([raAssociation, vaultAssociation], 2),
+            actions.dissociateApprovalProfileFromResourceSuccess({
+                uuid: 'ap-1',
+                resource: Resource.RaProfiles,
+                associationObjectUuid: 'ra-1',
+            }),
+        );
+        expect(next.profileApprovalDetail?.associations).toBe(1);
+    });
+
+    test('associations success updates the shown association count', () => {
+        const next = reducer(shownWithCount([], 0), actions.getApprovalProfileAssociationsSuccess({ associations: [raAssociation] }));
+        expect(next.profileApprovalDetail?.associations).toBe(1);
+    });
+
+    test('associations of another approval profile leave the shown count unchanged', () => {
+        const next = reducer(
+            { ...shownWithCount([], 3), approvalProfileAssociationsUuid: 'ap-2' },
+            actions.getApprovalProfileAssociationsSuccess({ associations: [raAssociation] }),
+        );
+        expect(next.profileApprovalDetail?.associations).toBe(3);
+    });
 });
 
 describe('approval-profiles selectors', () => {

@@ -52,6 +52,12 @@ export const initialState: State = {
     totalItems: undefined,
 };
 
+const syncAssociationCount = (state: State) => {
+    if (state.profileApprovalDetail && state.profileApprovalDetail.uuid === state.approvalProfileAssociationsUuid) {
+        state.profileApprovalDetail.associations = state.approvalProfileAssociations.length;
+    }
+};
+
 export const slice = createSlice({
     name: 'approvalProfiles',
 
@@ -139,6 +145,7 @@ export const slice = createSlice({
         getApprovalProfileAssociationsSuccess: (state, action: PayloadAction<{ associations: ResourceObjectDto[] }>) => {
             state.approvalProfileAssociations = action.payload.associations;
             state.isFetchingAssociations = false;
+            syncAssociationCount(state);
         },
 
         getApprovalProfileAssociationsFailure: (state, action: PayloadAction<{ error: string | undefined }>) => {
@@ -158,9 +165,13 @@ export const slice = createSlice({
         ) => {
             state.isAssociatingApprovalProfile = false;
             const { uuid, resource, associationObjectUuid, associationObjectName } = action.payload;
-            if (associationObjectName !== undefined && uuid === state.approvalProfileAssociationsUuid) {
+            if (associationObjectName === undefined || uuid !== state.approvalProfileAssociationsUuid) return;
+            const listed = state.approvalProfileAssociations.some(
+                (association) => association.resource === resource && association.objectUuid === associationObjectUuid,
+            );
+            if (!listed)
                 state.approvalProfileAssociations.push({ resource, objectUuid: associationObjectUuid, name: associationObjectName });
-            }
+            syncAssociationCount(state);
         },
 
         associateApprovalProfileToResourceFailure: (state, action: PayloadAction<{ error: string | undefined }>) => {
@@ -185,6 +196,7 @@ export const slice = createSlice({
                 (association) =>
                     association.resource !== action.payload.resource || association.objectUuid !== action.payload.associationObjectUuid,
             );
+            syncAssociationCount(state);
         },
 
         dissociateApprovalProfileFromResourceFailure: (state, action: PayloadAction<{ error: string | undefined }>) => {

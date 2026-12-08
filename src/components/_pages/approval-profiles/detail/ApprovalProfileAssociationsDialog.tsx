@@ -97,6 +97,7 @@ export default function ApprovalProfileAssociationsDialog({ isOpen, onClose, app
                                 id="association-resource-select"
                                 options={resourceOptions}
                                 value={field.value ?? ''}
+                                onBlur={field.onBlur}
                                 onChange={(value) => {
                                     field.onChange(value as Resource | undefined);
                                     setValue('objectUuid', undefined);
@@ -122,6 +123,7 @@ export default function ApprovalProfileAssociationsDialog({ isOpen, onClose, app
                                     options={objectOptions}
                                     isSearchable
                                     value={field.value ?? ''}
+                                    onBlur={field.onBlur}
                                     onChange={(value) => field.onChange(value as string | undefined)}
                                     placeholder={`Select ${getEnumLabel(resourceEnum, resource)} to be associated`}
                                 />
