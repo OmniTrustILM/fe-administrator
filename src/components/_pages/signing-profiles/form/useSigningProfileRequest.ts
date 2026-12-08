@@ -5,7 +5,7 @@ import { selectors as signingProfileSelectors } from 'ducks/signing-profiles';
 import { Resource, type SigningProfileRequestDto, SigningWorkflowType } from 'types/openapi';
 import { collectFormAttributes, collectSignatureAttributes } from 'utils/attributes/attributes';
 import { collectContentSigningAttributes, contentSigningWorkflowRequest } from './ContentSigningWorkflowFields';
-import { permissionNamesOf } from './signingRequestAttributePermissions';
+import { declaredPermissionNamesOf } from './signingRequestAttributePermissions';
 import {
     customAttributesEditorId,
     rawSigningWorkflowRequest,
@@ -33,7 +33,7 @@ export function useSigningProfileRequest(): (values: SigningProfileFormValues) =
                 return contentSigningWorkflowRequest(
                     values,
                     collectContentSigningAttributes(contentSigningDescriptors, values),
-                    permissionNamesOf(signingRequestAttributeDescriptors),
+                    declaredPermissionNamesOf(signingRequestAttributeDescriptors),
                 );
             }
             if (values.workflowType === SigningWorkflowType.RawSigning) return rawSigningWorkflowRequest(values);

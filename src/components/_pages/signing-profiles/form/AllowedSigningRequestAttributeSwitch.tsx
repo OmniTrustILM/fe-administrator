@@ -5,21 +5,24 @@ import type { ContentSigningFormValues } from './ContentSigningWorkflowFields';
 import { withPermission } from './signingRequestAttributePermissions';
 
 interface Props {
-    /** Group code or ungrouped signing request attribute name the switch allows. */
-    permissionName: string;
-    /** Title of the group or label of the attribute the switch allows. Screen readers name the switch by it. */
+    name: string;
+    /** Label of the attribute. Screen readers name the switch by it. */
     label: string;
+    /** Connector group the attribute belongs to, if any. */
+    enclosingGroup?: string;
 }
 
-/** Switches one name in the form's `allowedSigningRequestAttributes` on or off. A name that is on lets signing requests set the attributes behind it. */
-export default function AllowedSigningRequestAttributeSwitch({ permissionName, label }: Readonly<Props>): ReactElement {
+/** Allows one signing request attribute by its name. While its enclosing group is allowed, the switch shows on and is locked. */
+export default function AllowedSigningRequestAttributeSwitch({ name, label, enclosingGroup }: Readonly<Props>): ReactElement {
     const { control } = useFormContext<ContentSigningFormValues>();
     const { field } = useController({ control, name: 'allowedSigningRequestAttributes' });
+    const isAllowedByGroup = enclosingGroup !== undefined && field.value.includes(enclosingGroup);
     return (
         <Switch
-            id={`allowedSigningRequestAttribute-${permissionName}`}
-            checked={field.value.includes(permissionName)}
-            onChange={(allowed) => field.onChange(withPermission(field.value, permissionName, allowed))}
+            id={`allowedSigningRequestAttribute-${name}`}
+            checked={isAllowedByGroup || field.value.includes(name)}
+            disabled={isAllowedByGroup}
+            onChange={(allowed) => field.onChange(withPermission(field.value, name, allowed))}
             secondaryLabel="Request may set"
             ariaLabel={`Request may set ${label}`}
         />

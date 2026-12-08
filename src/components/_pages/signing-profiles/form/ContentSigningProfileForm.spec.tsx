@@ -280,7 +280,7 @@ test.describe('SigningProfileForm - content signing workflow', () => {
         await expect(page.getByText('Failed to list the formatting connector attributes: connector unavailable')).toBeVisible();
     });
 
-    test('sections the signing request attributes by group with a toggle per group and per ungrouped signing request attribute', async ({
+    test('sections the signing request attributes by group with a toggle per group and per signing request attribute', async ({
         mount,
         page,
     }) => {
@@ -296,7 +296,7 @@ test.describe('SigningProfileForm - content signing workflow', () => {
         await expect(page.getByLabel('timestamp-policy', { exact: true })).toBeVisible();
         await expect(page.locator(`#${allowedSwitch('signature_appearance')}`)).not.toBeChecked();
         await expect(page.locator(`#${allowedSwitch('timestamp-policy')}`)).not.toBeChecked();
-        await expect(page.locator(`#${allowedSwitch('stamp-page')}`)).toHaveCount(0);
+        await expect(page.locator(`#${allowedSwitch('stamp-page')}`)).not.toBeChecked();
         await expect(page.locator(`#${allowedSwitch('reason')}`)).toHaveCount(0);
     });
 
@@ -377,7 +377,7 @@ test.describe('SigningProfileForm - content signing workflow', () => {
 
         await chooseFormatting(page, 'PAdES-B-T');
 
-        await expect(page.getByLabel('stamp-page')).toBeVisible();
+        await expect(page.getByRole('textbox', { name: 'stamp-page *' })).toBeVisible();
     });
 
     test("sends the certificate key's only signature algorithm without asking for it", async ({ mount, page }) => {
@@ -602,6 +602,96 @@ test.describe('SigningProfileForm - content signing workflow', () => {
 
         await expect.poll(() => lastWorkflow(page, 'createSigningProfile')).toBeDefined();
         expect(savedNames(await lastWorkflow(page, 'createSigningProfile'))).toEqual(['reason']);
+    });
+
+    test('creates a profile that allows one signing request attribute of a group by its name', async ({ mount, page }) => {
+        await startPadesProfile(page, mount);
+        await showGroup(page, 'Signature appearance');
+
+        await toggleSwitch(page, allowedSwitch('stamp-page'), true);
+        await page.getByRole('button', { name: 'Create', exact: true }).click();
+
+        await expect
+            .poll(() => lastWorkflow(page, 'createSigningProfile'))
+            .toMatchObject({ allowedSigningRequestAttributes: ['stamp-page'] });
+    });
+
+    test("shows a group's attribute switches on and locked while the group is allowed", async ({ mount, page }) => {
+        await startPadesProfile(page, mount);
+
+        await toggleSwitch(page, allowedSwitch('signature_appearance'), true);
+        await showGroup(page, 'Signature appearance');
+
+        await expect(page.locator(`#${allowedSwitch('stamp-page')}`)).toBeChecked();
+        await expect(page.locator(`#${allowedSwitch('stamp-page')}`)).toBeDisabled();
+    });
+
+    test("unlocks a group's attribute switches once the group is no longer allowed", async ({ mount, page }) => {
+        await startPadesProfile(page, mount);
+        await toggleSwitch(page, allowedSwitch('signature_appearance'), true);
+        await showGroup(page, 'Signature appearance');
+
+        await toggleSwitch(page, allowedSwitch('signature_appearance'), false);
+        await page.getByRole('button', { name: 'Create', exact: true }).click();
+
+        await expect(page.locator(`#${allowedSwitch('stamp-page')}`)).not.toBeChecked();
+        await expect(page.locator(`#${allowedSwitch('stamp-page')}`)).toBeEnabled();
+        await expect.poll(() => lastWorkflow(page, 'createSigningProfile')).toMatchObject({ allowedSigningRequestAttributes: [] });
+    });
+
+    test('keeps the other allowed attributes once a whole group is allowed', async ({ mount, page }) => {
+        await startPadesProfile(page, mount);
+        await showGroup(page, 'Signing request attributes');
+        await toggleSwitch(page, allowedSwitch('timestamp-policy'), true);
+
+        await toggleSwitch(page, allowedSwitch('signature_appearance'), true);
+        await page.getByRole('button', { name: 'Create', exact: true }).click();
+
+        await expect
+            .poll(() => lastWorkflow(page, 'createSigningProfile'))
+            .toMatchObject({ allowedSigningRequestAttributes: ['timestamp-policy', 'signature_appearance'] });
+    });
+
+    test('replaces the attributes of a group allowed by name once the whole group is allowed', async ({ mount, page }) => {
+        await startPadesProfile(page, mount);
+        await showGroup(page, 'Signature appearance');
+        await toggleSwitch(page, allowedSwitch('stamp-page'), true);
+
+        await toggleSwitch(page, allowedSwitch('signature_appearance'), true);
+        await page.getByRole('button', { name: 'Create', exact: true }).click();
+
+        await expect
+            .poll(() => lastWorkflow(page, 'createSigningProfile'))
+            .toMatchObject({ allowedSigningRequestAttributes: ['signature_appearance'] });
+    });
+
+    test('names in a folded summary the attributes of a group that requests may set by name', async ({ mount, page }) => {
+        await startPadesProfile(page, mount);
+        const summary = page.getByTestId('attribute-group-summary-signature_appearance');
+        await expect(summary).toHaveText('Nothing set');
+
+        await showGroup(page, 'Signature appearance');
+        await toggleSwitch(page, allowedSwitch('stamp-page'), true);
+        await groupToggle(page, 'Signature appearance').click();
+
+        await expect(summary).toHaveText('Nothing set · Requests may set: stamp-page');
+    });
+
+    test('names no attribute allowed by name in the folded summary of a group allowed as a whole', async ({ mount, page }) => {
+        const editedProfile = {
+            ...savedProfile,
+            workflow: {
+                ...savedProfile.workflow,
+                signatureFormattingConnectorAttributes: savedProfile.workflow.signatureFormattingConnectorAttributes?.filter(
+                    (attribute) => attribute.name === 'reason',
+                ),
+                allowedSigningRequestAttributes: ['signature_appearance', 'stamp-page'],
+            },
+        } as typeof savedProfile;
+        await mount(<ContentSigningProfileFormTestWrapper core={{ ...core, editedProfile }} />);
+        await page.getByRole('tab', { name: TAB_CONTENT_SIGNING }).click();
+
+        await expect(page.getByTestId('attribute-group-summary-signature_appearance')).toHaveText('Nothing set');
     });
 
     test('names each allowed signing request attribute switch after what it allows', async ({ mount, page }) => {

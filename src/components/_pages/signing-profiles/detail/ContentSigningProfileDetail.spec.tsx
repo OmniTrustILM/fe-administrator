@@ -7,6 +7,7 @@ import {
     delegatedProfile,
     detailCore,
     ilmNativeProfile,
+    memberAllowingProfile,
     namedCertificateProfile,
     noCommonNameProfile,
     otherTypeCertificateProfile,
@@ -53,6 +54,14 @@ test.describe('Content-signing profile detail', () => {
             type: 'listContentSigningProfileAttributes',
             payload: { connectorUuid: 'c-pades', family: 'pades', level: 'timestamped', signingProfileUuid: 'sp-pades' },
         });
+    });
+
+    test('names a signing request attribute allowed on its own after its group and its label', async ({ mount, page }) => {
+        await mount(<ContentSigningProfileDetailTestWrapper core={{ ...detailCore, profile: memberAllowingProfile }} />);
+        await openTab(page, 'Content Signing Properties');
+
+        const allowed = row(page, 'Allowed Signing Request Attributes');
+        await expect(allowed.getByText('Signature appearance: stamp-page', { exact: true })).toHaveAttribute('title', 'stamp-page');
     });
 
     test('shows the saved signing request attribute names when the connector’s attributes cannot be read', async ({ mount, page }) => {

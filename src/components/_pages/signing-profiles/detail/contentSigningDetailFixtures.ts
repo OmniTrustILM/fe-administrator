@@ -38,6 +38,12 @@ export const signedProfile: SigningProfileDto = {
     } as ContentSigningWorkflowDto,
 };
 
+/** A profile that lets requests set one attribute of the signature appearance group, by its own name. */
+export const memberAllowingProfile: SigningProfileDto = {
+    ...savedProfile,
+    workflow: { ...savedWorkflow, allowedSigningRequestAttributes: ['stamp-page'] } as ContentSigningWorkflowDto,
+};
+
 export const timestampingProfile: SigningProfileDto = {
     ...savedProfile,
     workflow: { type: SigningWorkflowType.Timestamping, signatureFormattingConnector: { uuid: 'c-tsp', name: 'Timestamp Connector' } },

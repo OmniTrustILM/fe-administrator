@@ -3,8 +3,10 @@ import type { BaseAttributeDto } from 'types/openapi';
 import { describe, expect, it } from 'vitest';
 import {
     allowedSigningRequestAttributeDescriptorsOf,
+    declaredPermissionNamesOf,
     permissionTitleOf,
     readableGroupTitle,
+    withGroupPermission,
     withPanesByKind,
     withPermission,
 } from './signingRequestAttributePermissions';
@@ -33,9 +35,12 @@ describe('permissionTitleOf', () => {
         expect(permissionTitleOf('timestamp-policy', declared)).toBe('Timestamp policy');
     });
 
-    it('keeps a name the connector no longer declares, including one inside a group', () => {
+    it('names a signing request attribute inside a group by the group title and its label', () => {
+        expect(permissionTitleOf('stamp-page', declared)).toBe('Signature appearance: Stamp page');
+    });
+
+    it('keeps a name the connector no longer declares', () => {
         expect(permissionTitleOf('retired-policy', declared)).toBe('retired-policy');
-        expect(permissionTitleOf('stamp-page', declared)).toBe('stamp-page');
     });
 });
 
@@ -50,6 +55,30 @@ describe('withPermission', () => {
 
     it('removes a name turned off and keeps the order of the rest', () => {
         expect(withPermission(['a', 'b', 'c'], 'b', false)).toEqual(['a', 'c']);
+    });
+});
+
+describe('withGroupPermission', () => {
+    it('drops the members a group turned on now allows', () => {
+        expect(withGroupPermission(['reason', 'page', 'width'], 'placement', ['page', 'width'], true)).toEqual(['reason', 'placement']);
+    });
+
+    it('removes a group turned off without restoring its members', () => {
+        expect(withGroupPermission(['reason', 'placement'], 'placement', ['page', 'width'], false)).toEqual(['reason']);
+    });
+
+    it('keeps a member saved beside its group when the group is turned off', () => {
+        expect(withGroupPermission(['reason', 'placement', 'page'], 'placement', ['page', 'width'], false)).toEqual(['reason', 'page']);
+    });
+});
+
+describe('declaredPermissionNamesOf', () => {
+    it('holds every group and every signing request attribute name', () => {
+        const declared = [
+            { name: 'placementPage', properties: { group: 'placement' } },
+            { name: 'location', properties: {} },
+        ] as BaseAttributeDto[];
+        expect(declaredPermissionNamesOf(declared)).toEqual(new Set(['placementPage', 'placement', 'location']));
     });
 });
 
@@ -123,7 +152,8 @@ describe('allowedSigningRequestAttributeDescriptorsOf', () => {
         expect(names(allowedSigningRequestAttributeDescriptorsOf(descriptors, ['location']))).toEqual(['location']);
     });
 
-    it('drops a grouped attribute allowed only by its own name', () => {
-        expect(allowedSigningRequestAttributeDescriptorsOf([descriptor('reason', 'context')], ['reason'])).toEqual([]);
+    it('keeps a grouped attribute allowed by its own name and drops the rest of its group', () => {
+        const descriptors = [descriptor('placementPage', 'placement'), descriptor('placementWidth', 'placement')];
+        expect(names(allowedSigningRequestAttributeDescriptorsOf(descriptors, ['placementPage']))).toEqual(['placementPage']);
     });
 });

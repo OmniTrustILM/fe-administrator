@@ -78,6 +78,9 @@ export const timestampedProfile = contentSigningProfile(
     SignatureLevel.Timestamped,
 );
 
+/** A PAdES profile that lets requests set the stamp page and nothing else of the placement group. */
+export const pageOnlyProfile = contentSigningProfile('sp-page', 'Page Only PAdES', ['placementPage']);
+
 /** A PAdES profile that lets requests set the reason only. */
 export const reasonOnlyProfile = contentSigningProfile('sp-reason', 'Reason Only PAdES', ['reason']);
 
