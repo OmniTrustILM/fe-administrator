@@ -11,6 +11,7 @@ import {
     noCommonNameProfile,
     otherTypeCertificateProfile,
     signedProfile,
+    timestampingProfile,
 } from './contentSigningDetailFixtures';
 import { openTab, requests, row } from './signingProfileDetailTestHelpers';
 
@@ -33,8 +34,6 @@ test.describe('Content-signing profile detail', () => {
             'href',
             '/signingprofiles/detail/tsa-1',
         );
-        await expect(row(page, 'Require Non-Repudiation')).toContainText('Enabled');
-        await expect(row(page, 'Required Extended Key Usages')).toContainText(DOCUMENT_SIGNING_EKU);
         await expect(page.getByText('Content Signing Formatting Connector Attributes')).toBeVisible();
         await expect(page.getByText('Contract')).toBeVisible();
         expect(await requests(page)).toContainEqual({
@@ -77,13 +76,32 @@ test.describe('Content-signing profile detail', () => {
         await expect(row(page, 'Signature Level')).toContainText('timestamped');
     });
 
-    test('names no timestamp source and requires no extended key usage at the SIGNED level', async ({ mount, page }) => {
+    test('names no timestamp source at the SIGNED level', async ({ mount, page }) => {
         await mount(<ContentSigningProfileDetailTestWrapper core={{ ...detailCore, profile: signedProfile }} />);
         await openTab(page, 'Content Signing Properties');
 
         await expect(row(page, 'Timestamp Source')).toContainText('None');
-        await expect(row(page, 'Required Extended Key Usages')).toContainText('None required');
         await expect(row(page, 'Allowed Signing Request Attributes')).toContainText('None');
+    });
+
+    test('shows the certificate purpose on the Signing Scheme tab', async ({ mount, page }) => {
+        await mount(<ContentSigningProfileDetailTestWrapper core={detailCore} />);
+        await openTab(page, 'Content Signing Properties');
+        await expect(row(page, 'Signature Family')).toBeVisible();
+        await expect(row(page, 'Require Non-Repudiation')).toHaveCount(0);
+        await expect(row(page, 'Required Extended Key Usages')).toHaveCount(0);
+
+        await openTab(page, 'Signing Scheme');
+
+        await expect(row(page, 'Require Non-Repudiation')).toContainText('Enabled');
+        await expect(row(page, 'Required Extended Key Usages')).toContainText(DOCUMENT_SIGNING_EKU);
+    });
+
+    test('requires no extended key usage when the profile sets none', async ({ mount, page }) => {
+        await mount(<ContentSigningProfileDetailTestWrapper core={{ ...detailCore, profile: signedProfile }} />);
+        await openTab(page, 'Signing Scheme');
+
+        await expect(row(page, 'Required Extended Key Usages')).toContainText('None required');
     });
 
     test('offers ILM Native instead of the TSP protocol', async ({ mount, page }) => {
@@ -213,4 +231,36 @@ test.describe('Signing profile detail — signing certificate', () => {
             await expect(link).toHaveText(`${linkText}SN: 2`);
         });
     }
+});
+
+test.describe('Signing profile detail — certificate purpose', () => {
+    test('shows no certificate purpose for a delegated scheme', async ({ mount, page }) => {
+        await mount(<ContentSigningProfileDetailTestWrapper core={{ ...detailCore, profile: delegatedProfile }} />);
+        await openTab(page, 'Signing Scheme');
+
+        await expect(row(page, 'Signing Scheme')).toContainText('Delegated');
+        await expect(row(page, 'Require Non-Repudiation')).toHaveCount(0);
+        await expect(row(page, 'Required Extended Key Usages')).toHaveCount(0);
+    });
+
+    test('shows no certificate purpose for a timestamping profile', async ({ mount, page }) => {
+        await mount(<ContentSigningProfileDetailTestWrapper core={{ ...detailCore, profile: timestampingProfile }} />);
+        await openTab(page, 'Signing Scheme');
+
+        await expect(row(page, 'Certificate').getByRole('link')).toBeVisible();
+        await expect(row(page, 'Require Non-Repudiation')).toHaveCount(0);
+        await expect(row(page, 'Required Extended Key Usages')).toHaveCount(0);
+    });
+
+    test('drops the certificate purpose of the profile it leaves', async ({ mount, page }) => {
+        await mount(<ContentSigningProfileDetailTestWrapper core={detailCore} />);
+        await openTab(page, 'Signing Scheme');
+        await expect(row(page, 'Required Extended Key Usages')).toContainText(DOCUMENT_SIGNING_EKU);
+
+        await page.getByText('Open another profile').dispatchEvent('click');
+        await openTab(page, 'Signing Scheme');
+
+        await expect(page.getByText('Signing Scheme Configuration')).toBeVisible();
+        await expect(row(page, 'Required Extended Key Usages')).toHaveCount(0);
+    });
 });

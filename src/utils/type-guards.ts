@@ -25,6 +25,14 @@ export function isRawSigningWorkflow(wf: WorkflowInterface): wf is RawSigningWor
     return wf.type === SigningWorkflowType.RawSigning;
 }
 
+/** Whether the workflow type filters its signing certificate by purpose. Timestamping filters by the qualified-timestamp floor instead. */
+export const isCertificatePurposeWorkflowType = (workflowType: SigningWorkflowType) =>
+    workflowType === SigningWorkflowType.ContentSigning || workflowType === SigningWorkflowType.RawSigning;
+
+export function isCertificatePurposeWorkflow(wf: WorkflowInterface): wf is ContentSigningWorkflowDto | RawSigningWorkflowDto {
+    return isCertificatePurposeWorkflowType(wf.type);
+}
+
 // ─── Signing Scheme Type Guards ──────────────────────────────────────────────
 
 export function isStaticKeyManagedSigning(sc: SigningSchemeInterface): sc is StaticKeyManagedSigningDto {

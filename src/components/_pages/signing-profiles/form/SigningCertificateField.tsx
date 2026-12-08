@@ -8,6 +8,7 @@ import {
     selectors as signingProfileSelectors,
 } from 'ducks/signing-profiles';
 import { type CertificateDto, SigningWorkflowType } from 'types/openapi';
+import { isCertificatePurposeWorkflowType } from 'utils/type-guards';
 import { validateRequired } from 'utils/validators';
 import { buildValidationRules, getFieldErrorMessage } from 'utils/validators-helper';
 import type { SigningProfileFormValues } from './signingProfileFormValues';
@@ -32,9 +33,9 @@ function signingCertificatesQuery(
     requireNonRepudiation: boolean,
     requiredExtendedKeyUsageOids: string[],
 ): SigningCertificatesQuery {
-    return workflowType === SigningWorkflowType.Timestamping
-        ? { workflowType, qualifiedTimestamp: qualifiedTimestamp || undefined }
-        : { workflowType, requireNonRepudiation, requiredExtendedKeyUsageOids };
+    return isCertificatePurposeWorkflowType(workflowType)
+        ? { workflowType, requireNonRepudiation, requiredExtendedKeyUsageOids }
+        : { workflowType, qualifiedTimestamp: qualifiedTimestamp || undefined };
 }
 
 // A string key keeps a re-render with an equal OID list from re-running the query.
@@ -73,7 +74,7 @@ function useWithheldCertificate(options: CertificateOption[], certificateUuid: s
         if (offered) setLastOffered(offered);
     }, [options, certificateUuid]);
 
-    if (workflowType === SigningWorkflowType.Timestamping || !certificateUuid) return undefined;
+    if (!isCertificatePurposeWorkflowType(workflowType) || !certificateUuid) return undefined;
     if (options.some((option) => option.value === certificateUuid)) return undefined;
     return { value: certificateUuid, label: lastOffered?.value === certificateUuid ? lastOffered.label : certificateUuid };
 }
@@ -101,7 +102,7 @@ export default function SigningCertificateField(): ReactElement {
         if (getValues('certificateUuid')) void trigger('certificateUuid');
     }, [unadmittedLabel, getValues, trigger]);
 
-    // The purpose error shows before the field is touched, as it follows a knob changed on another tab.
+    // The purpose error shows before the field is touched. A listing can withhold the selected certificate before any edit.
     const errorMessage = (fieldState: ControllerFieldState) => {
         if (failedFetch) return `The signing certificates could not be listed. ${failedFetch.reason ?? ''}`.trim();
         return unadmittedLabel ? fieldState.error?.message : getFieldErrorMessage(fieldState);

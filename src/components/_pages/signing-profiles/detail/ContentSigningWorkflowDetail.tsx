@@ -9,7 +9,7 @@ import { actions as signingProfileActions, selectors as signingProfileSelectors 
 import { type ContentSigningWorkflowDto, PlatformEnum, Resource } from 'types/openapi';
 import { createWidgetDetailHeaders } from 'utils/widget';
 import { permissionTitleOf } from 'components/_pages/signing-profiles/form/signingRequestAttributePermissions';
-import { absent, certificatePurposeRows, chips } from './certificatePurposeRows';
+import { absent, chips } from './detailCells';
 
 interface Props {
     workflow: ContentSigningWorkflowDto;
@@ -99,7 +99,6 @@ export default function ContentSigningWorkflowDetail({ workflow, signingProfileU
                     ),
                 ],
             },
-            ...certificatePurposeRows(workflow),
             {
                 id: 'allowedSigningRequestAttributes',
                 columns: [

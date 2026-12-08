@@ -1,5 +1,6 @@
 import type { CustomAttributeModel } from 'types/attributes';
 import {
+    type ContentSigningWorkflowDto,
     type DigestAlgorithm,
     ManagedSigningType,
     type RawSigningWorkflowDto,
@@ -17,7 +18,12 @@ import {
     type TimestampingWorkflowRequestDto,
 } from 'types/openapi';
 import { mapProfileAttribute, transformAttributes } from 'utils/attributes/attributes';
-import { isContentSigningWorkflow, isRawSigningWorkflow, isStaticKeyManagedSigning, isTimestampingWorkflow } from 'utils/type-guards';
+import {
+    isCertificatePurposeWorkflow,
+    isContentSigningWorkflow,
+    isStaticKeyManagedSigning,
+    isTimestampingWorkflow,
+} from 'utils/type-guards';
 import { type CertificatePurposeFormValues, emptyCertificatePurposeFormValues } from './CertificatePurposeFields';
 import { type ContentSigningFormValues, contentSigningFormValuesOf, emptyContentSigningFormValues } from './ContentSigningWorkflowFields';
 
@@ -28,7 +34,7 @@ export const timestampingAttributesEditorId = 'signatureFormattingConnectorAttrs
 
 export type DigestAlgorithmOption = { value: DigestAlgorithm; label: string };
 
-export interface SigningProfileFormValues extends ContentSigningFormValues {
+export interface SigningProfileFormValues extends ContentSigningFormValues, CertificatePurposeFormValues {
     name: string;
     description: string;
     workflowType: SigningWorkflowType;
@@ -139,11 +145,11 @@ function recordPolicyFormValuesOf(policy: SigningRecordPolicyDto | undefined) {
     } satisfies Partial<SigningProfileFormValues>;
 }
 
-function rawSigningPurposeValuesOf(workflow: RawSigningWorkflowDto) {
+function certificatePurposeValuesOf(workflow: ContentSigningWorkflowDto | RawSigningWorkflowDto): CertificatePurposeFormValues {
     return {
         requireNonRepudiation: workflow.requireNonRepudiation ?? false,
         requiredExtendedKeyUsageOids: workflow.requiredExtendedKeyUsageOids ?? [],
-    } satisfies Partial<SigningProfileFormValues>;
+    };
 }
 
 export function formValuesOf(profile: SigningProfileDto, customAttributeValues: Record<string, unknown>): SigningProfileFormValues {
@@ -156,7 +162,7 @@ export function formValuesOf(profile: SigningProfileDto, customAttributeValues: 
         workflowType: workflow?.type ?? SigningWorkflowType.Timestamping,
         ...(isTimestampingWorkflow(workflow) ? timestampingFormValuesOf(workflow) : {}),
         ...(isContentSigningWorkflow(workflow) ? contentSigningFormValuesOf(workflow) : {}),
-        ...(isRawSigningWorkflow(workflow) ? rawSigningPurposeValuesOf(workflow) : {}),
+        ...(isCertificatePurposeWorkflow(workflow) ? certificatePurposeValuesOf(workflow) : {}),
         signingScheme: signingScheme?.signingScheme ?? SigningScheme.Managed,
         managedSigningType: staticKey?.managedSigningType ?? ManagedSigningType.StaticKey,
         certificateUuid: staticKey?.certificate?.uuid ?? '',

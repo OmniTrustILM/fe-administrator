@@ -4,13 +4,13 @@ import Button from 'components/Button';
 import { useCopyToClipboard } from 'utils/common-hooks';
 
 type Props = {
-    /** The trusted certificate's uuid, which names the test ids. */
-    uuid: string;
+    /** Suffix of the serial and copy-button test ids, unique per row. */
+    id: string;
     serialNumber?: string;
 };
 
 /** A serial number cut short so the DN columns keep their width, with the full value on hover and copy. */
-export default function SerialNumberCell({ uuid, serialNumber }: Readonly<Props>) {
+export default function SerialNumberCell({ id, serialNumber }: Readonly<Props>) {
     const copyToClipboard = useCopyToClipboard();
 
     if (!serialNumber) return <>-</>;
@@ -20,7 +20,7 @@ export default function SerialNumberCell({ uuid, serialNumber }: Readonly<Props>
             <span
                 className="inline-block max-w-28 truncate align-bottom"
                 title={serialNumber}
-                data-testid={`trusted-certificates-serial-${uuid}`}
+                data-testid={`trusted-certificates-serial-${id}`}
             >
                 {serialNumber}
             </span>
@@ -30,7 +30,7 @@ export default function SerialNumberCell({ uuid, serialNumber }: Readonly<Props>
                 title="Copy serial number"
                 aria-label="Copy serial number"
                 className="!p-1"
-                data-testid={`trusted-certificates-serial-copy-${uuid}`}
+                data-testid={`trusted-certificates-serial-copy-${id}`}
                 onClick={(event) => {
                     event.stopPropagation();
                     copyToClipboard(serialNumber, event.currentTarget, 'Failed to copy serial number to clipboard');

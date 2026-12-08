@@ -29,9 +29,9 @@ import {
 } from 'utils/attributes/attributes';
 import { validateRequired } from 'utils/validators';
 import { buildValidationRules } from 'utils/validators-helper';
-import CertificatePurposeFields, { type CertificatePurposeFormValues } from './CertificatePurposeFields';
 import ContentSigningFormattingFields, { type ContentSigningFormattingDraft } from './ContentSigningFormattingFields';
 import AllowedSigningRequestAttributeSwitch from './AllowedSigningRequestAttributeSwitch';
+import type { CertificatePurposeFormValues } from './CertificatePurposeFields';
 import {
     labelOf,
     permissionNamesOf,
@@ -79,7 +79,7 @@ function clearedAttributes(descriptors: AttributeDescriptorModel[], collected: A
 }
 
 /** Form values the content-signing workflow tab owns; the connector shares `signatureFormattingConnectorUuid` with timestamping. */
-export interface ContentSigningFormValues extends CertificatePurposeFormValues {
+export interface ContentSigningFormValues {
     signatureFormattingConnectorUuid: string;
     signatureFamilyCode: string;
     signatureLevel: SignatureLevel | '';
@@ -88,10 +88,7 @@ export interface ContentSigningFormValues extends CertificatePurposeFormValues {
     allowedSigningRequestAttributes: string[];
 }
 
-export const emptyContentSigningFormValues: Omit<
-    ContentSigningFormValues,
-    'signatureFormattingConnectorUuid' | keyof CertificatePurposeFormValues
-> = {
+export const emptyContentSigningFormValues: Omit<ContentSigningFormValues, 'signatureFormattingConnectorUuid'> = {
     signatureFamilyCode: '',
     signatureLevel: '',
     timestampSourceProfileUuid: '',
@@ -103,8 +100,6 @@ export function contentSigningFormValuesOf(workflow: ContentSigningWorkflowDto):
         signatureFormattingConnectorUuid: workflow.signatureFormattingConnector?.uuid ?? '',
         signatureFamilyCode: workflow.family ?? '',
         signatureLevel: workflow.level ?? '',
-        requireNonRepudiation: workflow.requireNonRepudiation ?? false,
-        requiredExtendedKeyUsageOids: workflow.requiredExtendedKeyUsageOids ?? [],
         timestampSourceProfileUuid: workflow.timestampSource?.signingProfile.uuid ?? '',
         allowedSigningRequestAttributes: workflow.allowedSigningRequestAttributes ?? [],
     };
@@ -124,7 +119,7 @@ export const embedsTimestamp = (level: SignatureLevel | ''): level is SignatureL
 
 /** Core rejects an allowed name the level does not declare. The request keeps only the names the current listing declares. */
 export function contentSigningWorkflowRequest(
-    values: ContentSigningFormValues,
+    values: ContentSigningFormValues & CertificatePurposeFormValues,
     formattingAttributeValues: RequestAttribute[],
     declaredPermissionNames: Set<string>,
 ): ContentSigningWorkflowRequestDto {
@@ -336,7 +331,6 @@ export default function ContentSigningWorkflowFields({ signingProfileUuid, saved
                     )}
                 </Widget>
             )}
-            <CertificatePurposeFields />
         </div>
     );
 }
