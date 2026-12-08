@@ -183,6 +183,110 @@ describe('approval-profiles slice', () => {
     });
 });
 
+describe('approval-profiles associations', () => {
+    const raAssociation = { resource: Resource.RaProfiles, objectUuid: 'ra-1', name: 'RA 1' };
+    const vaultAssociation = { resource: Resource.VaultProfiles, objectUuid: 'ra-1', name: 'Vault 1' };
+
+    const ofApprovalProfile = (uuid: string) => reducer(initialState, actions.getApprovalProfileAssociations({ uuid }));
+
+    test('getApprovalProfileAssociations clears list and sets fetching', () => {
+        const next = reducer(
+            { ...initialState, approvalProfileAssociations: [raAssociation] },
+            actions.getApprovalProfileAssociations({ uuid: 'ap-1' }),
+        );
+        expect(next.approvalProfileAssociations).toEqual([]);
+        expect(next.isFetchingAssociations).toBe(true);
+        expect(next.approvalProfileAssociationsUuid).toBe('ap-1');
+    });
+
+    test('getApprovalProfileAssociationsSuccess stores associations', () => {
+        const next = reducer(
+            { ...initialState, isFetchingAssociations: true },
+            actions.getApprovalProfileAssociationsSuccess({ associations: [raAssociation] }),
+        );
+        expect(next.approvalProfileAssociations).toEqual([raAssociation]);
+        expect(next.isFetchingAssociations).toBe(false);
+    });
+
+    test('getApprovalProfileAssociationsFailure stops fetching', () => {
+        const next = reducer(
+            { ...initialState, isFetchingAssociations: true },
+            actions.getApprovalProfileAssociationsFailure({ error: 'err' }),
+        );
+        expect(next.isFetchingAssociations).toBe(false);
+    });
+
+    test('associate success with name appends association', () => {
+        const next = reducer(
+            ofApprovalProfile('ap-1'),
+            actions.associateApprovalProfileToResourceSuccess({
+                uuid: 'ap-1',
+                resource: Resource.RaProfiles,
+                associationObjectUuid: 'ra-1',
+                associationObjectName: 'RA 1',
+            }),
+        );
+        expect(next.approvalProfileAssociations).toEqual([raAssociation]);
+    });
+
+    test('associate success for another approval profile leaves associations unchanged', () => {
+        const next = reducer(
+            ofApprovalProfile('ap-2'),
+            actions.associateApprovalProfileToResourceSuccess({
+                uuid: 'ap-1',
+                resource: Resource.RaProfiles,
+                associationObjectUuid: 'ra-1',
+                associationObjectName: 'RA 1',
+            }),
+        );
+        expect(next.approvalProfileAssociations).toEqual([]);
+    });
+
+    test('associate success without name leaves associations unchanged', () => {
+        const next = reducer(
+            ofApprovalProfile('ap-1'),
+            actions.associateApprovalProfileToResourceSuccess({
+                uuid: 'ap-1',
+                resource: Resource.RaProfiles,
+                associationObjectUuid: 'ra-1',
+            }),
+        );
+        expect(next.approvalProfileAssociations).toEqual([]);
+    });
+
+    test('does not add a row when association fails', () => {
+        const next = reducer(
+            { ...initialState, approvalProfileAssociations: [raAssociation], isAssociatingApprovalProfile: true },
+            actions.associateApprovalProfileToResourceFailure({ error: 'already associated' }),
+        );
+        expect(next.approvalProfileAssociations).toEqual([raAssociation]);
+    });
+
+    test('dissociate success for another approval profile leaves associations unchanged', () => {
+        const next = reducer(
+            { ...initialState, approvalProfileAssociationsUuid: 'ap-2', approvalProfileAssociations: [raAssociation] },
+            actions.dissociateApprovalProfileFromResourceSuccess({
+                uuid: 'ap-1',
+                resource: Resource.RaProfiles,
+                associationObjectUuid: 'ra-1',
+            }),
+        );
+        expect(next.approvalProfileAssociations).toEqual([raAssociation]);
+    });
+
+    test('dissociate success removes matching association', () => {
+        const next = reducer(
+            { ...initialState, approvalProfileAssociationsUuid: 'ap-1', approvalProfileAssociations: [raAssociation, vaultAssociation] },
+            actions.dissociateApprovalProfileFromResourceSuccess({
+                uuid: 'ap-1',
+                resource: Resource.RaProfiles,
+                associationObjectUuid: 'ra-1',
+            }),
+        );
+        expect(next.approvalProfileAssociations).toEqual([vaultAssociation]);
+    });
+});
+
 describe('approval-profiles selectors', () => {
     test('selectors return values from feature slice', () => {
         const featureState = {

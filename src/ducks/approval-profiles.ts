@@ -7,15 +7,20 @@ import type {
     ProfileApprovalRequestModel,
     ProfileApprovalResponseModel,
 } from 'types/approval-profiles';
-import type { Resource, UuidDto } from 'types/openapi';
+import type { Resource, ResourceObjectDto, UuidDto } from 'types/openapi';
+
+export const ALL_APPROVAL_PROFILES_PAGE = { itemsPerPage: 1000, pageNumber: 1 };
 
 export type State = {
     profileApprovalDetail?: ProfileApprovalDetailModel;
     profileApprovalList: ProfileApprovalModel[];
     associatedApprovalProfiles: ProfileApprovalModel[];
+    approvalProfileAssociations: ResourceObjectDto[];
+    approvalProfileAssociationsUuid?: string;
     isFetchingList: boolean;
     isFetchingDetail: boolean;
     isFetchingAssociatedApprovalProfiles: boolean;
+    isFetchingAssociations: boolean;
     isUpdating: boolean;
     isDeleting: boolean;
     isAssociatingApprovalProfile: boolean;
@@ -32,9 +37,11 @@ export const initialState: State = {
     isUpdating: false,
     profileApprovalList: [],
     associatedApprovalProfiles: [],
+    approvalProfileAssociations: [],
     isFetchingList: false,
     isFetchingDetail: false,
     isFetchingAssociatedApprovalProfiles: false,
+    isFetchingAssociations: false,
     isDeleting: false,
     isAssociatingApprovalProfile: false,
     isDissociatingApprovalProfile: false,
@@ -123,18 +130,37 @@ export const slice = createSlice({
             state.isFetchingAssociatedApprovalProfiles = false;
         },
 
+        getApprovalProfileAssociations: (state, action: PayloadAction<{ uuid: string }>) => {
+            state.approvalProfileAssociations = [];
+            state.approvalProfileAssociationsUuid = action.payload.uuid;
+            state.isFetchingAssociations = true;
+        },
+
+        getApprovalProfileAssociationsSuccess: (state, action: PayloadAction<{ associations: ResourceObjectDto[] }>) => {
+            state.approvalProfileAssociations = action.payload.associations;
+            state.isFetchingAssociations = false;
+        },
+
+        getApprovalProfileAssociationsFailure: (state, action: PayloadAction<{ error: string | undefined }>) => {
+            state.isFetchingAssociations = false;
+        },
+
         associateApprovalProfileToResource: (
             state,
-            action: PayloadAction<{ uuid: string; resource: Resource; associationObjectUuid: string }>,
+            action: PayloadAction<{ uuid: string; resource: Resource; associationObjectUuid: string; associationObjectName?: string }>,
         ) => {
             state.isAssociatingApprovalProfile = true;
         },
 
         associateApprovalProfileToResourceSuccess: (
             state,
-            action: PayloadAction<{ uuid: string; resource: Resource; associationObjectUuid: string }>,
+            action: PayloadAction<{ uuid: string; resource: Resource; associationObjectUuid: string; associationObjectName?: string }>,
         ) => {
             state.isAssociatingApprovalProfile = false;
+            const { uuid, resource, associationObjectUuid, associationObjectName } = action.payload;
+            if (associationObjectName !== undefined && uuid === state.approvalProfileAssociationsUuid) {
+                state.approvalProfileAssociations.push({ resource, objectUuid: associationObjectUuid, name: associationObjectName });
+            }
         },
 
         associateApprovalProfileToResourceFailure: (state, action: PayloadAction<{ error: string | undefined }>) => {
@@ -154,6 +180,11 @@ export const slice = createSlice({
         ) => {
             state.isDissociatingApprovalProfile = false;
             state.associatedApprovalProfiles = state.associatedApprovalProfiles.filter((profile) => profile.uuid !== action.payload.uuid);
+            if (action.payload.uuid !== state.approvalProfileAssociationsUuid) return;
+            state.approvalProfileAssociations = state.approvalProfileAssociations.filter(
+                (association) =>
+                    association.resource !== action.payload.resource || association.objectUuid !== action.payload.associationObjectUuid,
+            );
         },
 
         dissociateApprovalProfileFromResourceFailure: (state, action: PayloadAction<{ error: string | undefined }>) => {
@@ -209,6 +240,8 @@ const createApprovalProfileSucceeded = createSelector(state, (state) => state.cr
 const isFetchingDetail = createSelector(state, (state) => state.isFetchingDetail);
 const isFetchingList = createSelector(state, (state) => state.isFetchingList);
 const isFetchingAssociatedApprovalProfiles = createSelector(state, (state) => state.isFetchingAssociatedApprovalProfiles);
+const approvalProfileAssociations = createSelector(state, (state) => state.approvalProfileAssociations);
+const isFetchingAssociations = createSelector(state, (state) => state.isFetchingAssociations);
 const deleteErrorMessage = createSelector(state, (state) => state.deleteErrorMessage);
 const totalItems = createSelector(state, (state) => state.totalItems);
 const isUpdating = createSelector(state, (state) => state.isUpdating);
@@ -226,6 +259,8 @@ export const selectors = {
     createApprovalProfileSucceeded,
     isFetchingDetail,
     isFetchingAssociatedApprovalProfiles,
+    approvalProfileAssociations,
+    isFetchingAssociations,
     deleteErrorMessage,
     totalItems,
     isUpdating,

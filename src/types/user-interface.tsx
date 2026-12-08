@@ -36,6 +36,7 @@ export enum LockWidgetNameEnum {
     ConnectorAttributes,
     NotificationStore,
     ApprovalProfileDetails,
+    ApprovalProfileAssociations,
     AuthenticationProviderDetails,
     AuthenticationSettings,
     ListOfApprovals,
