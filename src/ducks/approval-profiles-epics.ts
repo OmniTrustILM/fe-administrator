@@ -1,5 +1,5 @@
 import type { AppEpic, AppState } from 'ducks';
-import { of } from 'rxjs';
+import { EMPTY, of } from 'rxjs';
 import { catchError, filter, mergeMap, switchMap } from 'rxjs/operators';
 import { actions as appRedirectActions } from './app-redirect';
 import { actions as userInterfaceActions } from './user-interface';
@@ -251,24 +251,29 @@ const dissociateApprovalProfileFromResource: AppEpic = (action$, state$, deps) =
 
 const getApprovalProfileAssociations: AppEpic = (action$, state$, deps) => {
     return action$.pipe(
-        filter(slice.actions.getApprovalProfileAssociations.match),
+        filter(
+            (action) =>
+                slice.actions.getApprovalProfileAssociations.match(action) || slice.actions.clearApprovalProfileAssociations.match(action),
+        ),
         switchMap((action) =>
-            deps.apiClients.approvalProfiles.getAssociations({ uuid: action.payload.uuid }).pipe(
-                switchMap((associations) =>
-                    of(
-                        slice.actions.getApprovalProfileAssociationsSuccess({ associations }),
-                        userInterfaceActions.removeWidgetLock(LockWidgetNameEnum.ApprovalProfileAssociations),
-                    ),
-                ),
-                catchError((err) =>
-                    of(
-                        userInterfaceActions.insertWidgetLock(err, LockWidgetNameEnum.ApprovalProfileAssociations),
-                        slice.actions.getApprovalProfileAssociationsFailure({
-                            error: extractError(err, 'Failed to get Approval Profile associations'),
-                        }),
-                    ),
-                ),
-            ),
+            !slice.actions.getApprovalProfileAssociations.match(action)
+                ? EMPTY
+                : deps.apiClients.approvalProfiles.getAssociations({ uuid: action.payload.uuid }).pipe(
+                      switchMap((associations) =>
+                          of(
+                              slice.actions.getApprovalProfileAssociationsSuccess({ associations }),
+                              userInterfaceActions.removeWidgetLock(LockWidgetNameEnum.ApprovalProfileAssociations),
+                          ),
+                      ),
+                      catchError((err) =>
+                          of(
+                              userInterfaceActions.insertWidgetLock(err, LockWidgetNameEnum.ApprovalProfileAssociations),
+                              slice.actions.getApprovalProfileAssociationsFailure({
+                                  error: extractError(err, 'Failed to get Approval Profile associations'),
+                              }),
+                          ),
+                      ),
+                  ),
         ),
     );
 };

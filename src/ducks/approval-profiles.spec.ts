@@ -198,6 +198,21 @@ describe('approval-profiles associations', () => {
         expect(next.isFetchingAssociations).toBe(true);
     });
 
+    test('clearApprovalProfileAssociations forgets the shown approval profile', () => {
+        const next = reducer(
+            {
+                ...initialState,
+                approvalProfileAssociationsUuid: 'ap-1',
+                approvalProfileAssociations: [raAssociation],
+                isFetchingAssociations: true,
+            },
+            actions.clearApprovalProfileAssociations(),
+        );
+        expect(next.approvalProfileAssociationsUuid).toBeUndefined();
+        expect(next.approvalProfileAssociations).toEqual([]);
+        expect(next.isFetchingAssociations).toBe(false);
+    });
+
     test('getApprovalProfileAssociations clears list and sets fetching', () => {
         const next = reducer(
             { ...initialState, approvalProfileAssociations: [raAssociation] },

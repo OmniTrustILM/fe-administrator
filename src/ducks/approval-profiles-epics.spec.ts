@@ -366,6 +366,24 @@ describe('approvalProfiles epics', () => {
         expect(emitted[1].type).toBe(approvalProfileActions.getApprovalProfileAssociationsFailure.type);
     });
 
+    test('getApprovalProfileAssociations is cancelled when the shown associations are cleared', async () => {
+        const { default: epics } = await import('./approval-profiles-epics');
+        const deps = { apiClients: { approvalProfiles: { getAssociations: () => timer(5).pipe(map(() => [])) } } };
+        const emitted: UnknownAction[] = await firstValueFrom(
+            (epics as any)
+                [ApprovalProfilesEpicIndex.GetAssociations](
+                    from([
+                        approvalProfileActions.getApprovalProfileAssociations({ uuid: 'ap-1' }),
+                        approvalProfileActions.clearApprovalProfileAssociations(),
+                    ]),
+                    { value: {} } as any,
+                    deps as any,
+                )
+                .pipe(toArray()),
+        );
+        expect(emitted).toEqual([]);
+    });
+
     test.each([
         ['associate', ApprovalProfilesEpicIndex.Associate, approvalProfileActions.associateApprovalProfileToResource],
         ['dissociate', ApprovalProfilesEpicIndex.Dissociate, approvalProfileActions.dissociateApprovalProfileFromResource],

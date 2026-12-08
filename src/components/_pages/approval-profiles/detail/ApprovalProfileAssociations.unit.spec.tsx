@@ -124,6 +124,13 @@ describe('ApprovalProfileAssociations', () => {
         expect(dispatch).toHaveBeenCalledWith(vaultProfileActions.listVaultProfiles({ pageNumber: 1, itemsPerPage: 1000, filters: [] }));
     });
 
+    it('forgets the shown associations on unmount', async () => {
+        await render();
+        act(() => root.unmount());
+        expect(dispatch).toHaveBeenCalledWith(approvalProfileActions.clearApprovalProfileAssociations());
+        root = createRoot(container);
+    });
+
     it('does not list profiles the user may not list', async () => {
         state.auth.profile.permissions.allowedListings = [Resource.RaProfiles];
         await render();

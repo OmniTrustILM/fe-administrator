@@ -148,6 +148,12 @@ export const slice = createSlice({
             syncAssociationCount(state);
         },
 
+        clearApprovalProfileAssociations: (state) => {
+            state.approvalProfileAssociations = [];
+            state.approvalProfileAssociationsUuid = undefined;
+            state.isFetchingAssociations = false;
+        },
+
         getApprovalProfileAssociationsFailure: (state, action: PayloadAction<{ error: string | undefined }>) => {
             state.isFetchingAssociations = false;
         },

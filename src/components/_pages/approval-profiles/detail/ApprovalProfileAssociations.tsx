@@ -58,6 +58,13 @@ export default function ApprovalProfileAssociations({ approvalProfileUuid, requi
         getFreshData();
     }, [getFreshData]);
 
+    useEffect(
+        () => () => {
+            dispatch(approvalProfileActions.clearApprovalProfileAssociations());
+        },
+        [dispatch],
+    );
+
     const detailPath = useCallback(
         (association: ResourceObjectDto): string | undefined => {
             if (association.resource === Resource.RaProfiles) {
