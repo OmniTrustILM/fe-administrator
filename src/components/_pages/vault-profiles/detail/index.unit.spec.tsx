@@ -43,10 +43,23 @@ vi.mock('components/CustomTable', async () => {
     return customTableMockModule();
 });
 
-vi.mock('components/WidgetButtons', async () => {
-    const { widgetButtonsMockModule } = await import('../../test-utils/mockModules');
-    return widgetButtonsMockModule();
-});
+vi.mock('components/WidgetButtons', () => ({
+    default: ({ buttons }: any) => (
+        <div>
+            {(buttons || []).map((button: any) => (
+                <button
+                    type="button"
+                    key={button.tooltip ?? button.icon}
+                    title={button.tooltip}
+                    disabled={button.requires?.available === false}
+                    onClick={button.onClick}
+                >
+                    {button.icon}
+                </button>
+            ))}
+        </div>
+    ),
+}));
 
 vi.mock('components/Attributes/AttributeViewer', () => ({
     default: () => <div data-testid="attributes">attributes</div>,
@@ -66,8 +79,23 @@ vi.mock('../edit-form', () => ({
 }));
 
 vi.mock('../AssociateComplianceProfileDialogBody', () => ({
-    default: () => <div data-testid="associate-compliance-dialog-body">associate-compliance-dialog-body</div>,
+    default: ({ offeredComplianceProfileUuids }: { offeredComplianceProfileUuids: readonly string[] }) => (
+        <div data-testid="associate-compliance-dialog-body">offered:{offeredComplianceProfileUuids.join(',')}</div>
+    ),
 }));
+
+const association = vi.hoisted(() => ({ deniedUuids: new Set<string>(), associableUuids: [] as string[] }));
+vi.mock('components/_pages/compliance-profiles/useComplianceProfileAssociation', () => {
+    const allowed = { available: true, hidden: false, loading: false };
+    const denied = { available: false, hidden: false, loading: false, reason: 'You need the Update permission on Compliance Profiles.' };
+    return {
+        useComplianceProfileAssociation: () => ({
+            canAssociate: association.associableUuids.length > 0 ? allowed : denied,
+            canDissociate: (uuid: string) => (association.deniedUuids.has(uuid) ? denied : allowed),
+            associableComplianceProfileUuids: association.associableUuids,
+        }),
+    };
+});
 
 vi.mock('components/Dialog', async () => {
     const { dialogMockModule } = await import('../../test-utils/mockModules');
@@ -125,6 +153,33 @@ describe('VaultProfileDetail compliance integration', () => {
         } as any;
 
         useSelectorMock.mockImplementation((selector: any) => selector(state));
+        association.deniedUuids.clear();
+        association.associableUuids = ['cp-2'];
+    });
+
+    it('gates Associate and Remove on the compliance profile answers and offers only the associable profiles', async () => {
+        association.deniedUuids.add('cp-1');
+
+        await act(async () => {
+            root.render(<VaultProfileDetail />);
+        });
+
+        const byTitle = (title: string) => container.querySelector(`button[title="${title}"]`) as HTMLButtonElement;
+        expect(byTitle('Remove').disabled).toBe(true);
+        expect(byTitle('Associate Compliance Profile').disabled).toBe(false);
+
+        await clickByTitle(container, 'Associate Compliance Profile');
+        expect(container.querySelector('[data-testid="associate-compliance-dialog-body"]')?.textContent).toBe('offered:cp-2');
+    });
+
+    it('disables Associate when no compliance profile is associable', async () => {
+        association.associableUuids = [];
+
+        await act(async () => {
+            root.render(<VaultProfileDetail />);
+        });
+
+        expect((container.querySelector('button[title="Associate Compliance Profile"]') as HTMLButtonElement).disabled).toBe(true);
     });
 
     it('dispatches compliance check action when check is confirmed', async () => {

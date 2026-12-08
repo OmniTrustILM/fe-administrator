@@ -17,7 +17,7 @@ export type ComplianceProfileAssociation = {
 /**
  * Core checks Update on the compliance profile itself to associate or dissociate it, so each one is decided by its own
  * object answer. Associating is offered when at least one profile not yet associated allows it, and only those are
- * offered. With no such profile listed, the resource-level grants in the profile decide.
+ * offered. When every listed profile is already associated, or none is listed, the resource-level grants in the profile decide.
  */
 export function useComplianceProfileAssociation(associatedComplianceProfileUuids: readonly string[]): ComplianceProfileAssociation {
     const dispatch = useDispatch();
@@ -34,9 +34,10 @@ export function useComplianceProfileAssociation(associatedComplianceProfileUuids
         return complianceProfiles.map((profile) => profile.uuid).filter((uuid) => !associated.has(uuid));
     }, [complianceProfiles, associatedKey]);
 
+    // Independent of which profiles are associated, so associating one does not re-request every answer.
     const requestedUuids = useMemo(
-        () => [...candidateUuids, ...(associatedKey ? associatedKey.split('\n') : [])],
-        [candidateUuids, associatedKey],
+        () => [...new Set([...complianceProfiles.map((profile) => profile.uuid), ...(associatedKey ? associatedKey.split('\n') : [])])],
+        [complianceProfiles, associatedKey],
     );
     const can = useActionAvailability(Resource.ComplianceProfiles, requestedUuids);
 
