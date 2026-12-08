@@ -6,6 +6,8 @@ vi.mock('utils/download', () => ({ downloadFile: vi.fn() }));
 
 import reducer, { actions, initialState, selectors } from './cryptographic-operations';
 import epics from './cryptographic-operations-epics';
+import { AttributeContentType, AttributeType, AttributeVersion } from 'types/openapi';
+import { signatureAlgorithmAttributeUuid } from 'utils/attributes/signatureAlgorithm';
 
 const key = { tokenInstanceUuid: 'token', tokenProfileUuid: 'profile', uuid: 'key', keyItemUuid: 'item' };
 
@@ -221,5 +223,50 @@ describe('cryptographicOperations selectors', () => {
         expect(selectors.isFetchingSignatureAttributes(state)).toBe(true);
         expect(selectors.isFetchingRandomDataAttributes(state)).toBe(true);
         expect(selectors.signatureAttributesLoaded(state)).toBe(true);
+    });
+});
+
+const mlDsa65 = { contentType: AttributeContentType.String, data: 'ML-DSA-65', reference: 'ML-DSA-65 (Dilithium)' };
+const fixedSignatureAlgorithm = {
+    type: AttributeType.Data,
+    uuid: signatureAlgorithmAttributeUuid,
+    name: 'signatureAlgorithm',
+    version: 3,
+    schemaVersion: 'v3',
+    contentType: AttributeContentType.String,
+    content: [mlDsa65],
+    properties: { label: 'Signature Algorithm', required: true, readOnly: false, visible: true, list: true, multiSelect: false },
+} as any;
+const mlDsa87 = { contentType: AttributeContentType.String, data: 'ML-DSA-87', reference: 'ML-DSA-87 (Dilithium)' };
+const fixing = (value: typeof mlDsa65) => ({ ...fixedSignatureAlgorithm, content: [value] });
+const selecting = (value: typeof mlDsa65) => ({
+    uuid: signatureAlgorithmAttributeUuid,
+    name: 'signatureAlgorithm',
+    contentType: AttributeContentType.String,
+    version: AttributeVersion.V3,
+    content: [value],
+});
+
+describe('cryptographicOperations signature attributes a key fixes', () => {
+    const state = {
+        cryptographicOperations: {
+            ...initialState,
+            signatureAttributeDescriptors: [fixing(mlDsa65), { uuid: 'other' }],
+            altSignatureAttributeDescriptors: [fixing(mlDsa87)],
+        },
+    } as any;
+
+    test('leaves the fixed signature algorithm out of the descriptors a form shows', () => {
+        expect(selectors.signatureAttributeDescriptors(state)).toEqual([{ uuid: 'other' }]);
+        expect(selectors.altSignatureAttributeDescriptors(state)).toEqual([]);
+    });
+
+    test("selects each key's fixed signature algorithm for that key's request", () => {
+        expect(selectors.signatureAttributeFields(state).fixed).toEqual([selecting(mlDsa65)]);
+        expect(selectors.altSignatureAttributeFields(state).fixed).toEqual([selecting(mlDsa87)]);
+    });
+
+    test('shows the descriptors the pair carries', () => {
+        expect(selectors.signatureAttributeFields(state).descriptors).toBe(selectors.signatureAttributeDescriptors(state));
     });
 });

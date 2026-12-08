@@ -69,6 +69,10 @@ export interface CoreAnswers {
     cachedListing?: { connectorUuid: string; level: SignatureLevel };
     /** Custom attribute definitions available to signing profiles. */
     customAttributes?: CustomAttributeModel[];
+    /** Signing operation attributes the chosen certificate's key declares. */
+    signingOperationAttributes?: BaseAttributeDto[];
+    /** Leaves the signing operation attribute lookup unanswered. */
+    signingOperationAttributesPending?: boolean;
 }
 
 /** Requests the form sends, in order, as the action type without the slice prefix and its payload. */
@@ -131,7 +135,8 @@ function answer(core: CoreAnswers, action: UnknownAction): UnknownAction | undef
         return signingProfile && actions.getSigningProfileSuccess({ signingProfile });
     }
     if (actions.listSignatureAttributesForCertificate.match(action)) {
-        return actions.listSignatureAttributesForCertificateSuccess({ attributeDescriptors: [] });
+        if (core.signingOperationAttributesPending) return undefined;
+        return actions.listSignatureAttributesForCertificateSuccess({ attributeDescriptors: core.signingOperationAttributes ?? [] });
     }
     return undefined;
 }

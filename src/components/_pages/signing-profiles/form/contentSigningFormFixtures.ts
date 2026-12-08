@@ -16,6 +16,7 @@ import {
     SigningWorkflowType,
     TimestampSourceType,
 } from 'types/openapi';
+import { signatureAlgorithmAttributeUuid } from 'utils/attributes/signatureAlgorithm';
 import type { CoreAnswers } from './ContentSigningProfileFormTestWrapper';
 
 export const DOCUMENT_SIGNING_EKU = '1.3.6.1.4.1.311.10.3.12';
@@ -161,6 +162,27 @@ const signingPin = {
 export const coreWithSigningPin: CoreAnswers = {
     ...core,
     signingProfileAttributesByLevel: { [SignatureLevel.Signed]: [signingPin], [SignatureLevel.Timestamped]: [signingPin] },
+};
+
+const mlDsa65SignatureAlgorithm = {
+    type: AttributeType.Data,
+    uuid: signatureAlgorithmAttributeUuid,
+    name: 'signatureAlgorithm',
+    version: 3,
+    schemaVersion: 'v3',
+    contentType: AttributeContentType.String,
+    content: [{ contentType: AttributeContentType.String, data: 'ML-DSA-65', reference: 'ML-DSA-65 (Dilithium)' }],
+    properties: { label: 'Signature Algorithm', required: true, readOnly: false, visible: true, list: true, multiSelect: false },
+} as unknown as BaseAttributeDto;
+
+/** Core offers a certificate whose ML-DSA-65 key fixes its signature algorithm. */
+export const coreWithMlDsa65Certificate: CoreAnswers = {
+    ...core,
+    certificates: [
+        ...core.certificates,
+        { uuid: 'cert-mldsa65', displayName: 'ML-DSA-65 Cert', commonName: 'ML-DSA-65 Cert', serialNumber: '3' },
+    ],
+    signingOperationAttributes: [mlDsa65SignatureAlgorithm],
 };
 
 export const SAVED_SIGNING_REQUEST_ATTRIBUTES = ['signature_appearance', 'timestamp-policy'];

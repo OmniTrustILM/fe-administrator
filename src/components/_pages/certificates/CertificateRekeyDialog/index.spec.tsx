@@ -3,6 +3,7 @@ import { testInitialState } from 'ducks/test-reducers';
 import type { AttributeDescriptorModel } from 'types/attributes';
 import type { CertificateDetailResponseModel, CertificateRegistrationRequestModel } from 'types/certificate';
 import { AttributeContentType, AttributeType, CertificateRegistrationState, CertificateState, CertificateType } from 'types/openapi';
+import { signatureAlgorithmAttributeUuid } from 'utils/attributes/signatureAlgorithm';
 import { expect, test } from '../../../../../playwright/ct-test';
 import { CertificateRekeyDialogTestWrapper } from './CertificateRekeyDialogTestWrapper';
 
@@ -112,6 +113,60 @@ test.describe('CertificateRekeyDialog', () => {
         await expect.poll(async () => (await dispatched(page)).some((a) => a.type === 'certificates/rekeyCertificate')).toBe(true);
         const rekey = (await dispatched(page)).find((a) => a.type === 'certificates/rekeyCertificate');
         expect(rekey?.payload).toMatchObject({ rekey: { attributes: [] } });
+    });
+});
+
+const fixedSignatureAlgorithm = {
+    type: AttributeType.Data,
+    uuid: signatureAlgorithmAttributeUuid,
+    name: 'signatureAlgorithm',
+    version: 3,
+    schemaVersion: 'v3',
+    contentType: AttributeContentType.String,
+    content: [{ contentType: AttributeContentType.String, data: 'ML-DSA-65', reference: 'ML-DSA-65 (Dilithium)' }],
+    properties: { label: 'Signature Algorithm', required: true, readOnly: false, visible: true, list: true, multiSelect: false },
+} as unknown as AttributeDescriptorModel;
+
+const withSignatureSchema = (signatureAttributeDescriptors: AttributeDescriptorModel[]) => ({
+    ...withRenewAndSignatureSchemas,
+    cryptographicOperations: { signatureAttributeDescriptors, altSignatureAttributeDescriptors: [] },
+});
+
+const rekeySignatureAttributes = async (page: Page) => {
+    await page.getByTestId('progress-button').click();
+    await expect.poll(async () => (await dispatched(page)).some((a) => a.type === 'certificates/rekeyCertificate')).toBe(true);
+    const rekey = (await dispatched(page)).find((a) => a.type === 'certificates/rekeyCertificate') as
+        | { payload: { rekey: { signatureAttributes: unknown[] } } }
+        | undefined;
+    return rekey?.payload.rekey.signatureAttributes;
+};
+
+test.describe('CertificateRekeyDialog — signature attributes', () => {
+    test("sends the new key's only signature algorithm without asking for it", async ({ mount, page }) => {
+        await mount(<CertificateRekeyDialogTestWrapper preloadedState={withSignatureSchema([fixedSignatureAlgorithm])} />);
+
+        await chooseNewKey(page);
+
+        await page.getByRole('tab', { name: 'Signature Attributes' }).click();
+        await expect(page.getByRole('button', { name: 'Select Signature Algorithm' })).toHaveCount(0);
+        expect(await rekeySignatureAttributes(page)).toEqual([
+            expect.objectContaining({ uuid: signatureAlgorithmAttributeUuid, content: [expect.objectContaining({ data: 'ML-DSA-65' })] }),
+        ]);
+    });
+
+    test('sends no signature attributes with an external request, even after a key was chosen', async ({ mount, page }) => {
+        await mount(
+            <CertificateRekeyDialogTestWrapper preloadedState={withSignatureSchema([signatureDescriptor, fixedSignatureAlgorithm])} />,
+        );
+
+        await chooseNewKey(page);
+        await page.getByRole('tab', { name: 'Signature Attributes' }).click();
+        const field = page.getByTestId('text-input-__attributes__signatureAttributes__.signatureField');
+        await field.click();
+        await field.fill('signature-value');
+        await chooseExternalCsr(page);
+
+        expect(await rekeySignatureAttributes(page)).toEqual([]);
     });
 });
 

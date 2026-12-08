@@ -21,12 +21,8 @@ import {
     isCustomAttributeModel,
     isDataAttributeModel,
 } from 'types/attributes';
-import {
-    asEditorAttributes,
-    buildAttributeRequestModel,
-    collectFormAttributes,
-    resolveAttributeVersion,
-} from 'utils/attributes/attributes';
+import { asEditorAttributes, collectFormAttributes, resolveAttributeVersion } from 'utils/attributes/attributes';
+import { buildAttributeRequestModel } from 'utils/attributes/attributeRequest';
 import { validateRequired } from 'utils/validators';
 import { buildValidationRules } from 'utils/validators-helper';
 import ContentSigningFormattingFields, { type ContentSigningFormattingDraft } from './ContentSigningFormattingFields';

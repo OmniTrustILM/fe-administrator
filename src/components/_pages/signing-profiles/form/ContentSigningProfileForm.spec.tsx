@@ -1,10 +1,19 @@
 import { test, expect } from 'playwright/ct-test';
 import type { Page } from '@playwright/test';
-import { AttributeContentType, AttributeVersion, SignatureLevel, SigningWorkflowType, TimestampSourceType } from 'types/openapi';
+import {
+    AttributeContentType,
+    AttributeVersion,
+    SignatureLevel,
+    type SigningProfileRequestDto,
+    SigningWorkflowType,
+    TimestampSourceType,
+} from 'types/openapi';
+import { signatureAlgorithmAttributeUuid } from 'utils/attributes/signatureAlgorithm';
 import { ContentSigningProfileFormTestWrapper } from './ContentSigningProfileFormTestWrapper';
 import {
     core,
     coreWithDefaultStampPage,
+    coreWithMlDsa65Certificate,
     coreWithMixedAppearanceGroup,
     coreWithRequiredStampPage,
     coreWithSigningPin,
@@ -53,6 +62,8 @@ async function showGroup(page: Page, title: string) {
 
 const NOTHING_ALLOWED = 'Signing requests under this profile can set no signing request attribute.';
 
+const NO_SIGNING_OPERATION_ATTRIBUTES = "No signing operation attributes are available for the selected certificate's key algorithm.";
+
 // A text input stays read-only until it has focus.
 async function typeInto(page: Page, label: string, value: string) {
     const input = page.getByLabel(label, { exact: true });
@@ -60,14 +71,19 @@ async function typeInto(page: Page, label: string, value: string) {
     await input.fill(value);
 }
 
-async function startPadesProfile(page: Page, mount: (component: JSX.Element) => Promise<unknown>, answers = core) {
+async function startPadesProfile(
+    page: Page,
+    mount: (component: JSX.Element) => Promise<unknown>,
+    answers = core,
+    certificate = 'Plain Cert (1)',
+) {
     await mount(<ContentSigningProfileFormTestWrapper core={answers} />);
     const nameInput = page.locator('#signingProfileName');
     await nameInput.focus();
     await nameInput.fill('DocumentSigning');
     await chooseWorkflow(page, 'Content Signing');
     await page.getByRole('tab', { name: TAB_SIGNING_SCHEME }).click();
-    await choose(page, 'certificateUuid', 'Plain Cert (1)');
+    await choose(page, 'certificateUuid', certificate);
     await chooseFormatting(page, 'PAdES-B-T');
     await choose(page, 'timestampSource', 'Durable TSA');
 }
@@ -361,6 +377,27 @@ test.describe('SigningProfileForm - content signing workflow', () => {
         await chooseFormatting(page, 'PAdES-B-T');
 
         await expect(page.getByLabel('stamp-page')).toBeVisible();
+    });
+
+    test("sends the certificate key's only signature algorithm without asking for it", async ({ mount, page }) => {
+        await startPadesProfile(page, mount, coreWithMlDsa65Certificate, 'ML-DSA-65 Cert (3)');
+
+        await page.getByRole('tab', { name: TAB_SIGNING_SCHEME }).click();
+        await expect(page.getByText(NO_SIGNING_OPERATION_ATTRIBUTES)).toBeVisible();
+        await page.getByRole('button', { name: 'Create', exact: true }).click();
+
+        await expect
+            .poll(async () => {
+                const created = (await requests(page, 'createSigningProfile')).at(-1) as
+                    | { signingProfileRequestDto: SigningProfileRequestDto }
+                    | undefined;
+                return created?.signingProfileRequestDto.signingScheme;
+            })
+            .toMatchObject({
+                signingOperationAttributes: [
+                    { uuid: signatureAlgorithmAttributeUuid, name: 'signatureAlgorithm', content: [{ data: 'ML-DSA-65' }] },
+                ],
+            });
     });
 
     test('names the values of a folded group in its summary and saves them', async ({ mount, page }) => {
@@ -989,6 +1026,17 @@ test.describe('SigningProfileForm - content signing workflow', () => {
     test('keeps Update disabled while the formatting attributes are pending', async ({ mount, page }) => {
         await mount(
             <ContentSigningProfileFormTestWrapper core={{ ...core, editedProfile: savedProfile, formattingAttributesPending: true }} />,
+        );
+        await editDescription(page);
+
+        await expect(page.getByRole('button', { name: 'Update', exact: true })).toBeDisabled();
+    });
+
+    test('keeps Update disabled while the signing operation attributes are pending', async ({ mount, page }) => {
+        await mount(
+            <ContentSigningProfileFormTestWrapper
+                core={{ ...core, editedProfile: savedProfile, signingOperationAttributesPending: true }}
+            />,
         );
         await editDescription(page);
 
