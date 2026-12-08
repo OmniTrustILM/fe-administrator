@@ -1131,6 +1131,26 @@ describe('signingProfiles epics', () => {
         );
     });
 
+    test('listContentSigningProfileAttributes reads an omitted list as empty', async () => {
+        const emitted = await runEpic(
+            SigningProfilesEpicIndex.ListContentSigningProfileAttributes,
+            signingProfileActions.listContentSigningProfileAttributes({
+                connectorUuid: 'cn-1',
+                family: 'pades',
+                level: SignatureLevel.Signed,
+            }),
+            { signingProfiles: { listSignatureFormattingConnectorContentSigningAttributes: () => of({}) } },
+            1,
+        );
+
+        expect(emitted[0]).toEqual(
+            signingProfileActions.listContentSigningProfileAttributesSuccess({
+                signingProfileAttributes: [],
+                signingRequestAttributes: [],
+            }),
+        );
+    });
+
     test('listContentSigningProfileAttributes answers only the newest of overlapping requests', async () => {
         const { default: epics } = await import('./signing-profiles-epics');
         const answers: Record<string, Subject<{ signingProfileAttributes: any[]; signingRequestAttributes: any[] }>> = {

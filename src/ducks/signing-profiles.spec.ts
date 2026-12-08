@@ -524,6 +524,20 @@ describe('signingProfiles slice', () => {
         });
     });
 
+    test('signingProfileAndSigningRequestAttributeModels lists the signing profile attributes before the signing request attributes', () => {
+        const next = reducer(
+            initialState,
+            actions.listContentSigningProfileAttributesSuccess({
+                signingProfileAttributes: [{ uuid: 'p-1', name: 'reason', type: 'data', contentType: 'string' }] as any,
+                signingRequestAttributes: [{ uuid: 'r-1', name: 'location', type: 'data', contentType: 'string' }] as any,
+            }),
+        );
+
+        const models = selectors.signingProfileAndSigningRequestAttributeModels({ signingProfiles: next } as any);
+
+        expect(models.map((model) => model.uuid)).toEqual(['p-1', 'r-1']);
+    });
+
     test('listSignatureAttributesForCertificate sets flag and clears previous descriptors', () => {
         const next = reducer(
             { ...initialState, signingOperationAttributeDescriptors: [{ uuid: 'old' } as any] },
