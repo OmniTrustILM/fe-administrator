@@ -16,6 +16,7 @@ import { selectors as userSelectors } from 'ducks/users';
 import { actions, selectors } from 'ducks/certificates';
 import { actions as connectorActions } from 'ducks/connectors';
 import { actions as locationActions, selectors as locationSelectors } from 'ducks/locations';
+import { selectors as pagingSelectors } from 'ducks/paging';
 import { selectors as settingSelectors } from 'ducks/settings';
 import { EntityType, actions as filterActions, selectors as filterSelectors } from 'ducks/filters';
 
@@ -213,6 +214,35 @@ export default function CertificateDetail() {
     const storedValidationResult = useSelector(selectors.validationResult);
 
     const locations = useSelector(locationSelectors.locations);
+    const isFetchingLocationList = useSelector(pagingSelectors.isFetchingList(EntityType.LOCATION));
+    const pushCandidateUuids = useMemo(
+        () => locations.map((location) => location.uuid).filter((uuid) => !certLocationUuids.includes(uuid)),
+        [locations, certLocationUuids],
+    );
+    const canOnPushableLocations = useActionAvailability(Resource.Locations, pushCandidateUuids);
+    const pushableLocationUuids = useMemo(
+        () =>
+            pushCandidateUuids.filter(
+                (uuid) => canOnPushableLocations(ResourceAction.Update, { onObjects: true, objects: [uuid] }).available,
+            ),
+        [pushCandidateUuids, canOnPushableLocations],
+    );
+    // Core checks Update on the location itself, so pushing is offered when at least one location allows it. With no
+    // location left to push to, the resource-level grants in the profile decide.
+    const canPushToLocation: Availability = useMemo(() => {
+        const perLocation = pushCandidateUuids.map((uuid) =>
+            canOnPushableLocations(ResourceAction.Update, { onObjects: true, objects: [uuid] }),
+        );
+        if (perLocation.length > 0) {
+            return (
+                perLocation.find((availability) => availability.available) ??
+                perLocation.find((availability) => availability.loading) ??
+                perLocation[0]
+            );
+        }
+        if (isFetchingLocationList) return { available: false, hidden: false, loading: true };
+        return canOnLocations(ResourceAction.Update, { objects: [] });
+    }, [pushCandidateUuids, canOnPushableLocations, isFetchingLocationList, canOnLocations]);
 
     const [groupAttributesCallbackAttributes, setGroupAttributesCallbackAttributes] = useState<AttributeDescriptorModel[]>([]);
 
@@ -412,7 +442,8 @@ export default function CertificateDetail() {
         getFreshRelatedCertificates();
         getFreshApprovalList();
         getFreshCertificateLocations();
-    }, [dispatch, id, getFreshApprovalList, getFreshCertificateLocations, getFreshRelatedCertificates]);
+        if (mayListLocations) dispatch(locationActions.listLocations({}));
+    }, [dispatch, id, getFreshApprovalList, getFreshCertificateLocations, getFreshRelatedCertificates, mayListLocations]);
 
     useEffect(() => {
         getFreshCertificateDetail();
@@ -522,7 +553,7 @@ export default function CertificateDetail() {
         const pushToLocation: WidgetButtonProps = {
             icon: 'plus',
             disabled: isCertificateArchived,
-            requires: canOnLocations(ResourceAction.Update, { onObjects: true, objects: [] }),
+            requires: canPushToLocation,
             tooltip: 'Push to location',
             onClick: () => {
                 dispatch(locationActions.listLocations({}));
@@ -540,7 +571,7 @@ export default function CertificateDetail() {
             },
         };
         return supportsOperation(certificate, CertificateOperation.PushToLocation) ? [pushToLocation, remove] : [remove];
-    }, [certificate, locationsCheckedRows, isCertificateArchived, dispatch, canOnLocations]);
+    }, [certificate, locationsCheckedRows, isCertificateArchived, dispatch, canOnLocations, canPushToLocation]);
 
     const historyHeaders: TableHeader[] = useMemo(
         () => [
@@ -1118,7 +1149,7 @@ export default function CertificateDetail() {
             locations
                 ? (locations
                       .map((location) => {
-                          if (certLocations?.find((cl) => cl.uuid === location.uuid)) return undefined;
+                          if (!pushableLocationUuids.includes(location.uuid)) return undefined;
 
                           return {
                               id: location.uuid,
@@ -1158,14 +1189,8 @@ export default function CertificateDetail() {
                       })
                       .filter((location) => location !== undefined) as TableDataRow[])
                 : [],
-        [certLocations, locations],
+        [pushableLocationUuids, locations],
     );
-
-    const pushableLocationUuids = useMemo(
-        () => (addCertToLocation ? selectLocationsData.map((row) => String(row.id)) : []),
-        [addCertToLocation, selectLocationsData],
-    );
-    const canOnPushableLocations = useActionAvailability(Resource.Locations, pushableLocationUuids);
 
     const approvalsHeader: TableHeader[] = useMemo(
         () => [

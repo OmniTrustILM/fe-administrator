@@ -223,37 +223,45 @@ test.describe('CertificateDetail — permission to change each location', () => 
         await expect(page.getByTestId('trash-button')).toBeDisabled();
     });
 
-    test('asks for the allowed actions of every location of the certificate in one request', async ({ mount, page }) => {
+    test('asks for the allowed actions of the certificate locations and of the locations to push to, once each', async ({
+        mount,
+        page,
+    }) => {
         await mountLocations(mount);
 
-        await expect.poll(() => allowedActionsRequests(page)).toBe(2);
-        expect(await allowedActionsRequests(page)).toBe(2);
+        await expect.poll(() => allowedActionsRequests(page)).toBe(3);
+        expect(await allowedActionsRequests(page)).toBe(3);
     });
 
-    const pushCases = [
-        { name: 'offers Push for a location that allows update', row: 'Third location', enabled: true },
-        { name: 'disables Push for a location that does not allow update', row: 'Fourth location', enabled: false },
-    ];
+    test('offers only the locations that allow update in the push dialog', async ({ mount, page }) => {
+        await mountLocations(mount);
+        await page.getByRole('tab', { name: 'Locations' }).click();
+        await page.getByTestId('plus-button').click();
 
-    for (const { name, row, enabled } of pushCases) {
-        test(name, async ({ mount, page }) => {
-            await mountLocations(mount);
-            await page.getByRole('tab', { name: 'Locations' }).click();
-            await page.getByTestId('plus-button').click();
+        const dialog = page.getByRole('dialog');
+        await expect(dialog.getByRole('row', { name: /Fourth location/ })).toHaveCount(0);
+        await checkRow(dialog, 'Third location');
+        await expect(dialog.getByRole('button', { name: 'Push' })).toBeEnabled();
+    });
 
-            await checkRow(page.getByRole('dialog'), row);
+    test('disables Push to location when no location allows update, even with object access', async ({ mount, page }) => {
+        await mount(
+            <CertificateDetailWithStore
+                allowedListings={listings}
+                allowedActions={[ResourceAction.Detail]}
+                certificateLocations={certificateLocations}
+                pushableLocations={[location('loc-4', 'Fourth location')]}
+                locationAnswers={answers}
+            />,
+        );
+        await page.getByRole('tab', { name: 'Locations' }).click();
 
-            const push = page.getByRole('dialog').getByRole('button', { name: 'Push' });
-            if (enabled) {
-                await expect(push).toBeEnabled();
-            } else {
-                await expect(push).toBeDisabled();
-                await expect(push).not.toHaveAttribute('aria-busy');
-                await push.hover();
-                await expect(page.getByRole('tooltip')).toContainText('You need the update permission on locations.');
-            }
-        });
-    }
+        const pushToLocation = page.getByTestId('plus-button');
+        await expect(pushToLocation).toBeDisabled();
+        await expect(pushToLocation).not.toHaveAttribute('aria-busy');
+        await pushToLocation.hover();
+        await expect(page.getByRole('tooltip')).toContainText('You need the update permission on locations.');
+    });
 });
 
 test.describe('CertificateDetail — validation result of the certificate shown before', () => {
