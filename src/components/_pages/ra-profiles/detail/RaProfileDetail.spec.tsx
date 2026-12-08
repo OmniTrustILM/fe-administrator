@@ -64,7 +64,9 @@ test.describe('RaProfileDetail actions by permission', () => {
         await expect(associate).toBeDisabled();
         await associate.focus();
         const tooltipId = await associate.getAttribute('aria-describedby');
-        await expect(page.locator(`[id="${tooltipId}"]`)).toHaveText(/permission/);
+        await expect(page.locator(`[id="${tooltipId}"]`)).toHaveText(
+            'Your permissions do not allow Update on any compliance profile that is not yet associated.',
+        );
     });
 
     test('offers to associate only the compliance profiles the user may update, and to remove only those', async ({ mount, page }) => {

@@ -46,10 +46,11 @@ export function useComplianceProfileAssociation(associatedComplianceProfileUuids
         const perCandidate = candidateUuids.map(canUpdate);
         let canAssociate: Availability;
         if (perCandidate.length > 0) {
-            canAssociate =
-                perCandidate.find((availability) => availability.available) ??
-                perCandidate.find((availability) => availability.loading) ??
-                perCandidate[0];
+            canAssociate = perCandidate.find((availability) => availability.available) ??
+                perCandidate.find((availability) => availability.loading) ?? {
+                    ...perCandidate[0],
+                    reason: 'Your permissions do not allow Update on any compliance profile that is not yet associated.',
+                };
         } else if (isFetchingList) canAssociate = LOADING;
         else canAssociate = can(ResourceAction.Update, { objects: [] });
 

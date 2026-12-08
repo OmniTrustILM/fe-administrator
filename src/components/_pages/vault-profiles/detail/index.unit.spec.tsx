@@ -43,23 +43,10 @@ vi.mock('components/CustomTable', async () => {
     return customTableMockModule();
 });
 
-vi.mock('components/WidgetButtons', () => ({
-    default: ({ buttons }: any) => (
-        <div>
-            {(buttons || []).map((button: any) => (
-                <button
-                    type="button"
-                    key={button.tooltip ?? button.icon}
-                    title={button.tooltip}
-                    disabled={button.requires?.available === false}
-                    onClick={button.onClick}
-                >
-                    {button.icon}
-                </button>
-            ))}
-        </div>
-    ),
-}));
+vi.mock('components/WidgetButtons', async () => {
+    const { widgetButtonsMockModule } = await import('../../test-utils/mockModules');
+    return widgetButtonsMockModule();
+});
 
 vi.mock('components/Attributes/AttributeViewer', () => ({
     default: () => <div data-testid="attributes">attributes</div>,
@@ -135,8 +122,6 @@ describe('VaultProfileDetail compliance integration', () => {
             complianceProfiles: {
                 associatedComplianceProfiles: [{ uuid: 'cp-1', name: 'Compliance A', description: 'A' }],
                 isFetchingAssociatedComplianceProfiles: false,
-                complianceProfiles: [],
-                isFetchingList: false,
             },
             approvalProfiles: {
                 associatedApprovalProfiles: [{ uuid: 'ap-1', name: 'Approval A', description: 'A', expiry: 24 }],
