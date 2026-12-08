@@ -8,7 +8,7 @@ import { getEnumLabel, selectors as enumSelectors } from 'ducks/enums';
 import { actions as signingProfileActions, selectors as signingProfileSelectors } from 'ducks/signing-profiles';
 import { type ContentSigningWorkflowDto, PlatformEnum, Resource } from 'types/openapi';
 import { createWidgetDetailHeaders } from 'utils/widget';
-import { permissionTitleOf } from 'components/_pages/signing-profiles/form/requestAttributePermissions';
+import { permissionTitleOf } from 'components/_pages/signing-profiles/form/signingRequestAttributePermissions';
 import { absent, chips } from './detailCells';
 
 interface Props {
@@ -26,7 +26,7 @@ export default function ContentSigningWorkflowDetail({ workflow, signingProfileU
     const declarations = useSelector(signingProfileSelectors.signatureFormattingConnectorDeclarations);
     const levelEnum = useSelector(enumSelectors.platformEnum(PlatformEnum.SignatureLevel));
     const listedFor = useSelector(signingProfileSelectors.contentSigningAttributesListedFor);
-    const listedRequestAttributes = useSelector(signingProfileSelectors.contentSigningRequestAttributeDescriptors);
+    const listedSigningRequestAttributes = useSelector(signingProfileSelectors.contentSigningRequestAttributeDescriptors);
     const connector = workflow.signatureFormattingConnector;
     const { family, level } = workflow;
 
@@ -58,10 +58,10 @@ export default function ContentSigningWorkflowDetail({ workflow, signingProfileU
         const familyDeclaration = connectorDeclarations.find((declaration) => declaration.code === workflow.family);
         const levelName = familyDeclaration?.levels.find((declared) => declared.level === workflow.level)?.name;
         const timestampSource = workflow.timestampSource?.signingProfile;
-        const allowedRequestAttributes = workflow.allowedRequestAttributes ?? [];
+        const allowedSigningRequestAttributes = workflow.allowedSigningRequestAttributes ?? [];
         const listsThisWorkflow =
             listedFor?.connectorUuid === connector?.uuid && listedFor?.family === workflow.family && listedFor?.level === workflow.level;
-        const requestAttributes = listsThisWorkflow ? listedRequestAttributes : [];
+        const signingRequestAttributeDescriptors = listsThisWorkflow ? listedSigningRequestAttributes : [];
 
         return [
             {
@@ -100,16 +100,16 @@ export default function ContentSigningWorkflowDetail({ workflow, signingProfileU
                 ],
             },
             {
-                id: 'allowedRequestAttributes',
+                id: 'allowedSigningRequestAttributes',
                 columns: [
-                    'Allowed Request Attributes',
-                    allowedRequestAttributes.length > 0
-                        ? chips(allowedRequestAttributes, (name) => permissionTitleOf(name, requestAttributes))
+                    'Allowed Signing Request Attributes',
+                    allowedSigningRequestAttributes.length > 0
+                        ? chips(allowedSigningRequestAttributes, (name) => permissionTitleOf(name, signingRequestAttributeDescriptors))
                         : absent('None'),
                 ],
             },
         ];
-    }, [workflow, connector, declarations, levelEnum, listedFor, listedRequestAttributes]);
+    }, [workflow, connector, declarations, levelEnum, listedFor, listedSigningRequestAttributes]);
 
     const attributes = workflow.signatureFormattingConnectorAttributes ?? [];
 
