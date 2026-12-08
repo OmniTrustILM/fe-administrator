@@ -6,7 +6,7 @@ import ApprovalProfileAssociations from './ApprovalProfileAssociations';
 import { actions as approvalProfileActions } from 'ducks/approval-profiles';
 import { actions as raProfileActions } from 'ducks/ra-profiles';
 import { actions as vaultProfileActions } from 'ducks/vault-profiles';
-import { Resource } from 'types/openapi';
+import { Resource, ResourceAction } from 'types/openapi';
 import { setupReactActEnvironment } from '../../test-utils/reactActEnvironment';
 import { useDispatchMock, useSelectorMock } from '../../test-utils/reactReduxMockModule';
 
@@ -72,6 +72,7 @@ describe('ApprovalProfileAssociations', () => {
     let container: HTMLDivElement;
     let root: Root;
     let dispatch: ReturnType<typeof vi.fn>;
+    let state: any;
 
     beforeEach(() => {
         container = document.createElement('div');
@@ -82,7 +83,17 @@ describe('ApprovalProfileAssociations', () => {
         widgetProps.mockClear();
         buttonProps.mockClear();
 
-        const state = {
+        state = {
+            auth: {
+                profile: {
+                    permissions: {
+                        allowedActions: [
+                            { resource: Resource.RaProfiles, actions: [ResourceAction.List] },
+                            { resource: Resource.VaultProfiles, actions: [ResourceAction.List] },
+                        ],
+                    },
+                },
+            },
             approvalProfiles: {
                 approvalProfileAssociations: [
                     { resource: Resource.RaProfiles, objectUuid: 'ra-1', name: 'RA 1' },
@@ -93,7 +104,7 @@ describe('ApprovalProfileAssociations', () => {
             raprofiles: { raProfiles: [{ uuid: 'ra-1', name: 'RA 1', authorityInstanceUuid: 'auth-1' }] },
             vaultProfiles: { vaultProfiles: [] },
             enums: { platformEnums: { Resource: { raProfiles: { label: 'RA Profile' }, vaultProfiles: { label: 'Vault Profile' } } } },
-        } as any;
+        };
         useSelectorMock.mockImplementation((selector: any) => selector(state));
     });
 
@@ -113,6 +124,15 @@ describe('ApprovalProfileAssociations', () => {
         expect(dispatch).toHaveBeenCalledWith(approvalProfileActions.getApprovalProfileAssociations({ uuid: 'ap-1' }));
         expect(dispatch).toHaveBeenCalledWith(raProfileActions.listRaProfiles());
         expect(dispatch).toHaveBeenCalledWith(vaultProfileActions.listVaultProfiles({ pageNumber: 1, itemsPerPage: 1000, filters: [] }));
+    });
+
+    it('does not list profiles the user may not list', async () => {
+        state.auth.profile.permissions.allowedActions = [{ resource: Resource.RaProfiles, actions: [ResourceAction.List] }];
+        await render();
+        expect(dispatch).toHaveBeenCalledWith(raProfileActions.listRaProfiles());
+        expect(dispatch).not.toHaveBeenCalledWith(
+            vaultProfileActions.listVaultProfiles({ pageNumber: 1, itemsPerPage: 1000, filters: [] }),
+        );
     });
 
     it('renders a row per association with resource label', async () => {

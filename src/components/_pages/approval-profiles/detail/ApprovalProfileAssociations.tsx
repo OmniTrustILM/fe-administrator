@@ -10,13 +10,15 @@ import Widget from 'components/Widget';
 import type { WidgetButtonProps } from 'components/WidgetButtons';
 
 import { actions as approvalProfileActions, selectors as approvalProfileSelectors } from 'ducks/approval-profiles';
+import { selectors as authSelectors } from 'ducks/auth';
 import { selectors as enumSelectors, getEnumLabel } from 'ducks/enums';
 import { actions as raProfileActions, selectors as raProfileSelectors } from 'ducks/ra-profiles';
 import { actions as vaultProfileActions, selectors as vaultProfileSelectors } from 'ducks/vault-profiles';
 
-import { PlatformEnum, Resource, type ResourceObjectDto } from 'types/openapi';
+import { PlatformEnum, Resource, ResourceAction, type ResourceObjectDto } from 'types/openapi';
 import { LockWidgetNameEnum } from 'types/user-interface';
 import type { Availability } from 'utils/availability';
+import { hasResourceAction } from 'utils/permissions';
 
 import ApprovalProfileAssociationsDialog from './ApprovalProfileAssociationsDialog';
 
@@ -43,11 +45,15 @@ export default function ApprovalProfileAssociations({ approvalProfileUuid, requi
     const [isAssociateDialogOpen, setIsAssociateDialogOpen] = useState(false);
     const [associationToRemove, setAssociationToRemove] = useState<ResourceObjectDto>();
 
+    const profile = useSelector(authSelectors.profile);
+    const mayListRaProfiles = hasResourceAction(profile, Resource.RaProfiles, ResourceAction.List);
+    const mayListVaultProfiles = hasResourceAction(profile, Resource.VaultProfiles, ResourceAction.List);
+
     const getFreshData = useCallback(() => {
         dispatch(approvalProfileActions.getApprovalProfileAssociations({ uuid: approvalProfileUuid }));
-        dispatch(raProfileActions.listRaProfiles());
-        dispatch(vaultProfileActions.listVaultProfiles(ALL_VAULT_PROFILES_SEARCH));
-    }, [dispatch, approvalProfileUuid]);
+        if (mayListRaProfiles) dispatch(raProfileActions.listRaProfiles());
+        if (mayListVaultProfiles) dispatch(vaultProfileActions.listVaultProfiles(ALL_VAULT_PROFILES_SEARCH));
+    }, [dispatch, approvalProfileUuid, mayListRaProfiles, mayListVaultProfiles]);
 
     useEffect(() => {
         getFreshData();
