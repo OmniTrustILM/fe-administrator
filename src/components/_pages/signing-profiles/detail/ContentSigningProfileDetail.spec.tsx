@@ -102,6 +102,18 @@ test.describe('Content-signing profile detail', () => {
         await expect(row(page, 'Signature Level')).toHaveCount(0);
     });
 
+    test('shows the SIGNED level when the declarations cannot be read', async ({ mount, page }) => {
+        await mount(
+            <ContentSigningProfileDetailTestWrapper
+                core={{ ...detailCore, profile: signedProfile, declarations: { refusal: 'Connector is down' } }}
+            />,
+        );
+        await openTab(page, 'Content Signing Properties');
+        await expect.poll(() => answers(page)).toContain('listSignatureFormattingConnectorDeclarationsFailure');
+
+        await expect(row(page, 'Signature Level').getByRole('cell').nth(1)).toHaveText('signed');
+    });
+
     test('shows a level above SIGNED when the declarations cannot be read', async ({ mount, page }) => {
         await mount(<ContentSigningProfileDetailTestWrapper core={{ ...detailCore, declarations: { refusal: 'Connector is down' } }} />);
         await openTab(page, 'Content Signing Properties');

@@ -1,6 +1,6 @@
 import { test, expect } from 'playwright/ct-test';
 import type { Page } from '@playwright/test';
-import { SignatureLevel } from 'types/openapi';
+import { PlatformEnum, SignatureLevel } from 'types/openapi';
 import { ContentSigningFormattingFieldsTestWrapper, type DeclarationsByConnector } from './ContentSigningFormattingFieldsTestWrapper';
 
 const connectors = [
@@ -9,6 +9,7 @@ const connectors = [
     { uuid: 'c-empty', name: 'Empty Connector' },
     { uuid: 'c-custom', name: 'Custom Connector' },
     { uuid: 'c-pades-only', name: 'PAdES-Only Connector' },
+    { uuid: 'c-unnamed', name: 'Unnamed-Levels Connector' },
 ];
 
 const declarationsByConnector: DeclarationsByConnector = {
@@ -36,6 +37,14 @@ const declarationsByConnector: DeclarationsByConnector = {
             code: 'x-vendor-family',
             label: 'Vendor Family',
             levels: [{ level: SignatureLevel.Signed, name: 'Vendor-B' }],
+            transferModes: [],
+        },
+    ],
+    'c-unnamed': [
+        {
+            code: 'authenticode',
+            label: 'Authenticode',
+            levels: [{ level: SignatureLevel.Signed }, { level: SignatureLevel.Timestamped }],
             transferModes: [],
         },
     ],
@@ -286,6 +295,77 @@ test.describe('ContentSigningFormattingFields', () => {
 
         await expectDraft(page, { connectorUuid: 'c-pades-only', familyCode: 'pades' });
         await expect(page.getByTestId('select-signatureFamily-trigger')).toBeFocused();
+    });
+
+    test('keeps the level picker where the user repaired a saved level', async ({ mount, page }) => {
+        await mount(
+            <ContentSigningFormattingFieldsTestWrapper
+                connectors={connectors}
+                declarationsByConnector={declarationsByConnector}
+                initialDraft={{ connectorUuid: 'c-pades', familyCode: 'cades', level: SignatureLevel.Timestamped }}
+            />,
+        );
+
+        await choose(page, 'signatureLevel', 'CAdES-B-B');
+
+        await expectDraft(page, { connectorUuid: 'c-pades', familyCode: 'cades', level: SignatureLevel.Signed });
+        await expect(page.getByTestId('select-signatureLevel-trigger')).toBeFocused();
+    });
+
+    test('hides a repaired picker again once the form puts another connector in place', async ({ mount, page }) => {
+        await mount(
+            <ContentSigningFormattingFieldsTestWrapper
+                connectors={connectors}
+                declarationsByConnector={declarationsByConnector}
+                initialDraft={{ connectorUuid: 'c-pades-only', familyCode: 'xades' }}
+                replacementDrafts={[{ connectorUuid: 'c-custom' }]}
+            />,
+        );
+        await choose(page, 'signatureFamily', 'PAdES');
+
+        await page.getByRole('button', { name: 'Replace draft with c-custom' }).click();
+
+        await expectDraft(page, { connectorUuid: 'c-custom', familyCode: 'x-vendor-family', level: SignatureLevel.Signed });
+        await expect(page.getByTestId('select-signatureFamily-trigger')).toBeHidden();
+    });
+
+    test('hides a repaired picker when the form puts its connector back in place', async ({ mount, page }) => {
+        await mount(
+            <ContentSigningFormattingFieldsTestWrapper
+                connectors={connectors}
+                declarationsByConnector={declarationsByConnector}
+                initialDraft={{ connectorUuid: 'c-pades-only', familyCode: 'xades' }}
+                replacementDrafts={[{ connectorUuid: 'c-custom' }, { connectorUuid: 'c-pades-only' }]}
+            />,
+        );
+        await choose(page, 'signatureFamily', 'PAdES');
+        await page.getByRole('button', { name: 'Replace draft with c-custom' }).click();
+        await expectDraft(page, { connectorUuid: 'c-custom', familyCode: 'x-vendor-family', level: SignatureLevel.Signed });
+
+        await page.getByRole('button', { name: 'Replace draft with c-pades-only' }).click();
+
+        await expectDraft(page, { connectorUuid: 'c-pades-only', familyCode: 'pades' });
+        await expect(page.getByTestId('select-signatureFamily-trigger')).toBeHidden();
+    });
+
+    test('offers an unnamed level under its platform label', async ({ mount, page }) => {
+        await mount(
+            <ContentSigningFormattingFieldsTestWrapper
+                connectors={connectors}
+                declarationsByConnector={declarationsByConnector}
+                initialDraft={{ connectorUuid: 'c-unnamed' }}
+                platformEnums={{
+                    [PlatformEnum.SignatureLevel]: {
+                        [SignatureLevel.Signed]: { code: SignatureLevel.Signed, label: 'Signed' },
+                        [SignatureLevel.Timestamped]: { code: SignatureLevel.Timestamped, label: 'Timestamped' },
+                    },
+                }}
+            />,
+        );
+
+        await page.getByTestId('select-signatureLevel-trigger').click();
+
+        await expect(page.getByRole('option', { name: 'Timestamped', exact: true })).toBeVisible();
     });
 
     test('hides a repaired picker again once another connector is chosen', async ({ mount, page }) => {

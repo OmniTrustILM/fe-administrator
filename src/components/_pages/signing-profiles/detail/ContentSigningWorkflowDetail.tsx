@@ -20,7 +20,7 @@ interface Props {
 
 /**
  * Shows the family label and Core's name for the level, or the family code and level label when Core's declarations are unavailable.
- * The level row shows only when it or a level the connector offers is above SIGNED, because a SIGNED-only family has no level to choose.
+ * The level row hides only once the declarations show a SIGNED-only family, which has no level to choose.
  */
 export default function ContentSigningWorkflowDetail({ workflow, signingProfileUuid }: Readonly<Props>): ReactElement {
     const dispatch = useDispatch();
@@ -58,9 +58,9 @@ export default function ContentSigningWorkflowDetail({ workflow, signingProfileU
         const connectorDeclarations = connector && declarations?.connectorUuid === connector.uuid ? declarations.declarations : [];
         const familyDeclaration = connectorDeclarations.find((declaration) => declaration.code === workflow.family);
         const levelName = familyDeclaration?.levels.find((declared) => declared.level === workflow.level)?.name;
-        const offersLevelAboveSigned = familyDeclaration?.levels.some((declared) => declared.level !== SignatureLevel.Signed) ?? false;
+        const declaresSignedAlone = familyDeclaration?.levels.every((declared) => declared.level === SignatureLevel.Signed) ?? false;
         const levelRows: TableDataRow[] =
-            workflow.level && (embedsTimestamp(workflow.level) || offersLevelAboveSigned)
+            workflow.level && (embedsTimestamp(workflow.level) || !declaresSignedAlone)
                 ? [{ id: 'level', columns: ['Signature Level', levelName ?? getEnumLabel(levelEnum, workflow.level)] }]
                 : [];
         const timestampSource = workflow.timestampSource?.signingProfile;
