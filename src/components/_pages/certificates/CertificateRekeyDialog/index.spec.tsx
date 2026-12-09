@@ -168,6 +168,37 @@ test.describe('CertificateRekeyDialog — signature attributes', () => {
 
         expect(await rekeySignatureAttributes(page)).toEqual([]);
     });
+
+    test('sends no alternative signature attributes with an external request', async ({ mount, page }) => {
+        const hybridCertificate = {
+            uuid: 'certificate-uuid',
+            commonName: 'hybrid-certificate',
+            state: CertificateState.Issued,
+            raProfile: { uuid: 'ra-profile-uuid', name: 'Test RA Profile', authorityInstanceUuid: 'authority-uuid' },
+            altKey: { uuid: 'alt-key-uuid', name: 'Alt Key', tokenProfileUuid: 'token-profile-uuid', items: [] },
+        } as unknown as CertificateDetailResponseModel;
+        await mount(
+            <CertificateRekeyDialogTestWrapper
+                certificate={hybridCertificate}
+                preloadedState={{
+                    ...withRenewAndSignatureSchemas,
+                    cryptographicOperations: {
+                        signatureAttributeDescriptors: [],
+                        altSignatureAttributeDescriptors: [fixedSignatureAlgorithm],
+                    },
+                }}
+            />,
+        );
+
+        await chooseExternalCsr(page);
+        await page.getByTestId('progress-button').click();
+        await expect.poll(async () => (await dispatched(page)).some((a) => a.type === 'certificates/rekeyCertificate')).toBe(true);
+
+        const rekey = (await dispatched(page)).find((a) => a.type === 'certificates/rekeyCertificate') as
+            | { payload: { rekey: { altKeyUuid?: string; altSignatureAttributes?: unknown[] } } }
+            | undefined;
+        expect(rekey?.payload.rekey).toMatchObject({ altKeyUuid: 'alt-key-uuid', altSignatureAttributes: [] });
+    });
 });
 
 const rekeyRequest = async (page: Page) =>
