@@ -59,7 +59,6 @@ export const core: CoreAnswers = {
                 levels: [
                     { level: SignatureLevel.Signed, name: 'PAdES-B' },
                     { level: SignatureLevel.Timestamped, name: 'PAdES-B-T' },
-                    { level: SignatureLevel.LongTerm, name: 'PAdES-B-LT' },
                 ],
                 transferModes: [],
             },
