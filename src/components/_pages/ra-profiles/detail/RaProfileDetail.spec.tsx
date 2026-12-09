@@ -1,4 +1,4 @@
-import { Resource, ResourceAction } from 'types/openapi';
+import { CertificateType, Resource, ResourceAction } from 'types/openapi';
 import { expect, test } from '../../../../../playwright/ct-test';
 import RaProfileDetailWithStore from './RaProfileDetailWithStore';
 
@@ -170,5 +170,25 @@ test.describe('RaProfileDetail actions by permission', () => {
 
         await expect(dialogSwitch).not.toBeChecked();
         await expect(page.getByTestId('renewal-settings-widget').locator('#autoRenewalEnabled')).toBeChecked();
+    });
+});
+
+test.describe('RaProfileDetail protocol activation by certificate type', () => {
+    test('disables every activation, naming the reason, when the authority issues no X.509', async ({ mount, page }) => {
+        await mount(<RaProfileDetailWithStore certificateTypes={[CertificateType.Cvc]} />);
+
+        await page.getByRole('tab', { name: 'Protocols' }).click();
+        const activate = page.getByRole('button', { name: 'Activate' });
+        await expect(activate).toHaveCount(4);
+        for (let index = 0; index < 4; index++) await expect(activate.nth(index)).toBeDisabled();
+        await activate.first().hover({ force: true });
+        await expect(page.getByText('does not issue X.509 certificates')).toBeVisible();
+    });
+
+    test('offers activation when the authority issues X.509', async ({ mount, page }) => {
+        await mount(<RaProfileDetailWithStore certificateTypes={[CertificateType.X509, CertificateType.Cvc]} />);
+
+        await page.getByRole('tab', { name: 'Protocols' }).click();
+        await expect(page.getByRole('button', { name: 'Activate' }).first()).toBeEnabled();
     });
 });

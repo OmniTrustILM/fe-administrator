@@ -6,12 +6,13 @@ import { PERMISSION_SCENARIOS, scenarioState } from 'components/_pages/test-util
 import { slice as acmeProfilesSlice } from 'ducks/acme-profiles';
 import { slice as approvalProfilesSlice } from 'ducks/approval-profiles';
 import { slice as cmpProfilesSlice } from 'ducks/cmp-profiles';
+import { initialState as certificatesInitialState } from 'ducks/certificates';
 import { initialState as complianceProfilesInitialState } from 'ducks/compliance-profiles';
 import { slice as estProfilesSlice } from 'ducks/est-profiles';
 import { initialState as raProfilesInitialState } from 'ducks/ra-profiles';
 import { slice as scepProfilesSlice } from 'ducks/scep-profiles';
 import { testInitialState } from 'ducks/test-reducers';
-import { Resource, ResourceAction } from 'types/openapi';
+import { type CertificateType, Resource, ResourceAction } from 'types/openapi';
 import type { RaProfileResponseModel } from 'types/ra-profiles';
 import RaProfileDetail from './index';
 
@@ -28,6 +29,8 @@ type Props = Readonly<{
     withoutAuthority?: boolean;
     /** The route's authority segment, when it should differ from the loaded profile's authority. */
     authoritySegment?: string;
+    /** The certificate types the authority of the RA profile issues; not yet answered when omitted. */
+    certificateTypes?: CertificateType[];
     /** Compliance profiles in the list, each with the allowed-actions answer for it; none when omitted. */
     complianceProfiles?: { uuid: string; name: string; allowedActions: ResourceAction[]; associated?: boolean }[];
 }>;
@@ -59,6 +62,7 @@ export default function RaProfileDetailWithStore({
     withoutAuthority = false,
     authoritySegment,
     complianceProfiles = [],
+    certificateTypes,
 }: Props) {
     const loaded = withoutAuthority ? { ...raProfile, authorityInstanceUuid: undefined, authorityInstanceName: undefined } : raProfile;
     const [store] = useState(() => {
@@ -83,6 +87,11 @@ export default function RaProfileDetailWithStore({
             ),
             preloadedState: {
                 raprofiles: { ...raProfilesInitialState, ...testInitialState.raprofiles, raProfile: loaded },
+                certificates: {
+                    ...certificatesInitialState,
+                    ...testInitialState.certificates,
+                    supportedCertificateTypes: certificateTypes ? { [raProfile.uuid]: certificateTypes } : {},
+                },
                 complianceProfiles: {
                     ...complianceProfilesInitialState,
                     ...testInitialState.complianceProfiles,
