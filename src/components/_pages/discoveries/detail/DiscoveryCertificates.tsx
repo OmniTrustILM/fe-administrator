@@ -9,6 +9,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { Link, useLocation, useSearchParams } from 'react-router';
 import Button from 'components/Button';
 
+import { CertificateType } from 'types/openapi';
 import type { TriggerHistorySummaryModel } from 'types/rules';
 import { dateFormatter } from 'utils/dateUtil';
 import PagedCustomTable from '../../../CustomTable/PagedCustomTable';
@@ -28,6 +29,14 @@ const TABS: ReadonlyArray<{ tabKey: string; title: string; newlyDiscovered?: boo
     { tabKey: 'new', title: 'New', newlyDiscovered: true },
     { tabKey: 'existing', title: 'Existing', newlyDiscovered: false },
 ];
+
+function cvcValidityDate(timestamp: string, daysToSubtract = 0): string {
+    const date = new Date(timestamp);
+    if (Number.isNaN(date.getTime())) return '';
+
+    date.setUTCDate(date.getUTCDate() - daysToSubtract);
+    return date.toISOString().slice(0, 10);
+}
 
 export default function DiscoveryCertificates({ id, triggerHistorySummary }: Props) {
     const dispatch = useDispatch();
@@ -59,30 +68,13 @@ export default function DiscoveryCertificates({ id, triggerHistorySummary }: Pro
 
     const discoveryCertificatesHeaders: TableHeader[] = useMemo(() => {
         const discoveryHeaders = [
-            {
-                id: 'commonName',
-                content: 'Common Name',
-            },
-            {
-                id: 'serialNumber',
-                content: 'Serial Number',
-            },
-            {
-                id: 'notAfter',
-                content: 'Not After',
-            },
-            {
-                id: 'notBefore',
-                content: 'Not Before',
-            },
-            {
-                id: 'issuerCommonName',
-                content: 'Issuer Common Name',
-            },
-            {
-                id: 'fingerprint',
-                content: 'Fingerprint',
-            },
+            { id: 'certificateType', content: 'Type' },
+            { id: 'commonName', content: 'Name' },
+            { id: 'serialNumber', content: 'Identifier' },
+            { id: 'issuerCommonName', content: 'Issuer' },
+            { id: 'notBefore', content: 'Valid from' },
+            { id: 'notAfter', content: 'Valid until' },
+            { id: 'fingerprint', content: 'Fingerprint' },
         ];
 
         if (newlyDiscovered === true) {
@@ -104,23 +96,26 @@ export default function DiscoveryCertificates({ id, triggerHistorySummary }: Pro
     const discoveryCertificatesData: TableDataRow[] = useMemo(
         () =>
             discoveryCertificates?.certificates.map((r) => {
+                const { certificateType = CertificateType.X509 } = r;
+                const isCvc = certificateType === CertificateType.Cvc;
+                const identity = isCvc ? r.serialNumber : r.commonName;
+                const inventoryLink = r.inventoryUuid ? (
+                    <Link key="identity" to={`../../certificates/detail/${r.inventoryUuid}`}>
+                        {identity}
+                    </Link>
+                ) : (
+                    identity
+                );
+
                 const certificateColumns = [
-                    r.inventoryUuid ? (
-                        <Link key="cn" to={`../../certificates/detail/${r.inventoryUuid}`}>
-                            {r.commonName}
-                        </Link>
-                    ) : (
-                        r.commonName
-                    ),
-                    <span key="serial">{r.serialNumber}</span>,
-                    <span key="notafter" style={{ whiteSpace: 'nowrap' }}>
-                        {dateFormatter(r.notAfter)}
-                    </span>,
-                    <span key="notbefore" style={{ whiteSpace: 'nowrap' }}>
-                        {dateFormatter(r.notBefore)}
-                    </span>,
+                    certificateType,
+                    isCvc ? '' : inventoryLink,
+                    isCvc ? inventoryLink : r.serialNumber,
                     r.issuerCommonName,
-                    <span key="fingerprint">{r.fingerprint}</span>,
+                    isCvc ? cvcValidityDate(r.notBefore) : dateFormatter(r.notBefore),
+                    // Core stores CVC expiry at UTC midnight immediately after the inclusive expiration date.
+                    isCvc ? cvcValidityDate(r.notAfter, 1) : dateFormatter(r.notAfter),
+                    r.fingerprint,
                 ];
 
                 if (newlyDiscovered === true) {
