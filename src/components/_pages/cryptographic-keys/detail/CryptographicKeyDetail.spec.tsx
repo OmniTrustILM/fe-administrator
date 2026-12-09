@@ -627,7 +627,9 @@ test.describe('CryptographicKeyDetail signature attributes', () => {
         const data = dialog.getByRole('textbox', { name: 'File content' });
         await data.fill('sample data');
         await data.press('Tab');
-        await dialog.getByRole('button', { name: 'Select Signature Algorithm' }).click();
+        const algorithm = dialog.getByRole('button', { name: 'Select Signature Algorithm' });
+        await expect(algorithm).toBeVisible();
+        await algorithm.click();
         await page.getByRole('option', { name: 'ML-DSA-44 (Dilithium)' }).click();
         await dialog.getByRole('button', { name: 'Sign', exact: true }).click();
 
