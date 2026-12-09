@@ -497,12 +497,21 @@ function sortSignature(sort: ColumnSort | undefined): string {
     return sort ? `${getSortKey(sort)}:${sort.direction}` : '';
 }
 
+/** Whether the table is ordered differently from the view, which {@link isSliceDirty} leaves out. */
+export function isSortDifferent(stored: ColumnSort | undefined, current: ColumnSort | undefined): boolean {
+    return sortSignature(stored) !== sortSignature(current);
+}
+
 /**
  * Whether the table has drifted from the view behind the active tab.
  *
- * Sorting and filtering are edits to the view, so both mark the tab and offer Revert / Save to view.
+ * Column and filter changes are edits to the view, so both mark the tab and offer Revert / Save to view.
  * Never autosaved: a view is the thing a user comes back to, and a stray click on a header should not
  * quietly redefine "Expiry watch".
+ *
+ * The ordering is left out. Sorting is how a list is read, mostly for a moment, and reporting every
+ * header click as unsaved work buries the offer when it matters. A view still carries its ordering:
+ * any save writes the current one, and applying the view puts its own back.
  *
  * Against a stored view, display-only columns are left out on both sides: the view never stores one, so a
  * save could neither keep nor take it away, and a view that fell back to the platform set shows them too.
@@ -514,8 +523,7 @@ export function isSliceDirty(stored: ViewSlice, current: ViewSlice, against: 'st
 
     return (
         columnSignature(storable(stored.columns)) !== columnSignature(storable(current.columns)) ||
-        areFiltersDifferent(stored.filters, current.filters) ||
-        sortSignature(stored.sort) !== sortSignature(current.sort)
+        areFiltersDifferent(stored.filters, current.filters)
     );
 }
 
