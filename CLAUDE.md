@@ -357,11 +357,11 @@ Follow the rules of Robert C. Martin's *Clean Code* and *Clean Architecture* in 
 - Keep dependent and similar functions close; order functions top-down.
 - Keep lines short; no horizontal alignment; don't break indentation.
 
-**Objects and data structures**
+**Modules and data**
 
-- Hide internal structure.
-- Prefer data structures; avoid hybrids that are half object, half data.
-- Objects are small, do one thing, and have few instance variables.
+- Hide internal structure: export behaviour, not the shape it is built on.
+- Keep data plain: types and objects carry values, functions carry behaviour; don't mix the two in one object.
+- Modules and hooks are small, do one thing, and hold little state.
 - Prefer many functions to passing code into a function to select behaviour.
 
 **Tests**
