@@ -409,7 +409,7 @@ const SIGNATURE_ALGORITHM_NEEDS_ISSUER = 'Unknown: the issuer of this certificat
 function signatureAlgorithmCell(certificate: CertificateDetailResponseModel): React.ReactNode {
     const isCvcWithoutIssuer = certificate.certificateType === CertificateType.Cvc && !certificate.issuerCertificateUuid;
     if (certificate.signatureAlgorithm || !isCvcWithoutIssuer) return certificate.signatureAlgorithm;
-    return <span className="text-gray-500">{SIGNATURE_ALGORITHM_NEEDS_ISSUER}</span>;
+    return <span className="text-content-muted">{SIGNATURE_ALGORITHM_NEEDS_ISSUER}</span>;
 }
 
 function buildValidityRows(certificate: CertificateDetailResponseModel, dateFormatter: (d: Date) => string): TableDataRow[] {

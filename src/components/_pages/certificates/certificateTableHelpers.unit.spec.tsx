@@ -560,6 +560,17 @@ describe('buildCertificateDetailBaseRows - certificate type', () => {
             expect(signature).toBeUndefined();
         });
 
+        it.each([
+            ['an X.509 certificate', CertificateType.X509],
+            ['an SSH certificate', CertificateType.Ssh],
+        ])('adds no note to the signature algorithm of %s without an algorithm or an issuer', (_name, certificateType) => {
+            const signature = rowsOf({ certificateType, signatureAlgorithm: undefined, issuerCertificateUuid: undefined }).find(
+                (row) => row.id === 'signatureAlgorithm',
+            )?.columns[1];
+
+            expect(signature).toBeUndefined();
+        });
+
         it('links the authority reference to the issuer in the inventory, and shows it as plain text without one', () => {
             const linked = rowsOf({ ...cvc, issuerCertificateUuid: 'issuer-uuid' }).find((row) => row.id === 'authorityReference')
                 ?.columns[1] as React.ReactElement<{ to: string; children: string }>;
