@@ -39,9 +39,8 @@ import {
     ResourceAction,
 } from 'types/openapi';
 import { type ActionAvailability, useActionAvailability } from 'utils/useActionAvailability';
-import { buildEqualsFilter } from 'utils/cryptoAssetsDashboard';
 import { onSameTabClick } from 'utils/link-click';
-import { TRUSTED_CERTIFICATE_FINGERPRINT_FIELD } from 'utils/trusted-certificate';
+import { fingerprintFilter } from 'utils/trusted-certificate';
 import PurposeChips from 'components/_pages/trusted-certificates/PurposeChips';
 import CertificateDownloadForm from './CertificateDownloadForm';
 import CompleteRegisteredDialog from './CompleteRegisteredDialog';
@@ -488,10 +487,7 @@ export default function CertificateDetailsContent({ certificate, validationResul
                                             dispatch(
                                                 filterActions.setDrillDownFilters({
                                                     entity: EntityType.TRUSTED_CERTIFICATE,
-                                                    filters: buildEqualsFilter(
-                                                        TRUSTED_CERTIFICATE_FINGERPRINT_FIELD,
-                                                        certificate.fingerprint,
-                                                    ),
+                                                    filters: fingerprintFilter(certificate.fingerprint),
                                                     path: trustedCertificatesPath,
                                                 }),
                                             );

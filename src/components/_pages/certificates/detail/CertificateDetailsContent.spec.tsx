@@ -284,7 +284,7 @@ test.describe('CertificateDetailsContent — trust row', () => {
         expect((await lastOfType(page, 'filters/setDrillDownFilters'))?.payload).toMatchObject({
             entity: EntityType.TRUSTED_CERTIFICATE,
             path: '/trustedcertificates',
-            filters: [{ fieldIdentifier: 'TRUSTED_CERTIFICATE_FINGERPRINT', condition: FilterConditionOperator.Equals, value: ['ab12cd'] }],
+            filters: [{ fieldIdentifier: 'TRUSTED_CERTIFICATE_FINGERPRINT', condition: FilterConditionOperator.Equals, value: 'ab12cd' }],
         });
     });
 
