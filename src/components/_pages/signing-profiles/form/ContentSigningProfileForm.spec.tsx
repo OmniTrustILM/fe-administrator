@@ -869,17 +869,17 @@ test.describe('SigningProfileForm - content signing workflow', () => {
     });
 
     test('keeps the edits across a level whose listing fails', async ({ mount, page }) => {
-        const refusal = 'Signature level LONG_TERM is not available yet';
+        const refusal = 'The connector cannot list the attributes of this level';
         await mount(
             <ContentSigningProfileFormTestWrapper
-                core={{ ...core, editedProfile: savedProfile, formattingAttributeRefusalsByLevel: { [SignatureLevel.LongTerm]: refusal } }}
+                core={{ ...core, editedProfile: savedProfile, formattingAttributeRefusalsByLevel: { [SignatureLevel.Signed]: refusal } }}
             />,
         );
         await page.getByRole('tab', { name: TAB_CONTENT_SIGNING }).click();
         await expect(page.getByLabel('Signing Reason')).toHaveValue('Contract');
         await typeInto(page, 'Signing Reason', 'Typed');
 
-        await choose(page, 'signatureLevel', 'PAdES-B-LT');
+        await choose(page, 'signatureLevel', 'PAdES-B');
         await expect(page.getByText(`Failed to list the formatting connector attributes: ${refusal}`)).toBeVisible();
         await choose(page, 'signatureLevel', 'PAdES-B-T');
 
@@ -1026,18 +1026,18 @@ test.describe('SigningProfileForm - content signing workflow', () => {
         await expect(page.getByRole('button', { name: 'Update', exact: true })).toBeDisabled();
     });
 
-    test('offers a declared level Core cannot execute and keeps Update disabled on its refusal', async ({ mount, page }) => {
-        const refusal = 'Signature level LONG_TERM is not available yet; the highest level this version supports is TIMESTAMPED';
+    test('keeps Update disabled when Core refuses the attributes of the chosen level', async ({ mount, page }) => {
+        const refusal = 'The connector cannot list the attributes of this level';
         await mount(
             <ContentSigningProfileFormTestWrapper
-                core={{ ...core, editedProfile: savedProfile, formattingAttributeRefusalsByLevel: { [SignatureLevel.LongTerm]: refusal } }}
+                core={{ ...core, editedProfile: savedProfile, formattingAttributeRefusalsByLevel: { [SignatureLevel.Signed]: refusal } }}
             />,
         );
         await editDescription(page);
         await expect(page.getByRole('button', { name: 'Update', exact: true })).toBeEnabled();
 
         await page.getByRole('tab', { name: TAB_CONTENT_SIGNING }).click();
-        await choose(page, 'signatureLevel', 'PAdES-B-LT');
+        await choose(page, 'signatureLevel', 'PAdES-B');
 
         await expect(page.getByText(`Failed to list the formatting connector attributes: ${refusal}`)).toBeVisible();
         await expect(page.getByRole('button', { name: 'Update', exact: true })).toBeDisabled();
