@@ -13,6 +13,7 @@ import { ContentSigningProfileFormTestWrapper } from './ContentSigningProfileFor
 import {
     core,
     coreWithDefaultStampPage,
+    coreWithDigestChoice,
     coreWithMlDsa65Certificate,
     coreWithMixedAppearanceGroup,
     coreWithRequiredStampPage,
@@ -62,7 +63,7 @@ async function showGroup(page: Page, title: string) {
 
 const NOTHING_ALLOWED = 'Signing requests under this profile can set no signing request attribute.';
 
-const NO_SIGNING_OPERATION_ATTRIBUTES = "No signing operation attributes are available for the selected certificate's key algorithm.";
+const SIGNING_OPERATION_ATTRIBUTES = 'Signing Operation Attributes';
 
 // A text input stays read-only until it has focus.
 async function typeInto(page: Page, label: string, value: string) {
@@ -383,7 +384,7 @@ test.describe('SigningProfileForm - content signing workflow', () => {
         await startPadesProfile(page, mount, coreWithMlDsa65Certificate, 'ML-DSA-65 Cert (3)');
 
         await page.getByRole('tab', { name: TAB_SIGNING_SCHEME }).click();
-        await expect(page.getByText(NO_SIGNING_OPERATION_ATTRIBUTES)).toBeVisible();
+        await expect(page.getByText(SIGNING_OPERATION_ATTRIBUTES, { exact: true })).toHaveCount(0);
         await page.getByRole('button', { name: 'Create', exact: true }).click();
 
         await expect
@@ -398,6 +399,14 @@ test.describe('SigningProfileForm - content signing workflow', () => {
                     { uuid: signatureAlgorithmAttributeUuid, name: 'signatureAlgorithm', content: [{ data: 'ML-DSA-65' }] },
                 ],
             });
+    });
+
+    test('shows the signing operation attributes of a key that offers a choice', async ({ mount, page }) => {
+        await startPadesProfile(page, mount, coreWithDigestChoice);
+
+        await page.getByRole('tab', { name: TAB_SIGNING_SCHEME }).click();
+
+        await expect(page.getByText(SIGNING_OPERATION_ATTRIBUTES, { exact: true })).toBeVisible();
     });
 
     test('names the values of a folded group in its summary and saves them', async ({ mount, page }) => {

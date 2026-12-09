@@ -185,6 +185,23 @@ export const coreWithMlDsa65Certificate: CoreAnswers = {
     signingOperationAttributes: [mlDsa65SignatureAlgorithm],
 };
 
+/** Core offers a certificate whose key lets the operator pick the digest. */
+export const coreWithDigestChoice: CoreAnswers = {
+    ...core,
+    signingOperationAttributes: [
+        {
+            ...mlDsa65SignatureAlgorithm,
+            uuid: '5c7a3f8e-2d41-4b6a-9e0c-7f1d2a3b4c5d',
+            name: 'data_sigDigest',
+            content: [
+                { contentType: AttributeContentType.String, data: 'SHA-256', reference: 'SHA-256' },
+                { contentType: AttributeContentType.String, data: 'SHA-384', reference: 'SHA-384' },
+            ],
+            properties: { label: 'Digest', required: true, readOnly: false, visible: true, list: true, multiSelect: false },
+        } as unknown as BaseAttributeDto,
+    ],
+};
+
 export const SAVED_SIGNING_REQUEST_ATTRIBUTES = ['signature_appearance', 'timestamp-policy'];
 
 const savedValue = (uuid: string, name: string, data: string) => ({
