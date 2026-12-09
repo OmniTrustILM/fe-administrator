@@ -59,8 +59,8 @@ test.describe('DiscoveryCertificates', () => {
                 const cvcRow = component.getByRole('row').filter({ hasText: 'SEILMTERM00001' });
                 await expect(cvcRow.getByRole('cell')).toHaveText([
                     'CVC',
-                    '',
                     'SEILMTERM00001',
+                    '',
                     'SEILMDV00001',
                     '2028-02-01',
                     '2028-02-29',

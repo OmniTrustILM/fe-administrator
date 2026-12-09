@@ -109,8 +109,8 @@ export default function DiscoveryCertificates({ id, triggerHistorySummary }: Pro
 
                 const certificateColumns = [
                     certificateType,
-                    isCvc ? '' : inventoryLink,
-                    isCvc ? inventoryLink : r.serialNumber,
+                    inventoryLink,
+                    isCvc ? '' : r.serialNumber,
                     r.issuerCommonName,
                     isCvc ? cvcValidityDate(r.notBefore) : dateFormatter(r.notBefore),
                     // Core stores CVC expiry at UTC midnight immediately after the inclusive expiration date.
