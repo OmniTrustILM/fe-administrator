@@ -47,14 +47,14 @@ function lifecycleBlocker(certificate: CertificateDetailResponseModel | undefine
     return undefined;
 }
 
-function completeBlocker(certificate: CertificateDetailResponseModel | undefined): string | undefined {
+function completeBlocker(certificate: CertificateDetailResponseModel | undefined, issuanceWindowElapsed: boolean): string | undefined {
     // Core rejects completion once the registration authorization is no longer Active (Expired/Locked/
     // Closed) or its issuance window has elapsed, so gate the Complete action on the same conditions.
     const registration = certificate?.registration;
     if (registration?.state && registration.state !== CertificateRegistrationState.Active) {
         return `Registration is ${registrationStateLabels[registration.state] ?? registration.state}`;
     }
-    if (registration?.expiresAt && new Date(registration.expiresAt).getTime() < Date.now()) {
+    if (issuanceWindowElapsed || (registration?.expiresAt && new Date(registration.expiresAt).getTime() < Date.now())) {
         return 'The issuance window has elapsed';
     }
     return lifecycleBlocker(certificate, CertStatus.Registered);
@@ -63,18 +63,24 @@ function completeBlocker(certificate: CertificateDetailResponseModel | undefined
 // setTimeout fires at once for a delay past 2^31 - 1 ms, so a later expiry is reached in steps.
 const MAX_TIMER_DELAY = 2_147_483_647;
 
-/** Changes just after the registration's issuance window elapses, since nothing else re-renders then. */
-function useExpiryTick(expiresAt: string | undefined): number {
-    const [tick, setTick] = useState(0);
-    // biome-ignore lint/correctness/useExhaustiveDependencies: tick re-arms the timer after a step capped at MAX_TIMER_DELAY.
+/** Turns true once the issuance window elapses, including between a render and its effect, since nothing else re-renders then. */
+function useIssuanceWindowElapsed(expiresAt: string | undefined): boolean {
+    const [elapsedFor, setElapsedFor] = useState<string>();
     useEffect(() => {
         if (!expiresAt) return;
-        const remaining = new Date(expiresAt).getTime() - Date.now();
-        if (remaining < 0) return;
-        const timer = setTimeout(() => setTick((count) => count + 1), Math.min(remaining + 1, MAX_TIMER_DELAY));
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const check = () => {
+            const remaining = new Date(expiresAt).getTime() - Date.now();
+            if (remaining < 0) {
+                setElapsedFor(expiresAt);
+                return;
+            }
+            timer = setTimeout(check, Math.min(remaining + 1, MAX_TIMER_DELAY));
+        };
+        check();
         return () => clearTimeout(timer);
-    }, [expiresAt, tick]);
-    return tick;
+    }, [expiresAt]);
+    return !!expiresAt && elapsedFor === expiresAt;
 }
 
 const blocked = (reason: string | undefined) => ({ disabled: !!reason, disabledReason: reason });
@@ -101,7 +107,7 @@ export default function CertificateDetailHeader({ certificate, breadcrumbs, getF
     const [rekey, setRekey] = useState(false);
     const [revoke, setRevoke] = useState(false);
     const [complete, setComplete] = useState(false);
-    const expiryTick = useExpiryTick(certificate?.registration?.expiresAt);
+    const issuanceWindowElapsed = useIssuanceWindowElapsed(certificate?.registration?.expiresAt);
 
     const onComplianceCheck = useCallback(() => {
         if (!certificate?.uuid) return;
@@ -200,7 +206,6 @@ export default function CertificateDetailHeader({ certificate, breadcrumbs, getF
         getFreshCertificateDetail();
     }, [getFreshCertificateDetail]);
 
-    // biome-ignore lint/correctness/useExhaustiveDependencies: expiryTick re-reads the clock for Complete once the window elapses.
     const { primaryAction, menuActions } = useMemo(() => {
         const isArchived = !!certificate?.archived;
         const noContent = certificate?.certificateContent ? undefined : 'The certificate has no content';
@@ -264,7 +269,7 @@ export default function CertificateDetailHeader({ certificate, breadcrumbs, getF
                 id: 'complete',
                 label: 'Complete',
                 icon: 'check',
-                ...blocked(completeBlocker(certificate)),
+                ...blocked(completeBlocker(certificate, issuanceWindowElapsed)),
                 // Completing a registration issues the certificate.
                 requires: can(ResourceAction.Issue),
                 onClick: () => setComplete(true),
@@ -331,7 +336,7 @@ export default function CertificateDetailHeader({ certificate, breadcrumbs, getF
             .filter(({ operation, x509Only }) => (!operation || supportsOperation(certificate, operation)) && (!x509Only || isX509))
             .map(({ operation: _operation, x509Only: _x509Only, ...action }) => action);
         return { primaryAction: isX509 ? download : undefined, menuActions };
-    }, [certificate, isArchiving, dispatch, onDownloadClick, onComplianceCheck, copyToClipboard, can, expiryTick]);
+    }, [certificate, isArchiving, dispatch, onDownloadClick, onComplianceCheck, copyToClipboard, can, issuanceWindowElapsed]);
 
     return (
         <>
