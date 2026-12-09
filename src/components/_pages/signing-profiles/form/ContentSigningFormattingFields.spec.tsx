@@ -383,6 +383,39 @@ test.describe('ContentSigningFormattingFields', () => {
         await expect(page.getByTestId('select-signatureFamily-trigger')).toBeHidden();
     });
 
+    test('hides a repaired level picker again once the user leaves its family and comes back', async ({ mount, page }) => {
+        await mount(
+            <ContentSigningFormattingFieldsTestWrapper
+                connectors={connectors}
+                declarationsByConnector={declarationsByConnector}
+                initialDraft={{ connectorUuid: 'c-pades', familyCode: 'cades', level: SignatureLevel.Timestamped }}
+            />,
+        );
+        await choose(page, 'signatureLevel', 'CAdES-B-B');
+        await choose(page, 'signatureFamily', 'PAdES');
+
+        await choose(page, 'signatureFamily', 'CAdES');
+
+        await expectDraft(page, { connectorUuid: 'c-pades', familyCode: 'cades', level: SignatureLevel.Signed });
+        await expect(page.getByTestId('select-signatureLevel-trigger')).toBeHidden();
+    });
+
+    test('hides a repaired level picker again once another connector is chosen', async ({ mount, page }) => {
+        await mount(
+            <ContentSigningFormattingFieldsTestWrapper
+                connectors={connectors}
+                declarationsByConnector={declarationsByConnector}
+                initialDraft={{ connectorUuid: 'c-pades', familyCode: 'cades', level: SignatureLevel.Timestamped }}
+            />,
+        );
+        await choose(page, 'signatureLevel', 'CAdES-B-B');
+
+        await choose(page, 'contentSigningFormattingConnector', 'Custom Connector');
+
+        await expectDraft(page, { connectorUuid: 'c-custom', familyCode: 'x-vendor-family', level: SignatureLevel.Signed });
+        await expect(page.getByTestId('select-signatureLevel-trigger')).toBeHidden();
+    });
+
     test('keeps a saved connector that the search no longer returns, so it can be cleared', async ({ mount, page }) => {
         await mount(
             <ContentSigningFormattingFieldsTestWrapper
