@@ -21,7 +21,6 @@ import RaProfileForm from '../form';
 import RaProfileRequestAttributesWidget from '../RaProfileRequestAttributesWidget';
 import { CertificateType, Resource, ResourceAction } from 'types/openapi';
 import { useActionAvailability } from 'utils/useActionAvailability';
-import { actions as certificateActions, selectors as certificateSelectors } from 'ducks/certificates';
 import { renderProtocolDetail } from './renderProtocolDetail';
 import CustomAttributeWidget from '../../../Attributes/CustomAttributeWidget';
 
@@ -77,7 +76,7 @@ export default function RaProfileDetail() {
     const scepDetails = useSelector(raProfilesSelectors.scepDetails);
     const cmpDetails = useSelector(raProfilesSelectors.cmpDetails);
     const estDetails = useSelector(raProfilesSelectors.estDetails);
-    const supportedCertificateTypes = useSelector(certificateSelectors.supportedCertificateTypes);
+    const certificateTypesByRaProfile = useSelector(raProfilesSelectors.certificateTypes);
     const associatedComplianceProfiles = useSelector(complianceProfileSelectors.associatedComplianceProfiles);
     const associatedApprovalProfiles = useSelector(raProfilesSelectors.associatedApprovalProfiles);
     const isDissociatingApprovalProfile = useSelector(raProfilesSelectors.isDissociatingApprovalProfile);
@@ -240,15 +239,13 @@ export default function RaProfileDetail() {
     const loadedAuthorityUuid = raProfile?.authorityInstanceUuid;
     useEffect(() => {
         if (!loadedRaProfileUuid || !loadedAuthorityUuid || isLegacyAuthority) return;
-        dispatch(
-            certificateActions.listSupportedCertificateTypes({ raProfileUuid: loadedRaProfileUuid, authorityUuid: loadedAuthorityUuid }),
-        );
+        dispatch(raProfilesActions.listCertificateTypes({ authorityUuid: loadedAuthorityUuid, uuid: loadedRaProfileUuid }));
         return () => {
-            dispatch(certificateActions.cancelListSupportedCertificateTypes({ raProfileUuid: loadedRaProfileUuid }));
+            dispatch(raProfilesActions.cancelListCertificateTypes());
         };
     }, [dispatch, loadedRaProfileUuid, loadedAuthorityUuid, isLegacyAuthority]);
 
-    const raProfileCertificateTypes = loadedRaProfileUuid ? supportedCertificateTypes?.[loadedRaProfileUuid] : undefined;
+    const raProfileCertificateTypes = loadedRaProfileUuid ? certificateTypesByRaProfile[loadedRaProfileUuid] : undefined;
     const protocolsNeedX509 = raProfileCertificateTypes !== undefined && !raProfileCertificateTypes.includes(CertificateType.X509);
 
     useEffect(() => {
@@ -843,7 +840,7 @@ export default function RaProfileDetail() {
                         key="action"
                         type="button"
                         disabled={routeWithoutAuthority || (protocolsNeedX509 && !acmeDetails?.acmeAvailable)}
-                        disabledTooltip={protocolsNeedX509 ? PROTOCOL_NOT_SUPPORTED_BY_TYPE : undefined}
+                        disabledTooltip={protocolsNeedX509 && !acmeDetails?.acmeAvailable ? PROTOCOL_NOT_SUPPORTED_BY_TYPE : undefined}
                         requires={can(ResourceAction.Update)}
                         title={acmeDetails?.acmeAvailable ? 'Deactivate' : 'Activate'}
                         inProgressTitle={acmeDetails?.acmeAvailable ? 'Deactivating...' : 'Activating...'}
@@ -874,7 +871,7 @@ export default function RaProfileDetail() {
                         key="action"
                         type="button"
                         disabled={routeWithoutAuthority || (protocolsNeedX509 && !scepDetails?.scepAvailable)}
-                        disabledTooltip={protocolsNeedX509 ? PROTOCOL_NOT_SUPPORTED_BY_TYPE : undefined}
+                        disabledTooltip={protocolsNeedX509 && !scepDetails?.scepAvailable ? PROTOCOL_NOT_SUPPORTED_BY_TYPE : undefined}
                         requires={can(ResourceAction.Update)}
                         title={scepDetails?.scepAvailable ? 'Deactivate' : 'Activate'}
                         inProgressTitle={scepDetails?.scepAvailable ? 'Deactivating...' : 'Activating...'}
@@ -904,7 +901,7 @@ export default function RaProfileDetail() {
                         key="action"
                         type="button"
                         disabled={routeWithoutAuthority || (protocolsNeedX509 && !cmpDetails?.cmpAvailable)}
-                        disabledTooltip={protocolsNeedX509 ? PROTOCOL_NOT_SUPPORTED_BY_TYPE : undefined}
+                        disabledTooltip={protocolsNeedX509 && !cmpDetails?.cmpAvailable ? PROTOCOL_NOT_SUPPORTED_BY_TYPE : undefined}
                         requires={can(ResourceAction.Update)}
                         title={cmpDetails?.cmpAvailable ? 'Deactivate' : 'Activate'}
                         inProgressTitle={cmpDetails?.cmpAvailable ? 'Deactivating...' : 'Activating...'}
@@ -935,7 +932,7 @@ export default function RaProfileDetail() {
                         key="action"
                         type="button"
                         disabled={routeWithoutAuthority || (protocolsNeedX509 && !estDetails?.estAvailable)}
-                        disabledTooltip={protocolsNeedX509 ? PROTOCOL_NOT_SUPPORTED_BY_TYPE : undefined}
+                        disabledTooltip={protocolsNeedX509 && !estDetails?.estAvailable ? PROTOCOL_NOT_SUPPORTED_BY_TYPE : undefined}
                         requires={can(ResourceAction.Update)}
                         title={estDetails?.estAvailable ? 'Deactivate' : 'Activate'}
                         inProgressTitle={estDetails?.estAvailable ? 'Deactivating...' : 'Activating...'}

@@ -1,9 +1,9 @@
 import type { AppEpic } from 'ducks';
 import { iif, of } from 'rxjs';
-import { catchError, filter, map, mergeMap, switchMap } from 'rxjs/operators';
+import { catchError, filter, map, mergeMap, switchMap, takeUntil } from 'rxjs/operators';
 import { extractError } from 'utils/net';
 import { actions as alertActions } from './alerts';
-import { actions as appRedirectActions } from './app-redirect';
+import { actions as appRedirectActions, expiredSessionActions } from './app-redirect';
 import { slice } from './ra-profiles';
 import { transformAttributeDescriptorDtoToModel } from './transform/attributes';
 import { actions as userInterfaceActions } from './user-interface';
@@ -661,6 +661,36 @@ const getEstDetails: AppEpic = (action$, state$, deps) => {
     );
 };
 
+// The protocols' Activate buttons follow the answer, which only gates them: Core refuses the activation itself, so a failed
+// lookup leaves the buttons as they were and reports nothing on the page.
+const listCertificateTypes: AppEpic = (action$, state$, deps) => {
+    return action$.pipe(
+        filter(slice.actions.listCertificateTypes.match),
+        switchMap((action) =>
+            deps.apiClients.raProfiles
+                .listRaProfileSupportedCertificateTypes({ authorityUuid: action.payload.authorityUuid, raProfileUuid: action.payload.uuid })
+                .pipe(
+                    takeUntil(action$.pipe(filter(slice.actions.cancelListCertificateTypes.match))),
+                    map((types) =>
+                        slice.actions.listCertificateTypesSuccess({
+                            uuid: action.payload.uuid,
+                            certificateTypes: types.map((type) => type.certificateType),
+                        }),
+                    ),
+                    catchError((err) =>
+                        of(
+                            slice.actions.listCertificateTypesFailure({
+                                uuid: action.payload.uuid,
+                                error: extractError(err, 'Failed to list certificate types'),
+                            }),
+                            ...expiredSessionActions(err),
+                        ),
+                    ),
+                ),
+        ),
+    );
+};
+
 const listIssuanceAttributeDescriptors: AppEpic = (action$, state$, deps) => {
     return action$.pipe(
         filter(slice.actions.listIssuanceAttributeDescriptors.match),
@@ -968,6 +998,7 @@ const epics = [
     activateEst,
     deactivateEst,
     getEstDetails,
+    listCertificateTypes,
     listIssuanceAttributeDescriptors,
     listRevocationAttributeDescriptors,
     bulkEnableProfiles,

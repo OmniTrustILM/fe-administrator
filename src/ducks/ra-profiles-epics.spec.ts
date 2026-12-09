@@ -340,3 +340,28 @@ describe('ra-profiles EST epics', () => {
         expect((emitted[0] as any).payload.error).toContain('Failed to get EST details');
     });
 });
+
+describe('ra-profiles certificate types epic', () => {
+    async function run(client: Record<string, unknown>, count: number) {
+        const action = raProfilesActions.listCertificateTypes({ authorityUuid: 'auth-1', uuid: 'ra-1' });
+        const output$ = selectEpic('listCertificateTypes')(of(action), of({}) as any, { apiClients: { raProfiles: client } } as any);
+        return firstValueFrom(output$.pipe(take(count), toArray()));
+    }
+
+    test('reads the types through the RA profile management lookup, which accepts a disabled RA profile', async () => {
+        const listRaProfileSupportedCertificateTypes = vi.fn(() => of([{ certificateType: 'CVC' }]));
+
+        const emitted = await run({ listRaProfileSupportedCertificateTypes }, 1);
+
+        expect(listRaProfileSupportedCertificateTypes).toHaveBeenCalledWith({ authorityUuid: 'auth-1', raProfileUuid: 'ra-1' });
+        expect(emitted[0]).toEqual(raProfilesActions.listCertificateTypesSuccess({ uuid: 'ra-1', certificateTypes: ['CVC' as any] }));
+    });
+
+    test('emits Failure for the RA profile without an error redirect when the lookup fails', async () => {
+        const emitted = await run({ listRaProfileSupportedCertificateTypes: () => throwError(() => ({ status: 502, response: {} })) }, 1);
+
+        expect(emitted).toHaveLength(1);
+        expect(emitted[0].type).toBe(raProfilesActions.listCertificateTypesFailure.type);
+        expect((emitted[0] as any).payload.uuid).toBe('ra-1');
+    });
+});

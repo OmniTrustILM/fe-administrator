@@ -9,6 +9,7 @@ import type {
     RaProfileCertificateRequestAttributesDto,
     RaProfileCertificateRequestAttributesUpdateDto,
     Resource,
+    CertificateType,
 } from 'types/openapi';
 import type {
     ComplianceProfileSimplifiedModel,
@@ -40,6 +41,8 @@ export type State = {
     scepDetails?: RaProfileScepDetailResponseModel;
     cmpDetails?: RaProfileCmpDetailResponseModel;
     estDetails?: RaProfileEstDetailResponseModel;
+    // The types the authority of an RA profile issues, by RA profile UUID; absent until the answer arrives.
+    certificateTypes: { [raProfileUuid: string]: CertificateType[] };
     associatedApprovalProfiles: ProfileApprovalModel[];
 
     issuanceAttributesDescriptors?: AttributeDescriptorModel[];
@@ -109,6 +112,7 @@ export const initialState: State = {
     isFetchingScepDetails: false,
     isFetchingCmpDetails: false,
     isFetchingEstDetails: false,
+    certificateTypes: {},
     isFetchingAssociatedComplianceProfiles: false,
     isCreating: false,
     createRaProfileSucceeded: false,
@@ -581,6 +585,19 @@ export const slice = createSlice({
             state.isFetchingEstDetails = false;
         },
 
+        // The types already known for the profile stay until the answer arrives: they rarely change.
+        listCertificateTypes: (state, action: PayloadAction<{ authorityUuid: string; uuid: string }>) => {},
+
+        listCertificateTypesSuccess: (state, action: PayloadAction<{ uuid: string; certificateTypes: CertificateType[] }>) => {
+            state.certificateTypes[action.payload.uuid] = action.payload.certificateTypes;
+        },
+
+        listCertificateTypesFailure: (state, action: PayloadAction<{ uuid: string; error: string | undefined }>) => {
+            delete state.certificateTypes[action.payload.uuid];
+        },
+
+        cancelListCertificateTypes: () => {},
+
         bulkDeleteRaProfiles: (state, action: PayloadAction<{ uuids: string[] }>) => {
             state.bulkDeleteErrorMessages = [];
             state.isBulkDeleting = true;
@@ -818,6 +835,7 @@ const acmeDetails = createSelector(state, (state: State) => state.acmeDetails);
 const scepDetails = createSelector(state, (state: State) => state.scepDetails);
 const cmpDetails = createSelector(state, (state: State) => state.cmpDetails);
 const estDetails = createSelector(state, (state: State) => state.estDetails);
+const certificateTypes = createSelector(state, (state: State) => state.certificateTypes);
 const issuanceAttributes = createSelector(state, (state: State) => state.issuanceAttributesDescriptors);
 const revocationAttributes = createSelector(state, (state: State) => state.revocationAttributesDescriptors);
 
@@ -872,6 +890,7 @@ export const selectors = {
     scepDetails,
     cmpDetails,
     estDetails,
+    certificateTypes,
     issuanceAttributes,
     revocationAttributes,
 

@@ -182,7 +182,7 @@ test.describe('RaProfileDetail protocol activation by certificate type', () => {
         await expect(activate).toHaveCount(4);
         for (let index = 0; index < 4; index++) await expect(activate.nth(index)).toBeDisabled();
         await activate.first().hover({ force: true });
-        await expect(page.getByText('does not issue X.509 certificates')).toBeVisible();
+        await expect(page.getByRole('tooltip')).toContainText('does not issue X.509 certificates');
     });
 
     test('offers activation when the authority issues X.509', async ({ mount, page }) => {
@@ -190,5 +190,13 @@ test.describe('RaProfileDetail protocol activation by certificate type', () => {
 
         await page.getByRole('tab', { name: 'Protocols' }).click();
         await expect(page.getByRole('button', { name: 'Activate' }).first()).toBeEnabled();
+    });
+
+    test('keeps Deactivate free of the X.509 reason for an active protocol', async ({ mount, page }) => {
+        await mount(<RaProfileDetailWithStore certificateTypes={[CertificateType.Cvc]} activeProtocols={['acme']} />);
+
+        await page.getByRole('tab', { name: 'Protocols' }).click();
+        const deactivate = page.getByRole('button', { name: 'Deactivate' });
+        await expect(deactivate).toBeEnabled();
     });
 });

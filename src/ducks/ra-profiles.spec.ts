@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
+import { CertificateType } from 'types/openapi';
 import reducer, { actions, initialState, selectors } from './ra-profiles';
 
 describe('raProfiles slice', () => {
@@ -860,5 +861,15 @@ describe('raProfiles selectors', () => {
 
         next = reducer({ ...next, isRequestingEarlyRenewal: true }, actions.requestRaProfileEarlyRenewalFailure({ error: 'err' }));
         expect(next.isRequestingEarlyRenewal).toBe(false);
+    });
+});
+
+describe('raProfiles certificate types', () => {
+    test('keeps the types of each RA profile apart and drops those of a failed lookup', () => {
+        let state = reducer(undefined, actions.listCertificateTypesSuccess({ uuid: 'ra-1', certificateTypes: [CertificateType.Cvc] }));
+        state = reducer(state, actions.listCertificateTypesSuccess({ uuid: 'ra-2', certificateTypes: [CertificateType.X509] }));
+        state = reducer(state, actions.listCertificateTypesFailure({ uuid: 'ra-1', error: 'failed' }));
+
+        expect(selectors.certificateTypes({ raprofiles: state } as any)).toEqual({ 'ra-2': [CertificateType.X509] });
     });
 });
