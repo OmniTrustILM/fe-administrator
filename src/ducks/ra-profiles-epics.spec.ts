@@ -358,7 +358,7 @@ describe('ra-profiles certificate types epic', () => {
     });
 
     test('emits Failure for the RA profile without an error redirect when the lookup fails', async () => {
-        const emitted = await run({ listRaProfileSupportedCertificateTypes: () => throwError(() => ({ status: 502, response: {} })) }, 1);
+        const emitted = await run({ listRaProfileSupportedCertificateTypes: () => throwError(() => ({ status: 502, response: {} })) }, 2);
 
         expect(emitted).toHaveLength(1);
         expect(emitted[0].type).toBe(raProfilesActions.listCertificateTypesFailure.type);
