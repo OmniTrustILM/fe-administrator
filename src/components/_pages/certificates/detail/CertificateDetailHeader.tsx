@@ -68,10 +68,11 @@ const MAX_TIMER_DELAY = 2_147_483_647;
 function useIssuanceWindowElapsed(expiresAt: string | undefined): boolean {
     const [elapsedFor, setElapsedFor] = useState<string>();
     useEffect(() => {
-        if (!expiresAt) return;
+        const deadline = expiresAt ? new Date(expiresAt).getTime() : Number.NaN;
+        if (!Number.isFinite(deadline)) return;
         let timer: ReturnType<typeof setTimeout> | undefined;
         const check = () => {
-            const remaining = new Date(expiresAt).getTime() - Date.now();
+            const remaining = deadline - Date.now();
             if (remaining < 0) {
                 setElapsedFor(expiresAt);
                 return;
@@ -224,8 +225,8 @@ export default function CertificateDetailHeader({ certificate, breadcrumbs, getF
             ...blocked(noContent),
             onClick: onDownloadClick,
         };
-        // x509Only: the download formats and the PEM copy are those of X.509, so another type has neither until it brings
-        // its own.
+        // x509Only: the PEM copy is X.509's. Download, the primary action, is offered for X.509 and CVC, whose download
+        // form brings its own formats.
         const rest: Array<PageAction & { operation?: CertificateOperation; x509Only?: boolean }> = [
             {
                 id: 'issue',

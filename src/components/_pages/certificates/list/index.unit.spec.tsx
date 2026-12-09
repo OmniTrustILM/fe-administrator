@@ -152,6 +152,14 @@ describe('CertificateList', () => {
         expect(container.querySelector('button')).toBeNull();
     });
 
+    it('renders no page header in the certificate picker even when its widget buttons are not hidden', async () => {
+        await act(async () => {
+            root.render(<CertificateList selectCertsOnly />);
+        });
+
+        expect(container.querySelector('button')).toBeNull();
+    });
+
     it('keeps the import dialog open while an import runs', async () => {
         await renderList();
         await clickByTitle(container, IMPORT_ACTION);

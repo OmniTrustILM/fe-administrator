@@ -109,7 +109,7 @@ type Props<TRow extends object> = {
     /** Shown inside the widget, above the table. */
     notice?: React.ReactNode;
     /** Moves the page's actions into a page header; Create becomes its primary button and Delete a menu entry. */
-    pageHeader?: PageHeaderProps;
+    pageHeader?: Omit<PageHeaderProps, 'widgetLockName'>;
     emptyStateDescription?: string;
     /**
      * Bumped by the page to make the host re-run its own request. A request the page assembled would

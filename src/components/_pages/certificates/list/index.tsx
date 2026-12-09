@@ -122,7 +122,7 @@ export default function CertificateList({
     }, [dispatch, checkedRows, appliedFilters]);
 
     const pageHeader = useMemo(() => {
-        if (hideWidgetButtons) return undefined;
+        if (hideWidgetButtons || selectCertsOnly) return undefined;
         const nothingSelected = checkedRows.length === 0;
         const bulk = { disabled: nothingSelected, disabledReason: 'Select one or more certificates' };
         const create = can(ResourceAction.Create);
@@ -197,6 +197,7 @@ export default function CertificateList({
         } satisfies PageHeaderProps;
     }, [
         hideWidgetButtons,
+        selectCertsOnly,
         hideAdditionalButtons,
         checkedRows,
         resourceEnum,

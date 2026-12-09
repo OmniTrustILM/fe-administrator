@@ -27,6 +27,12 @@ test.describe('CertificateRequestContent', () => {
 
         await expect(page.getByRole('button', { name: 'Download CSR', exact: true })).toBeVisible();
     });
+
+    test('names the request download after a CVC request', async ({ mount, page }) => {
+        await mount(<CertificateRequestContentTestWrapper requestType={CertificateType.Cvc} />);
+
+        await expect(page.getByRole('button', { name: 'Download CV request', exact: true })).toBeVisible();
+    });
 });
 
 test.describe('CertificateRequestContent — parts by request type', () => {

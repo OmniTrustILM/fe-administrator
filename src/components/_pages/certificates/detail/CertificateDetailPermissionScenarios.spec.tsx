@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { test } from '../../../../../playwright/ct-test';
+import { expect, test } from '../../../../../playwright/ct-test';
 import { expectMenuItemOffered, expectOffered } from 'components/_pages/test-utils/permissionScenarioAssertions';
 import {
     administrator,
@@ -71,4 +71,16 @@ test.describe('CertificateDetail state-gated actions by permission scenario', ()
             });
         }
     }
+});
+
+test.describe('CertificateDetail page header across tabs', () => {
+    test('keeps the actions on another tab, where Renew still opens its dialog', async ({ mount, page }) => {
+        const component = await mount(<CertificateDetailScenarioWithStore scenario={administrator.name} />);
+
+        await component.getByRole('tab', { name: 'Attributes', exact: true }).click();
+        await openActionsMenu(component);
+        await menuItem(page, 'Renew').click();
+
+        await expect(page.getByRole('dialog', { name: 'Renew Certificate' })).toBeVisible();
+    });
 });
