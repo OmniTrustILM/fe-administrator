@@ -31,8 +31,9 @@ vi.mock('react-router', () => ({
 }));
 
 vi.mock('components/PagedList/PagedList', () => ({
-    default: ({ pageHeader, refreshToken, deleteRequires }: any) => (
+    default: ({ pageHeader, refreshToken, deleteRequires, hideWidgetButtons, onDeleteCallback }: any) => (
         <div data-testid="paged-list" data-refresh-token={refreshToken}>
+            {!pageHeader && !hideWidgetButtons && onDeleteCallback && <button type="button" title="Delete widget button" />}
             {[
                 pageHeader?.primaryAction,
                 ...(pageHeader?.actions ?? []),

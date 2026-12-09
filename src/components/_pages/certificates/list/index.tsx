@@ -280,7 +280,7 @@ export default function CertificateList({
     return (
         <>
             <PagedList
-                hideWidgetButtons={hideWidgetButtons}
+                hideWidgetButtons={hideWidgetButtons || selectCertsOnly}
                 entity={EntityType.CERTIFICATE}
                 onListCallback={onListCallback}
                 refreshToken={listRefreshToken}
