@@ -879,7 +879,7 @@ test.describe('SigningProfileForm - content signing workflow', () => {
         await expect(page.getByLabel('Signing Reason')).toHaveValue('Contract');
         await typeInto(page, 'Signing Reason', 'Typed');
 
-        await choose(page, 'signatureLevel', 'PAdES-B');
+        await choose(page, 'signatureLevel', 'PAdES-B-B');
         await expect(page.getByText(`Failed to list the formatting connector attributes: ${refusal}`)).toBeVisible();
         await choose(page, 'signatureLevel', 'PAdES-B-T');
 
@@ -1037,7 +1037,7 @@ test.describe('SigningProfileForm - content signing workflow', () => {
         await expect(page.getByRole('button', { name: 'Update', exact: true })).toBeEnabled();
 
         await page.getByRole('tab', { name: TAB_CONTENT_SIGNING }).click();
-        await choose(page, 'signatureLevel', 'PAdES-B');
+        await choose(page, 'signatureLevel', 'PAdES-B-B');
 
         await expect(page.getByText(`Failed to list the formatting connector attributes: ${refusal}`)).toBeVisible();
         await expect(page.getByRole('button', { name: 'Update', exact: true })).toBeDisabled();
