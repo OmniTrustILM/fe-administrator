@@ -49,7 +49,7 @@ export interface ContentSigningWorkflowRequestDto {
      */
     level?: SignatureLevel;
     /**
-     * Source of the timestamps embedded at level TIMESTAMPED and above. Required when level is TIMESTAMPED or higher, and must be omitted when level is SIGNED, which embeds no timestamp. Must be omitted for delegated signing.
+     * Source of the timestamps embedded at level TIMESTAMPED. Required when level is TIMESTAMPED, and must be omitted when level is SIGNED, which embeds no timestamp. Must be omitted for delegated signing.
      * @type {TimestampSourceRequestDto}
      * @memberof ContentSigningWorkflowRequestDto
      */
