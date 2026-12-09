@@ -13,7 +13,7 @@
 import type { NameAndUuidDto, ResponseAttribute, SignatureLevel, SigningWorkflowType, TimestampSourceDto } from './';
 
 /**
- * Content signing workflow configuration. The validation material that LONG_TERM and ARCHIVAL embed is fetched by the Signature Formatting Provider and is not configured here.
+ * Content signing workflow configuration
  * @export
  * @interface ContentSigningWorkflowDto
  */
@@ -49,7 +49,7 @@ export interface ContentSigningWorkflowDto {
      */
     level?: SignatureLevel;
     /**
-     * Source of the timestamps embedded at level TIMESTAMPED and above. Set when level is TIMESTAMPED or higher.
+     * Source of the timestamps embedded at level TIMESTAMPED. Set when level is TIMESTAMPED.
      * @type {TimestampSourceDto}
      * @memberof ContentSigningWorkflowDto
      */
