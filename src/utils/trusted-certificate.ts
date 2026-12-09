@@ -3,6 +3,9 @@ import type { BadgeColor } from 'components/Badge';
 export const MISSING_TRUSTED_CERTIFICATE_FIELD_NORMAL = '-';
 export const MISSING_TRUSTED_CERTIFICATE_FIELD_CLICKABLE = '<empty>';
 
+/** The trusted certificate filter field that matches one certificate by its fingerprint. */
+export const TRUSTED_CERTIFICATE_FINGERPRINT_FIELD = 'TRUSTED_CERTIFICATE_FINGERPRINT';
+
 export const formatTrustedCertificateValue = (value?: string | null, clickable?: boolean): string => {
     if (value == null || value.trim() === '') {
         return clickable ? MISSING_TRUSTED_CERTIFICATE_FIELD_CLICKABLE : MISSING_TRUSTED_CERTIFICATE_FIELD_NORMAL;
