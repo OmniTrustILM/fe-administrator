@@ -13,9 +13,10 @@ import {
     CertificateRegistrationState,
     CertificateRequestFormat,
     CertificateState as CertStatus,
+    CertificateType,
     ResourceAction,
 } from 'types/openapi';
-import { formatPEM, isX509Certificate, supportsOperation } from 'utils/certificate';
+import { formatPEM, isX509Certificate, normalizeCvcUploadContent, supportsOperation } from 'utils/certificate';
 import { LockWidgetNameEnum } from 'types/user-interface';
 import { useCopyToClipboard } from 'utils/common-hooks';
 import type { ActionAvailability } from 'utils/useActionAvailability';
@@ -132,6 +133,7 @@ export default function CertificateDetailHeader({ certificate, breadcrumbs, getF
         setConfirmDelete(false);
     }, [certificate, dispatch]);
 
+    const isCvc = certificate?.certificateType === CertificateType.Cvc;
     // The renew and rekey dialogs close themselves once the operation or registration is confirmed; a failure keeps them open.
     const onRenew = useCallback(
         (data: { fileContent?: string; authorizationSecret?: string; attributes: AttributeRequestModel[] }) => {
@@ -139,8 +141,8 @@ export default function CertificateDetailHeader({ certificate, breadcrumbs, getF
                 actions.renewCertificate({
                     uuid: certificate?.uuid || '',
                     renewRequest: {
-                        format: CertificateRequestFormat.Pkcs10,
-                        request: data.fileContent,
+                        format: isCvc ? CertificateRequestFormat.Cvc : CertificateRequestFormat.Pkcs10,
+                        request: isCvc && data.fileContent ? normalizeCvcUploadContent(data.fileContent) : data.fileContent,
                         authorizationSecret: data.authorizationSecret,
                         attributes: data.attributes,
                     },
@@ -149,7 +151,7 @@ export default function CertificateDetailHeader({ certificate, breadcrumbs, getF
                 }),
             );
         },
-        [dispatch, certificate],
+        [dispatch, certificate, isCvc],
     );
 
     const onRegisterSuccessor = useCallback(
@@ -335,7 +337,7 @@ export default function CertificateDetailHeader({ certificate, breadcrumbs, getF
         const menuActions = rest
             .filter(({ operation, x509Only }) => (!operation || supportsOperation(certificate, operation)) && (!x509Only || isX509))
             .map(({ operation: _operation, x509Only: _x509Only, ...action }) => action);
-        return { primaryAction: isX509 ? download : undefined, menuActions };
+        return { primaryAction: isX509 || certificate?.certificateType === CertificateType.Cvc ? download : undefined, menuActions };
     }, [certificate, isArchiving, dispatch, onDownloadClick, onComplianceCheck, copyToClipboard, can, issuanceWindowElapsed]);
 
     return (

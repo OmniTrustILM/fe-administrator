@@ -1,8 +1,8 @@
 import type { Page } from '@playwright/test';
 import { testInitialState } from 'ducks/test-reducers';
 import type { AttributeDescriptorModel } from 'types/attributes';
-import type { CertificateRegistrationRequestModel } from 'types/certificate';
-import { AttributeContentType, AttributeType, CertificateRegistrationState } from 'types/openapi';
+import type { CertificateDetailResponseModel, CertificateRegistrationRequestModel } from 'types/certificate';
+import { AttributeContentType, AttributeType, CertificateRegistrationState, CertificateState, CertificateType } from 'types/openapi';
 import { expect, test } from '../../../../../playwright/ct-test';
 import { CertificateRenewDialogTestWrapper } from './CertificateRenewDialogTestWrapper';
 
@@ -170,6 +170,53 @@ test.describe('CertificateRenewDialog — challenge', () => {
 
         await expect.poll(() => renewals).toHaveLength(1);
         expect(renewals[0].fileContent).toBeUndefined();
+    });
+
+    test('does not renew with the upload shown and no CSR loaded, so the stored one is not used by mistake', async ({ mount, page }) => {
+        const renewals: { fileContent?: string }[] = [];
+        await mount(<CertificateRenewDialogTestWrapper onRenew={(data) => renewals.push(data)} />);
+
+        await page.getByText('Upload new CSR ?').click();
+        await expect(page.getByTestId('renewSubmit')).toBeDisabled();
+        await page.locator('textarea').fill('csr-content');
+        await expect(page.getByTestId('renewSubmit')).toBeEnabled();
+        await page.locator('textarea').fill('');
+
+        await expect(page.getByTestId('renewSubmit')).toBeDisabled();
+        expect(renewals).toHaveLength(0);
+    });
+
+    test('renews an X.509 certificate without a platform key and no upload, so the stored CSR is used', async ({ mount, page }) => {
+        const renewals: { fileContent?: string }[] = [];
+        await mount(<CertificateRenewDialogTestWrapper allowWithoutFile={false} onRenew={(data) => renewals.push(data)} />);
+
+        await expect(page.getByTestId('renewSubmit')).toBeEnabled();
+        await page.getByTestId('renewSubmit').click();
+
+        await expect.poll(() => renewals).toHaveLength(1);
+        expect(renewals[0].fileContent).toBeUndefined();
+    });
+
+    test('waits for the replacement of an X.509 certificate without a platform key once one is begun', async ({ mount, page }) => {
+        const renewals: { fileContent?: string }[] = [];
+        await mount(<CertificateRenewDialogTestWrapper allowWithoutFile={false} onRenew={(data) => renewals.push(data)} />);
+        await page.locator('textarea').fill('csr-content');
+        await expect(page.getByTestId('renewSubmit')).toBeEnabled();
+
+        await page.locator('textarea').fill('');
+
+        await expect(page.getByTestId('renewSubmit')).toBeDisabled();
+        expect(renewals).toHaveLength(0);
+    });
+
+    test('does not renew with a pasted CSR of only whitespace', async ({ mount, page }) => {
+        const renewals: { fileContent?: string }[] = [];
+        await mount(<CertificateRenewDialogTestWrapper allowWithoutFile={false} onRenew={(data) => renewals.push(data)} />);
+
+        await page.locator('textarea').fill('  \n  ');
+
+        await expect(page.getByTestId('renewSubmit')).toBeDisabled();
+        expect(renewals).toHaveLength(0);
     });
 
     test('a CSR is not sent once the upload switch is turned back off', async ({ mount, page }) => {
@@ -408,5 +455,108 @@ test.describe('CertificateRenewDialog — Register switch', () => {
         await page.getByTestId('simulate-register-success').click();
 
         await expect(page.getByTestId('dialog-closed')).toBeAttached();
+    });
+});
+
+test.describe('CertificateRenewDialog — a CVC', () => {
+    const cvcCertificate = {
+        uuid: 'cvc-uuid',
+        displayName: 'SEILMTERM00001',
+        state: CertificateState.Issued,
+        certificateType: CertificateType.Cvc,
+        privateKeyAvailability: true,
+        raProfile: { uuid: 'ra-profile-uuid', name: 'Test RA Profile', authorityInstanceUuid: 'authority-uuid' },
+    } as CertificateDetailResponseModel;
+
+    test('always asks for the CV request, with no switch to renew without one', async ({ mount, page }) => {
+        await mount(<CertificateRenewDialogTestWrapper certificate={cvcCertificate} allowWithoutFile />);
+
+        await expect(page.getByLabel('File content')).toBeVisible();
+        await expect(page.getByText('Upload new CSR ?')).toHaveCount(0);
+        await expect(page.getByText('Register instead of renewing now')).toHaveCount(0);
+        await expect(page.getByTestId('renewSubmit')).toBeDisabled();
+    });
+
+    test('renews with the request that was uploaded, and not before one is', async ({ mount, page }) => {
+        await mount(<CertificateRenewDialogTestWrapper certificate={cvcCertificate} />);
+        const requestBytes = Buffer.from([0x67, 0x82, 0x01, 0xe9, 0x7f, 0x21, 0x05, 0x01, 0x02, 0x03, 0x04, 0x05]);
+
+        await page
+            .locator('input[type="file"]')
+            .setInputFiles({ name: 'renewal.cvreq', mimeType: 'application/octet-stream', buffer: requestBytes });
+        await expect(page.getByTestId('renewSubmit')).toBeEnabled();
+        await page.getByTestId('renewSubmit').click();
+
+        const payload = JSON.parse((await page.getByTestId('renew-payload').textContent()) ?? '{}');
+        expect(payload.fileContent).toBe(requestBytes.toString('base64'));
+    });
+
+    test('does not renew with a request whose content was cleared', async ({ mount, page }) => {
+        await mount(<CertificateRenewDialogTestWrapper certificate={cvcCertificate} />);
+        const requestBytes = Buffer.from([0x67, 0x82, 0x01, 0xe9, 0x7f, 0x21, 0x05, 0x01, 0x02, 0x03, 0x04, 0x05]);
+        await page
+            .locator('input[type="file"]')
+            .setInputFiles({ name: 'renewal.cvreq', mimeType: 'application/octet-stream', buffer: requestBytes });
+        await expect(page.getByTestId('renewSubmit')).toBeEnabled();
+        const resets = async () => (await dispatchedTypes(page)).filter((type) => type === 'utilsCertificateRequest/reset').length;
+        const resetsBefore = await resets();
+
+        await page.getByLabel('File content').fill('');
+
+        await expect(page.getByTestId('renewSubmit')).toBeDisabled();
+        await expect.poll(resets).toBeGreaterThan(resetsBefore);
+    });
+
+    test('does not renew with a plain CV request, which Core refuses without the outer signature', async ({ mount, page }) => {
+        await mount(<CertificateRenewDialogTestWrapper certificate={cvcCertificate} />);
+
+        await page
+            .locator('input[type="file"]')
+            .setInputFiles({ name: 'plain.cvreq', mimeType: 'application/octet-stream', buffer: Buffer.from([0x7f, 0x21, 0x05, 0x01]) });
+
+        await expect(page.getByText(/must be authenticated with the key of the current certificate/)).toBeVisible();
+        await expect(page.getByTestId('renewSubmit')).toBeDisabled();
+    });
+
+    test('asks for no preview of a CV request', async ({ mount, page }) => {
+        const parses = async () =>
+            (await dispatchedTypes(page)).filter((type) => type === 'utilsCertificateRequest/parseCertificateRequest').length;
+        const preloadedState = { utilsActuator: { health: {} } } as never;
+        await mount(<CertificateRenewDialogTestWrapper certificate={cvcCertificate} preloadedState={preloadedState} />);
+        await page.locator('input[type="file"]').setInputFiles({
+            name: 'renewal.cvreq',
+            mimeType: 'application/octet-stream',
+            buffer: Buffer.from([0x67, 0x82, 0x01, 0xe9, 0x7f, 0x21, 0x05, 0x01]),
+        });
+        await expect(page.getByLabel('File content')).not.toHaveValue('');
+        expect(await parses()).toBe(0);
+    });
+
+    test('previews an uploaded CSR of an X.509 certificate', async ({ mount, page }) => {
+        await mount(<CertificateRenewDialogTestWrapper preloadedState={{ utilsActuator: { health: {} } } as never} />);
+        await page.getByText('Upload new CSR ?').click();
+        await page.getByLabel('File content').fill('-----BEGIN CERTIFICATE REQUEST-----\nMIIB\n-----END CERTIFICATE REQUEST-----');
+
+        const parses = async () =>
+            (await dispatchedTypes(page)).filter((type) => type === 'utilsCertificateRequest/parseCertificateRequest').length;
+        await expect(async () => {
+            expect(await parses()).toBe(1);
+        }).toPass();
+    });
+
+    test('asks for no preview of a pasted CSR of only whitespace', async ({ mount, page }) => {
+        await mount(<CertificateRenewDialogTestWrapper preloadedState={{ utilsActuator: { health: {} } } as never} />);
+        await page.getByText('Upload new CSR ?').click();
+        await page.getByLabel('File content').fill('-----BEGIN CERTIFICATE REQUEST-----\nMIIB\n-----END CERTIFICATE REQUEST-----');
+        const parses = async () =>
+            (await dispatchedTypes(page)).filter((type) => type === 'utilsCertificateRequest/parseCertificateRequest').length;
+        await expect.poll(parses).toBe(1);
+        const resets = async () => (await dispatchedTypes(page)).filter((type) => type === 'utilsCertificateRequest/reset').length;
+        const resetsBefore = await resets();
+
+        await page.getByLabel('File content').fill('  \n  ');
+
+        await expect.poll(resets).toBeGreaterThan(resetsBefore);
+        expect(await parses()).toBe(1);
     });
 });

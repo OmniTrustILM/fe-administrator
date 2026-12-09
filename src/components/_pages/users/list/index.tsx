@@ -14,9 +14,12 @@ import type { WidgetButtonProps } from 'components/WidgetButtons';
 import UserForm from '../form';
 import { LockWidgetNameEnum } from 'types/user-interface';
 import Badge from 'components/Badge';
+import { Resource, ResourceAction } from 'types/openapi';
+import { useActionAvailability } from 'utils/useActionAvailability';
 
 export default function UsersList() {
     const dispatch = useDispatch();
+    const can = useActionAvailability(Resource.Users);
 
     const checkedRows = useSelector(selectors.usersListCheckedRows);
     const users = useSelector(selectors.users);
@@ -120,6 +123,7 @@ export default function UsersList() {
                 icon: 'plus',
                 disabled: isBusy,
                 tooltip: 'Create',
+                requires: can(ResourceAction.Create),
                 onClick: handleOpenAddModal,
             },
             {
@@ -155,6 +159,7 @@ export default function UsersList() {
             onEnableClick,
             onDisableClick,
             setConfirmDelete,
+            can,
         ],
     );
 

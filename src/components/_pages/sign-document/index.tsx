@@ -3,7 +3,7 @@ import Button from 'components/Button';
 import Container from 'components/Container';
 import Select from 'components/Select';
 import Widget from 'components/Widget';
-import { allowedRequestAttributeDescriptorsOf } from 'components/_pages/signing-profiles/form/requestAttributePermissions';
+import { allowedSigningRequestAttributeDescriptorsOf } from 'components/_pages/signing-profiles/form/signingRequestAttributePermissions';
 import { isEnabledWithIlmNative, actions as nativeSigningActions, selectors as nativeSigningSelectors } from 'ducks/native-signing';
 import { isListedFor, actions as signingProfileActions, selectors as signingProfileSelectors } from 'ducks/signing-profiles';
 import { transformAttributeDescriptorDtoToModel } from 'ducks/transform/attributes';
@@ -19,7 +19,7 @@ import { useActionAvailability } from 'utils/useActionAvailability';
 import DocumentField from './DocumentField';
 import InputDocumentPane from './InputDocumentPane';
 import PageControls, { initialView } from './PageControls';
-import RequestAttributesFields from './RequestAttributesFields';
+import SigningRequestAttributesFields from './SigningRequestAttributesFields';
 import SignResultPane from './SignResultPane';
 import {
     asOptionalOverrides,
@@ -29,12 +29,17 @@ import {
     signDocumentRequestOf,
 } from './signDocumentRequest';
 import {
+    canChooseField,
     canDrawPlacement,
-    placementAttributeNames,
-    placementFieldValues,
-    placementInForm,
+    chosenFieldValues,
+    coordinatePlacementInForm,
+    drawnPlacementValues,
+    drawsVisibleSignature,
+    fieldNameInForm,
+    placementNames,
     seededPlacementFields,
-    withoutPlacementNames,
+    withoutAnchorNames,
+    withoutPagePlacementNames,
 } from './stampPlacement';
 
 // At three columns, the input and a signed result share three grid rows: the titles, what sits above each page, and the pages.
@@ -79,10 +84,10 @@ export default function SignDocumentPage() {
     const outcome = useSelector(nativeSigningSelectors.signDocumentOutcome);
     const isSigningDocument = useSelector(nativeSigningSelectors.isSigningDocument);
     const signingProfile = useSelector(signingProfileSelectors.signingProfile);
-    const requestAttributeDescriptors = useSelector(signingProfileSelectors.contentSigningRequestAttributeDescriptors);
-    const isFetchingRequestAttributes = useSelector(signingProfileSelectors.isFetchingContentSigningProfileAttributes);
-    const failedRequestAttributesFetch = useSelector(signingProfileSelectors.failedContentSigningProfileAttributesFetch);
-    const requestAttributesListedFor = useSelector(signingProfileSelectors.contentSigningAttributesListedFor);
+    const signingRequestAttributeDescriptors = useSelector(signingProfileSelectors.contentSigningRequestAttributeDescriptors);
+    const isFetchingSigningRequestAttributes = useSelector(signingProfileSelectors.isFetchingContentSigningProfileAttributes);
+    const failedSigningRequestAttributesFetch = useSelector(signingProfileSelectors.failedContentSigningProfileAttributesFetch);
+    const signingRequestAttributesListedFor = useSelector(signingProfileSelectors.contentSigningAttributesListedFor);
 
     const [profileUuid, setProfileUuid] = useState(routeProfileUuid);
     const [document, setDocument] = useState<ChosenDocument>();
@@ -101,23 +106,27 @@ export default function SignDocumentPage() {
     const connectorUuid = workflow?.signatureFormattingConnector?.uuid;
     const family = workflow?.family;
     const level = workflow?.level;
-    const profileAttributes = workflow?.signatureFormattingConnectorAttributes;
+    const profileValues = workflow?.signatureFormattingConnectorAttributes;
     const descriptorsMatchWorkflow =
-        !!connectorUuid && !!family && !!level && isListedFor(requestAttributesListedFor, { connectorUuid, family, level });
+        !!connectorUuid && !!family && !!level && isListedFor(signingRequestAttributesListedFor, { connectorUuid, family, level });
     const allowedDescriptors = useMemo(
         () =>
             descriptorsMatchWorkflow
                 ? asOptionalOverrides(
-                      allowedRequestAttributeDescriptorsOf(requestAttributeDescriptors, workflow?.allowedRequestAttributes ?? []).map(
-                          transformAttributeDescriptorDtoToModel,
-                      ),
+                      allowedSigningRequestAttributeDescriptorsOf(
+                          signingRequestAttributeDescriptors,
+                          workflow?.allowedSigningRequestAttributes ?? [],
+                      ).map(transformAttributeDescriptorDtoToModel),
                   )
                 : [],
-        [descriptorsMatchWorkflow, requestAttributeDescriptors, workflow?.allowedRequestAttributes],
+        [descriptorsMatchWorkflow, signingRequestAttributeDescriptors, workflow?.allowedSigningRequestAttributes],
     );
     const documentIsPdf = document !== undefined && isPdf(document.bytes);
     const drawingAllowed = canDrawPlacement(allowedDescriptors);
-    const placement = placementInForm(signDocumentAttributesEditorId, formValues);
+    const placement = coordinatePlacementInForm(signDocumentAttributesEditorId, formValues);
+    const fieldChoosingAllowed = canChooseField(allowedDescriptors);
+    const chosenFieldName = fieldNameInForm(signDocumentAttributesEditorId, formValues);
+    const visibleSignatureDrawn = drawsVisibleSignature(signDocumentAttributesEditorId, formValues, editedNames, profileValues);
 
     useEffect(() => {
         dispatch(nativeSigningActions.listSignableProfiles());
@@ -170,20 +179,27 @@ export default function SignDocumentPage() {
         setDocument(chosen);
         setView(initialView);
         setPageCount(0);
-        for (const [name, value] of seededPlacementFields(signDocumentAttributesEditorId, allowedDescriptors, profileAttributes))
+        for (const [name, value] of seededPlacementFields(signDocumentAttributesEditorId, allowedDescriptors, profileValues))
             methods.resetField(name, { defaultValue: value });
-        setEditedNames(withoutPlacementNames);
+        setEditedNames(withoutPagePlacementNames);
         dispatch(nativeSigningActions.clearSignDocumentOutcome());
     };
 
-    const fillPlacement = useCallback(
-        (drawn: CoordinatePlacement) => {
-            for (const [name, value] of placementFieldValues(signDocumentAttributesEditorId, drawn)) {
-                methods.setValue(name, value, { shouldDirty: true });
-            }
-            setEditedNames((current) => new Set([...current, ...Object.values(placementAttributeNames)]));
+    // The request leaves out an anchor the page empties. An emptied selection may not read as empty content.
+    const placeBy = useCallback(
+        (values: Array<[string, unknown]>) => {
+            for (const [formKey, value] of values) methods.setValue(formKey, value, { shouldDirty: true });
+            setEditedNames((current) => withoutAnchorNames(new Set([...current, ...placementNames])));
         },
         [methods],
+    );
+    const fillPlacement = useCallback(
+        (drawn: CoordinatePlacement) => placeBy(drawnPlacementValues(signDocumentAttributesEditorId, drawn)),
+        [placeBy],
+    );
+    const chooseField = useCallback(
+        (fieldName: string) => placeBy(chosenFieldValues(signDocumentAttributesEditorId, fieldName)),
+        [placeBy],
     );
 
     const profileOptions = signableProfiles.map((profile) => ({ value: profile.uuid, label: profile.name }));
@@ -250,13 +266,17 @@ export default function SignDocumentPage() {
                                 error={profileFieldError}
                             />
                             {workflow && (
-                                <fieldset key={`request-attributes-${profileUuid}`} disabled={isSigningDocument} className="min-w-0">
-                                    <Widget title="Request Attributes" noBorder busy={isFetchingRequestAttributes}>
-                                        <RequestAttributesFields
-                                            failedFetch={failedRequestAttributesFetch}
+                                <fieldset
+                                    key={`signing-request-attributes-${profileUuid}`}
+                                    disabled={isSigningDocument}
+                                    className="min-w-0"
+                                >
+                                    <Widget title="Signing Request Attributes" noBorder busy={isFetchingSigningRequestAttributes}>
+                                        <SigningRequestAttributesFields
+                                            failedFetch={failedSigningRequestAttributesFetch}
                                             descriptorsMatchWorkflow={descriptorsMatchWorkflow}
                                             allowedDescriptors={allowedDescriptors}
-                                            profileAttributes={profileAttributes}
+                                            profileValues={profileValues}
                                         />
                                     </Widget>
                                 </fieldset>
@@ -271,9 +291,13 @@ export default function SignDocumentPage() {
                                 onPageCount={setPageCount}
                                 toolbar={<PageControls view={view} pageCount={pageCount} onChange={setView} />}
                                 drawingAllowed={drawingAllowed}
-                                drawingLocked={isSigningDocument}
+                                placementLocked={isSigningDocument}
                                 placement={placement}
                                 onPlacementDrawn={fillPlacement}
+                                fieldChoosingAllowed={fieldChoosingAllowed}
+                                chosenFieldName={chosenFieldName}
+                                onFieldChosen={chooseField}
+                                visibleSignatureDrawn={visibleSignatureDrawn}
                             />
                         </Widget>
                     )}

@@ -19,12 +19,12 @@ const identity =
 export interface SignCore {
     signableProfiles: SigningProfileListDto[];
     profiles: SigningProfileDto[];
-    requestAttributes: BaseAttributeDto[];
+    signingRequestAttributes: BaseAttributeDto[];
     /** How Core answers the signing request; left out, the request stays pending. */
     signAnswer?: SignDocumentOutcome;
     /** What the caller may do with each profile; Sign when left out. */
     allowedActions?: ResourceAction[];
-    /** Signature levels whose request-attribute listing Core never answers. */
+    /** Signature levels whose signing request attribute listing Core never answers. */
     unansweredLevels?: string[];
 }
 
@@ -39,8 +39,8 @@ function answer(core: SignCore, action: UnknownAction): UnknownAction | undefine
     if (signingProfileActions.listContentSigningProfileAttributes.match(action)) {
         if (core.unansweredLevels?.includes(action.payload.level)) return undefined;
         return signingProfileActions.listContentSigningProfileAttributesSuccess({
-            profileAttributes: [],
-            requestAttributes: core.requestAttributes,
+            signingProfileAttributes: [],
+            signingRequestAttributes: core.signingRequestAttributes,
         });
     }
     if (resourceActions.listObjectAllowedActions.match(action)) {

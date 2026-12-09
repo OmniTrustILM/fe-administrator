@@ -14,11 +14,13 @@ import { selectors as enumSelectors, getEnumLabel } from 'ducks/enums';
 import { EnumColumnDescription } from 'components/EnumDescription';
 import Badge from 'components/Badge';
 import BooleanBadge from 'components/BooleanBadge/BooleanBadge';
-import { PlatformEnum } from 'types/openapi';
+import { PlatformEnum, Resource, ResourceAction } from 'types/openapi';
 import { LockWidgetNameEnum } from 'types/user-interface';
+import { useActionAvailability } from 'utils/useActionAvailability';
 
 export default function CustomAttributesList() {
     const dispatch = useDispatch();
+    const can = useActionAvailability(Resource.Attributes);
 
     const checkedRows = useSelector(selectors.checkedRows);
     const customAttributes = useSelector(selectors.customAttributes);
@@ -78,7 +80,7 @@ export default function CustomAttributesList() {
 
     const buttons: WidgetButtonProps[] = useMemo(
         () => [
-            { icon: 'plus', disabled: false, tooltip: 'Create', onClick: onAddClick },
+            { icon: 'plus', disabled: false, tooltip: 'Create', requires: can(ResourceAction.Create), onClick: onAddClick },
             { icon: 'trash', disabled: checkedRows.length === 0, tooltip: 'Delete', onClick: () => setConfirmDelete(true) },
             {
                 icon: 'check',
@@ -93,7 +95,7 @@ export default function CustomAttributesList() {
                 onClick: () => dispatch(actions.bulkDisableCustomAttributes(checkedRows)),
             },
         ],
-        [checkedRows, onAddClick, dispatch],
+        [checkedRows, onAddClick, dispatch, can],
     );
 
     const customAttributesTableHeaders: TableHeader[] = useMemo(

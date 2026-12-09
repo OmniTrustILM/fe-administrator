@@ -1,7 +1,7 @@
 import cn from 'classnames';
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import type { PdfBox } from 'utils/pdf/pdfPlacement';
+import type { PdfBox, ViewportTransform } from 'utils/pdf/pdfPlacement';
 
 /** What a rendered page reports about itself: its size in CSS pixels and the geometry pdf.js knows. */
 export interface RenderedPage {
@@ -9,6 +9,8 @@ export interface RenderedPage {
     height: number;
     view: PdfBox;
     userUnit: number;
+    /** The matrix that maps PDF user space to CSS pixels on the drawn page. */
+    transform: ViewportTransform;
 }
 
 type Props = {
@@ -56,6 +58,7 @@ export default function PdfPageView({ pdf, pageNumber, scale, onRendered, childr
                         height: viewport.height,
                         view: page.view as PdfBox,
                         userUnit: page.userUnit,
+                        transform: viewport.transform as ViewportTransform,
                     }),
                 );
             })

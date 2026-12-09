@@ -27,6 +27,7 @@ import { createWidgetDetailHeaders } from 'utils/widget';
 import VaultProfileEditForm from '../edit-form';
 import AssociateApprovalProfileDialogBody from '../AssociateApprovalProfileDialogBody';
 import AssociateComplianceProfileDialogBody from '../AssociateComplianceProfileDialogBody';
+import { useComplianceProfileAssociation } from 'components/_pages/compliance-profiles/useComplianceProfileAssociation';
 
 function VaultProfileDetail() {
     const dispatch = useDispatch();
@@ -45,6 +46,12 @@ function VaultProfileDetail() {
     const isFetchingAssociatedApprovalProfiles = useSelector(approvalProfileSelectors.isFetchingAssociatedApprovalProfiles);
     const associatedComplianceProfiles = useSelector(complianceProfileSelectors.associatedComplianceProfiles);
     const isFetchingAssociatedComplianceProfiles = useSelector(complianceProfileSelectors.isFetchingAssociatedComplianceProfiles);
+    const associatedComplianceProfileUuids = useMemo(
+        () => associatedComplianceProfiles.map((complianceProfile) => complianceProfile.uuid),
+        [associatedComplianceProfiles],
+    );
+    const { canAssociate, canDissociate, associableComplianceProfileUuids } =
+        useComplianceProfileAssociation(associatedComplianceProfileUuids);
 
     const resourceEnum = useSelector(enumSelectors.platformEnum(PlatformEnum.Resource));
 
@@ -223,13 +230,13 @@ function VaultProfileDetail() {
             {
                 icon: 'plus',
                 disabled: !profile,
-                requires: canOnComplianceProfiles(ResourceAction.Update, { onObjects: true }),
+                requires: canAssociate,
                 tooltip: 'Associate Compliance Profile',
                 onClick: () => setAssociateComplianceProfile(true),
                 id: 'associate-compliance-profile',
             },
         ],
-        [profile, canOnComplianceProfiles],
+        [profile, canAssociate],
     );
 
     const approvalProfileButtons: WidgetButtonProps[] = useMemo(
@@ -283,7 +290,7 @@ function VaultProfileDetail() {
                                       id: 'remove',
                                       icon: 'minus-square',
                                       disabled: false,
-                                      requires: canOnComplianceProfiles(ResourceAction.Update, { onObjects: true }),
+                                      requires: canDissociate(complianceProfile.uuid),
                                       tooltip: 'Remove',
                                       onClick: () => onDissociateComplianceProfile(complianceProfile.uuid),
                                   },
@@ -292,7 +299,7 @@ function VaultProfileDetail() {
                       ],
                   }))
                 : [],
-        [associatedComplianceProfiles, onDissociateComplianceProfile, canOnComplianceProfiles],
+        [associatedComplianceProfiles, onDissociateComplianceProfile, canDissociate],
     );
 
     const approvalProfileHeaders: TableHeader[] = useMemo(
@@ -517,7 +524,7 @@ function VaultProfileDetail() {
                                   }
                                 : undefined
                         }
-                        availableComplianceProfileUuids={associatedComplianceProfiles.map((p) => p.uuid)}
+                        offeredComplianceProfileUuids={associableComplianceProfileUuids}
                     />
                 }
                 toggle={() => setAssociateComplianceProfile(false)}

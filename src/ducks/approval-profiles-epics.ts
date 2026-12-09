@@ -1,6 +1,6 @@
-import type { AppEpic } from 'ducks';
-import { of } from 'rxjs';
-import { catchError, filter, switchMap } from 'rxjs/operators';
+import type { AppEpic, AppState } from 'ducks';
+import { EMPTY, of } from 'rxjs';
+import { catchError, filter, mergeMap, switchMap } from 'rxjs/operators';
 import { actions as appRedirectActions } from './app-redirect';
 import { actions as userInterfaceActions } from './user-interface';
 
@@ -177,10 +177,14 @@ const getAssociatedApprovalProfilesForResource: AppEpic = (action$, state$, deps
     );
 };
 
+// A read started before the change may answer after it, so the shown list is read again once the change succeeds.
+const rereadShownAssociations = (state: AppState | undefined, uuid: string) =>
+    state?.approvalProfiles?.approvalProfileAssociationsUuid === uuid ? [slice.actions.getApprovalProfileAssociations({ uuid })] : [];
+
 const associateApprovalProfileToResource: AppEpic = (action$, state$, deps) => {
     return action$.pipe(
         filter(slice.actions.associateApprovalProfileToResource.match),
-        switchMap((action) =>
+        mergeMap((action) =>
             deps.apiClients.approvalProfiles
                 .associateApprovalProfile({
                     uuid: action.payload.uuid,
@@ -195,6 +199,7 @@ const associateApprovalProfileToResource: AppEpic = (action$, state$, deps) => {
                                 resource: action.payload.resource,
                                 associationObjectUuid: action.payload.associationObjectUuid,
                             }),
+                            ...rereadShownAssociations(state$.value, action.payload.uuid),
                         ),
                     ),
                     catchError((err) =>
@@ -213,7 +218,7 @@ const associateApprovalProfileToResource: AppEpic = (action$, state$, deps) => {
 const dissociateApprovalProfileFromResource: AppEpic = (action$, state$, deps) => {
     return action$.pipe(
         filter(slice.actions.dissociateApprovalProfileFromResource.match),
-        switchMap((action) =>
+        mergeMap((action) =>
             deps.apiClients.approvalProfiles
                 .disassociateApprovalProfile({
                     uuid: action.payload.uuid,
@@ -228,6 +233,7 @@ const dissociateApprovalProfileFromResource: AppEpic = (action$, state$, deps) =
                                 resource: action.payload.resource,
                                 associationObjectUuid: action.payload.associationObjectUuid,
                             }),
+                            ...rereadShownAssociations(state$.value, action.payload.uuid),
                         ),
                     ),
                     catchError((err) =>
@@ -243,6 +249,35 @@ const dissociateApprovalProfileFromResource: AppEpic = (action$, state$, deps) =
     );
 };
 
+const getApprovalProfileAssociations: AppEpic = (action$, state$, deps) => {
+    return action$.pipe(
+        filter(
+            (action) =>
+                slice.actions.getApprovalProfileAssociations.match(action) || slice.actions.clearApprovalProfileAssociations.match(action),
+        ),
+        switchMap((action) =>
+            !slice.actions.getApprovalProfileAssociations.match(action)
+                ? EMPTY
+                : deps.apiClients.approvalProfiles.getAssociations({ uuid: action.payload.uuid }).pipe(
+                      switchMap((associations) =>
+                          of(
+                              slice.actions.getApprovalProfileAssociationsSuccess({ associations }),
+                              userInterfaceActions.removeWidgetLock(LockWidgetNameEnum.ApprovalProfileAssociations),
+                          ),
+                      ),
+                      catchError((err) =>
+                          of(
+                              userInterfaceActions.insertWidgetLock(err, LockWidgetNameEnum.ApprovalProfileAssociations),
+                              slice.actions.getApprovalProfileAssociationsFailure({
+                                  error: extractError(err, 'Failed to get Approval Profile associations'),
+                              }),
+                          ),
+                      ),
+                  ),
+        ),
+    );
+};
+
 const epics = [
     getApprovalProfile,
     createApprovalProfile,
@@ -252,6 +287,7 @@ const epics = [
     getAssociatedApprovalProfilesForResource,
     associateApprovalProfileToResource,
     dissociateApprovalProfileFromResource,
+    getApprovalProfileAssociations,
 ];
 
 export default epics;

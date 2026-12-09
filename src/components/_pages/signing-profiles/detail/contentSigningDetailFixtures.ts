@@ -1,6 +1,6 @@
 // Runtime values for ContentSigningProfileDetail.spec.tsx. Playwright CT rewrites imports from a mounted component's module, so they
 // live apart from ContentSigningProfileDetailTestWrapper.
-import { core as formCore, requestAttribute, savedProfile } from 'components/_pages/signing-profiles/form/contentSigningFormFixtures';
+import { core as formCore, formattingAttribute, savedProfile } from 'components/_pages/signing-profiles/form/contentSigningFormFixtures';
 import {
     type CertificateSimpleDto,
     CertificateType,
@@ -9,6 +9,7 @@ import {
     type SigningProfileDto,
     SigningProtocol,
     SigningScheme,
+    SigningWorkflowType,
     type StaticKeyManagedSigningDto,
 } from 'types/openapi';
 import type { DetailCoreAnswers } from './ContentSigningProfileDetailTestWrapper';
@@ -17,13 +18,13 @@ export { DOCUMENT_SIGNING_EKU } from 'components/_pages/signing-profiles/form/co
 
 const savedWorkflow = savedProfile.workflow as ContentSigningWorkflowDto;
 
-const labelledTimestampPolicy = requestAttribute('attr-timestamp-policy', 'timestamp-policy', undefined, false, 'Timestamp policy');
+const labelledTimestampPolicy = formattingAttribute('attr-timestamp-policy', 'timestamp-policy', undefined, false, 'Timestamp policy');
 
 export const detailCore: DetailCoreAnswers = {
     profile: savedProfile,
     declarations: formCore.declarationsByConnector['c-pades'],
     supportedProtocols: [SigningProtocol.IlmNative],
-    requestAttributes: [requestAttribute('attr-stamp-page', 'stamp-page', 'signature_appearance'), labelledTimestampPolicy],
+    signingRequestAttributes: [formattingAttribute('attr-stamp-page', 'stamp-page', 'signature_appearance'), labelledTimestampPolicy],
 };
 
 export const signedProfile: SigningProfileDto = {
@@ -33,9 +34,14 @@ export const signedProfile: SigningProfileDto = {
         level: SignatureLevel.Signed,
         timestampSource: undefined,
         requiredExtendedKeyUsageOids: [],
-        allowedRequestAttributes: [],
+        allowedSigningRequestAttributes: [],
     } as ContentSigningWorkflowDto,
 };
+
+export const timestampingProfile: SigningProfileDto = {
+    ...savedProfile,
+    workflow: { type: SigningWorkflowType.Timestamping, signatureFormattingConnector: { uuid: 'c-tsp', name: 'Timestamp Connector' } },
+} as SigningProfileDto;
 
 export const ilmNativeProfile: SigningProfileDto = { ...savedProfile, enabledProtocols: [SigningProtocol.IlmNative] };
 

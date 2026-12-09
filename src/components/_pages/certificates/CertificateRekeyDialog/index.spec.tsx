@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { testInitialState } from 'ducks/test-reducers';
 import type { AttributeDescriptorModel } from 'types/attributes';
 import type { CertificateDetailResponseModel, CertificateRegistrationRequestModel } from 'types/certificate';
-import { AttributeContentType, AttributeType, CertificateRegistrationState } from 'types/openapi';
+import { AttributeContentType, AttributeType, CertificateRegistrationState, CertificateState, CertificateType } from 'types/openapi';
 import { expect, test } from '../../../../../playwright/ct-test';
 import { CertificateRekeyDialogTestWrapper } from './CertificateRekeyDialogTestWrapper';
 
@@ -35,6 +35,8 @@ const withRenewAndSignatureSchemas = {
     },
     cryptographicOperations: { signatureAttributeDescriptors: [signatureDescriptor], altSignatureAttributeDescriptors: [] },
 };
+
+const loadedRegisterSchemaState = { certificates: { ...testInitialState.certificates, registerAttributes: { 'ra-profile-uuid': [] } } };
 
 const dispatched = async (page: Page): Promise<{ type: string; payload?: unknown }[]> =>
     JSON.parse((await page.getByTestId('dispatched').textContent()) ?? '[]');
@@ -257,6 +259,16 @@ test.describe('CertificateRekeyDialog — Register switch', () => {
         expect(registrations[0].authorizationSecret).toBe('successor-challenge');
     });
 
+    test('does not rekey with a pasted CSR of only whitespace', async ({ mount, page }) => {
+        await mount(<CertificateRekeyDialogTestWrapper />);
+        await chooseExternalCsr(page);
+        await expect(page.getByTestId('progress-button')).toBeEnabled();
+
+        await page.locator('textarea').fill('  \n  ');
+
+        await expect(page.getByTestId('progress-button')).toBeDisabled();
+    });
+
     test('an unfinished key choice left behind does not hold the registration back', async ({ mount, page }) => {
         const registrations: CertificateRegistrationRequestModel[] = [];
         await mount(<CertificateRekeyDialogTestWrapper onRegister={(request) => registrations.push(request)} />);
@@ -402,5 +414,126 @@ test.describe('CertificateRekeyDialog — Register switch', () => {
         await page.getByTestId('simulate-register-success').click();
 
         await expect(page.getByTestId('dialog-closed')).toBeAttached();
+    });
+});
+
+test.describe('CertificateRekeyDialog — a CVC', () => {
+    const cvcCertificate = {
+        uuid: 'cvc-uuid',
+        displayName: 'SEILMTERM00001',
+        state: CertificateState.Issued,
+        certificateType: CertificateType.Cvc,
+        privateKeyAvailability: false,
+        raProfile: { uuid: 'ra-profile-uuid', name: 'Test RA Profile', authorityInstanceUuid: 'authority-uuid' },
+    } as CertificateDetailResponseModel;
+    const requestBytes = Buffer.from([0x67, 0x82, 0x01, 0xe9, 0x7f, 0x21, 0x05, 0x01, 0x02, 0x03, 0x04, 0x05]);
+
+    test('asks for the CV request without a key source to choose', async ({ mount, page }) => {
+        await mount(<CertificateRekeyDialogTestWrapper certificate={cvcCertificate} />);
+
+        await page.getByTestId('select-uploadCsr-trigger').click();
+
+        await expect(page.getByRole('option', { name: 'External', exact: true })).toBeVisible();
+        await expect(page.getByRole('option', { name: 'Existing Key' })).toHaveCount(0);
+        await expect(page.getByText('Register instead of rekeying now')).toHaveCount(0);
+    });
+
+    test('rekeys with the uploaded request, in the CV request format', async ({ mount, page }) => {
+        await mount(<CertificateRekeyDialogTestWrapper certificate={cvcCertificate} />);
+
+        await page
+            .locator('input[type="file"]')
+            .setInputFiles({ name: 'rekey.cvreq', mimeType: 'application/octet-stream', buffer: requestBytes });
+        await expect(page.getByTestId('progress-button')).toBeEnabled();
+        await page.getByTestId('progress-button').click();
+
+        await expect.poll(async () => (await dispatched(page)).some((a) => a.type === 'certificates/rekeyCertificate')).toBe(true);
+        const rekey = (await dispatched(page)).find((a) => a.type === 'certificates/rekeyCertificate');
+        expect(rekey?.payload).toMatchObject({ rekey: { format: 'cvc', request: requestBytes.toString('base64') } });
+    });
+
+    test('does not rekey with a request whose content was cleared', async ({ mount, page }) => {
+        await mount(<CertificateRekeyDialogTestWrapper certificate={cvcCertificate} />);
+        await page
+            .locator('input[type="file"]')
+            .setInputFiles({ name: 'rekey.cvreq', mimeType: 'application/octet-stream', buffer: requestBytes });
+        await expect(page.getByTestId('progress-button')).toBeEnabled();
+        const resets = async () => (await dispatched(page)).filter((action) => action.type === 'utilsCertificateRequest/reset').length;
+        const resetsBefore = await resets();
+
+        await page.getByLabel('File content').fill('');
+
+        await expect(page.getByTestId('progress-button')).toBeDisabled();
+        await expect.poll(resets).toBeGreaterThan(resetsBefore);
+    });
+
+    test('rekeys with a pasted request in its single base64 encoding', async ({ mount, page }) => {
+        await mount(<CertificateRekeyDialogTestWrapper certificate={cvcCertificate} />);
+
+        await page.getByLabel('File content').fill(requestBytes.toString('base64'));
+        await page.getByTestId('progress-button').click();
+
+        await expect.poll(async () => (await dispatched(page)).some((a) => a.type === 'certificates/rekeyCertificate')).toBe(true);
+        const rekey = (await dispatched(page)).find((a) => a.type === 'certificates/rekeyCertificate');
+        expect(rekey?.payload).toMatchObject({ rekey: { format: 'cvc', request: requestBytes.toString('base64') } });
+    });
+
+    test('does not rekey with a plain CV request, which Core refuses without the outer signature', async ({ mount, page }) => {
+        await mount(<CertificateRekeyDialogTestWrapper certificate={cvcCertificate} />);
+
+        await page
+            .locator('input[type="file"]')
+            .setInputFiles({ name: 'plain.cvreq', mimeType: 'application/octet-stream', buffer: Buffer.from([0x7f, 0x21, 0x05, 0x01]) });
+
+        await expect(page.getByText(/must be authenticated with the key of the current certificate/)).toBeVisible();
+        await expect(page.getByTestId('progress-button')).toBeDisabled();
+    });
+
+    test('asks for no preview of a CV request', async ({ mount, page }) => {
+        await mount(
+            <CertificateRekeyDialogTestWrapper
+                certificate={cvcCertificate}
+                preloadedState={{ ...loadedRegisterSchemaState, utilsActuator: { health: {} } } as never}
+            />,
+        );
+        await page
+            .locator('input[type="file"]')
+            .setInputFiles({ name: 'rekey.cvreq', mimeType: 'application/octet-stream', buffer: requestBytes });
+        await expect(page.getByTestId('progress-button')).toBeEnabled();
+
+        expect((await dispatched(page)).filter((a) => a.type === 'utilsCertificateRequest/parseCertificateRequest')).toHaveLength(0);
+    });
+});
+
+test.describe('CertificateRekeyDialog — an X.509 request', () => {
+    test('asks for a preview of an uploaded CSR', async ({ mount, page }) => {
+        await mount(
+            <CertificateRekeyDialogTestWrapper preloadedState={{ ...loadedRegisterSchemaState, utilsActuator: { health: {} } } as never} />,
+        );
+
+        await chooseExternalCsr(page);
+
+        const parses = async () =>
+            (await dispatched(page)).filter((a) => a.type === 'utilsCertificateRequest/parseCertificateRequest').length;
+        await expect(async () => {
+            expect(await parses()).toBe(1);
+        }).toPass();
+    });
+
+    test('asks for no preview of a pasted CSR of only whitespace', async ({ mount, page }) => {
+        await mount(
+            <CertificateRekeyDialogTestWrapper preloadedState={{ ...loadedRegisterSchemaState, utilsActuator: { health: {} } } as never} />,
+        );
+        await chooseExternalCsr(page);
+        const parses = async () =>
+            (await dispatched(page)).filter((a) => a.type === 'utilsCertificateRequest/parseCertificateRequest').length;
+        await expect.poll(parses).toBe(1);
+        const resets = async () => (await dispatched(page)).filter((a) => a.type === 'utilsCertificateRequest/reset').length;
+        const resetsBefore = await resets();
+
+        await page.locator('textarea').fill('  \n  ');
+
+        await expect.poll(resets).toBeGreaterThan(resetsBefore);
+        expect(await parses()).toBe(1);
     });
 });

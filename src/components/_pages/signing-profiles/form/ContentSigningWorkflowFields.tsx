@@ -29,9 +29,9 @@ import {
 } from 'utils/attributes/attributes';
 import { validateRequired } from 'utils/validators';
 import { buildValidationRules } from 'utils/validators-helper';
-import CertificatePurposeFields, { type CertificatePurposeFormValues } from './CertificatePurposeFields';
 import ContentSigningFormattingFields, { type ContentSigningFormattingDraft } from './ContentSigningFormattingFields';
-import AllowedRequestAttributeSwitch from './AllowedRequestAttributeSwitch';
+import AllowedSigningRequestAttributeSwitch from './AllowedSigningRequestAttributeSwitch';
+import type { CertificatePurposeFormValues } from './CertificatePurposeFields';
 import {
     labelOf,
     permissionNamesOf,
@@ -39,10 +39,10 @@ import {
     readableGroupTitle,
     requestGroupCodesOf,
     splitRequestGroupOf,
-    ungroupedRequestAttributeNamesOf,
+    ungroupedSigningRequestAttributeNamesOf,
     ungroupedRequestGroup,
     withPanesByKind,
-} from './requestAttributePermissions';
+} from './signingRequestAttributePermissions';
 import TimestampSourceField from './TimestampSourceField';
 
 /** Id of the formatting-attribute editor. It prefixes the form values the editor writes. */
@@ -79,23 +79,20 @@ function clearedAttributes(descriptors: AttributeDescriptorModel[], collected: A
 }
 
 /** Form values the content-signing workflow tab owns; the connector shares `signatureFormattingConnectorUuid` with timestamping. */
-export interface ContentSigningFormValues extends CertificatePurposeFormValues {
+export interface ContentSigningFormValues {
     signatureFormattingConnectorUuid: string;
     signatureFamilyCode: string;
     signatureLevel: SignatureLevel | '';
     timestampSourceProfileUuid: string;
-    /** Request-attribute groups and ungrouped request attributes a signing request may set. */
-    allowedRequestAttributes: string[];
+    /** Groups and ungrouped signing request attributes a signing request may set. */
+    allowedSigningRequestAttributes: string[];
 }
 
-export const emptyContentSigningFormValues: Omit<
-    ContentSigningFormValues,
-    'signatureFormattingConnectorUuid' | keyof CertificatePurposeFormValues
-> = {
+export const emptyContentSigningFormValues: Omit<ContentSigningFormValues, 'signatureFormattingConnectorUuid'> = {
     signatureFamilyCode: '',
     signatureLevel: '',
     timestampSourceProfileUuid: '',
-    allowedRequestAttributes: [],
+    allowedSigningRequestAttributes: [],
 };
 
 export function contentSigningFormValuesOf(workflow: ContentSigningWorkflowDto): ContentSigningFormValues {
@@ -103,10 +100,8 @@ export function contentSigningFormValuesOf(workflow: ContentSigningWorkflowDto):
         signatureFormattingConnectorUuid: workflow.signatureFormattingConnector?.uuid ?? '',
         signatureFamilyCode: workflow.family ?? '',
         signatureLevel: workflow.level ?? '',
-        requireNonRepudiation: workflow.requireNonRepudiation ?? false,
-        requiredExtendedKeyUsageOids: workflow.requiredExtendedKeyUsageOids ?? [],
         timestampSourceProfileUuid: workflow.timestampSource?.signingProfile.uuid ?? '',
-        allowedRequestAttributes: workflow.allowedRequestAttributes ?? [],
+        allowedSigningRequestAttributes: workflow.allowedSigningRequestAttributes ?? [],
     };
 }
 
@@ -124,7 +119,7 @@ export const embedsTimestamp = (level: SignatureLevel | ''): level is SignatureL
 
 /** Core rejects an allowed name the level does not declare. The request keeps only the names the current listing declares. */
 export function contentSigningWorkflowRequest(
-    values: ContentSigningFormValues,
+    values: ContentSigningFormValues & CertificatePurposeFormValues,
     formattingAttributeValues: RequestAttribute[],
     declaredPermissionNames: Set<string>,
 ): ContentSigningWorkflowRequestDto {
@@ -140,7 +135,7 @@ export function contentSigningWorkflowRequest(
             : undefined,
         requireNonRepudiation: values.requireNonRepudiation,
         requiredExtendedKeyUsageOids: values.requiredExtendedKeyUsageOids,
-        allowedRequestAttributes: values.allowedRequestAttributes.filter((name) => declaredPermissionNames.has(name)),
+        allowedSigningRequestAttributes: values.allowedSigningRequestAttributes.filter((name) => declaredPermissionNames.has(name)),
     };
 }
 
@@ -153,7 +148,10 @@ interface Props {
 
 const required = buildValidationRules([validateRequired()]);
 
-const paneTitles: Record<string, string> = { [profileOnlyGroup]: 'Profile settings', [ungroupedRequestGroup]: 'Request attributes' };
+const paneTitles: Record<string, string> = {
+    [profileOnlyGroup]: 'Profile settings',
+    [ungroupedRequestGroup]: 'Signing request attributes',
+};
 const groupTitleOf = (group: string) => {
     const requestGroup = splitRequestGroupOf(group);
     if (requestGroup !== undefined) return `${readableGroupTitle(requestGroup)} (profile only)`;
@@ -168,22 +166,22 @@ const requestMaySetNote = (allowedLabels: string[]) =>
 
 export default function ContentSigningWorkflowFields({ signingProfileUuid, savedWorkflow }: Readonly<Props>): ReactElement {
     const dispatch = useDispatch();
-    const formattingAttributeModels = useSelector(signingProfileSelectors.contentSigningProfileAndRequestAttributeModels);
-    const isFetchingProfileAttributes = useSelector(signingProfileSelectors.isFetchingContentSigningProfileAttributes);
-    const failedProfileAttributesFetch = useSelector(signingProfileSelectors.failedContentSigningProfileAttributesFetch);
-    const requestAttributeDescriptors = useSelector(signingProfileSelectors.contentSigningRequestAttributeDescriptors);
-    const requestGroupCodes = requestGroupCodesOf(requestAttributeDescriptors);
-    const permissionNames = permissionNamesOf(requestAttributeDescriptors);
-    const ungroupedRequestAttributeNames = ungroupedRequestAttributeNamesOf(requestAttributeDescriptors);
+    const formattingAttributeModels = useSelector(signingProfileSelectors.contentSigningProfileAndSigningRequestAttributeModels);
+    const isFetchingFormattingAttributes = useSelector(signingProfileSelectors.isFetchingContentSigningProfileAttributes);
+    const failedFormattingAttributesFetch = useSelector(signingProfileSelectors.failedContentSigningProfileAttributesFetch);
+    const signingRequestAttributeDescriptors = useSelector(signingProfileSelectors.contentSigningRequestAttributeDescriptors);
+    const requestGroupCodes = requestGroupCodesOf(signingRequestAttributeDescriptors);
+    const permissionNames = permissionNamesOf(signingRequestAttributeDescriptors);
+    const ungroupedSigningRequestAttributeNames = ungroupedSigningRequestAttributeNamesOf(signingRequestAttributeDescriptors);
     const editorDescriptors = useMemo(
-        () => withPanesByKind(formattingAttributeModels, requestAttributeDescriptors),
-        [formattingAttributeModels, requestAttributeDescriptors],
+        () => withPanesByKind(formattingAttributeModels, signingRequestAttributeDescriptors),
+        [formattingAttributeModels, signingRequestAttributeDescriptors],
     );
     const listedFor = useSelector(signingProfileSelectors.contentSigningAttributesListedFor);
     const { control, trigger, getValues, setValue } = useFormContext<ContentSigningFormValues>();
-    const allowedNames = useWatch({ control, name: 'allowedRequestAttributes' });
-    const allowedUngroupedLabels = requestAttributeDescriptors
-        .filter((descriptor) => ungroupedRequestAttributeNames.has(descriptor.name) && allowedNames.includes(descriptor.name))
+    const allowedNames = useWatch({ control, name: 'allowedSigningRequestAttributes' });
+    const allowedUngroupedLabels = signingRequestAttributeDescriptors
+        .filter((descriptor) => ungroupedSigningRequestAttributeNames.has(descriptor.name) && allowedNames.includes(descriptor.name))
         .map(labelOf);
     // The editor unmounts while a listing is pending. These values hold the draft, so the editor shows it again when it reloads.
     const [draftAttributes, setDraftAttributes] = useState<{
@@ -231,8 +229,8 @@ export default function ContentSigningWorkflowFields({ signingProfileUuid, saved
         if (isFirstChosenConnector) return;
         setDraftAttributes(undefined);
         setValue(
-            'allowedRequestAttributes',
-            savedForFormatting(connector.value, family.value, savedWorkflow)?.allowedRequestAttributes ?? [],
+            'allowedSigningRequestAttributes',
+            savedForFormatting(connector.value, family.value, savedWorkflow)?.allowedSigningRequestAttributes ?? [],
         );
     }, [connector.value, family.value, savedWorkflow, setValue]);
 
@@ -285,11 +283,11 @@ export default function ContentSigningWorkflowFields({ signingProfileUuid, saved
                 />
             )}
             {level.value && (
-                <Widget title="Content Signing Formatting Connector Attributes" noBorder busy={isFetchingProfileAttributes}>
-                    {failedProfileAttributesFetch && (
+                <Widget title="Content Signing Formatting Connector Attributes" noBorder busy={isFetchingFormattingAttributes}>
+                    {failedFormattingAttributesFetch && (
                         <p className="text-xs text-danger">
                             Failed to list the formatting connector attributes
-                            {failedProfileAttributesFetch.reason ? `: ${failedProfileAttributesFetch.reason}` : ''}
+                            {failedFormattingAttributesFetch.reason ? `: ${failedFormattingAttributesFetch.reason}` : ''}
                         </p>
                     )}
                     {formattingAttributeModels.length > 0 && (
@@ -304,31 +302,35 @@ export default function ContentSigningWorkflowFields({ signingProfileUuid, saved
                             }
                             renderGroupControl={(group) => {
                                 if (requestGroupCodes.has(group))
-                                    return <AllowedRequestAttributeSwitch permissionName={group} label={readableGroupTitle(group)} />;
+                                    return (
+                                        <AllowedSigningRequestAttributeSwitch permissionName={group} label={readableGroupTitle(group)} />
+                                    );
                                 return group === profileOnlyGroup && profileOnlyNote;
                             }}
                             renderAttributeControl={(descriptor) =>
-                                ungroupedRequestAttributeNames.has(descriptor.name) && (
-                                    <AllowedRequestAttributeSwitch permissionName={descriptor.name} label={descriptor.properties.label} />
+                                ungroupedSigningRequestAttributeNames.has(descriptor.name) && (
+                                    <AllowedSigningRequestAttributeSwitch
+                                        permissionName={descriptor.name}
+                                        label={descriptor.properties.label}
+                                    />
                                 )
                             }
                         />
                     )}
-                    {requestAttributeDescriptors.length > 0 && (
-                        <output className="block" data-testid="allowed-request-attributes-status">
+                    {signingRequestAttributeDescriptors.length > 0 && (
+                        <output className="block" data-testid="allowed-signing-request-attributes-status">
                             {!allowedNames.some((name) => permissionNames.has(name)) && (
                                 <p className="text-xs text-content-subtle">
-                                    Signing requests under this profile can set no request attribute.
+                                    Signing requests under this profile can set no signing request attribute.
                                 </p>
                             )}
                         </output>
                     )}
-                    {!isFetchingProfileAttributes && !failedProfileAttributesFetch && formattingAttributeModels.length === 0 && (
+                    {!isFetchingFormattingAttributes && !failedFormattingAttributesFetch && formattingAttributeModels.length === 0 && (
                         <p className="text-xs text-content-subtle">The connector declares no attributes for this level.</p>
                     )}
                 </Widget>
             )}
-            <CertificatePurposeFields />
         </div>
     );
 }

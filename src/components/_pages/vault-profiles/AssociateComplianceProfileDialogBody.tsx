@@ -23,7 +23,7 @@ interface ResourceObject {
 
 type Props = Readonly<{
     resourceObject?: ResourceObject;
-    availableComplianceProfileUuids?: string[];
+    offeredComplianceProfileUuids: readonly string[];
     resource: Resource;
     visible: boolean;
     onClose: () => void;
@@ -31,7 +31,7 @@ type Props = Readonly<{
 
 export default function AssociateComplianceProfileDialogBody({
     resourceObject,
-    availableComplianceProfileUuids,
+    offeredComplianceProfileUuids,
     resource,
     visible,
     onClose,
@@ -51,12 +51,12 @@ export default function AssociateComplianceProfileDialogBody({
     const optionsForComplianceProfiles = useMemo(
         () =>
             complianceProfiles
-                .filter((profile) => !availableComplianceProfileUuids?.includes(profile.uuid))
+                .filter((profile) => offeredComplianceProfileUuids.includes(profile.uuid))
                 .map((profile) => ({
                     value: profile.uuid,
                     label: profile.name,
                 })),
-        [complianceProfiles, availableComplianceProfileUuids],
+        [complianceProfiles, offeredComplianceProfileUuids],
     );
 
     const methods = useForm({

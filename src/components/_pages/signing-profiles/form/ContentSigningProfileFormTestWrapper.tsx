@@ -5,14 +5,16 @@ import { Link, MemoryRouter, Route, Routes } from 'react-router';
 import connectorsReducer from 'ducks/connectors';
 import userInterfaceReducer from 'ducks/user-interface';
 import signingProfilesReducer, { actions } from 'ducks/signing-profiles';
-import type {
-    BaseAttributeDto,
-    CertificateDto,
-    NameAndUuidDto,
-    SignatureFamilyDeclaration,
-    SignatureLevel,
-    SigningProfileDto,
-    SigningWorkflowType,
+import type { CustomAttributeModel } from 'types/attributes';
+import {
+    type BaseAttributeDto,
+    type CertificateDto,
+    type NameAndUuidDto,
+    Resource,
+    type SignatureFamilyDeclaration,
+    type SignatureLevel,
+    type SigningProfileDto,
+    type SigningWorkflowType,
 } from 'types/openapi';
 import type { ConnectorResponseModel } from 'types/connectors';
 import SigningProfileForm from './SigningProfileForm';
@@ -36,14 +38,14 @@ export interface CoreAnswers {
     connectorsByWorkflow: Partial<Record<SigningWorkflowType, Pick<ConnectorResponseModel, 'uuid' | 'name'>[]>>;
     declarationsByConnector: Record<string, SignatureFamilyDeclaration[]>;
     certificates: HeldCertificate[];
-    profileAttributesByLevel?: Partial<Record<SignatureLevel, BaseAttributeDto[]>>;
-    requestAttributesByLevel?: Partial<Record<SignatureLevel, BaseAttributeDto[]>>;
-    /** Reason Core gives for refusing every profile-attribute listing. */
-    profileAttributesRefusal?: string;
-    /** Reason Core gives for refusing the profile-attribute listing at one level. */
-    profileAttributeRefusalsByLevel?: Partial<Record<SignatureLevel, string>>;
-    /** Leaves the profile-attribute listing unanswered. */
-    profileAttributesPending?: boolean;
+    signingProfileAttributesByLevel?: Partial<Record<SignatureLevel, BaseAttributeDto[]>>;
+    signingRequestAttributesByLevel?: Partial<Record<SignatureLevel, BaseAttributeDto[]>>;
+    /** Reason Core gives for refusing every formatting attribute listing. */
+    formattingAttributesRefusal?: string;
+    /** Reason Core gives for refusing the formatting attribute listing at one level. */
+    formattingAttributeRefusalsByLevel?: Partial<Record<SignatureLevel, string>>;
+    /** Leaves the formatting attribute listing unanswered. */
+    formattingAttributesPending?: boolean;
     /** Reason Core gives for refusing every certificate query; the queries succeed without it. */
     certificatesRefusal?: string;
     timestampSources?: {
@@ -65,6 +67,8 @@ export interface CoreAnswers {
     saveRefusal?: string;
     /** Formatting-attribute listing another profile's edit page left in the store, of the PAdES family. */
     cachedListing?: { connectorUuid: string; level: SignatureLevel };
+    /** Custom attribute definitions available to signing profiles. */
+    customAttributes?: CustomAttributeModel[];
 }
 
 /** Requests the form sends, in order, as the action type without the slice prefix and its payload. */
@@ -103,12 +107,12 @@ function answer(core: CoreAnswers, action: UnknownAction): UnknownAction | undef
         return actions.listSigningCertificatesSuccess({ signingCertificates: offered as CertificateDto[] });
     }
     if (actions.listContentSigningProfileAttributes.match(action)) {
-        if (core.profileAttributesPending) return undefined;
-        const refusal = core.profileAttributesRefusal ?? core.profileAttributeRefusalsByLevel?.[action.payload.level];
+        if (core.formattingAttributesPending) return undefined;
+        const refusal = core.formattingAttributesRefusal ?? core.formattingAttributeRefusalsByLevel?.[action.payload.level];
         if (refusal) return actions.listContentSigningProfileAttributesFailure({ reason: refusal });
         return actions.listContentSigningProfileAttributesSuccess({
-            profileAttributes: core.profileAttributesByLevel?.[action.payload.level] ?? [],
-            requestAttributes: core.requestAttributesByLevel?.[action.payload.level] ?? [],
+            signingProfileAttributes: core.signingProfileAttributesByLevel?.[action.payload.level] ?? [],
+            signingRequestAttributes: core.signingRequestAttributesByLevel?.[action.payload.level] ?? [],
         });
     }
     if (actions.listTimestampSourceCandidates.match(action)) {
@@ -148,7 +152,7 @@ function coreStandIn(core: CoreAnswers, onRequest: (request: RecordedRequest) =>
 
 /** The signing-profile form over a store whose Core answers from `core`. Its requests are printed for assertions. */
 export function ContentSigningProfileFormTestWrapper({ core }: Readonly<{ core: CoreAnswers }>) {
-    const { editedProfile, linkedProfile, cachedProfile, cachedListing } = core;
+    const { editedProfile, linkedProfile, cachedProfile, cachedListing, customAttributes = [] } = core;
     const editedUuid = editedProfile?.uuid ?? core.pendingProfileUuid;
     const [requests, setRequests] = useState<RecordedRequest[]>([]);
     const [store] = useState(() => {
@@ -157,7 +161,10 @@ export function ContentSigningProfileFormTestWrapper({ core }: Readonly<{ core: 
                 enums: identity({ platformEnums: {} }),
                 signingProfiles: signingProfilesReducer,
                 timeQualityConfigurations: identity({ timeQualityConfigurations: [], isFetchingList: false }),
-                customAttributes: identity({ resourceCustomAttributesContents: [], isFetchingResourceCustomAttributes: false }),
+                customAttributes: identity({
+                    resourceCustomAttributesContents: [{ resource: Resource.SigningProfiles, resourceUuid: '', customAttributes }],
+                    isFetchingResourceCustomAttributes: false,
+                }),
                 connectors: connectorsReducer,
                 userInterface: userInterfaceReducer,
             }),

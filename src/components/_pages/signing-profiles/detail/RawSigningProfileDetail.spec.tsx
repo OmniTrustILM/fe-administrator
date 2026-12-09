@@ -4,9 +4,15 @@ import { DOCUMENT_SIGNING_EKU, rawDetailCore, rawIlmNativeDetailCore, rawWithout
 import { openTab, requests, row } from './signingProfileDetailTestHelpers';
 
 test.describe('Raw-signing profile detail', () => {
-    test('shows the raw-signing certificate purpose', async ({ mount, page }) => {
+    test('has no workflow tab', async ({ mount, page }) => {
         await mount(<ContentSigningProfileDetailTestWrapper core={rawDetailCore} />);
-        await openTab(page, 'Raw Signing Properties');
+
+        await expect(page.getByRole('tab')).toHaveText(['Details', 'Signing Scheme', 'Record Policy', 'Protocols', 'Comments']);
+    });
+
+    test('shows the raw-signing certificate purpose on the Signing Scheme tab', async ({ mount, page }) => {
+        await mount(<ContentSigningProfileDetailTestWrapper core={rawDetailCore} />);
+        await openTab(page, 'Signing Scheme');
 
         await expect(row(page, 'Require Non-Repudiation')).toContainText('Enabled');
         await expect(row(page, 'Required Extended Key Usages')).toContainText(DOCUMENT_SIGNING_EKU);
@@ -15,7 +21,7 @@ test.describe('Raw-signing profile detail', () => {
 
     test('requires no extended key usage when the profile sets none', async ({ mount, page }) => {
         await mount(<ContentSigningProfileDetailTestWrapper core={rawWithoutPurposeDetailCore} />);
-        await openTab(page, 'Raw Signing Properties');
+        await openTab(page, 'Signing Scheme');
 
         await expect(row(page, 'Required Extended Key Usages')).toContainText('None required');
         await expect(row(page, 'Require Non-Repudiation')).toContainText('Disabled');

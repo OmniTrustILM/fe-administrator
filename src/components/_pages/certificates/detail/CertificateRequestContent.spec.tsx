@@ -73,6 +73,57 @@ test.describe('CertificateRequestContent — parts by request type', () => {
         });
     }
 
+    test('shows the format of an X.509 request by its label from the request format enum', async ({ mount, page }) => {
+        const pkcs10 = 'pkcs10';
+        await mount(<CertificateRequestContentTestWrapper requestFields={{ certificateRequestFormat: pkcs10 }} withRequestFormatLabels />);
+
+        await expect(page.getByText('PKCS#10')).toBeVisible();
+        await expect(page.getByText(pkcs10, { exact: true })).toHaveCount(0);
+    });
+
+    test('shows the holder and authority reference of a CVC request, and who authenticated it', async ({ mount, page }) => {
+        await mount(
+            <CertificateRequestContentTestWrapper
+                requestType={CertificateType.Cvc}
+                requestFields={{
+                    commonName: undefined,
+                    subjectDn: undefined,
+                    holderReference: 'SEILMTERM00004',
+                    authorityReference: 'SEILMDV00001',
+                    authenticatedBy: 'SEILMTERM00002',
+                }}
+            />,
+        );
+
+        await expect(page.getByText('Holder Reference')).toBeVisible();
+        await expect(page.getByText('SEILMTERM00004')).toBeVisible();
+        await expect(page.getByText('Authority Reference')).toBeVisible();
+        await expect(page.getByText('SEILMDV00001')).toBeVisible();
+        await expect(page.getByText('Authenticated By')).toBeVisible();
+        await expect(page.getByText('SEILMTERM00002')).toBeVisible();
+        await expect(page.getByText('Subject DN')).toHaveCount(0);
+        await expect(page.getByText('Common Name')).toHaveCount(0);
+    });
+
+    test('shows no authenticated by row for a CVC request that is not authenticated', async ({ mount, page }) => {
+        await mount(
+            <CertificateRequestContentTestWrapper
+                requestType={CertificateType.Cvc}
+                requestFields={{ holderReference: 'SEILMTERM00001', authorityReference: 'SEILMDV00001', authenticatedBy: undefined }}
+            />,
+        );
+
+        await expect(page.getByText('Holder Reference')).toBeVisible();
+        await expect(page.getByText('Authenticated By')).toHaveCount(0);
+    });
+
+    test('shows no CVC row for an X.509 request', async ({ mount, page }) => {
+        await mount(<CertificateRequestContentTestWrapper />);
+
+        await expect(page.getByText('Holder Reference')).toHaveCount(0);
+        await expect(page.getByText('Authority Reference')).toHaveCount(0);
+    });
+
     test('shows the common name and public key algorithm rows of an X.509 request without a value for them', async ({ mount, page }) => {
         await mount(<CertificateRequestContentTestWrapper requestFields={{ commonName: undefined, publicKeyAlgorithm: undefined }} />);
 
@@ -96,6 +147,26 @@ test.describe('CertificateRequestContent — downloaded file names', () => {
             const download = page.waitForEvent('download');
 
             await page.getByRole('menuitem', { name: item }).click();
+
+            expect((await download).suggestedFilename()).toBe(fileName);
+        });
+    }
+
+    for (const [name, requestType, fileName] of [
+        ['a CVC request a CV request', CertificateType.Cvc, 'web-01 host key_CV_request.req'],
+        ['the request of another known type neutrally', CertificateType.Ssh, 'web-01 host key_request.req'],
+    ] as const) {
+        test(`names the raw file of ${name}`, async ({ mount, page }) => {
+            await mount(
+                <CertificateRequestContentTestWrapper
+                    requestType={requestType}
+                    certificateFields={{ displayName: 'web-01 host key', commonName: 'web-01.example', serialNumber: undefined }}
+                />,
+            );
+            await page.getByRole('button', { name: 'Download' }).click();
+            const download = page.waitForEvent('download');
+
+            await page.getByRole('menuitem', { name: 'REQ (.req)' }).click();
 
             expect((await download).suggestedFilename()).toBe(fileName);
         });

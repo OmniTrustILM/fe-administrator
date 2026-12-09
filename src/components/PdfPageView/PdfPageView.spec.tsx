@@ -22,7 +22,13 @@ test.describe('PdfPageView', () => {
 
         const box = (await component.locator('canvas').boundingBox())!;
         expect({ width: box.width, height: box.height }).toEqual({ width: 300, height: 450 });
-        expect(await renderedOf(component)).toEqual({ width: 300, height: 450, view: [0, 0, 200, 300], userUnit: 1 });
+        expect(await renderedOf(component)).toEqual({
+            width: 300,
+            height: 450,
+            view: [0, 0, 200, 300],
+            userUnit: 1,
+            transform: [1.5, 0, 0, -1.5, 0, 450],
+        });
     });
 
     test('shows a rotated page upright and reports its CropBox', async ({ mount }) => {
@@ -31,7 +37,13 @@ test.describe('PdfPageView', () => {
         );
         await expect(component.getByTestId('rendered')).not.toBeEmpty();
 
-        expect(await renderedOf(component)).toEqual({ width: 270, height: 170, view: [10, 20, 180, 290], userUnit: 1 });
+        expect(await renderedOf(component)).toEqual({
+            width: 270,
+            height: 170,
+            view: [10, 20, 180, 290],
+            userUnit: 1,
+            transform: [0, 1, 1, 0, -20, -10],
+        });
     });
 
     test('renders the requested page', async ({ mount }) => {

@@ -14,6 +14,7 @@ import * as slice from './certificates';
 import { transformAttributeDescriptorDtoToModel, transformAttributeRequestModelToDto } from './transform/attributes';
 
 import { store } from '../App';
+import type { CertificateChainResponseModel } from 'types/certificate';
 import { BulkOperationResponseStatusEnum, Resource } from 'types/openapi';
 import { LockWidgetNameEnum } from 'types/user-interface';
 import { EntityType } from './filters';
@@ -863,39 +864,6 @@ const deleteOwner: AppEpic = (action$, state, deps) => {
     );
 };
 
-const updateCertificateTrustedStatus: AppEpic = (action$, state, deps) => {
-    return action$.pipe(
-        filter(slice.actions.updateCertificateTrustedStatus.match),
-        switchMap((action) =>
-            deps.apiClients.certificates
-                .updateCertificateObjects({
-                    uuid: action.payload.uuid,
-                    certificateUpdateObjectsDto: action.payload.updateCertificateTrustedStatusRequest,
-                })
-                .pipe(
-                    mergeMap(() =>
-                        of(
-                            slice.actions.updateCertificateTrustedStatusSuccess({
-                                uuid: action.payload.uuid,
-                                trustedCa: action.payload.updateCertificateTrustedStatusRequest.trustedCa,
-                            }),
-                            slice.actions.getCertificateHistory({ uuid: action.payload.uuid }),
-                        ),
-                    ),
-
-                    catchError((err) =>
-                        of(
-                            slice.actions.updateCertificateTrustedStatusFailure({
-                                error: extractError(err, 'Failed to update certificate trusted status'),
-                            }),
-                            appRedirectActions.fetchError({ error: err, message: 'Failed to update certificate trusted status' }),
-                        ),
-                    ),
-                ),
-        ),
-    );
-};
-
 const bulkUpdateGroup: AppEpic = (action$, state, deps) => {
     return action$.pipe(
         filter(slice.actions.bulkUpdateGroup.match),
@@ -1519,7 +1487,9 @@ const getCertificateChain: AppEpic = (action$, state$, deps) => {
         filter(slice.actions.getCertificateChain.match),
         switchMap((action) =>
             deps.apiClients.certificates.getCertificateChain(action.payload).pipe(
-                map((response) => slice.actions.getCertificateChainSuccess({ certificateChain: response })),
+                map((response) =>
+                    slice.actions.getCertificateChainSuccess({ certificateChain: response as unknown as CertificateChainResponseModel }),
+                ),
 
                 catchError((error) =>
                     of(
@@ -1759,7 +1729,6 @@ const epics = [
     updateRaProfile,
     deleteRaProfile,
     bulkDeleteRaProfile,
-    updateCertificateTrustedStatus,
     updateOwner,
     bulkDeleteOwner,
     deleteOwner,

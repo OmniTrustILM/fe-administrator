@@ -140,6 +140,19 @@ test.describe('CertificateDetailHeader — actions by supported operation', () =
         });
     }
 
+    test('offers the download but not the PEM copy for a CVC', async ({ mount, page }) => {
+        await mount(
+            <CertificateDetailHeaderTestWrapper
+                certificateOverrides={{ certificateContent: 'AAAA', certificateType: CertificateType.Cvc }}
+            />,
+        );
+
+        await expect(download(page)).toBeVisible();
+        await openMenu(page);
+        await expect(menuItem(page, 'Delete')).toBeVisible();
+        await expect(menuItem(page, 'Copy certificate content')).toHaveCount(0);
+    });
+
     test('offers no X.509 download or copy for a certificate of another type', async ({ mount, page }) => {
         await mount(<CertificateDetailHeaderTestWrapper certificateOverrides={{ certificateType: CertificateType.Ssh }} />);
 
@@ -229,6 +242,23 @@ test.describe('CertificateDetailHeader — renew and rekey dialogs', () => {
             raProfileUuid: 'ra-profile-uuid',
             inlineErrors: true,
             registerRequest: { sourceCertificateUuid: 'source-uuid', subjectDn: 'CN=app.example' },
+        });
+    });
+
+    test('renews a CVC with a pasted authenticated CV request, in the CV request format and its single base64 encoding', async ({
+        mount,
+        page,
+    }) => {
+        await mount(<CertificateDetailHeaderTestWrapper certificateOverrides={{ certificateType: CertificateType.Cvc }} />);
+        const requestBase64 = Buffer.from([0x67, 0x82, 0x01, 0xe9, 0x7f, 0x21, 0x05, 0x01, 0x02, 0x03, 0x04, 0x05]).toString('base64');
+        await chooseAction(page, 'Renew');
+
+        await page.getByLabel('File content').fill(requestBase64);
+        await page.getByTestId('renewSubmit').click();
+
+        await expect.poll(() => lastOfType(page, 'certificates/renewCertificate')).toBeTruthy();
+        expect((await lastOfType(page, 'certificates/renewCertificate'))?.payload).toMatchObject({
+            renewRequest: { format: 'cvc', request: requestBase64 },
         });
     });
 

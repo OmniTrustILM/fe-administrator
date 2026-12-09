@@ -27,6 +27,7 @@ import CustomAttributeWidget from '../../../Attributes/CustomAttributeWidget';
 import { LockWidgetNameEnum } from 'types/user-interface';
 import AssociateApprovalProfileDialogBody from '../AssociateApprovalProfileDialogBody';
 import AssociateComplianceProfileDialogBody from '../AssociateComplianceProfileDialogBody';
+import { useComplianceProfileAssociation } from 'components/_pages/compliance-profiles/useComplianceProfileAssociation';
 import ProtocolActivationDialogBody, { Protocol } from '../ProtocolActivationDialogBody';
 import TabLayout from 'components/Layout/TabLayout';
 import CertificateValidationDialogBody from 'components/_pages/ra-profiles/CertificateValidationDialogBody';
@@ -97,6 +98,12 @@ export default function RaProfileDetail() {
     const isActivatingEst = useSelector(raProfilesSelectors.isActivatingEst);
     const isDeactivatingEst = useSelector(raProfilesSelectors.isDeactivatingEst);
     const isFetchingAssociatedComplianceProfiles = useSelector(complianceProfileSelectors.isFetchingAssociatedComplianceProfiles);
+    const associatedComplianceProfileUuids = useMemo(
+        () => associatedComplianceProfiles.map((complianceProfile) => complianceProfile.uuid),
+        [associatedComplianceProfiles],
+    );
+    const { canAssociate, canDissociate, associableComplianceProfileUuids } =
+        useComplianceProfileAssociation(associatedComplianceProfileUuids);
 
     const platformSettings = useSelector(settingsSelectors.platformSettings);
     const isFetchingPlatform = useSelector(settingsSelectors.isFetchingPlatform);
@@ -434,7 +441,7 @@ export default function RaProfileDetail() {
             {
                 icon: 'plus',
                 disabled: false,
-                requires: canOnComplianceProfiles(ResourceAction.Update, { onObjects: true }),
+                requires: canAssociate,
                 tooltip: 'Associate Compliance Profile',
                 onClick: () => {
                     setAssociateComplianceProfile(true);
@@ -442,7 +449,7 @@ export default function RaProfileDetail() {
                 id: 'associate-compliance-profile',
             },
         ],
-        [canOnComplianceProfiles],
+        [canAssociate],
     );
 
     const approvalProfilesButtons: WidgetButtonProps[] = useMemo(
@@ -619,7 +626,7 @@ export default function RaProfileDetail() {
                                       id: 'ra' + profile.uuid,
                                       icon: 'minus-square',
                                       disabled: false,
-                                      requires: canOnComplianceProfiles(ResourceAction.Update, { onObjects: true }),
+                                      requires: canDissociate(profile.uuid),
                                       tooltip: 'Remove',
                                       onClick: () => {
                                           onDissociateComplianceProfile(profile.uuid);
@@ -630,7 +637,7 @@ export default function RaProfileDetail() {
                       ],
                   }))
                 : [],
-        [associatedComplianceProfiles, onDissociateComplianceProfile, canOnComplianceProfiles],
+        [associatedComplianceProfiles, onDissociateComplianceProfile, canDissociate],
     );
 
     const detailHeaders: TableHeader[] = useMemo(() => createWidgetDetailHeaders(), []);
@@ -1359,7 +1366,7 @@ export default function RaProfileDetail() {
                     visible: associateComplianceProfile,
                     onClose: () => setAssociateComplianceProfile(false),
                     raProfile: raProfile,
-                    availableComplianceProfileUuids: associatedComplianceProfiles.map((e) => e.uuid),
+                    offeredComplianceProfileUuids: associableComplianceProfileUuids,
                 })}
                 toggle={() => setAssociateComplianceProfile(false)}
                 buttons={[]}

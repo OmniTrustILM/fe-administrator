@@ -29,6 +29,9 @@ export interface CssRect {
     height: number;
 }
 
+/** An affine matrix `[a, b, c, d, e, f]`, as pdf.js gives a viewport's transform. */
+export type ViewportTransform = [number, number, number, number, number, number];
+
 export interface Point {
     x: number;
     y: number;
@@ -83,10 +86,15 @@ export const minimumStampSide = 8;
 
 /** The box between two pointer positions, whichever way the drag went, kept on the page. */
 export function boxBetween(start: Point, end: Point, page: { width: number; height: number }): CssRect {
-    const onPageX = (x: number) => clamp(x, 0, page.width);
-    const onPageY = (y: number) => clamp(y, 0, page.height);
-    const [x1, x2, y1, y2] = [onPageX(start.x), onPageX(end.x), onPageY(start.y), onPageY(end.y)];
-    return { x: Math.min(x1, x2), y: Math.min(y1, y2), width: Math.abs(x2 - x1), height: Math.abs(y2 - y1) };
+    const onPage = ({ x, y }: Point) => ({ x: clamp(x, 0, page.width), y: clamp(y, 0, page.height) });
+    return rectSpanning([onPage(start), onPage(end)]);
+}
+
+function rectSpanning(points: Point[]): CssRect {
+    const xs = points.map((point) => point.x);
+    const ys = points.map((point) => point.y);
+    const [x, y] = [Math.min(...xs), Math.min(...ys)];
+    return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
 }
 
 export function isDrawnBox(rect: CssRect): boolean {
@@ -124,4 +132,18 @@ export function cssRectOf(placement: CoordinatePlacement, scale: number, boxes: 
         width: placement.width * scale,
         height: placement.height * scale,
     };
+}
+
+/**
+ * Where a rectangle in PDF user space shows on a page that pdf.js draws with `transform`. The matrix carries the page's rotation and
+ * UserUnit, which makes this hold on every page pdf.js draws.
+ */
+export function cssRectOfPdfBox([left, bottom, right, top]: PdfBox, [a, b, c, d, e, f]: ViewportTransform): CssRect {
+    const corners: Point[] = [
+        [left, bottom],
+        [left, top],
+        [right, bottom],
+        [right, top],
+    ].map(([x, y]) => ({ x: a * x + c * y + e, y: b * x + d * y + f }));
+    return rectSpanning(corners);
 }

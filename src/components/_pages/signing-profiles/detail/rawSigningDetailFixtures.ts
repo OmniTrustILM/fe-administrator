@@ -11,7 +11,7 @@ export const rawDetailCore: DetailCoreAnswers = {
     profile: rawSigningProfile,
     declarations: [],
     supportedProtocols: [SigningProtocol.IlmNative],
-    requestAttributes: [],
+    signingRequestAttributes: [],
 };
 
 export const rawWithoutPurposeDetailCore: DetailCoreAnswers = { ...rawDetailCore, profile: rawProfileWithoutPurpose };
