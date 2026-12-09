@@ -1,7 +1,7 @@
 import { VAULT_PATH_ATTRIBUTE } from 'components/_pages/acme-profiles/eab/eabKeyFixture';
 import { useMemo, useState } from 'react';
 import { of } from 'rxjs';
-import { type CreateSecretRequest, SecretType } from 'types/openapi';
+import { type CreateSecretRequest, Resource, ResourceAction, SecretType } from 'types/openapi';
 import { testReducers } from 'ducks/test-reducers';
 import secretsReducer, { actions as secretsActions } from 'ducks/secrets';
 import vaultProfilesReducer, { actions as vaultProfileActions } from 'ducks/vault-profiles';
@@ -43,12 +43,28 @@ const withoutAttributes = () => {
     return of([]);
 };
 
-type Props = Readonly<{ preset?: Preset; throughStore?: boolean; vaultProfileHasAttribute?: boolean }>;
+const FULL_LISTINGS = [Resource.Users, Resource.Groups, Resource.VaultProfiles, Resource.Vaults];
+const USERS_LIST_GRANT = [{ resource: Resource.Users, actions: [ResourceAction.List] }];
+
+type Props = Readonly<{
+    preset?: Preset;
+    throughStore?: boolean;
+    vaultProfileHasAttribute?: boolean;
+    allowedListings?: Resource[];
+    allowedActions?: { resource: Resource; actions: ResourceAction[] }[];
+}>;
 
 // Without onCreate the form creates through the store, as the secrets inventory does.
-export default function SecretFormPresetHarness({ preset, throughStore = false, vaultProfileHasAttribute = false }: Props) {
+export default function SecretFormPresetHarness({
+    preset,
+    throughStore = false,
+    vaultProfileHasAttribute = false,
+    allowedListings = FULL_LISTINGS,
+    allowedActions = USERS_LIST_GRANT,
+}: Props) {
     // Only the types: a store create carries the secret content.
     const [actionTypes, setActionTypes] = useState<string[]>([]);
+    const [vaultProfilePageSizes, setVaultProfilePageSizes] = useState<string[]>([]);
     const store = useMemo(() => {
         const created = createMockStore({
             vaultProfiles: { vaultProfiles: [VAULT_PROFILE] },
@@ -59,6 +75,12 @@ export default function SecretFormPresetHarness({ preset, throughStore = false, 
                 isFetchingSecretCreationAttributes: false,
             },
             enums: { platformEnums: { SecretType: TYPE_LABELS } },
+            auth: {
+                profile: {
+                    username: 'Test User',
+                    permissions: { allowedListings, allowedActions },
+                },
+            },
         });
         // The vault profile and secret slices are real, and answering their list requests stands in for the epics.
         created.replaceReducer(((state: Parameters<typeof testReducers>[0], action: Parameters<typeof testReducers>[1]) => ({
@@ -71,6 +93,7 @@ export default function SecretFormPresetHarness({ preset, throughStore = false, 
             setActionTypes((current) => [...current, action.type]);
             const result = dispatch(action);
             if (vaultProfileActions.listVaultProfiles.match(action)) {
+                setVaultProfilePageSizes((current) => [...current, String(action.payload?.itemsPerPage)]);
                 setTimeout(() => created.dispatch(vaultProfileActions.listVaultProfilesSuccess({ items: [VAULT_PROFILE] })), 0);
             }
             if (secretsActions.listSecretAttributes.match(action)) {
@@ -79,7 +102,7 @@ export default function SecretFormPresetHarness({ preset, throughStore = false, 
             return result;
         }) as typeof dispatch;
         return created;
-    }, []);
+    }, [allowedListings, allowedActions]);
 
     return withProviders(
         <div>
@@ -91,6 +114,7 @@ export default function SecretFormPresetHarness({ preset, throughStore = false, 
                 Refresh vault profiles
             </button>
             <pre data-testid="store-action-types">{actionTypes.join('\n')}</pre>
+            <pre data-testid="vault-profile-page-sizes">{vaultProfilePageSizes.join('\n')}</pre>
             <SecretForm
                 preset={preset}
                 onCreate={throughStore ? undefined : recordRequest}

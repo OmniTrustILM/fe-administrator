@@ -3,6 +3,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';
 
 import SecretsList from './index';
+import { Resource, ResourceAction } from 'types/openapi';
+import { actions as userActions } from 'ducks/users';
+import { actions as groupActions } from 'ducks/certificateGroups';
+import { actions as vaultProfileActions } from 'ducks/vault-profiles';
 import { EntityType } from 'ducks/filters';
 import { COMMON_GROUPS_STATE, COMMON_USERS_STATE, COMMON_VAULT_PROFILES_STATE } from '../../test-utils/mockModules';
 import { clickByText, clickByTitle } from '../../test-utils/domActions';
@@ -14,6 +18,18 @@ import {
 } from '../../test-utils/secretOwnerGroupVaultActions';
 
 setupReactActEnvironment();
+
+const FULL_LISTINGS = [Resource.Users, Resource.Groups, Resource.VaultProfiles, Resource.Vaults, Resource.Approvals];
+
+const USERS_LIST_GRANT = { resource: Resource.Users, actions: [ResourceAction.List] };
+
+const LOOKUP_LISTS = [
+    { name: 'users', type: userActions.list.type, listings: [] },
+    { name: 'groups', type: groupActions.listGroups.type, listings: [Resource.Groups] },
+    { name: 'vault profiles', type: vaultProfileActions.listVaultProfiles.type, listings: [Resource.VaultProfiles, Resource.Vaults] },
+];
+
+const dispatchedTypes = (dispatch: ReturnType<typeof vi.fn>) => dispatch.mock.calls.map(([action]) => (action as { type: string }).type);
 
 vi.mock('utils/useActionAvailability', async () => {
     const { actionAvailabilityMockModule } = await import('../../test-utils/mockModules');
@@ -94,6 +110,7 @@ describe('SecretsList compliance integration', () => {
     let container: HTMLDivElement;
     let root: Root;
     let dispatch: ReturnType<typeof vi.fn>;
+    let state: any;
 
     beforeEach(() => {
         container = document.createElement('div');
@@ -103,7 +120,7 @@ describe('SecretsList compliance integration', () => {
         dispatch = vi.fn();
         useDispatchMock.mockReturnValue(dispatch);
 
-        const state = {
+        state = {
             secrets: {
                 secrets: [
                     {
@@ -146,9 +163,40 @@ describe('SecretsList compliance integration', () => {
             users: COMMON_USERS_STATE,
             certificateGroups: COMMON_GROUPS_STATE,
             vaultProfiles: COMMON_VAULT_PROFILES_STATE,
+            auth: { profile: { permissions: { allowedListings: FULL_LISTINGS, allowedActions: [USERS_LIST_GRANT] } } },
         } as any;
 
         useSelectorMock.mockImplementation((selector: any) => selector(state));
+    });
+
+    for (const lookup of LOOKUP_LISTS) {
+        for (const missing of lookup.listings) {
+            it(`does not request the ${lookup.name} without ${missing} listing`, async () => {
+                state.auth.profile.permissions.allowedListings = FULL_LISTINGS.filter((resource) => resource !== missing);
+                await act(async () => {
+                    root.render(<SecretsList />);
+                });
+
+                expect(dispatchedTypes(dispatch)).not.toContain(lookup.type);
+            });
+        }
+
+        it(`requests the ${lookup.name} for a user who may list them`, async () => {
+            await act(async () => {
+                root.render(<SecretsList />);
+            });
+
+            expect(dispatchedTypes(dispatch)).toContain(lookup.type);
+        });
+    }
+
+    it('does not request the users when they are listed only through a group membership, without the Users List action', async () => {
+        state.auth.profile.permissions.allowedActions = [];
+        await act(async () => {
+            root.render(<SecretsList />);
+        });
+
+        expect(dispatchedTypes(dispatch)).not.toContain(userActions.list.type);
     });
 
     it('shows Compliance column and renders compliance status cell', async () => {

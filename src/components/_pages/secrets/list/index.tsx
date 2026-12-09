@@ -23,10 +23,16 @@ import { buildSecretCellRegistry, SECRET_COLUMNS } from '../secretTableHelpers';
 
 import SecretForm from '../form';
 import { useActionAvailability } from 'utils/useActionAvailability';
+import { selectors as authSelectors } from 'ducks/auth';
+import { hasResourceAction, mayListAll } from 'utils/permissions';
 
 export default function SecretsList() {
     const dispatch = useDispatch();
     const can = useActionAvailability(Resource.Secrets);
+    const profile = useSelector(authSelectors.profile);
+    const mayListUsers = hasResourceAction(profile, Resource.Users, ResourceAction.List);
+    const mayListGroups = mayListAll(profile, Resource.Groups);
+    const mayListVaultProfiles = mayListAll(profile, Resource.VaultProfiles, Resource.Vaults);
 
     const secrets = useSelector(selectors.secrets);
     const checkedRows = useSelector(pagingSelectors.checkedRows(EntityType.SECRET));
@@ -56,10 +62,16 @@ export default function SecretsList() {
     const [selectedVaultProfileUuid, setSelectedVaultProfileUuid] = useState<string>('');
 
     useEffect(() => {
-        dispatch(userActions.list());
-        dispatch(groupActions.listGroups());
-        dispatch(vaultProfileActions.listVaultProfiles());
-    }, [dispatch]);
+        if (mayListUsers) dispatch(userActions.list());
+    }, [dispatch, mayListUsers]);
+
+    useEffect(() => {
+        if (mayListGroups) dispatch(groupActions.listGroups());
+    }, [dispatch, mayListGroups]);
+
+    useEffect(() => {
+        if (mayListVaultProfiles) dispatch(vaultProfileActions.listVaultProfiles());
+    }, [dispatch, mayListVaultProfiles]);
 
     const registry = useMemo(
         () => buildSecretCellRegistry({ secretTypeEnum, secretStateEnum, getEnumLabel, vaultProfiles }),

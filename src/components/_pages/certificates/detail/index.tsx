@@ -16,6 +16,9 @@ import { selectors as userSelectors } from 'ducks/users';
 import { actions, selectors } from 'ducks/certificates';
 import { actions as connectorActions } from 'ducks/connectors';
 import { actions as locationActions, selectors as locationSelectors } from 'ducks/locations';
+import { selectors as pagingSelectors } from 'ducks/paging';
+import { selectors as userInterfaceSelectors } from 'ducks/user-interface';
+import type { AppState } from 'ducks';
 import { selectors as settingSelectors } from 'ducks/settings';
 import { EntityType, actions as filterActions, selectors as filterSelectors } from 'ducks/filters';
 
@@ -213,6 +216,52 @@ export default function CertificateDetail() {
     const storedValidationResult = useSelector(selectors.validationResult);
 
     const locations = useSelector(locationSelectors.locations);
+    const isFetchingLocationList = useSelector(pagingSelectors.isFetchingList(EntityType.LOCATION));
+    const isFetchingLocations = useSelector(selectors.isFetchingLocations);
+    const locationListFailed = useSelector((state: AppState) =>
+        userInterfaceSelectors.selectWidgetLocks(state).some((lock) => lock.widgetName === LockWidgetNameEnum.LocationsStore),
+    );
+    // The locations slice is shared and keeps its last rows through a reload or a failure, and the certificate's own
+    // locations read as none while they reload, so neither decides until both lists are in.
+    const locationListsSettled = !isFetchingLocationList && !locationListFailed && !isFetchingLocations;
+    const pushCandidateUuids = useMemo(
+        () => (locationListsSettled ? locations.map((location) => location.uuid).filter((uuid) => !certLocationUuids.includes(uuid)) : []),
+        [locationListsSettled, locations, certLocationUuids],
+    );
+    const canOnPushableLocations = useActionAvailability(Resource.Locations, pushCandidateUuids);
+    const pushableLocationUuids = useMemo(
+        () =>
+            pushCandidateUuids.filter(
+                (uuid) => canOnPushableLocations(ResourceAction.Update, { onObjects: true, objects: [uuid] }).available,
+            ),
+        [pushCandidateUuids, canOnPushableLocations],
+    );
+    // Core checks Update on the location itself, so pushing is offered when at least one location allows it. Without a
+    // list, the server decides.
+    const canPushToLocation: Availability = useMemo(() => {
+        const perLocation = pushCandidateUuids.map((uuid) =>
+            canOnPushableLocations(ResourceAction.Update, { onObjects: true, objects: [uuid] }),
+        );
+        if (perLocation.length > 0) {
+            return (
+                perLocation.find((availability) => availability.available) ??
+                perLocation.find((availability) => availability.loading) ??
+                perLocation[0]
+            );
+        }
+        if (isFetchingLocationList || isFetchingLocations) return { available: false, hidden: false, loading: true };
+        if (locationListFailed) return canOnLocations(ResourceAction.Update, { onObjects: true, objects: [] });
+        if (!mayListLocations) return canOnLocations(ResourceAction.Update, { objects: [] });
+        return { available: false, hidden: false, loading: false, reason: 'There is no location to push the certificate to.' };
+    }, [
+        pushCandidateUuids,
+        canOnPushableLocations,
+        isFetchingLocationList,
+        isFetchingLocations,
+        locationListFailed,
+        mayListLocations,
+        canOnLocations,
+    ]);
 
     const [groupAttributesCallbackAttributes, setGroupAttributesCallbackAttributes] = useState<AttributeDescriptorModel[]>([]);
 
@@ -230,7 +279,6 @@ export default function CertificateDetail() {
     const isUpdatingGroup = useSelector(selectors.isUpdatingGroup);
     const isUpdatingOwner = useSelector(selectors.isUpdatingOwner);
     const isFetchingHistory = useSelector(selectors.isFetchingHistory);
-    const isFetchingLocations = useSelector(selectors.isFetchingLocations);
     const isRevoking = useSelector(selectors.isRevoking);
     const isRenewing = useSelector(selectors.isRenewing);
     const isRekeying = useSelector(selectors.isRekeying);
@@ -418,6 +466,10 @@ export default function CertificateDetail() {
         getFreshCertificateDetail();
     }, [getFreshCertificateDetail, id]);
 
+    useEffect(() => {
+        if (id && mayListLocations) dispatch(locationActions.listLocations({}));
+    }, [dispatch, id, mayListLocations]);
+
     // The hook asks for the allowed actions once on mount; a later refetch has to ask again or the answer goes stale.
     const refreshCertificateDetail = useCallback(() => {
         getFreshCertificateDetail();
@@ -522,10 +574,10 @@ export default function CertificateDetail() {
         const pushToLocation: WidgetButtonProps = {
             icon: 'plus',
             disabled: isCertificateArchived,
-            requires: canOnLocations(ResourceAction.Update, { onObjects: true, objects: [] }),
+            requires: canPushToLocation,
             tooltip: 'Push to location',
             onClick: () => {
-                dispatch(locationActions.listLocations({}));
+                if (locationListFailed) dispatch(locationActions.listLocations({}));
                 setSelectLocationsCheckedRows([]);
                 setAddCertToLocation(true);
             },
@@ -540,7 +592,7 @@ export default function CertificateDetail() {
             },
         };
         return supportsOperation(certificate, CertificateOperation.PushToLocation) ? [pushToLocation, remove] : [remove];
-    }, [certificate, locationsCheckedRows, isCertificateArchived, dispatch, canOnLocations]);
+    }, [certificate, locationsCheckedRows, isCertificateArchived, canOnLocations, canPushToLocation, locationListFailed, dispatch]);
 
     const historyHeaders: TableHeader[] = useMemo(
         () => [
@@ -1118,7 +1170,7 @@ export default function CertificateDetail() {
             locations
                 ? (locations
                       .map((location) => {
-                          if (certLocations?.find((cl) => cl.uuid === location.uuid)) return undefined;
+                          if (!pushableLocationUuids.includes(location.uuid)) return undefined;
 
                           return {
                               id: location.uuid,
@@ -1158,14 +1210,8 @@ export default function CertificateDetail() {
                       })
                       .filter((location) => location !== undefined) as TableDataRow[])
                 : [],
-        [certLocations, locations],
+        [pushableLocationUuids, locations],
     );
-
-    const pushableLocationUuids = useMemo(
-        () => (addCertToLocation ? selectLocationsData.map((row) => String(row.id)) : []),
-        [addCertToLocation, selectLocationsData],
-    );
-    const canOnPushableLocations = useActionAvailability(Resource.Locations, pushableLocationUuids);
 
     const approvalsHeader: TableHeader[] = useMemo(
         () => [
@@ -1392,7 +1438,10 @@ export default function CertificateDetail() {
                                     busy={isFetchingLocations || isRemovingCertificate || isPushingCertificate}
                                     widgetButtons={buttonsLocations}
                                     titleSize="large"
-                                    refreshAction={getFreshCertificateLocations}
+                                    refreshAction={() => {
+                                        getFreshCertificateLocations();
+                                        dispatch(locationActions.listLocations({}));
+                                    }}
                                     widgetLockName={LockWidgetNameEnum.CertificationLocations}
                                 >
                                     <CustomTable

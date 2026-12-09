@@ -42,6 +42,8 @@ import { createWidgetDetailHeaders } from 'utils/widget';
 import SecretForm from '../form';
 import SecretStateBadge from '../SecretStateBadge';
 import { SyncVaultProfileDialog } from '../SyncVaultProfileDialog/SyncVaultProfileDialog';
+import { selectors as authSelectors } from 'ducks/auth';
+import { hasResourceAction, mayListAll } from 'utils/permissions';
 
 function SecretDetail() {
     const dispatch = useDispatch();
@@ -86,24 +88,41 @@ function SecretDetail() {
     const [selectedGroups, setSelectedGroups] = useState<{ value: string; label: string }[]>([]);
     const [selectedVaultProfileUuid, setSelectedVaultProfileUuid] = useState('');
 
+    const profile = useSelector(authSelectors.profile);
+    const mayListUsers = hasResourceAction(profile, Resource.Users, ResourceAction.List);
+    const mayListGroups = mayListAll(profile, Resource.Groups);
+    const mayListVaultProfiles = mayListAll(profile, Resource.VaultProfiles, Resource.Vaults);
+    // Core lists approvals for every profile by default, so only the granted action tells whether this request is allowed.
+    const mayListApprovals = hasResourceAction(profile, Resource.Approvals, ResourceAction.List);
+
     const getFreshSecretDetails = useCallback(() => {
         if (!id) return;
         dispatch(secretsActions.clearSecret());
         dispatch(secretsActions.getSecretDetail({ uuid: id }));
         dispatch(secretsActions.getSecretVersions({ uuid: id }));
-        dispatch(userActions.list());
-        dispatch(groupActions.listGroups());
-        dispatch(vaultProfileActions.listVaultProfiles({ pageNumber: 1, itemsPerPage: 100, filters: [] }));
     }, [dispatch, id]);
 
+    useEffect(() => {
+        if (mayListUsers) dispatch(userActions.list());
+    }, [dispatch, mayListUsers]);
+
+    useEffect(() => {
+        if (mayListGroups) dispatch(groupActions.listGroups());
+    }, [dispatch, mayListGroups]);
+
+    useEffect(() => {
+        if (mayListVaultProfiles) dispatch(vaultProfileActions.listVaultProfiles({ pageNumber: 1, itemsPerPage: 100, filters: [] }));
+    }, [dispatch, mayListVaultProfiles]);
+
     const getFreshSecretApprovals = useCallback(() => {
+        if (!mayListApprovals) return;
         dispatch(
             approvalActions.listApprovals({
                 pageNumber: 1,
                 itemsPerPage: 100,
             }),
         );
-    }, [dispatch]);
+    }, [dispatch, mayListApprovals]);
 
     useEffect(() => {
         getFreshSecretApprovals();
@@ -675,6 +694,7 @@ function SecretDetail() {
                             },
                             {
                                 title: 'Approvals',
+                                hidden: !mayListApprovals,
                                 content: (
                                     <Widget
                                         title="Secret Approvals"

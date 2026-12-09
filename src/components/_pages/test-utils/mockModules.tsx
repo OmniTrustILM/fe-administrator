@@ -132,7 +132,13 @@ export const widgetButtonsMockModule = () => ({
     default: ({ buttons }: { buttons?: MockButton[] }) => (
         <div>
             {(buttons || []).map((button) => (
-                <button type="button" key={button.tooltip ?? button.icon} title={button.tooltip} onClick={button.onClick}>
+                <button
+                    type="button"
+                    key={button.tooltip ?? button.icon}
+                    title={button.tooltip}
+                    disabled={button.disabled || button.requires?.available === false}
+                    onClick={button.onClick}
+                >
                     {button.icon}
                 </button>
             ))}
