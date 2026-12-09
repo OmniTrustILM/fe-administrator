@@ -535,6 +535,31 @@ describe('buildCertificateDetailBaseRows - certificate type', () => {
             expect(accessRights?.columns[1]).toBe('30');
         });
 
+        it('says the signature algorithm is unknown because the issuer is missing, when the CVC has none and no issuer is linked', () => {
+            const signature = rowsOf({ ...cvc, signatureAlgorithm: undefined, issuerCertificateUuid: undefined }).find(
+                (row) => row.id === 'signatureAlgorithm',
+            )?.columns[1] as React.ReactElement<{ children: string }>;
+
+            expect(signature.props.children).toContain('issuer of this certificate is not in the inventory');
+        });
+
+        it('shows the signature algorithm of a CVC as it is, with or without an issuer', () => {
+            const columnOf = (issuerCertificateUuid: string | undefined) =>
+                rowsOf({ ...cvc, signatureAlgorithm: 'ECDSA-SHA256', issuerCertificateUuid }).find((row) => row.id === 'signatureAlgorithm')
+                    ?.columns[1];
+
+            expect(columnOf(undefined)).toBe('ECDSA-SHA256');
+            expect(columnOf('issuer-uuid')).toBe('ECDSA-SHA256');
+        });
+
+        it('adds no note when the issuer is linked but the CVC has no signature algorithm', () => {
+            const signature = rowsOf({ ...cvc, signatureAlgorithm: undefined, issuerCertificateUuid: 'issuer-uuid' }).find(
+                (row) => row.id === 'signatureAlgorithm',
+            )?.columns[1];
+
+            expect(signature).toBeUndefined();
+        });
+
         it('links the authority reference to the issuer in the inventory, and shows it as plain text without one', () => {
             const linked = rowsOf({ ...cvc, issuerCertificateUuid: 'issuer-uuid' }).find((row) => row.id === 'authorityReference')
                 ?.columns[1] as React.ReactElement<{ to: string; children: string }>;
