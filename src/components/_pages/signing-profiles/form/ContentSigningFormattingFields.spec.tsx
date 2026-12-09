@@ -1,5 +1,7 @@
 import { test, expect } from 'playwright/ct-test';
 import type { Page } from '@playwright/test';
+import type { MountResult } from '@playwright/experimental-ct-react';
+import type React from 'react';
 import { PlatformEnum, SignatureLevel } from 'types/openapi';
 import { ContentSigningFormattingFieldsTestWrapper, type DeclarationsByConnector } from './ContentSigningFormattingFieldsTestWrapper';
 
@@ -68,6 +70,18 @@ async function choose(page: Page, selectId: string, option: string) {
 
 async function expectDraft(page: Page, draft: object) {
     await expect(page.getByTestId('draft')).toHaveText(JSON.stringify(draft));
+}
+
+/** Mounts a draft whose saved TIMESTAMPED level CAdES no longer declares, then repairs it to CAdES-B-B. */
+async function mountRepairedCadesLevel(mount: (component: React.JSX.Element) => Promise<MountResult>, page: Page) {
+    await mount(
+        <ContentSigningFormattingFieldsTestWrapper
+            connectors={connectors}
+            declarationsByConnector={declarationsByConnector}
+            initialDraft={{ connectorUuid: 'c-pades', familyCode: 'cades', level: SignatureLevel.Timestamped }}
+        />,
+    );
+    await choose(page, 'signatureLevel', 'CAdES-B-B');
 }
 
 test.describe('ContentSigningFormattingFields', () => {
@@ -298,15 +312,7 @@ test.describe('ContentSigningFormattingFields', () => {
     });
 
     test('keeps the level picker where the user repaired a saved level', async ({ mount, page }) => {
-        await mount(
-            <ContentSigningFormattingFieldsTestWrapper
-                connectors={connectors}
-                declarationsByConnector={declarationsByConnector}
-                initialDraft={{ connectorUuid: 'c-pades', familyCode: 'cades', level: SignatureLevel.Timestamped }}
-            />,
-        );
-
-        await choose(page, 'signatureLevel', 'CAdES-B-B');
+        await mountRepairedCadesLevel(mount, page);
 
         await expectDraft(page, { connectorUuid: 'c-pades', familyCode: 'cades', level: SignatureLevel.Signed });
         await expect(page.getByTestId('select-signatureLevel-trigger')).toBeFocused();
@@ -384,14 +390,7 @@ test.describe('ContentSigningFormattingFields', () => {
     });
 
     test('hides a repaired level picker again once the user leaves its family and comes back', async ({ mount, page }) => {
-        await mount(
-            <ContentSigningFormattingFieldsTestWrapper
-                connectors={connectors}
-                declarationsByConnector={declarationsByConnector}
-                initialDraft={{ connectorUuid: 'c-pades', familyCode: 'cades', level: SignatureLevel.Timestamped }}
-            />,
-        );
-        await choose(page, 'signatureLevel', 'CAdES-B-B');
+        await mountRepairedCadesLevel(mount, page);
         await choose(page, 'signatureFamily', 'PAdES');
 
         await choose(page, 'signatureFamily', 'CAdES');
@@ -401,14 +400,7 @@ test.describe('ContentSigningFormattingFields', () => {
     });
 
     test('hides a repaired level picker again once another connector is chosen', async ({ mount, page }) => {
-        await mount(
-            <ContentSigningFormattingFieldsTestWrapper
-                connectors={connectors}
-                declarationsByConnector={declarationsByConnector}
-                initialDraft={{ connectorUuid: 'c-pades', familyCode: 'cades', level: SignatureLevel.Timestamped }}
-            />,
-        );
-        await choose(page, 'signatureLevel', 'CAdES-B-B');
+        await mountRepairedCadesLevel(mount, page);
 
         await choose(page, 'contentSigningFormattingConnector', 'Custom Connector');
 
