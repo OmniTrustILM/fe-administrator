@@ -6,6 +6,7 @@ import {
     AttributeType,
     ComplianceStatus,
     type CreateSecretRequest,
+    Resource,
     type SecretDetailDto,
     SecretState,
     SecretType,
@@ -47,6 +48,7 @@ export function createEabSecretStore({ onAction }: EabSecretStoreOptions = {}) {
             isFetchingSecretCreationAttributes: false,
         },
         enums: { platformEnums: { SecretType: { [SecretType.Generic]: { label: 'Generic' } } } },
+        auth: { profile: { username: 'Test User', permissions: { allowedListings: [Resource.VaultProfiles, Resource.Vaults] } } },
     });
     if (onAction) {
         const dispatch = store.dispatch;
