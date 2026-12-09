@@ -384,8 +384,10 @@ test.describe('SigningProfileForm - content signing workflow', () => {
         await startPadesProfile(page, mount, coreWithMlDsa65Certificate, 'ML-DSA-65 Cert (3)');
 
         await page.getByRole('tab', { name: TAB_SIGNING_SCHEME }).click();
+        const create = page.getByRole('button', { name: 'Create', exact: true });
+        await expect(create).toBeEnabled();
         await expect(page.getByText(SIGNING_OPERATION_ATTRIBUTES, { exact: true })).toHaveCount(0);
-        await page.getByRole('button', { name: 'Create', exact: true }).click();
+        await create.click();
 
         await expect
             .poll(async () => {
