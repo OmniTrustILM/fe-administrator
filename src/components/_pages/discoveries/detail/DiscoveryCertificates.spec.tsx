@@ -60,7 +60,7 @@ test.describe('DiscoveryCertificates', () => {
                 await expect(cvcRow.getByRole('cell')).toHaveText([
                     'CVC',
                     'SEILMTERM00001',
-                    '',
+                    'SEILMTERM00001',
                     'SEILMDV00001',
                     '2028-02-01',
                     '2028-02-29',
