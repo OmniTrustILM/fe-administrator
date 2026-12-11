@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
 import { CertificateType } from 'types/openapi';
-import reducer, { actions, initialState, selectors } from './ra-profiles';
+import reducer, { actions, initialState, raProfileLacksX509, selectors } from './ra-profiles';
 
 describe('raProfiles slice', () => {
     test('returns initial state for unknown action', () => {
@@ -866,10 +866,29 @@ describe('raProfiles selectors', () => {
 
 describe('raProfiles certificate types', () => {
     test('keeps the types of each RA profile apart and drops those of a failed lookup', () => {
-        let state = reducer(undefined, actions.listCertificateTypesSuccess({ uuid: 'ra-1', certificateTypes: [CertificateType.Cvc] }));
-        state = reducer(state, actions.listCertificateTypesSuccess({ uuid: 'ra-2', certificateTypes: [CertificateType.X509] }));
+        let state = reducer(
+            undefined,
+            actions.listCertificateTypesSuccess({ authorityUuid: 'auth-1', uuid: 'ra-1', certificateTypes: [CertificateType.Cvc] }),
+        );
+        state = reducer(
+            state,
+            actions.listCertificateTypesSuccess({ authorityUuid: 'auth-1', uuid: 'ra-2', certificateTypes: [CertificateType.X509] }),
+        );
         state = reducer(state, actions.listCertificateTypesFailure({ uuid: 'ra-1', error: 'failed' }));
 
-        expect(selectors.certificateTypes({ raprofiles: state } as any)).toEqual({ 'ra-2': [CertificateType.X509] });
+        expect(selectors.certificateTypes({ raprofiles: state } as any)).toEqual({
+            'ra-2': { authorityUuid: 'auth-1', certificateTypes: [CertificateType.X509] },
+        });
+    });
+
+    test('says an RA profile lacks X.509 only for the types read under its current authority', () => {
+        const state = reducer(
+            undefined,
+            actions.listCertificateTypesSuccess({ authorityUuid: 'auth-1', uuid: 'ra-1', certificateTypes: [CertificateType.Cvc] }),
+        );
+
+        expect(raProfileLacksX509(state.certificateTypes, 'ra-1', 'auth-1')).toBe(true);
+        expect(raProfileLacksX509(state.certificateTypes, 'ra-1', 'auth-2')).toBe(false);
+        expect(raProfileLacksX509(state.certificateTypes, 'ra-2', 'auth-1')).toBe(false);
     });
 });

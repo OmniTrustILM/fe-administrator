@@ -661,8 +661,8 @@ const getEstDetails: AppEpic = (action$, state$, deps) => {
     );
 };
 
-// The protocols' Activate buttons follow the answer, which only gates them: Core refuses the activation itself, so a failed
-// lookup leaves the buttons as they were and reports nothing on the page.
+// The answer only gates the Activate buttons, since Core refuses the activation itself. A failed lookup drops the answer
+// the page had and reports nothing on the page.
 const listCertificateTypes: AppEpic = (action$, state$, deps) => {
     return action$.pipe(
         filter(slice.actions.listCertificateTypes.match),
@@ -673,6 +673,7 @@ const listCertificateTypes: AppEpic = (action$, state$, deps) => {
                     takeUntil(action$.pipe(filter(slice.actions.cancelListCertificateTypes.match))),
                     map((types) =>
                         slice.actions.listCertificateTypesSuccess({
+                            authorityUuid: action.payload.authorityUuid,
                             uuid: action.payload.uuid,
                             certificateTypes: types.map((type) => type.certificateType),
                         }),

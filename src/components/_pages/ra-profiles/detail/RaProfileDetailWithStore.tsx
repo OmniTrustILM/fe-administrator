@@ -1,5 +1,6 @@
+import type { Middleware } from '@reduxjs/toolkit';
 import { useState } from 'react';
-import { Provider } from 'react-redux';
+import { Provider, useDispatch } from 'react-redux';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { createObjectPermissionStore } from 'components/_pages/test-utils/objectPermissionStore';
 import { PERMISSION_SCENARIOS, scenarioState } from 'components/_pages/test-utils/permissionScenarios';
@@ -8,11 +9,17 @@ import { slice as approvalProfilesSlice } from 'ducks/approval-profiles';
 import { slice as cmpProfilesSlice } from 'ducks/cmp-profiles';
 import { initialState as complianceProfilesInitialState } from 'ducks/compliance-profiles';
 import { slice as estProfilesSlice } from 'ducks/est-profiles';
-import { initialState as raProfilesInitialState } from 'ducks/ra-profiles';
+import { actions as raProfilesActions, initialState as raProfilesInitialState, slice as raProfilesSlice } from 'ducks/ra-profiles';
 import { slice as scepProfilesSlice } from 'ducks/scep-profiles';
 import { testInitialState } from 'ducks/test-reducers';
 import { type CertificateType, Resource, ResourceAction } from 'types/openapi';
-import type { RaProfileAcmeDetailResponseModel, RaProfileResponseModel } from 'types/ra-profiles';
+import type {
+    RaProfileAcmeDetailResponseModel,
+    RaProfileCmpDetailResponseModel,
+    RaProfileEstDetailResponseModel,
+    RaProfileResponseModel,
+    RaProfileScepDetailResponseModel,
+} from 'types/ra-profiles';
 import RaProfileDetail from './index';
 
 type Props = Readonly<{
@@ -30,8 +37,11 @@ type Props = Readonly<{
     authoritySegment?: string;
     /** The certificate types the authority of the RA profile issues; not yet answered when omitted. */
     certificateTypes?: CertificateType[];
-    /** The protocols already active for the RA profile; none when omitted. */
-    activeProtocols?: 'acme'[];
+    activeProtocols?: Protocol[];
+    /** The certificate types the `answer-certificate-types` button delivers, as the lookup would once it answered. */
+    answeredCertificateTypes?: CertificateType[];
+    /** Called with every action the page dispatches. */
+    onAction?: (action: { type: string; payload?: unknown }) => void;
     /** Compliance profiles in the list, each with the allowed-actions answer for it; none when omitted. */
     complianceProfiles?: { uuid: string; name: string; allowedActions: ResourceAction[]; associated?: boolean }[];
 }>;
@@ -55,6 +65,29 @@ const raProfile = {
     },
 } as unknown as RaProfileResponseModel;
 
+type Protocol = 'acme' | 'scep' | 'cmp' | 'est';
+
+function CertificateTypesAnswer({ certificateTypes }: Readonly<{ certificateTypes: CertificateType[] }>) {
+    const dispatch = useDispatch();
+    return (
+        <button
+            type="button"
+            data-testid="answer-certificate-types"
+            onClick={() =>
+                dispatch(
+                    raProfilesActions.listCertificateTypesSuccess({
+                        authorityUuid: raProfile.authorityInstanceUuid!,
+                        uuid: raProfile.uuid,
+                        certificateTypes,
+                    }),
+                )
+            }
+        >
+            answer
+        </button>
+    );
+}
+
 export default function RaProfileDetailWithStore({
     allowedActions = Object.values(ResourceAction),
     resourceGrants,
@@ -65,9 +98,15 @@ export default function RaProfileDetailWithStore({
     complianceProfiles = [],
     certificateTypes,
     activeProtocols = [],
+    answeredCertificateTypes,
+    onAction,
 }: Props) {
     const loaded = withoutAuthority ? { ...raProfile, authorityInstanceUuid: undefined, authorityInstanceName: undefined } : raProfile;
     const [store] = useState(() => {
+        const recordActions: Middleware = () => (next) => (action) => {
+            onAction?.(action as { type: string; payload?: unknown });
+            return next(action);
+        };
         const permissions = scenario
             ? scenarioState(PERMISSION_SCENARIOS.find((candidate) => candidate.name === scenario)!, {
                   resource: Resource.RaProfiles,
@@ -81,6 +120,8 @@ export default function RaProfileDetailWithStore({
             resourceGrants,
             objectAccess,
             realSlices: [acmeProfilesSlice, approvalProfilesSlice, cmpProfilesSlice, estProfilesSlice, scepProfilesSlice],
+            realActions: [{ slice: raProfilesSlice, actions: [raProfilesActions.listCertificateTypesSuccess] }],
+            middleware: [recordActions],
             otherObjectAnswers: Object.fromEntries(
                 complianceProfiles.map(({ uuid, allowedActions }) => [
                     `${Resource.ComplianceProfiles}/${uuid}`,
@@ -95,7 +136,14 @@ export default function RaProfileDetailWithStore({
                     acmeDetails: activeProtocols.includes('acme')
                         ? ({ acmeAvailable: true } as RaProfileAcmeDetailResponseModel)
                         : undefined,
-                    certificateTypes: certificateTypes ? { [raProfile.uuid]: certificateTypes } : {},
+                    scepDetails: activeProtocols.includes('scep')
+                        ? ({ scepAvailable: true } as RaProfileScepDetailResponseModel)
+                        : undefined,
+                    cmpDetails: activeProtocols.includes('cmp') ? ({ cmpAvailable: true } as RaProfileCmpDetailResponseModel) : undefined,
+                    estDetails: activeProtocols.includes('est') ? ({ estAvailable: true } as RaProfileEstDetailResponseModel) : undefined,
+                    certificateTypes: certificateTypes
+                        ? { [raProfile.uuid]: { authorityUuid: raProfile.authorityInstanceUuid!, certificateTypes } }
+                        : {},
                 },
                 complianceProfiles: {
                     ...complianceProfilesInitialState,
@@ -118,6 +166,7 @@ export default function RaProfileDetailWithStore({
                 <Routes>
                     <Route path="/raprofiles/detail/:authorityId/:id" element={<RaProfileDetail />} />
                 </Routes>
+                {answeredCertificateTypes && <CertificateTypesAnswer certificateTypes={answeredCertificateTypes} />}
             </MemoryRouter>
         </Provider>
     );

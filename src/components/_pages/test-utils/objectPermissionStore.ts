@@ -18,6 +18,7 @@ export function createObjectPermissionStore({
     resourceGrants = [],
     objectAccess = [],
     realSlices = [],
+    realActions = [],
     preloadedState = {},
     middleware = [],
     otherObjectAnswers = {},
@@ -28,6 +29,8 @@ export function createObjectPermissionStore({
     resourceGrants?: { resource: Resource; actions: ResourceAction[] }[];
     objectAccess?: Resource[];
     realSlices?: Slice[];
+    /** Slices whose real reducer runs for these actions only, leaving every other action to the stubbed state. */
+    realActions?: { slice: Slice; actions: ReadonlyArray<{ match: (action: UnknownAction) => boolean }> }[];
     preloadedState?: Record<string, unknown>;
     middleware?: Middleware[];
     otherObjectAnswers?: Record<string, { status: 'loaded'; allowedActions: ResourceAction[] }>;
@@ -37,6 +40,9 @@ export function createObjectPermissionStore({
         for (const slice of realSlices) delete base[slice.name];
         const next: Record<string, unknown> = { ...testReducers(state && (base as TestState), action) };
         for (const slice of realSlices) next[slice.name] = slice.reducer(state?.[slice.name], action);
+        for (const { slice, actions } of realActions) {
+            if (actions.some((creator) => creator.match(action))) next[slice.name] = slice.reducer(next[slice.name] as never, action);
+        }
         return next as State;
     };
 

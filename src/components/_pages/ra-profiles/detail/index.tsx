@@ -9,7 +9,7 @@ import Widget from 'components/Widget';
 import WidgetButtons, { type WidgetButtonProps } from 'components/WidgetButtons';
 
 import { actions as approvalProfileActions } from 'ducks/approval-profiles';
-import { actions as raProfilesActions, selectors as raProfilesSelectors } from 'ducks/ra-profiles';
+import { actions as raProfilesActions, raProfileLacksX509, selectors as raProfilesSelectors } from 'ducks/ra-profiles';
 import { actions as settingsActions, selectors as settingsSelectors } from 'ducks/settings';
 import { actions as complianceProfileActions, selectors as complianceProfileSelectors } from 'ducks/compliance-profiles';
 
@@ -235,18 +235,27 @@ export default function RaProfileDetail() {
         getFreshAvailableProtocols();
     }, [loadedRaProfileUuid, isLegacyAuthority, getFreshAvailableProtocols]);
 
-    // The protocols issue X.509 certificates only, so activation is offered only to a profile whose authority issues them.
+    // The protocols issue X.509 certificates only. The answer is read again after an edit and on Refresh, since the authority
+    // derives it from the attributes of the RA profile.
     const loadedAuthorityUuid = raProfile?.authorityInstanceUuid;
-    useEffect(() => {
+    const reloadCertificateTypes = useCallback(() => {
         if (!loadedRaProfileUuid || !loadedAuthorityUuid || isLegacyAuthority) return;
         dispatch(raProfilesActions.listCertificateTypes({ authorityUuid: loadedAuthorityUuid, uuid: loadedRaProfileUuid }));
+    }, [dispatch, loadedRaProfileUuid, loadedAuthorityUuid, isLegacyAuthority]);
+
+    useEffect(() => {
+        reloadCertificateTypes();
         return () => {
             dispatch(raProfilesActions.cancelListCertificateTypes());
         };
-    }, [dispatch, loadedRaProfileUuid, loadedAuthorityUuid, isLegacyAuthority]);
+    }, [dispatch, reloadCertificateTypes]);
 
-    const raProfileCertificateTypes = loadedRaProfileUuid ? certificateTypesByRaProfile[loadedRaProfileUuid] : undefined;
-    const protocolsNeedX509 = raProfileCertificateTypes !== undefined && !raProfileCertificateTypes.includes(CertificateType.X509);
+    const protocolsNeedX509 = raProfileLacksX509(certificateTypesByRaProfile, loadedRaProfileUuid, loadedAuthorityUuid);
+
+    const refreshProtocols = useCallback(() => {
+        getFreshAvailableProtocols();
+        reloadCertificateTypes();
+    }, [getFreshAvailableProtocols, reloadCertificateTypes]);
 
     useEffect(() => {
         if (platformSettings) return;
@@ -264,6 +273,7 @@ export default function RaProfileDetail() {
     useRunOnSuccessfulFinish(isUpdating, updateRaProfileSucceeded, () => {
         setIsEditModalOpen(false);
         getFreshRaProfileDetail();
+        reloadCertificateTypes();
     });
 
     // Closing mid-save would unmount the form between its request-attributes PATCH and the profile PUT.
@@ -1239,7 +1249,7 @@ export default function RaProfileDetail() {
                                             title="Available Protocols"
                                             busy={isBusy || isWorkingWithProtocol}
                                             titleSize="large"
-                                            refreshAction={getFreshAvailableProtocols}
+                                            refreshAction={refreshProtocols}
                                         >
                                             <CustomTable
                                                 hasDetails={true}
@@ -1447,6 +1457,7 @@ export default function RaProfileDetail() {
                     onClose: () => setActivateAcmeDialog(false),
                     raProfileUuid: raProfile?.uuid,
                     authorityInstanceUuid: raProfile?.authorityInstanceUuid,
+                    activationBlockedReason: protocolsNeedX509 ? PROTOCOL_NOT_SUPPORTED_BY_TYPE : undefined,
                 })}
                 toggle={() => setActivateAcmeDialog(false)}
                 buttons={[]}
@@ -1462,6 +1473,7 @@ export default function RaProfileDetail() {
                     onClose: () => setActivateCmpDialog(false),
                     raProfileUuid: raProfile?.uuid,
                     authorityInstanceUuid: raProfile?.authorityInstanceUuid,
+                    activationBlockedReason: protocolsNeedX509 ? PROTOCOL_NOT_SUPPORTED_BY_TYPE : undefined,
                 })}
                 toggle={() => setActivateCmpDialog(false)}
                 buttons={[]}
@@ -1477,6 +1489,7 @@ export default function RaProfileDetail() {
                     onClose: () => setActivateScepDialog(false),
                     raProfileUuid: raProfile?.uuid,
                     authorityInstanceUuid: raProfile?.authorityInstanceUuid,
+                    activationBlockedReason: protocolsNeedX509 ? PROTOCOL_NOT_SUPPORTED_BY_TYPE : undefined,
                 })}
                 toggle={() => setActivateScepDialog(false)}
                 buttons={[]}
@@ -1492,6 +1505,7 @@ export default function RaProfileDetail() {
                     onClose: () => setActivateEstDialog(false),
                     raProfileUuid: raProfile?.uuid,
                     authorityInstanceUuid: raProfile?.authorityInstanceUuid,
+                    activationBlockedReason: protocolsNeedX509 ? PROTOCOL_NOT_SUPPORTED_BY_TYPE : undefined,
                 })}
                 toggle={() => setActivateEstDialog(false)}
                 buttons={[]}

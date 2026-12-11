@@ -1,5 +1,6 @@
 import type { UnknownAction } from '@reduxjs/toolkit';
-import { firstValueFrom, of, throwError, type Observable } from 'rxjs';
+import { firstValueFrom, of, Subject, throwError, type Observable } from 'rxjs';
+import { AjaxError } from 'rxjs/ajax';
 import { take, toArray } from 'rxjs/operators';
 import { describe, expect, test, vi } from 'vitest';
 
@@ -341,10 +342,13 @@ describe('ra-profiles EST epics', () => {
     });
 });
 
+const coreError = (status: number) => new AjaxError('failed', { status, response: {} } as never, {} as never);
+
 describe('ra-profiles certificate types epic', () => {
+    const lookup = raProfilesActions.listCertificateTypes({ authorityUuid: 'auth-1', uuid: 'ra-1' });
+
     async function run(client: Record<string, unknown>, count: number) {
-        const action = raProfilesActions.listCertificateTypes({ authorityUuid: 'auth-1', uuid: 'ra-1' });
-        const output$ = selectEpic('listCertificateTypes')(of(action), of({}) as any, { apiClients: { raProfiles: client } } as any);
+        const output$ = selectEpic('listCertificateTypes')(of(lookup), of({}) as any, { apiClients: { raProfiles: client } } as any);
         return firstValueFrom(output$.pipe(take(count), toArray()));
     }
 
@@ -354,14 +358,43 @@ describe('ra-profiles certificate types epic', () => {
         const emitted = await run({ listRaProfileSupportedCertificateTypes }, 1);
 
         expect(listRaProfileSupportedCertificateTypes).toHaveBeenCalledWith({ authorityUuid: 'auth-1', raProfileUuid: 'ra-1' });
-        expect(emitted[0]).toEqual(raProfilesActions.listCertificateTypesSuccess({ uuid: 'ra-1', certificateTypes: ['CVC' as any] }));
+        expect(emitted[0]).toEqual(
+            raProfilesActions.listCertificateTypesSuccess({ authorityUuid: 'auth-1', uuid: 'ra-1', certificateTypes: ['CVC' as any] }),
+        );
     });
 
-    test('emits Failure for the RA profile without an error redirect when the lookup fails', async () => {
-        const emitted = await run({ listRaProfileSupportedCertificateTypes: () => throwError(() => ({ status: 502, response: {} })) }, 2);
+    test('emits only Failure for the RA profile, without an error alert, when the connector fails the lookup', async () => {
+        const emitted = await run({ listRaProfileSupportedCertificateTypes: () => throwError(() => coreError(502)) }, 2);
 
-        expect(emitted).toHaveLength(1);
-        expect(emitted[0].type).toBe(raProfilesActions.listCertificateTypesFailure.type);
+        expect(emitted.map((action) => action.type)).toEqual([raProfilesActions.listCertificateTypesFailure.type]);
         expect((emitted[0] as any).payload.uuid).toBe('ra-1');
+    });
+
+    test('emits Failure and then the login redirect when the session has expired', async () => {
+        const emitted = await run({ listRaProfileSupportedCertificateTypes: () => throwError(() => coreError(401)) }, 2);
+
+        expect(emitted.map((action) => action.type)).toEqual([
+            raProfilesActions.listCertificateTypesFailure.type,
+            appRedirectActions.setUnAuthorized.type,
+        ]);
+    });
+
+    test('drops the answer of a lookup that was cancelled, with its outcome', () => {
+        const action$ = new Subject<UnknownAction>();
+        const answer$ = new Subject<any>();
+        const emitted: UnknownAction[] = [];
+        selectEpic('listCertificateTypes')(
+            action$,
+            of({}) as any,
+            {
+                apiClients: { raProfiles: { listRaProfileSupportedCertificateTypes: () => answer$ } },
+            } as any,
+        ).subscribe((action) => emitted.push(action));
+        action$.next(lookup);
+        action$.next(raProfilesActions.cancelListCertificateTypes());
+
+        answer$.error(coreError(502));
+
+        expect(emitted).toEqual([]);
     });
 });
