@@ -1,5 +1,6 @@
 import { describe, expect, test, beforeEach, afterEach, vi } from 'vitest';
 import {
+    cvcValidityDate,
     dateFormatter,
     timeFormatter,
     durationFormatter,
@@ -17,6 +18,42 @@ import {
 import { AttributeContentType, FilterFieldType, FilterConditionOperator } from 'types/openapi';
 
 describe('dateUtil', () => {
+    describe('cvcValidityDate', () => {
+        const originalTimeZone = process.env.TZ;
+
+        afterEach(() => {
+            if (originalTimeZone === undefined) delete process.env.TZ;
+            else process.env.TZ = originalTimeZone;
+        });
+
+        test.each(['Europe/Prague', 'America/Los_Angeles', 'UTC'])('shows the effective date as stored, in %s', (timeZone) => {
+            process.env.TZ = timeZone;
+
+            expect(cvcValidityDate('2025-03-01T00:00:00Z')).toBe('2025-03-01');
+        });
+
+        test.each(['Europe/Prague', 'America/Los_Angeles', 'UTC'])(
+            'shows the expiration date as the day before the stored instant, in %s',
+            (timeZone) => {
+                process.env.TZ = timeZone;
+
+                expect(cvcValidityDate('2028-03-01T00:00:00Z', 1)).toBe('2028-02-29');
+            },
+        );
+
+        test('shows a leap day expiration date, which is stored as the start of the following March', () => {
+            expect(cvcValidityDate('2028-03-01T00:00:00Z', 1)).toBe('2028-02-29');
+        });
+
+        test('crosses a year boundary when subtracting', () => {
+            expect(cvcValidityDate('2026-01-01T00:00:00Z', 1)).toBe('2025-12-31');
+        });
+
+        test('answers an empty string for a value that is no date', () => {
+            expect(cvcValidityDate('not a date', 1)).toBe('');
+        });
+    });
+
     describe('dateFormatter', () => {
         test('should format date string', () => {
             const result = dateFormatter('2024-01-15T10:30:45');
