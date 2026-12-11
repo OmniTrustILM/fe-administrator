@@ -4,7 +4,7 @@ import { Provider, useDispatch } from 'react-redux';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { createObjectPermissionStore } from 'components/_pages/test-utils/objectPermissionStore';
 import { PERMISSION_SCENARIOS, scenarioState } from 'components/_pages/test-utils/permissionScenarios';
-import { slice as acmeProfilesSlice } from 'ducks/acme-profiles';
+import { actions as acmeProfilesActions, slice as acmeProfilesSlice } from 'ducks/acme-profiles';
 import { slice as approvalProfilesSlice } from 'ducks/approval-profiles';
 import { slice as cmpProfilesSlice } from 'ducks/cmp-profiles';
 import { initialState as complianceProfilesInitialState } from 'ducks/compliance-profiles';
@@ -40,6 +40,8 @@ type Props = Readonly<{
     activeProtocols?: Protocol[];
     /** The certificate types the `answer-certificate-types` button delivers, as the lookup would once it answered. */
     answeredCertificateTypes?: CertificateType[];
+    /** The ACME profiles the `answer-acme-profiles` button delivers, as the list lookup would once an activation dialog asked for it. */
+    answeredAcmeProfiles?: { uuid: string; name: string }[];
     /** Called with every action the page dispatches. */
     onAction?: (action: { type: string; payload?: unknown }) => void;
     /** Compliance profiles in the list, each with the allowed-actions answer for it; none when omitted. */
@@ -66,6 +68,19 @@ const raProfile = {
 } as unknown as RaProfileResponseModel;
 
 type Protocol = 'acme' | 'scep' | 'cmp' | 'est';
+
+function AcmeProfilesAnswer({ acmeProfiles }: Readonly<{ acmeProfiles: { uuid: string; name: string }[] }>) {
+    const dispatch = useDispatch();
+    return (
+        <button
+            type="button"
+            data-testid="answer-acme-profiles"
+            onClick={() => dispatch(acmeProfilesActions.listAcmeProfilesSuccess({ acmeProfileList: acmeProfiles as never }))}
+        >
+            answer
+        </button>
+    );
+}
 
 function CertificateTypesAnswer({ certificateTypes }: Readonly<{ certificateTypes: CertificateType[] }>) {
     const dispatch = useDispatch();
@@ -99,6 +114,7 @@ export default function RaProfileDetailWithStore({
     certificateTypes,
     activeProtocols = [],
     answeredCertificateTypes,
+    answeredAcmeProfiles,
     onAction,
 }: Props) {
     const loaded = withoutAuthority ? { ...raProfile, authorityInstanceUuid: undefined, authorityInstanceName: undefined } : raProfile;
@@ -167,6 +183,7 @@ export default function RaProfileDetailWithStore({
                     <Route path="/raprofiles/detail/:authorityId/:id" element={<RaProfileDetail />} />
                 </Routes>
                 {answeredCertificateTypes && <CertificateTypesAnswer certificateTypes={answeredCertificateTypes} />}
+                {answeredAcmeProfiles && <AcmeProfilesAnswer acmeProfiles={answeredAcmeProfiles} />}
             </MemoryRouter>
         </Provider>
     );

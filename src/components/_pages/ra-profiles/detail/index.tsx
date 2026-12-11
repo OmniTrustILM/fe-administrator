@@ -19,7 +19,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { Link, useParams } from 'react-router';
 import RaProfileForm from '../form';
 import RaProfileRequestAttributesWidget from '../RaProfileRequestAttributesWidget';
-import { CertificateType, Resource, ResourceAction } from 'types/openapi';
+import { Resource, ResourceAction } from 'types/openapi';
 import { useActionAvailability } from 'utils/useActionAvailability';
 import { renderProtocolDetail } from './renderProtocolDetail';
 import CustomAttributeWidget from '../../../Attributes/CustomAttributeWidget';

@@ -212,6 +212,26 @@ test.describe('RaProfileDetail protocol activation by certificate type', () => {
         await expect(page.getByRole('button', { name: 'Activate', exact: true }).first()).toBeDisabled();
     });
 
+    test('blocks the open activation dialog once the lookup answers CVC only', async ({ mount, page }) => {
+        await mount(
+            <RaProfileDetailWithStore
+                answeredCertificateTypes={[CertificateType.Cvc]}
+                answeredAcmeProfiles={[{ uuid: 'acme-1', name: 'Acme profile' }]}
+            />,
+        );
+        await page.getByRole('tab', { name: 'Protocols' }).click();
+        await page.getByRole('button', { name: 'Activate', exact: true }).first().click();
+        await page.getByTestId('answer-acme-profiles').dispatchEvent('click');
+        await page.getByRole('button', { name: 'Select ACME profile to be activated' }).click();
+        await page.getByRole('option', { name: 'Acme profile' }).click();
+        const dialogActivate = page.getByRole('dialog').getByRole('button', { name: 'Activate', exact: true });
+        await expect(dialogActivate).toBeEnabled();
+
+        await page.getByTestId('answer-certificate-types').dispatchEvent('click');
+
+        await expect(dialogActivate).toBeDisabled();
+    });
+
     test('asks for the certificate types of the authority when the page opens', async ({ mount }) => {
         const actions: { type: string; payload?: unknown }[] = [];
         await mount(<RaProfileDetailWithStore onAction={(action) => actions.push(action)} />);
