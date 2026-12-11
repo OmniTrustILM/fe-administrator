@@ -567,9 +567,12 @@ describe('buildCertificateDetailBaseRows - certificate type', () => {
         });
 
         it('adds no note when the issuer is linked but the CVC has no signature algorithm', () => {
-            const signature = rowsOf({ ...cvc, signatureAlgorithm: undefined, issuerCertificateUuid: 'issuer-uuid' }).find(
-                (row) => row.id === 'signatureAlgorithm',
-            )?.columns[1];
+            const signature = rowsOf({
+                ...cvc,
+                certificateContent: 'MIIB',
+                signatureAlgorithm: undefined,
+                issuerCertificateUuid: 'issuer-uuid',
+            }).find((row) => row.id === 'signatureAlgorithm')?.columns[1];
 
             expect(signature).toBeUndefined();
         });
@@ -578,9 +581,12 @@ describe('buildCertificateDetailBaseRows - certificate type', () => {
             ['an X.509 certificate', CertificateType.X509],
             ['an SSH certificate', CertificateType.Ssh],
         ])('adds no note to the signature algorithm of %s without an algorithm or an issuer', (_name, certificateType) => {
-            const signature = rowsOf({ certificateType, signatureAlgorithm: undefined, issuerCertificateUuid: undefined }).find(
-                (row) => row.id === 'signatureAlgorithm',
-            )?.columns[1];
+            const signature = rowsOf({
+                certificateType,
+                certificateContent: 'MIIB',
+                signatureAlgorithm: undefined,
+                issuerCertificateUuid: undefined,
+            }).find((row) => row.id === 'signatureAlgorithm')?.columns[1];
 
             expect(signature).toBeUndefined();
         });
