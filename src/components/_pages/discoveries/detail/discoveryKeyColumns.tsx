@@ -1,3 +1,4 @@
+import Badge from 'components/Badge';
 import Button from 'components/Button';
 import type { TableHeader } from 'components/CustomTable';
 import { getEnumLabel } from 'ducks/enums';
@@ -43,7 +44,7 @@ export function keyCells(item: Pick<DiscoveryItemModel, 'uuid' | 'payload' | 'ke
 
     return [
         <span key="keyType" data-testid="key-type">
-            {label(enums.type, key?.type)}
+            {key?.type ? <Badge color="secondary">{label(enums.type, key.type)}</Badge> : ''}
         </span>,
         <span key="keyAlgorithm" data-testid="key-algorithm">
             {keyLabel(item.keyDescription ?? reportedByProvider, (code) => label(enums.algorithm, code))}
