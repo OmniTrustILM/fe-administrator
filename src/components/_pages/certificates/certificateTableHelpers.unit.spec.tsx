@@ -559,8 +559,9 @@ describe('buildCertificateDetailBaseRows - certificate type', () => {
 
         it('shows the signature algorithm of a CVC as it is, with or without an issuer', () => {
             const columnOf = (issuerCertificateUuid: string | undefined) =>
-                rowsOf({ ...cvc, signatureAlgorithm: 'ECDSA-SHA256', issuerCertificateUuid }).find((row) => row.id === 'signatureAlgorithm')
-                    ?.columns[1];
+                rowsOf({ ...cvc, certificateContent: 'MIIB', signatureAlgorithm: 'ECDSA-SHA256', issuerCertificateUuid }).find(
+                    (row) => row.id === 'signatureAlgorithm',
+                )?.columns[1];
 
             expect(columnOf(undefined)).toBe('ECDSA-SHA256');
             expect(columnOf('issuer-uuid')).toBe('ECDSA-SHA256');
