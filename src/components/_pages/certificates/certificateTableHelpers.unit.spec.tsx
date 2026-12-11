@@ -153,6 +153,42 @@ describe('buildCertificateCellRegistry', () => {
         );
     });
 
+    describe('validity of a CVC', () => {
+        const cvc = { certificateType: CertificateType.Cvc, notBefore: '2025-03-01T00:00:00Z', notAfter: '2028-03-01T00:00:00Z' };
+        const x509 = { certificateType: CertificateType.X509, notBefore: '2025-03-01T00:00:00Z', notAfter: '2028-03-01T00:00:00Z' };
+
+        async function renderedCell(identifier: 'NOT_BEFORE' | 'NOT_AFTER', certificate: object) {
+            const { buildCertificateCellRegistry } = await import('./certificateTableHelpers');
+            const cell = buildCertificateCellRegistry(opts)[`property:${identifier}`];
+            await act(async () => {
+                root.render(<>{cell(certificate as any)}</>);
+            });
+            return container.textContent;
+        }
+
+        const originalTimeZone = process.env.TZ;
+
+        afterEach(() => {
+            if (originalTimeZone === undefined) delete process.env.TZ;
+            else process.env.TZ = originalTimeZone;
+        });
+
+        it.each(['Europe/Prague', 'America/Los_Angeles'])(
+            'shows the effective and expiration dates of a CVC without time, in %s',
+            async (timeZone) => {
+                process.env.TZ = timeZone;
+
+                expect(await renderedCell('NOT_BEFORE', cvc)).toBe('2025-03-01');
+                expect(await renderedCell('NOT_AFTER', cvc)).toBe('2028-02-29');
+            },
+        );
+
+        it('keeps the timestamps of an X.509 certificate', async () => {
+            expect(await renderedCell('NOT_BEFORE', x509)).toBe('2025-03-01T00:00:00.000Z');
+            expect(await renderedCell('NOT_AFTER', x509)).toBe('2028-03-01T00:00:00.000Z');
+        });
+    });
+
     it('renders the renewal window start as a date, and nothing without one', async () => {
         const { buildCertificateCellRegistry } = await import('./certificateTableHelpers');
         const render = buildCertificateCellRegistry(opts)['property:RENEWAL_WINDOW_START'];
