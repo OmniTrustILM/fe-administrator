@@ -403,12 +403,16 @@ function cvcAuthorityReferenceCell(cvc: CertificateDetailResponseModel): React.R
     return <Link to={`../certificates/detail/${cvc.issuerCertificateUuid}`}>{cvc.authorityReference}</Link>;
 }
 
-const SIGNATURE_ALGORITHM_NEEDS_ISSUER = 'Unknown: the issuer of this certificate is not in the inventory';
+const SIGNATURE_ALGORITHM_NEEDS_ISSUER = 'Unknown: the issuer of this certificate has not been found in the inventory';
 
-/** A CVC names no algorithm of its own, so Core takes it from the key of the issuer; without the issuer there is none. */
+/**
+ * A CVC names no algorithm of its own, so Core takes it from the key of the issuer; without the issuer there is none.
+ * A CVC that has not been issued has no content yet, so it has nothing to be missing an issuer for.
+ */
 function signatureAlgorithmCell(certificate: CertificateDetailResponseModel): React.ReactNode {
-    const isCvcWithoutIssuer = certificate.certificateType === CertificateType.Cvc && !certificate.issuerCertificateUuid;
-    if (certificate.signatureAlgorithm || !isCvcWithoutIssuer) return certificate.signatureAlgorithm;
+    const isIssuedCvcWithoutIssuer =
+        certificate.certificateType === CertificateType.Cvc && !!certificate.certificateContent && !certificate.issuerCertificateUuid;
+    if (certificate.signatureAlgorithm || !isIssuedCvcWithoutIssuer) return certificate.signatureAlgorithm;
     return <span className="text-content-muted">{SIGNATURE_ALGORITHM_NEEDS_ISSUER}</span>;
 }
 

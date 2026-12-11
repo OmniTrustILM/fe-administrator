@@ -535,12 +535,26 @@ describe('buildCertificateDetailBaseRows - certificate type', () => {
             expect(accessRights?.columns[1]).toBe('30');
         });
 
-        it('says the signature algorithm is unknown because the issuer is missing, when the CVC has none and no issuer is linked', () => {
-            const signature = rowsOf({ ...cvc, signatureAlgorithm: undefined, issuerCertificateUuid: undefined }).find(
-                (row) => row.id === 'signatureAlgorithm',
-            )?.columns[1] as React.ReactElement<{ children: string }>;
+        it('says the signature algorithm is unknown because the issuer was not found, when the issued CVC has none and no issuer is linked', () => {
+            const signature = rowsOf({
+                ...cvc,
+                certificateContent: 'MIIB',
+                signatureAlgorithm: undefined,
+                issuerCertificateUuid: undefined,
+            }).find((row) => row.id === 'signatureAlgorithm')?.columns[1] as React.ReactElement<{ children: string }>;
 
-            expect(signature.props.children).toContain('issuer of this certificate is not in the inventory');
+            expect(signature.props.children).toContain('issuer of this certificate has not been found in the inventory');
+        });
+
+        it('adds no note to a CVC that has not been issued, as it has no content yet', () => {
+            const signature = rowsOf({
+                ...cvc,
+                certificateContent: undefined,
+                signatureAlgorithm: undefined,
+                issuerCertificateUuid: undefined,
+            }).find((row) => row.id === 'signatureAlgorithm')?.columns[1];
+
+            expect(signature).toBeUndefined();
         });
 
         it('shows the signature algorithm of a CVC as it is, with or without an issuer', () => {
