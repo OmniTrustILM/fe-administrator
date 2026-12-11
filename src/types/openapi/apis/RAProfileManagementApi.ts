@@ -37,6 +37,7 @@ import type {
     RaProfileRenewalSettingsUpdateDto,
     RaProfileScepDetailResponseDto,
     SimplifiedComplianceProfileDto,
+    SupportedCertificateTypeDto,
     UuidDto,
 } from '../models';
 
@@ -201,6 +202,11 @@ export interface ListRaProfileIssueCertificateAttributesRequest {
 }
 
 export interface ListRaProfileRenewCertificateAttributesRequest {
+    authorityUuid: string;
+    raProfileUuid: string;
+}
+
+export interface ListRaProfileSupportedCertificateTypesRequest {
     authorityUuid: string;
     raProfileUuid: string;
 }
@@ -1133,6 +1139,36 @@ export class RAProfileManagementApi extends BaseAPI {
         return this.request<Array<BaseAttributeDto>>(
             {
                 url: '/v1/authorities/{authorityUuid}/raProfiles/{raProfileUuid}/attributes/renew'
+                    .replace('{authorityUuid}', encodeURI(authorityUuid))
+                    .replace('{raProfileUuid}', encodeURI(raProfileUuid)),
+                method: 'GET',
+            },
+            opts?.responseOpts,
+        );
+    }
+
+    /**
+     * Return the certificate types that can be issued through this RA profile, as its certificate authority reports them. An authority that does not report its types issues X.509 only.
+     * List supported Certificate types
+     */
+    listRaProfileSupportedCertificateTypes({
+        authorityUuid,
+        raProfileUuid,
+    }: ListRaProfileSupportedCertificateTypesRequest): Observable<Array<SupportedCertificateTypeDto>>;
+    listRaProfileSupportedCertificateTypes(
+        { authorityUuid, raProfileUuid }: ListRaProfileSupportedCertificateTypesRequest,
+        opts?: OperationOpts,
+    ): Observable<AjaxResponse<Array<SupportedCertificateTypeDto>>>;
+    listRaProfileSupportedCertificateTypes(
+        { authorityUuid, raProfileUuid }: ListRaProfileSupportedCertificateTypesRequest,
+        opts?: OperationOpts,
+    ): Observable<Array<SupportedCertificateTypeDto> | AjaxResponse<Array<SupportedCertificateTypeDto>>> {
+        throwIfNullOrUndefined(authorityUuid, 'authorityUuid', 'listRaProfileSupportedCertificateTypes');
+        throwIfNullOrUndefined(raProfileUuid, 'raProfileUuid', 'listRaProfileSupportedCertificateTypes');
+
+        return this.request<Array<SupportedCertificateTypeDto>>(
+            {
+                url: '/v1/authorities/{authorityUuid}/raProfiles/{raProfileUuid}/certificateTypes'
                     .replace('{authorityUuid}', encodeURI(authorityUuid))
                     .replace('{raProfileUuid}', encodeURI(raProfileUuid)),
                 method: 'GET',
