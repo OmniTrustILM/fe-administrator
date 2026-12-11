@@ -3,7 +3,7 @@ import { useSelector } from 'react-redux';
 import { selectors as customAttributesSelectors } from 'ducks/customAttributes';
 import { selectors as signingProfileSelectors } from 'ducks/signing-profiles';
 import { Resource, type SigningProfileRequestDto, SigningWorkflowType } from 'types/openapi';
-import { collectFormAttributes } from 'utils/attributes/attributes';
+import { collectFormAttributes, collectSignatureAttributes } from 'utils/attributes/attributes';
 import { collectContentSigningAttributes, contentSigningWorkflowRequest } from './ContentSigningWorkflowFields';
 import { permissionNamesOf } from './signingRequestAttributePermissions';
 import {
@@ -19,10 +19,10 @@ import {
 
 export const signingProfileCustomAttributes = customAttributesSelectors.multipleResourceCustomAttributes([Resource.SigningProfiles]);
 
-/** Builds the profile request from the form values, collecting each attribute editor against the descriptors it shows. */
+/** Builds the profile request from the form values. */
 export function useSigningProfileRequest(): (values: SigningProfileFormValues) => SigningProfileRequestDto {
     const customAttributeDescriptors = useSelector(signingProfileCustomAttributes)[Resource.SigningProfiles];
-    const signingOperationDescriptors = useSelector(signingProfileSelectors.signingOperationAttributeModels);
+    const signingOperationAttributeFields = useSelector(signingProfileSelectors.signingOperationAttributeFields);
     const timestampingDescriptors = useSelector(signingProfileSelectors.signatureFormattingConnectorAttributeModels);
     const contentSigningDescriptors = useSelector(signingProfileSelectors.contentSigningProfileAndSigningRequestAttributeModels);
     const signingRequestAttributeDescriptors = useSelector(signingProfileSelectors.contentSigningRequestAttributeDescriptors);
@@ -52,11 +52,11 @@ export function useSigningProfileRequest(): (values: SigningProfileFormValues) =
             workflow: workflowRequest(values),
             signingScheme: signingSchemeRequest(
                 values,
-                collectFormAttributes(signingOperationAttributesEditorId, signingOperationDescriptors, values),
+                collectSignatureAttributes(signingOperationAttributesEditorId, signingOperationAttributeFields, values),
             ),
             recordPolicy: recordPolicyRequest(values),
             customAttributes: collectFormAttributes(customAttributesEditorId, customAttributeDescriptors, values),
         }),
-        [customAttributeDescriptors, signingOperationDescriptors, workflowRequest],
+        [customAttributeDescriptors, signingOperationAttributeFields, workflowRequest],
     );
 }

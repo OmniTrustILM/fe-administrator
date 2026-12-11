@@ -4,7 +4,9 @@ import { Provider } from 'react-redux';
 import { MemoryRouter, useLocation } from 'react-router';
 
 import certificatesReducer, { actions as certificateActions } from 'ducks/certificates';
+import cryptographicOperationsReducer, { actions as cryptographyOperationActions } from 'ducks/cryptographic-operations';
 import { testInitialState, type testReducers } from 'ducks/test-reducers';
+import type { AttributeDescriptorModel } from 'types/attributes';
 import type { CertificateType } from 'types/openapi';
 import { overlaySliceReducer } from 'utils/test-helpers';
 
@@ -18,6 +20,8 @@ export type CertificateFormTestWrapperProps = Readonly<{
     reloadedCertificateTypes?: CertificateType[];
     /** Keeps the types of an RA profile loading from their request until an answer, as they are with no epic to answer. */
     awaitsCertificateTypes?: boolean;
+    /** The signature attributes Core offers for each key, by key UUID. */
+    signatureAttributesByKey?: Record<string, AttributeDescriptorModel[]>;
 }>;
 
 /**
@@ -49,24 +53,45 @@ function LocationProbe() {
     );
 }
 
+// The cryptographic operations slice is a stub too, so a test that answers signature lookups runs them through the real reducer.
+const signatureLookupAnswers = [
+    cryptographyOperationActions.clearSignatureAttributeDescriptors,
+    cryptographyOperationActions.listSignatureAttributeDescriptorsSuccess,
+];
+
 export function CertificateFormTestWrapper({
     onCancel,
     preloadedState,
     onAction,
     reloadedCertificateTypes,
     awaitsCertificateTypes,
+    signatureAttributesByKey,
 }: CertificateFormTestWrapperProps) {
     const store = useMemo(() => {
-        const onActionMiddleware: Middleware = () => (next) => (action) => {
+        const typeLookup = awaitsCertificateTypes ? withTypeLookup : withTypeLookupAnswers;
+        const onActionMiddleware: Middleware = (api) => (next) => (action) => {
             onAction?.(action as { type: string; payload?: unknown });
-            return next(action);
+            const result = next(action);
+            if (signatureAttributesByKey && cryptographyOperationActions.listSignatureAttributeDescriptors.match(action)) {
+                const { uuid, store } = action.payload;
+                api.dispatch(
+                    cryptographyOperationActions.listSignatureAttributeDescriptorsSuccess({
+                        uuid,
+                        attributeDescriptors: signatureAttributesByKey[uuid] ?? [],
+                        store,
+                    }),
+                );
+            }
+            return result;
         };
         return configureStore({
-            reducer: awaitsCertificateTypes ? withTypeLookup : withTypeLookupAnswers,
+            reducer: signatureAttributesByKey
+                ? overlaySliceReducer('cryptographicOperations', cryptographicOperationsReducer, signatureLookupAnswers, typeLookup)
+                : typeLookup,
             middleware: (getDefaultMiddleware) => getDefaultMiddleware({ serializableCheck: false }).concat(onActionMiddleware),
             preloadedState: { ...testInitialState, ...preloadedState },
         });
-    }, [preloadedState, onAction, awaitsCertificateTypes]);
+    }, [preloadedState, onAction, awaitsCertificateTypes, signatureAttributesByKey]);
 
     return (
         <Provider store={store}>

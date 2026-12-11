@@ -1,6 +1,8 @@
 import type { actions as certificateActions } from 'ducks/certificates';
 import { CertificateType } from 'types/openapi';
-import { collectFormAttributes } from 'utils/attributes/attributes';
+import type { FieldValues } from 'react-hook-form';
+import { collectSignatureAttributes } from 'utils/attributes/attributes';
+import type { SignatureAttributeFields } from 'utils/attributes/signatureAlgorithm';
 import { normalizeCvcUploadContent } from 'utils/certificate';
 
 type SignRequest = Parameters<typeof certificateActions.issueCertificate>[0]['signRequest'];
@@ -19,21 +21,21 @@ type RequestFormValues = {
  */
 export function requestAndKeyFields(
     formValues: RequestFormValues,
-    combinedValues: Parameters<typeof collectFormAttributes>[2],
+    combinedValues: FieldValues,
     fileContent: string,
-    signatureDescriptors: Parameters<typeof collectFormAttributes>[1],
-    altSignatureDescriptors: Parameters<typeof collectFormAttributes>[1],
+    signature: SignatureAttributeFields,
+    altSignature: SignatureAttributeFields,
 ): Pick<SignRequest, 'request' | 'signatureAttributes' | 'altKeyUuid' | 'altTokenProfileUuid' | 'altSignatureAttributes'> {
     const isCvc = formValues.certificateType === CertificateType.Cvc;
     const usesExistingKey = formValues.uploadCsrSource === 'existing';
     return {
         request: isCvc ? normalizeCvcUploadContent(fileContent) : fileContent,
-        signatureAttributes: usesExistingKey ? collectFormAttributes('signatureAttributes', signatureDescriptors, combinedValues) : [],
+        signatureAttributes: usesExistingKey ? collectSignatureAttributes('signatureAttributes', signature, combinedValues) : [],
         ...(usesExistingKey && formValues.includeAltKey
             ? {
                   altKeyUuid: formValues.altKeyUuid,
                   altTokenProfileUuid: formValues.altTokenProfileUuid,
-                  altSignatureAttributes: collectFormAttributes('altSignatureAttributes', altSignatureDescriptors, combinedValues),
+                  altSignatureAttributes: collectSignatureAttributes('altSignatureAttributes', altSignature, combinedValues),
               }
             : {}),
     };
