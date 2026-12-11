@@ -4,12 +4,14 @@ import Widget from 'components/Widget';
 import Dialog from 'components/Dialog';
 
 import { actions, selectors } from 'ducks/discoveries';
+import { selectors as enumSelectors, getEnumLabel } from 'ducks/enums';
 import { useCallback, useMemo, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link, useLocation, useSearchParams } from 'react-router';
+import Badge from 'components/Badge';
 import Button from 'components/Button';
 
-import { CertificateType } from 'types/openapi';
+import { CertificateType, PlatformEnum } from 'types/openapi';
 import type { TriggerHistorySummaryModel } from 'types/rules';
 import { dateFormatter } from 'utils/dateUtil';
 import PagedCustomTable from '../../../CustomTable/PagedCustomTable';
@@ -43,6 +45,7 @@ export default function DiscoveryCertificates({ id, triggerHistorySummary }: Pro
 
     const discoveryCertificates = useSelector(selectors.discoveryCertificates);
     const isFetchingDiscoveryCertificates = useSelector(selectors.isFetchingDiscoveryCertificates);
+    const certificateTypeEnum = useSelector(enumSelectors.platformEnum(PlatformEnum.CertificateType));
 
     const { pathname } = useLocation();
     const [searchParams] = useSearchParams();
@@ -68,8 +71,8 @@ export default function DiscoveryCertificates({ id, triggerHistorySummary }: Pro
 
     const discoveryCertificatesHeaders: TableHeader[] = useMemo(() => {
         const discoveryHeaders = [
-            { id: 'certificateType', content: 'Type' },
             { id: 'commonName', content: 'Name' },
+            { id: 'certificateType', content: 'Type' },
             { id: 'serialNumber', content: 'Identifier' },
             { id: 'issuerCommonName', content: 'Issuer' },
             { id: 'notBefore', content: 'Valid from' },
@@ -108,8 +111,10 @@ export default function DiscoveryCertificates({ id, triggerHistorySummary }: Pro
                 );
 
                 const certificateColumns = [
-                    certificateType,
                     inventoryLink,
+                    <Badge key="certificateType" color={certificateType === CertificateType.X509 ? 'primary' : 'gray'} size="small">
+                        {getEnumLabel(certificateTypeEnum, certificateType)}
+                    </Badge>,
                     r.serialNumber,
                     r.issuerCommonName,
                     isCvc ? cvcValidityDate(r.notBefore) : dateFormatter(r.notBefore),
@@ -150,7 +155,7 @@ export default function DiscoveryCertificates({ id, triggerHistorySummary }: Pro
                     columns: certificateColumns,
                 };
             }) ?? [],
-        [discoveryCertificates, triggerHistorySummary?.objects, newlyDiscovered],
+        [discoveryCertificates, triggerHistorySummary?.objects, newlyDiscovered, certificateTypeEnum],
     );
 
     const pagedTable = (

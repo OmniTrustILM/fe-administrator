@@ -42,8 +42,8 @@ test.describe('DiscoveryCertificates', () => {
                 );
 
                 await expect(component.getByRole('columnheader')).toHaveText([
-                    'Type',
                     'Name',
+                    'Type',
                     'Identifier',
                     'Issuer',
                     'Valid from',
@@ -58,8 +58,8 @@ test.describe('DiscoveryCertificates', () => {
 
                 const cvcRow = component.getByRole('row').filter({ hasText: 'SEILMTERM00001' });
                 await expect(cvcRow.getByRole('cell')).toHaveText([
-                    'CVC',
                     'SEILMTERM00001',
+                    'CVC',
                     'SEILMTERM00001',
                     'SEILMDV00001',
                     '2028-02-01',
