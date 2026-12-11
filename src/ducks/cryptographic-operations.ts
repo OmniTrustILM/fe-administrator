@@ -11,6 +11,7 @@ import type {
     CryptographicKeyVerifyResponseModel,
 } from 'types/cryptographic-operations';
 import { downloadFile } from 'utils/download';
+import { type SignatureAttributeFields, toSignatureAttributeFields } from 'utils/attributes/signatureAlgorithm';
 
 export type State = {
     signatureAttributeDescriptors?: AttributeDescriptorModel[];
@@ -184,8 +185,15 @@ export const slice = createSlice({
 
 const state = (reduxStore: AppState): State => reduxStore?.[slice.name];
 
-const signatureAttributeDescriptors = createSelector(state, (state: State) => state.signatureAttributeDescriptors);
-const altSignatureAttributeDescriptors = createSelector(state, (state: State) => state.altSignatureAttributeDescriptors);
+const offeredSignatureAttributeDescriptors = createSelector(state, (state: State) => state.signatureAttributeDescriptors);
+const offeredAltSignatureAttributeDescriptors = createSelector(state, (state: State) => state.altSignatureAttributeDescriptors);
+const unloadedSignatureAttributes: SignatureAttributeFields = { descriptors: undefined, fixed: [] };
+const signatureAttributeFieldsOf = (offered: AttributeDescriptorModel[] | undefined): SignatureAttributeFields =>
+    offered ? toSignatureAttributeFields(offered) : unloadedSignatureAttributes;
+const signatureAttributeFields = createSelector(offeredSignatureAttributeDescriptors, signatureAttributeFieldsOf);
+const altSignatureAttributeFields = createSelector(offeredAltSignatureAttributeDescriptors, signatureAttributeFieldsOf);
+const signatureAttributeDescriptors = createSelector(signatureAttributeFields, (fields) => fields.descriptors);
+const altSignatureAttributeDescriptors = createSelector(altSignatureAttributeFields, (fields) => fields.descriptors);
 const randomDataAttributeDescriptors = createSelector(state, (state: State) => state.randomDataAttributeDescriptors);
 
 const isSigning = createSelector(state, (state: State) => state.isSigning);
@@ -203,6 +211,8 @@ export const selectors = {
 
     signatureAttributeDescriptors,
     altSignatureAttributeDescriptors,
+    signatureAttributeFields,
+    altSignatureAttributeFields,
     randomDataAttributeDescriptors,
 
     isSigning,

@@ -2,12 +2,12 @@ import AttributeEditor from 'components/Attributes/AttributeEditor';
 import Spinner from 'components/Spinner';
 
 import { actions, selectors } from 'ducks/cryptographic-operations';
+import { collectSignatureAttributes } from 'utils/attributes/attributes';
 import { useCallback, useEffect, useState } from 'react';
 import { FormProvider, useForm, useFormState } from 'react-hook-form';
 import { useDispatch, useSelector } from 'react-redux';
 import type { AttributeDescriptorModel, AttributeRequestModel } from 'types/attributes';
 import Button from 'components/Button';
-import { collectFormAttributes } from 'utils/attributes/attributes';
 import FileUpload from '../../../Input/FileUpload/FileUpload';
 import TabLayout from '../../../Layout/TabLayout';
 import Container from 'components/Container';
@@ -30,6 +30,7 @@ export default function SignVerifyData({ tokenUuid, tokenProfileUuid, keyUuid, k
     const attributesLoaded = useSelector(selectors.signatureAttributesLoaded);
 
     const attributes = useSelector(selectors.signatureAttributeDescriptors);
+    const signatureAttributeFields = useSelector(selectors.signatureAttributeFields);
 
     const [groupAttributesCallbackAttributes, setGroupAttributesCallbackAttributes] = useState<AttributeDescriptorModel[]>([]);
 
@@ -62,10 +63,14 @@ export default function SignVerifyData({ tokenUuid, tokenProfileUuid, keyUuid, k
         if (!tokenUuid || !attributesLoaded) return;
 
         const formValues = watch();
-        const attribs: AttributeRequestModel[] =
-            attributes && attributes.length > 0
-                ? collectFormAttributes('attributes', [...(attributes ?? []), ...groupAttributesCallbackAttributes], formValues) || []
-                : [];
+        const attribs: AttributeRequestModel[] = collectSignatureAttributes(
+            'attributes',
+            {
+                ...signatureAttributeFields,
+                descriptors: [...(signatureAttributeFields.descriptors ?? []), ...groupAttributesCallbackAttributes],
+            },
+            formValues,
+        );
         if (action === 'sign') {
             dispatch(
                 actions.signData({
@@ -98,7 +103,7 @@ export default function SignVerifyData({ tokenUuid, tokenProfileUuid, keyUuid, k
         onClose();
     }, [
         dispatch,
-        attributes,
+        signatureAttributeFields,
         attributesLoaded,
         onClose,
         tokenUuid,

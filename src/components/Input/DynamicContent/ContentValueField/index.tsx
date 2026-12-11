@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Controller, type ControllerRenderProps, useFormContext } from 'react-hook-form';
 import { getStepValue } from 'utils/common-utils';
 import { getFormattedDateTime } from 'utils/dateUtil';
-import type { FormAttributeContentItem } from 'utils/attributes/attributes';
+import type { FormAttributeContentItem } from 'utils/attributes/attributeRequest';
 import type { BaseAttributeContentModel, CustomAttributeModel } from 'types/attributes';
 import { AttributeContentType } from 'types/openapi';
 import { composeValidators, validateRequired } from 'utils/validators';
