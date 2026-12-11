@@ -1,6 +1,7 @@
 import { describe, expect, test, vi } from 'vitest';
 import type { UnknownAction } from '@reduxjs/toolkit';
 import { firstValueFrom, of, throwError } from 'rxjs';
+import { AjaxError } from 'rxjs/ajax';
 import { take, toArray } from 'rxjs/operators';
 
 import { slice } from './customAttributes';
@@ -387,6 +388,28 @@ describe('customAttributes epics', () => {
         if (scenario.hasWidgetLockOnFailure) {
             expect(failure[2].type).toBe(userInterfaceActions.insertWidgetLock.type);
         }
+    });
+
+    test.each([
+        {
+            name: 'listResourceCustomAttributes',
+            index: EpicIndex.ListResourceCustomAttributes,
+            action: () => slice.actions.listResourceCustomAttributes(Resource.Certificates),
+        },
+        {
+            name: 'listSecondaryResourceCustomAttributes',
+            index: EpicIndex.ListSecondaryResourceCustomAttributes,
+            action: () => slice.actions.listSecondaryResourceCustomAttributes(Resource.Certificates),
+        },
+    ])('$name carries the status Core refused the listing with', async (scenario) => {
+        const refusal = new AjaxError('forbidden', { status: 403, response: { message: 'Access Denied' } } as never, {} as never);
+
+        const failure = await runEpic(scenario.index, scenario.action(), {
+            depsOverrides: { customAttributes: { getResourceCustomAttributes: () => throwError(() => refusal) } as any },
+            takeCount: 2,
+        });
+
+        expect((failure[0] as any).payload.status).toBe(403);
     });
 
     test('loadMultipleResourceCustomAttributes marks a resource whose request fails as failed and reports the error', async () => {

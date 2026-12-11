@@ -107,6 +107,13 @@ const inspectionOutcome = ({ file, inspection, error, status, inspectedProfileUu
  */
 const asksForPassword = (readWithPassword: boolean, status: number | undefined) => readWithPassword || status === 422;
 
+/**
+ * Why a custom attribute listing failed. A user whom Core refuses the listing (403) has no custom attributes to fill in,
+ * which is no failure to wait for or retry. Core skips custom attribute validation for an empty list, so such an import
+ * can succeed without a required custom attribute.
+ */
+const listingFailure = (error: string | undefined, status: number | undefined) => (status === 403 ? undefined : error);
+
 /** The listed import attribute schema, once it is listed for the chosen profile and the selected keys' type. */
 const importSchemaFor = (
     listed: AttributeSchema<ImportKeyAttributesRequest> | undefined,
@@ -129,8 +136,14 @@ export default function ImportWizard({ presetTokenProfileUuid, onCancel, onDone 
     const keyCustomAttributeDescriptors = useSelector(customAttributesSelectors.resourceCustomAttributes);
     const isListingCertificateCustomAttributes = useSelector(customAttributesSelectors.isFetchingResourceSecondaryCustomAttributes);
     const isListingKeyCustomAttributes = useSelector(customAttributesSelectors.isFetchingResourceCustomAttributes);
-    const certificateCustomAttributesError = useSelector(customAttributesSelectors.secondaryResourceCustomAttributesError);
-    const keyCustomAttributesError = useSelector(customAttributesSelectors.resourceCustomAttributesError);
+    const certificateCustomAttributesError = listingFailure(
+        useSelector(customAttributesSelectors.secondaryResourceCustomAttributesError),
+        useSelector(customAttributesSelectors.secondaryResourceCustomAttributesErrorStatus),
+    );
+    const keyCustomAttributesError = listingFailure(
+        useSelector(customAttributesSelectors.resourceCustomAttributesError),
+        useSelector(customAttributesSelectors.resourceCustomAttributesErrorStatus),
+    );
     const importResults = useSelector(certificatesSelectors.importResults);
     const isImporting = useSelector(certificatesSelectors.isImporting);
     const mayImportKeys = useActionAvailability(Resource.Keys)(ResourceAction.ImportKey).available;
