@@ -75,6 +75,7 @@ describe('keyCells', () => {
         await render(keyItem());
 
         expect(container.querySelector('[data-testid="key-type"]')?.textContent).toBe('Public key');
+        expect(container.querySelector('[data-testid="key-type"] [data-testid="badge"]')).not.toBeNull();
         expect(container.querySelector('[data-testid="key-algorithm"]')?.textContent).toBe('RSA 2048');
         expect(container.querySelector('[data-testid="key-format"]')?.textContent).toBe('SPKI');
         expect(container.querySelector('[data-testid="key-fingerprint"]')?.textContent).toBe('e3b0c44298fc1c14');
