@@ -403,6 +403,19 @@ function cvcAuthorityReferenceCell(cvc: CertificateDetailResponseModel): React.R
     return <Link to={`../certificates/detail/${cvc.issuerCertificateUuid}`}>{cvc.authorityReference}</Link>;
 }
 
+const SIGNATURE_ALGORITHM_NEEDS_ISSUER = 'Unknown: the issuer of this certificate has not been found in the inventory';
+
+/**
+ * A CVC names no algorithm of its own, so Core takes it from the key of the issuer; without the issuer there is none.
+ * A CVC that has not been issued has no content yet, so it has nothing to be missing an issuer for.
+ */
+function signatureAlgorithmCell(certificate: CertificateDetailResponseModel): React.ReactNode {
+    const isIssuedCvcWithoutIssuer =
+        certificate.certificateType === CertificateType.Cvc && !!certificate.certificateContent && !certificate.issuerCertificateUuid;
+    if (certificate.signatureAlgorithm || !isIssuedCvcWithoutIssuer) return certificate.signatureAlgorithm;
+    return <span className="text-content-muted">{SIGNATURE_ALGORITHM_NEEDS_ISSUER}</span>;
+}
+
 function buildValidityRows(certificate: CertificateDetailResponseModel, dateFormatter: (d: Date) => string): TableDataRow[] {
     const date = (value: string | undefined) =>
         value ? <span style={{ whiteSpace: 'nowrap' }}>{dateFormatter(new Date(value))}</span> : '';
@@ -520,7 +533,7 @@ export function buildCertificateDetailBaseRows(
             columns: ['Alternative Public Key Algorithm', certificate.altPublicKeyAlgorithm],
         });
     }
-    rows.push({ id: 'signatureAlgorithm', columns: ['Signature Algorithm', certificate.signatureAlgorithm] });
+    rows.push({ id: 'signatureAlgorithm', columns: ['Signature Algorithm', signatureAlgorithmCell(certificate)] });
     if (isHybridX509) {
         rows.push({
             id: 'altSignatureAlgorithm',

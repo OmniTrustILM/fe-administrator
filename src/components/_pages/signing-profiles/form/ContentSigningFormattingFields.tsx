@@ -1,9 +1,10 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import Select, { type OptionValue } from 'components/Select';
 import Spinner from 'components/Spinner';
+import { getEnumLabel, selectors as enumSelectors } from 'ducks/enums';
 import { actions as signingProfileActions, selectors as signingProfileSelectors } from 'ducks/signing-profiles';
-import { type SignatureLevel, SigningWorkflowType } from 'types/openapi';
+import { PlatformEnum, type SignatureLevel, SigningWorkflowType } from 'types/openapi';
 import { formattingConnectorListError } from './formattingConnectorListError';
 
 const connectorLabel = 'Content Signing Formatting Connector';
@@ -11,6 +12,12 @@ const connectorLabel = 'Content Signing Formatting Connector';
 const clearedSelection = '';
 
 const contentSigningConnectorList = signingProfileSelectors.signatureFormattingConnectorListFor(SigningWorkflowType.ContentSigning);
+
+/** Connector and family whose level picker showed a saved level the family no longer declares. */
+interface StaleLevelChoice {
+    connectorUuid: string;
+    familyCode: string;
+}
 
 export interface ContentSigningFormattingDraft {
     connectorUuid?: string;
@@ -31,15 +38,29 @@ interface Props {
     signingProfileUuid?: string;
 }
 
-/** Connector, family and level pickers for a content-signing profile. The family and level choices are those the selected connector declares. */
+/**
+ * Connector, family and level pickers for a content-signing profile, offering what the selected connector declares. A picker whose
+ * only choice is valid stays hidden. A picker that has shown a saved value the connector no longer declares stays shown until the draft
+ * leaves that connector or, for the level picker, that family.
+ */
 export default function ContentSigningFormattingFields({ value, onChange, onSelectionErrorChange, signingProfileUuid }: Readonly<Props>) {
     const dispatch = useDispatch();
     const { connectors, isFetching: isFetchingConnectors, failure: failedConnectorsFetch } = useSelector(contentSigningConnectorList);
     const declarations = useSelector(signingProfileSelectors.signatureFormattingConnectorDeclarations);
     const isFetchingDeclarations = useSelector(signingProfileSelectors.isFetchingSignatureFormattingConnectorDeclarations);
     const failedDeclarationsFetch = useSelector(signingProfileSelectors.failedSignatureFormattingConnectorDeclarationsFetch);
+    const levelEnum = useSelector(enumSelectors.platformEnum(PlatformEnum.SignatureLevel));
 
     const { connectorUuid, familyCode, level } = value;
+    const [connectorWithStaleFamily, setConnectorWithStaleFamily] = useState<string>();
+    const [staleLevelChoice, setStaleLevelChoice] = useState<StaleLevelChoice>();
+    if (connectorWithStaleFamily !== undefined && connectorWithStaleFamily !== connectorUuid) setConnectorWithStaleFamily(undefined);
+    if (
+        staleLevelChoice !== undefined &&
+        (staleLevelChoice.connectorUuid !== connectorUuid || staleLevelChoice.familyCode !== familyCode)
+    ) {
+        setStaleLevelChoice(undefined);
+    }
 
     useEffect(() => {
         if (!connectorUuid) return;
@@ -57,7 +78,10 @@ export default function ContentSigningFormattingFields({ value, onChange, onSele
     }
     const familyOptions = connectorDeclarations.map((declaration) => ({ value: declaration.code, label: declaration.label }));
     const declaredLevels = familyDeclaration?.levels ?? [];
-    const levelOptions = declaredLevels.map((declared) => ({ value: declared.level, label: declared.name }));
+    const levelOptions = declaredLevels.map((declared) => ({
+        value: declared.level,
+        label: declared.name ?? getEnumLabel(levelEnum, declared.level),
+    }));
     const soleFamilyCode = connectorDeclarations.length === 1 ? connectorDeclarations[0].code : undefined;
     const soleLevel = declaredLevels.length === 1 ? declaredLevels[0].level : undefined;
 
@@ -74,15 +98,25 @@ export default function ContentSigningFormattingFields({ value, onChange, onSele
     }
     const connectorErrors = [formattingConnectorListError(connectorLabel, failedConnectorsFetch), declarationsError].filter(Boolean);
     const connectorError = connectorErrors.length > 0 ? connectorErrors.join(' ') : undefined;
-    const familyError =
-        declarationsLoaded && familyCode && !familyDeclaration
-            ? `${connectorName} no longer declares the family ${familyCode}.`
-            : undefined;
+    const familyUndeclared = declarationsLoaded && familyCode !== undefined && !familyDeclaration;
+    const levelUndeclared =
+        level !== undefined && familyDeclaration !== undefined && !declaredLevels.some((declared) => declared.level === level);
+    const familyError = familyUndeclared ? `${connectorName} no longer declares the family ${familyCode}.` : undefined;
     const levelError =
-        familyDeclaration && level && !declaredLevels.some((declared) => declared.level === level)
-            ? `${familyDeclaration.label} of ${connectorName} no longer declares the level ${level}.`
+        levelUndeclared && familyDeclaration
+            ? `${familyDeclaration.label} of ${connectorName} no longer declares the level ${getEnumLabel(levelEnum, level ?? '')}.`
             : undefined;
     const selectionError = familyError ?? levelError;
+    const familyPickerHidden = soleFamilyCode !== undefined && !familyUndeclared && connectorWithStaleFamily === undefined;
+    const levelPickerHidden = soleLevel !== undefined && !levelUndeclared && staleLevelChoice === undefined;
+
+    useEffect(() => {
+        if (familyUndeclared && connectorUuid) setConnectorWithStaleFamily(connectorUuid);
+    }, [familyUndeclared, connectorUuid]);
+
+    useEffect(() => {
+        if (levelUndeclared && connectorUuid && familyCode) setStaleLevelChoice({ connectorUuid, familyCode });
+    }, [levelUndeclared, connectorUuid, familyCode]);
 
     useEffect(() => {
         onSelectionErrorChange?.(selectionError);
@@ -90,7 +124,8 @@ export default function ContentSigningFormattingFields({ value, onChange, onSele
 
     const selectConnector = (selected: SelectEmission) => {
         const next = selectedCodeOrUndefined(selected);
-        if (next !== connectorUuid) onChange({ connectorUuid: next });
+        if (next === connectorUuid) return;
+        onChange({ connectorUuid: next });
     };
     const selectFamily = (selected: SelectEmission) => {
         const next = selectedCodeOrUndefined(selected);
@@ -118,28 +153,32 @@ export default function ContentSigningFormattingFields({ value, onChange, onSele
                 error={connectorError}
             />
             <div className="relative space-y-4">
-                <Select
-                    id="signatureFamily"
-                    label="Signature Family"
-                    required
-                    value={familyCode ?? clearedSelection}
-                    onChange={selectFamily}
-                    options={familyOptions}
-                    placeholder="Select a family…"
-                    placement="bottom"
-                    error={familyError}
-                />
-                <Select
-                    id="signatureLevel"
-                    label="Signature Level"
-                    required
-                    value={level ?? clearedSelection}
-                    onChange={selectLevel}
-                    options={levelOptions}
-                    placeholder="Select a level…"
-                    placement="bottom"
-                    error={levelError}
-                />
+                {!familyPickerHidden && (
+                    <Select
+                        id="signatureFamily"
+                        label="Signature Family"
+                        required
+                        value={familyCode ?? clearedSelection}
+                        onChange={selectFamily}
+                        options={familyOptions}
+                        placeholder="Select a family…"
+                        placement="bottom"
+                        error={familyError}
+                    />
+                )}
+                {!levelPickerHidden && (
+                    <Select
+                        id="signatureLevel"
+                        label="Signature Level"
+                        required
+                        value={level ?? clearedSelection}
+                        onChange={selectLevel}
+                        options={levelOptions}
+                        placeholder="Select a level…"
+                        placement="bottom"
+                        error={levelError}
+                    />
+                )}
                 <Spinner active={isFetchingDeclarations} />
             </div>
         </div>
