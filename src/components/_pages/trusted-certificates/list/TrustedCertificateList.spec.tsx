@@ -806,7 +806,7 @@ test.describe('TrustedCertificatesList', () => {
             await expect(remove).toBeEnabled();
         });
 
-        test('lists bundle rows as kept when removing a mixed selection', async ({ mount, page }) => {
+        test('lists bundle rows as kept and sends only the others when removing a mixed selection', async ({ mount, page }) => {
             await mount(
                 <TrustedCertificateListWithStore platform={deployment()} rows={[bundleRow('tc-1'), row('tc-2')]} trustActions={ALL} />,
             );
@@ -820,7 +820,7 @@ test.describe('TrustedCertificatesList', () => {
             await expect(kept).not.toContainText('CN=tc-2');
             await dialog.getByRole('button', { name: 'Remove' }).click();
 
-            expect(await dispatchedOf(page, 'removeTrustedCertificates')).toEqual([{ request: { uuids: ['tc-1', 'tc-2'] } }]);
+            expect(await dispatchedOf(page, 'removeTrustedCertificates')).toEqual([{ request: { uuids: ['tc-2'] } }]);
         });
 
         test('shows Core refusing a bundle row like any other refusal', async ({ mount, page }) => {

@@ -155,7 +155,7 @@ export const TrustedCertificatesList = () => {
         () => trustedCertificates.filter((row) => checkedRows.includes(row.uuid)),
         [trustedCertificates, checkedRows],
     );
-    // Remove cannot end platform trust the deployment sets; Core refuses those rows, and the page says so up front.
+    // Remove cannot end platform trust the deployment sets, so those rows are listed as kept and left out of the request.
     const keptByDeployment = useMemo(
         () => (platformFromDeployment ? selectedRows.filter(hasPlatformPurpose) : []),
         [platformFromDeployment, selectedRows],
@@ -262,9 +262,9 @@ export const TrustedCertificatesList = () => {
     );
 
     const onRemoveConfirmed = useCallback(() => {
-        dispatch(actions.removeTrustedCertificates({ request: { uuids: selectedRows.map((row) => row.uuid) } }));
+        dispatch(actions.removeTrustedCertificates({ request: { uuids: removableRows.map((row) => row.uuid) } }));
         setRemoveOpen(false);
-    }, [dispatch, selectedRows]);
+    }, [dispatch, removableRows]);
 
     const banner = platformBanner(platform, trustedCertificates);
     const syncBanner = deploymentSyncBanner(platform);
