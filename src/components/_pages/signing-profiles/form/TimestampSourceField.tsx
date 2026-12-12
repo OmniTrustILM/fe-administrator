@@ -9,7 +9,7 @@ import { buildValidationRules, getFieldErrorMessage } from 'utils/validators-hel
 import type { ContentSigningFormValues } from './ContentSigningWorkflowFields';
 
 interface Props {
-    /** Timestamp source the profile being edited saved, shown by name even when it no longer meets the floor. */
+    /** Timestamp source the profile being edited saved, shown by name even when it no longer meets the requirements. */
     savedSource?: NameAndUuidDto;
     /** Profile being edited, which Core refuses as its own timestamp source. */
     signingProfileUuid?: string;
