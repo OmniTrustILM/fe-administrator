@@ -150,8 +150,10 @@ export const slice = createSlice({
             state.isUpdating = false;
         },
 
+        // A split update may have applied its first request before a later one failed, so the list is read again.
         updateTrustedCertificatesFailure: (state, _action: Failure) => {
             state.isUpdating = false;
+            state.listBackgroundRefreshToken += 1;
         },
 
         removeTrustedCertificates: (state, _action: PayloadAction<{ request: TrustedCertificateRemoveRequestModel }>) => {

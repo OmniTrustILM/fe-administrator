@@ -100,6 +100,13 @@ describe('trustedCertificates slice', () => {
         expect(next.listRefreshToken).toBe(initialState.listRefreshToken);
     });
 
+    test('updateTrustedCertificatesFailure lists again keeping the selection, since an earlier request may have applied', () => {
+        const next = reducer({ ...initialState, isUpdating: true }, actions.updateTrustedCertificatesFailure({ error: 'x' }));
+        expect(next.isUpdating).toBe(false);
+        expect(next.listBackgroundRefreshToken).toBe(initialState.listBackgroundRefreshToken + 1);
+        expect(next.listRefreshToken).toBe(initialState.listRefreshToken);
+    });
+
     test.each([
         [
             'update',

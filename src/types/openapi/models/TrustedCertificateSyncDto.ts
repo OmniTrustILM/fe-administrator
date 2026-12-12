@@ -19,7 +19,7 @@ import type { TrustedCertificateLastApplyDto } from './';
  */
 export interface TrustedCertificateSyncDto {
     /**
-     * Whether ILM has completed its first load of platform trust since the upgrade: the first import from the platform, or the first sync of the deployment configuration
+     * Whether ILM has completed its first load of platform trust: the first import from the platform, or the first sync of the deployment configuration
      * @type {boolean}
      * @memberof TrustedCertificateSyncDto
      */

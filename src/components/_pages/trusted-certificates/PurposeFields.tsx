@@ -21,11 +21,13 @@ type Props = {
     deploymentPlatform?: DeploymentPlatform;
 };
 
+const PLATFORM_EFFECT =
+    'ILM services and connectors trust it when they connect to other systems. Certificates it issued are accepted for certificate sign-in.';
+
 const CONSEQUENCES: Record<TrustedCertificatePurpose, string> = {
     [TrustedCertificatePurpose.Validation]:
         'Accepted as a trust anchor when validating inventory certificates. Certificates chaining to it are revalidated.',
-    [TrustedCertificatePurpose.Platform]:
-        'ILM services and connectors trust it when they connect to other systems. Certificates it issued are accepted for certificate sign-in. The platform applies the change as one deployment; the list shows when it is in effect.',
+    [TrustedCertificatePurpose.Platform]: `${PLATFORM_EFFECT} The platform applies the change as one deployment; the list shows when it is in effect.`,
 };
 
 const DEPLOYMENT_HINT_ID = 'trusted-certificates-purpose-platform-deployment-hint';
@@ -59,7 +61,7 @@ export default function PurposeFields({ value, onChange, managed, deploymentPlat
                             ariaDescribedBy={setByDeployment ? `${consequenceId} ${DEPLOYMENT_HINT_ID}` : consequenceId}
                         />
                         <p id={consequenceId} className="ml-6 mt-1 text-xs text-content-subtle">
-                            {CONSEQUENCES[purpose]}
+                            {setByDeployment ? PLATFORM_EFFECT : CONSEQUENCES[purpose]}
                         </p>
                         {setByDeployment && (
                             <p id={DEPLOYMENT_HINT_ID} data-testid={DEPLOYMENT_HINT_ID} className="ml-6 mt-1 text-xs text-content-subtle">

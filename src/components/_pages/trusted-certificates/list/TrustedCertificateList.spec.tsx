@@ -727,6 +727,7 @@ test.describe('TrustedCertificatesList', () => {
             await expect(dialog.getByTestId('trusted-certificates-purpose-platform-deployment-hint')).toContainText(
                 'Change it in your Helm values or the Platform resource',
             );
+            await expect(dialog.locator('#trusted-certificates-purpose-platform-consequence')).not.toContainText('one deployment');
             await dialog.getByTestId('trusted-certificates-purpose-validation').check();
             await dialog.getByRole('button', { name: 'Update 1 certificate' }).click();
 
@@ -735,7 +736,7 @@ test.describe('TrustedCertificatesList', () => {
             ]);
         });
 
-        test('sends a mixed selection as one request per platform value', async ({ mount, page }) => {
+        test('leaves a row without Platform out for Remove when Validation is unticked on a mixed selection', async ({ mount, page }) => {
             const rows = [
                 bundleRow('tc-1', { purposes: [TrustedCertificatePurpose.Validation, TrustedCertificatePurpose.Platform] }),
                 row('tc-2'),
@@ -797,7 +798,9 @@ test.describe('TrustedCertificatesList', () => {
             const remove = page.getByTestId('trusted-certificates-remove-button');
             await expect(remove).toBeDisabled();
             await remove.hover();
-            await expect(page.getByRole('tooltip')).toHaveText('Platform trust is set in the deployment configuration');
+            await expect(page.getByRole('tooltip')).toHaveText(
+                'Platform trust is set in the deployment configuration. Change it in your Helm values or the Platform resource; it applies at the next start.',
+            );
 
             await tick(page, 'tc-3');
             await expect(remove).toBeEnabled();
