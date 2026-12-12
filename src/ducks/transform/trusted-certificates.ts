@@ -24,7 +24,6 @@ export function transformTrustedCertificateDtoToModel(trustedCertificate: Truste
 export function transformTrustedCertificatePlatformDtoToModel(platform: TrustedCertificatePlatformDto): TrustedCertificatePlatformModel {
     return {
         ...platform,
-        certificates: platform.certificates.map((certificate) => ({ ...certificate })),
         sync: platform.sync
             ? { ...platform.sync, lastApply: platform.sync.lastApply ? { ...platform.sync.lastApply } : undefined }
             : undefined,

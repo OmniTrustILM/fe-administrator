@@ -20,7 +20,6 @@ const row = (uuid: string): TrustedCertificateModel => ({
 const platform: TrustedCertificatePlatformModel = {
     managed: true,
     source: TrustedCertificatePlatformSource.Provisioning,
-    certificates: [],
     sync: { initialImportDone: true },
 };
 
@@ -104,7 +103,7 @@ describe('trustedCertificates slice', () => {
     test.each([
         [
             'update',
-            actions.updateTrustedCertificates({ request: { uuids: ['tc-1'], purposes: [TrustedCertificatePurpose.Platform] } }),
+            actions.updateTrustedCertificates({ requests: [{ uuids: ['tc-1'], purposes: [TrustedCertificatePurpose.Platform] }] }),
             actions.updateTrustedCertificatesSuccess({ result }),
             actions.updateTrustedCertificatesFailure({ error: 'x' }),
             'isUpdating',

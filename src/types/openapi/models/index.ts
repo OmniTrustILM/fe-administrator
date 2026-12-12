@@ -499,7 +499,6 @@ export * from './PaginationResponseDtoTrustedCertificateListDto';
 export * from './PaginationResponseDtoTspProfileListDto';
 export * from './PaginationResponseDtoVaultInstanceDto';
 export * from './PaginationResponseDtoVaultProfileDto';
-export * from './PlatformBundleCertificateDto';
 export * from './PlatformEnum';
 export * from './PlatformSettingsDto';
 export * from './PlatformSettingsUpdateDto';

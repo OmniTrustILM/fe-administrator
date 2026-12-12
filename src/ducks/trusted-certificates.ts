@@ -140,7 +140,8 @@ export const slice = createSlice({
             state.isAdding = false;
         },
 
-        updateTrustedCertificates: (state, _action: PayloadAction<{ request: TrustedCertificateUpdateRequestModel }>) => {
+        /** Sends the requests one after the other and reports their results as one. */
+        updateTrustedCertificates: (state, _action: PayloadAction<{ requests: TrustedCertificateUpdateRequestModel[] }>) => {
             state.isUpdating = true;
         },
 

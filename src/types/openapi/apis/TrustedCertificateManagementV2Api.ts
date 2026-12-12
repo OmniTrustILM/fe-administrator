@@ -122,7 +122,7 @@ export class TrustedCertificateManagementV2Api extends BaseAPI {
     }
 
     /**
-     * Whether ILM manages platform trust in this deployment and, when the deployment bundle is the source, the certificates it holds.
+     * Whether ILM manages platform trust in this deployment, where it comes from, and the health of its comparison with the platform or of the sync of the deployment configuration. Certificates trusted for the platform are rows of the trusted certificate list in every deployment.
      * Get platform trust
      */
     getPlatformTrustV2(): Observable<TrustedCertificatePlatformDto>;
