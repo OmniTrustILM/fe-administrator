@@ -1,7 +1,9 @@
 import { combineReducers, configureStore, type Middleware } from '@reduxjs/toolkit';
 import { useState } from 'react';
 import { Provider } from 'react-redux';
+import enumsReducer from 'ducks/enums';
 import signingProfilesReducer, { actions, initialState } from 'ducks/signing-profiles';
+import type { PlatformEnumModel } from 'types/enums';
 import { type SignatureFamilyDeclaration, SigningWorkflowType } from 'types/openapi';
 import type { ConnectorResponseModel } from 'types/connectors';
 import ContentSigningFormattingFields, { type ContentSigningFormattingDraft } from './ContentSigningFormattingFields';
@@ -34,25 +36,33 @@ function declarationsAnswerer(
     };
 }
 
-/** The picker over a store holding the given connectors. Its draft and declarations fetches are printed for assertions. */
+/**
+ * The picker over a store holding the given connectors and platform enums. Its draft and declarations fetches are printed for assertions,
+ * and a button per replacement draft puts it in place without the pickers, as a form reset does.
+ */
 export function ContentSigningFormattingFieldsTestWrapper({
     connectors,
     declarationsByConnector,
     initialDraft = {},
     signingProfileUuid,
     failedConnectorsFetch,
+    platformEnums = {},
+    replacementDrafts = [],
 }: Readonly<{
     connectors: Pick<ConnectorResponseModel, 'uuid' | 'name'>[];
     declarationsByConnector: DeclarationsByConnector;
     initialDraft?: ContentSigningFormattingDraft;
     signingProfileUuid?: string;
     failedConnectorsFetch?: { reason?: string };
+    platformEnums?: PlatformEnumModel;
+    replacementDrafts?: ContentSigningFormattingDraft[];
 }>) {
     const [requests, setRequests] = useState<DeclarationsRequest[]>([]);
     const [store] = useState(() =>
         configureStore({
-            reducer: combineReducers({ signingProfiles: signingProfilesReducer }),
+            reducer: combineReducers({ enums: enumsReducer, signingProfiles: signingProfilesReducer }),
             preloadedState: {
+                enums: { platformEnums },
                 signingProfiles: {
                     ...initialState,
                     signatureFormattingConnectors: connectors as ConnectorResponseModel[],
@@ -72,6 +82,11 @@ export function ContentSigningFormattingFieldsTestWrapper({
             <ContentSigningFormattingFields value={draft} onChange={setDraft} signingProfileUuid={signingProfileUuid} />
             <output data-testid="draft">{JSON.stringify(draft)}</output>
             <output data-testid="declarations-requests">{JSON.stringify(requests)}</output>
+            {replacementDrafts.map((replacement) => (
+                <button key={replacement.connectorUuid} type="button" onClick={() => setDraft(replacement)}>
+                    {`Replace draft with ${replacement.connectorUuid}`}
+                </button>
+            ))}
         </Provider>
     );
 }
