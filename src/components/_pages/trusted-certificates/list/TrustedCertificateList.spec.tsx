@@ -49,6 +49,16 @@ async function dispatchedOf(page: Page, type: string) {
     return recorded.filter((action) => action.type === `trustedCertificates/${type}`).map((action) => action.payload);
 }
 
+/** Ticks the rows and opens Update, where a mixed selection waits for a change before it can be sent. */
+async function openMixedUpdate(page: Page, uuids: string[]) {
+    for (const uuid of uuids) await tick(page, uuid);
+    await page.getByTestId('trusted-certificates-update-button').click();
+    const dialog = page.getByTestId('trusted-certificates-update-dialog');
+    await expect(dialog.getByTestId('trusted-certificates-update-mixed')).toContainText('different purposes');
+    await expect(dialog.getByRole('button', { name: `Update ${uuids.length} certificates` })).toBeDisabled();
+    return dialog;
+}
+
 test.describe('TrustedCertificatesList', () => {
     test('renders SaaS list with purpose, serial, status and state columns and enabled actions', async ({ mount, page }) => {
         const applied = row('tc-1', {
@@ -466,13 +476,7 @@ test.describe('TrustedCertificatesList', () => {
         const both = row('tc-1', { purposes: [TrustedCertificatePurpose.Validation, TrustedCertificatePurpose.Platform] });
         await mount(<TrustedCertificateListWithStore platform={saas} rows={[both, row('tc-2')]} trustActions={ALL} />);
 
-        await tick(page, 'tc-1');
-        await tick(page, 'tc-2');
-        await page.getByTestId('trusted-certificates-update-button').click();
-        const dialog = page.getByTestId('trusted-certificates-update-dialog');
-        await expect(dialog.getByTestId('trusted-certificates-update-mixed')).toContainText('different purposes');
-        await expect(dialog.getByRole('button', { name: 'Update 2 certificates' })).toBeDisabled();
-
+        const dialog = await openMixedUpdate(page, ['tc-1', 'tc-2']);
         await dialog.getByTestId('trusted-certificates-purpose-platform').check();
         await dialog.getByRole('button', { name: 'Update 2 certificates' }).click();
 
@@ -804,13 +808,7 @@ test.describe('TrustedCertificatesList', () => {
             ];
             await mount(<TrustedCertificateListWithStore platform={deployment()} rows={rows} trustActions={ALL} />);
 
-            await tick(page, 'tc-1');
-            await tick(page, 'tc-3');
-            await page.getByTestId('trusted-certificates-update-button').click();
-            const dialog = page.getByTestId('trusted-certificates-update-dialog');
-            await expect(dialog.getByTestId('trusted-certificates-update-mixed')).toContainText('different purposes');
-            await expect(dialog.getByRole('button', { name: 'Update 2 certificates' })).toBeDisabled();
-
+            const dialog = await openMixedUpdate(page, ['tc-1', 'tc-3']);
             await dialog.getByTestId('trusted-certificates-purpose-validation').check();
             await dialog.getByRole('button', { name: 'Update 2 certificates' }).click();
 
