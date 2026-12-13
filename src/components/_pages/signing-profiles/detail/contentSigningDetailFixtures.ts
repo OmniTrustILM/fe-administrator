@@ -38,6 +38,12 @@ export const signedProfile: SigningProfileDto = {
     } as ContentSigningWorkflowDto,
 };
 
+/** A profile that lets requests set one attribute of the signature appearance group, by its own name. */
+export const memberAllowingProfile: SigningProfileDto = {
+    ...savedProfile,
+    workflow: { ...savedWorkflow, allowedSigningRequestAttributes: ['stamp-page'] } as ContentSigningWorkflowDto,
+};
+
 /** A SIGNED profile on a connector whose family declares only the SIGNED level. */
 export const signedOnlyCore: DetailCoreAnswers = {
     ...detailCore,

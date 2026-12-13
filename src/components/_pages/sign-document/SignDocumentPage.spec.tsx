@@ -4,6 +4,7 @@ import { expect, type Locator, type Page, test } from '../../../../playwright/ct
 import { completeBufferRead, completeFileRead, failBufferRead, holdBufferReads, holdFileReads } from '../../../../playwright/fileReads';
 import {
     listed,
+    pageOnlyProfile,
     placementGroup,
     placingProfile,
     reasonOnlyProfile,
@@ -69,6 +70,14 @@ test.describe('SignDocumentPage', () => {
         await expect(component.getByTestId('select-signingProfile-trigger')).toHaveText('Placing PAdES');
         await expect(component.getByLabel('Stamp Left')).toBeVisible();
         await expect(component.getByLabel('Signing Reason')).toBeVisible();
+    });
+
+    test('offers one attribute of a group that the profile allows by its name and keeps the rest of the group off', async ({ mount }) => {
+        const core = { ...signCore, signableProfiles: [listed(pageOnlyProfile)], profiles: [pageOnlyProfile] };
+        const component = await mount(<SignDocumentPageTestWrapper core={core} route={`/signdocument/${pageOnlyProfile.uuid}`} />);
+
+        await expect(component.getByLabel('Stamp Page')).toHaveCount(1);
+        await expect(component.getByLabel('Stamp Left')).toHaveCount(0);
     });
 
     test('says why a profile the route names cannot sign', async ({ mount }) => {
