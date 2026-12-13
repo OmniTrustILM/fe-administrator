@@ -25,32 +25,21 @@ describe('trusted-certificates transforms', () => {
         expect(result.purposes).not.toBe(dto.purposes);
     });
 
-    test('transformTrustedCertificatePlatformDtoToModel copies the platform and its bundle', () => {
+    test('transformTrustedCertificatePlatformDtoToModel copies the sync of the deployment configuration', () => {
         const dto = {
             managed: false,
             source: TrustedCertificatePlatformSource.Deployment,
-            certificates: [
-                {
-                    subject: 'CN=A',
-                    issuer: 'CN=A',
-                    serialNumber: '01',
-                    fingerprint: 'ab',
-                    notBefore: '2026-01-01T00:00:00Z',
-                    notAfter: '2027-01-01T00:00:00Z',
-                    expiring: false,
-                },
-            ],
+            sync: { initialImportDone: false, lastError: 'Some certificates of the deployment configuration could not be synced' },
         };
         const result = transformTrustedCertificatePlatformDtoToModel(dto);
         expect(result).toEqual(dto);
-        expect(result.certificates).not.toBe(dto.certificates);
+        expect(result.sync).not.toBe(dto.sync);
     });
 
     test('transformTrustedCertificatePlatformDtoToModel copies the sync health and its last deployment', () => {
         const dto = {
             managed: true,
             source: TrustedCertificatePlatformSource.Provisioning,
-            certificates: [],
             sync: {
                 initialImportDone: true,
                 lastApply: { deploymentId: 'dep-7', state: TrustedCertificateApplyState.Failed, startedAt: '2026-11-30T10:00:00Z' },

@@ -140,7 +140,8 @@ export const slice = createSlice({
             state.isAdding = false;
         },
 
-        updateTrustedCertificates: (state, _action: PayloadAction<{ request: TrustedCertificateUpdateRequestModel }>) => {
+        /** Sends the requests one after the other and reports their results as one. */
+        updateTrustedCertificates: (state, _action: PayloadAction<{ requests: TrustedCertificateUpdateRequestModel[] }>) => {
             state.isUpdating = true;
         },
 
@@ -149,8 +150,10 @@ export const slice = createSlice({
             state.isUpdating = false;
         },
 
+        // A split update may have applied its first request before a later one failed, so the list is read again.
         updateTrustedCertificatesFailure: (state, _action: Failure) => {
             state.isUpdating = false;
+            state.listBackgroundRefreshToken += 1;
         },
 
         removeTrustedCertificates: (state, _action: PayloadAction<{ request: TrustedCertificateRemoveRequestModel }>) => {

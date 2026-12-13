@@ -44,7 +44,7 @@ const listedRow = {
     archived: false,
 };
 
-const platform = { managed: true, source: TrustedCertificatePlatformSource.Provisioning, certificates: [] };
+const platform = { managed: true, source: TrustedCertificatePlatformSource.Provisioning };
 
 const bulkResult = { items: [{ reference: 'cert-1', uuid: 'tc-2', success: true }] };
 
@@ -276,17 +276,6 @@ describe('trusted certificates epics', () => {
 
     test.each([
         [
-            4,
-            'updateTrustedCertificatesV2',
-            'trustedCertificateUpdateRequestDto',
-            trustedCertificatesActions.updateTrustedCertificates({
-                request: { uuids: ['tc-1'], purposes: [TrustedCertificatePurpose.Validation] },
-            }),
-            trustedCertificatesActions.updateTrustedCertificatesSuccess({ result: bulkResult }),
-            trustedCertificatesActions.updateTrustedCertificatesFailure.type,
-            'Failed to update Trusted Certificates',
-        ],
-        [
             5,
             'removeTrustedCertificatesV2',
             'trustedCertificateRemoveRequestDto',
@@ -331,6 +320,49 @@ describe('trusted certificates epics', () => {
             expect(failed[1]).toEqual(appRedirectActions.fetchError({ error: err, message }));
         },
     );
+
+    test('updateTrustedCertificates sends every request it is given and reports their results as one', async () => {
+        const withPlatform = { uuids: ['tc-1'], purposes: [TrustedCertificatePurpose.Validation, TrustedCertificatePurpose.Platform] };
+        const withoutPlatform = { uuids: ['tc-2'], purposes: [TrustedCertificatePurpose.Validation] };
+        const sent: any[] = [];
+        const answers = [
+            { items: [{ reference: 'tc-1', uuid: 'tc-1', success: true }] },
+            { items: [{ reference: 'tc-2', uuid: 'tc-2', success: false, message: 'Certificate is archived' }] },
+        ];
+
+        const emitted = await runEpic(
+            4,
+            trustedCertificatesActions.updateTrustedCertificates({ requests: [withPlatform, withoutPlatform] }),
+            {
+                trustedCertificates: {
+                    updateTrustedCertificatesV2: (args: any) => {
+                        sent.push(args);
+                        return of(answers[sent.length - 1]);
+                    },
+                },
+            },
+        );
+
+        expect(sent).toEqual([
+            { trustedCertificateUpdateRequestDto: withPlatform },
+            { trustedCertificateUpdateRequestDto: withoutPlatform },
+        ]);
+        expect(emitted).toEqual([
+            trustedCertificatesActions.updateTrustedCertificatesSuccess({ result: { items: [...answers[0].items, ...answers[1].items] } }),
+        ]);
+    });
+
+    test('updateTrustedCertificates fails with fetchError when a request fails', async () => {
+        const err = new Error('failed');
+        const action = trustedCertificatesActions.updateTrustedCertificates({
+            requests: [{ uuids: ['tc-1'], purposes: [TrustedCertificatePurpose.Validation] }],
+        });
+
+        const failed = await runEpic(4, action, { trustedCertificates: { updateTrustedCertificatesV2: () => throwError(() => err) } }, 2);
+
+        expect(failed[0].type).toBe(trustedCertificatesActions.updateTrustedCertificatesFailure.type);
+        expect(failed[1]).toEqual(appRedirectActions.fetchError({ error: err, message: 'Failed to update Trusted Certificates' }));
+    });
 
     test('getPreselectedCandidate reads the certificate and keeps what the picker shows of it', async () => {
         const emitted = await runEpic(7, trustedCertificatesActions.getPreselectedCandidate({ uuid: 'cert-z' }));
