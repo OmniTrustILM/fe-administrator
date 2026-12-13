@@ -321,7 +321,7 @@ describe('trusted certificates epics', () => {
         },
     );
 
-    test('updateTrustedCertificates sends its requests in turn and reports their results as one', async () => {
+    test('updateTrustedCertificates sends every request it is given and reports their results as one', async () => {
         const withPlatform = { uuids: ['tc-1'], purposes: [TrustedCertificatePurpose.Validation, TrustedCertificatePurpose.Platform] };
         const withoutPlatform = { uuids: ['tc-2'], purposes: [TrustedCertificatePurpose.Validation] };
         const sent: any[] = [];
