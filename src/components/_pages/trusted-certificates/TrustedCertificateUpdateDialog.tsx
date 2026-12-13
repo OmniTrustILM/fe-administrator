@@ -134,7 +134,7 @@ export default function TrustedCertificateUpdateDialog({ isOpen, onClose, rows, 
                     )}
                     <p className="text-xs text-content-subtle">
                         {platformFromDeployment
-                            ? 'Sets Validation on every selected certificate; Platform stays as the deployment configuration sets it.'
+                            ? 'Sets Validation on every selected certificate.'
                             : 'Sets the ticked purposes on every selected certificate.'}
                     </p>
                     {!platformFromDeployment && (

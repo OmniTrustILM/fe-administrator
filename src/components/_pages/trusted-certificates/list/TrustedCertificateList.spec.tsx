@@ -728,6 +728,8 @@ test.describe('TrustedCertificatesList', () => {
                 'Change it in your Helm values or the Platform resource',
             );
             await expect(dialog.locator('#trusted-certificates-purpose-platform-consequence')).not.toContainText('one deployment');
+            await expect(dialog).toContainText('Sets Validation on every selected certificate.');
+            await expect(dialog).not.toContainText('Platform stays as the deployment configuration sets it');
             await dialog.getByTestId('trusted-certificates-purpose-validation').check();
             await dialog.getByRole('button', { name: 'Update 1 certificate' }).click();
 
