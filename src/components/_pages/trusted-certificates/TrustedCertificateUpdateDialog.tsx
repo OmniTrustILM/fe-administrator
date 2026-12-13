@@ -29,8 +29,7 @@ const hasValidation = (row: TrustedCertificateModel) => row.purposes.includes(Tr
 
 const uuidsOf = (rows: TrustedCertificateModel[]) => rows.map((row) => row.uuid);
 
-/** The Platform checkbox where the deployment sets platform trust: the value of the selected rows. */
-const deploymentPlatformOf = (rows: TrustedCertificateModel[]): DeploymentPlatform => {
+const platformCheckboxState = (rows: TrustedCertificateModel[]): DeploymentPlatform => {
     const withPlatform = rows.filter(hasPlatformPurpose).length;
     if (withPlatform === rows.length) return 'all';
     return withPlatform === 0 ? 'none' : 'some';
@@ -120,7 +119,7 @@ export default function TrustedCertificateUpdateDialog({ isOpen, onClose, rows, 
                         value={purposes}
                         onChange={choose}
                         managed={!platformFromDeployment}
-                        deploymentPlatform={platformFromDeployment ? deploymentPlatformOf(rows) : undefined}
+                        deploymentPlatform={platformFromDeployment ? platformCheckboxState(rows) : undefined}
                     />
                     {keptForRemove.length > 0 && (
                         <Callout severity="warning" dataTestId="trusted-certificates-update-use-remove">

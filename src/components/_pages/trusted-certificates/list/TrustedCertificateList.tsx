@@ -29,7 +29,7 @@ import { dateFormatter, formatTimeAgo } from 'utils/dateUtil';
 import { expiryBadge, formatTrustedCertificateValue } from 'utils/trusted-certificate';
 import { useActionAvailability } from 'utils/useActionAvailability';
 
-import { DEPLOYMENT_CHANGE_HINT, DEPLOYMENT_PLATFORM_HINT, hasPlatformPurpose } from '../deploymentTrust';
+import { DEPLOYMENT_PLATFORM_CHANGE_HINT, DEPLOYMENT_PLATFORM_HINT, hasPlatformPurpose } from '../deploymentTrust';
 import LastPlatformDeployment from '../LastPlatformDeployment';
 import PlatformStateCell from '../PlatformStateCell';
 import PurposeChips from '../PurposeChips';
@@ -87,7 +87,7 @@ function platformBanner(platform: TrustedCertificatePlatformModel | undefined, r
 function footerNote(checkedAt: string | undefined, source: TrustedCertificatePlatformSource | undefined): string | undefined {
     if (checkedAt) return `Platform state checked ${sinceNow(checkedAt)}.`;
     if (source === TrustedCertificatePlatformSource.Deployment) {
-        return `Platform trust comes from the deployment configuration and cannot be changed here. ${DEPLOYMENT_CHANGE_HINT}`;
+        return `Platform trust comes from the deployment configuration and cannot be changed here. ${DEPLOYMENT_PLATFORM_CHANGE_HINT}`;
     }
     return undefined;
 }
@@ -390,7 +390,7 @@ export const TrustedCertificatesList = () => {
                     </div>
                 }
                 buttons={[
-                    { color: 'danger', onClick: onRemoveConfirmed, body: 'Remove' },
+                    { color: 'danger', onClick: onRemoveConfirmed, body: 'Remove', disabled: removableRows.length === 0 },
                     { color: 'secondary', variant: 'outline', onClick: () => setRemoveOpen(false), body: 'Cancel' },
                 ]}
             />

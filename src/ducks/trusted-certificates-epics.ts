@@ -181,7 +181,7 @@ const updateTrustedCertificates: AppEpic = (action$, _state$, deps) => {
         filter(slice.actions.updateTrustedCertificates.match),
         mergeMap((action) =>
             bulkOutcome(
-                // One after the other: where the deployment sets platform trust, a selection is split by platform purpose.
+                // Where the deployment sets platform trust, the dialog splits a selection by platform purpose.
                 concat(
                     ...action.payload.requests.map((request) =>
                         deps.apiClients.trustedCertificates.updateTrustedCertificatesV2({

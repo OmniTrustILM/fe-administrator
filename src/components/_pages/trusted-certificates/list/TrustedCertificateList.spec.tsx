@@ -360,6 +360,17 @@ test.describe('TrustedCertificatesList', () => {
         await expect(page.getByTestId('trusted-certificates-remove-button')).toBeDisabled();
     });
 
+    test('offers no removal from an open Remove dialog once its rows leave the page', async ({ mount, page }) => {
+        await mount(<TrustedCertificateListWithStore platform={saas} rows={[row('tc-1')]} trustActions={ALL} />);
+
+        await tick(page, 'tc-1');
+        await page.getByTestId('trusted-certificates-remove-button').click();
+        await page.getByTestId('simulate-relist-empty').dispatchEvent('click');
+
+        const dialog = page.getByTestId('trusted-certificates-remove-dialog');
+        await expect(dialog.getByRole('button', { name: 'Remove', exact: true })).toBeDisabled();
+    });
+
     test('offers no Re-apply while another write runs', async ({ mount, page }) => {
         const failed = row('tc-1', {
             purposes: [TrustedCertificatePurpose.Platform],
@@ -783,6 +794,28 @@ test.describe('TrustedCertificatesList', () => {
                         { uuids: ['tc-2'], purposes: ['validation'] },
                     ],
                 },
+            ]);
+        });
+
+        test('asks for a Validation choice before updating bundle rows that differ in it', async ({ mount, page }) => {
+            const rows = [
+                bundleRow('tc-1', { purposes: [TrustedCertificatePurpose.Validation, TrustedCertificatePurpose.Platform] }),
+                bundleRow('tc-3'),
+            ];
+            await mount(<TrustedCertificateListWithStore platform={deployment()} rows={rows} trustActions={ALL} />);
+
+            await tick(page, 'tc-1');
+            await tick(page, 'tc-3');
+            await page.getByTestId('trusted-certificates-update-button').click();
+            const dialog = page.getByTestId('trusted-certificates-update-dialog');
+            await expect(dialog.getByTestId('trusted-certificates-update-mixed')).toContainText('different purposes');
+            await expect(dialog.getByRole('button', { name: 'Update 2 certificates' })).toBeDisabled();
+
+            await dialog.getByTestId('trusted-certificates-purpose-validation').check();
+            await dialog.getByRole('button', { name: 'Update 2 certificates' }).click();
+
+            expect(await dispatchedOf(page, 'updateTrustedCertificates')).toEqual([
+                { requests: [{ uuids: ['tc-1', 'tc-3'], purposes: ['validation', 'platform'] }] },
             ]);
         });
 
