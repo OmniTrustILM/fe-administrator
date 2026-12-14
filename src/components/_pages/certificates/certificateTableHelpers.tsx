@@ -253,7 +253,7 @@ export function buildCertificateCellRegistry(opts: BuildCertificateRowColumnsOpt
         ),
         // Beyond the default set: catalogued fields the listing DTO carries, so each is a column a user
         // may pick. A catalogued field absent from here is one the listing cannot supply, and the
-        // registry is what decides whether the picker offers a property column at all.
+        // registry is what decides whether the add-column menu offers a property column at all.
         'property:SUBJECTDN': (certificate) => certificate.subjectDn,
         'property:ISSUERDN': (certificate) => certificate.issuerDn,
         'property:ISSUER_SERIAL_NUMBER': (certificate) => certificate.issuerSerialNumber,

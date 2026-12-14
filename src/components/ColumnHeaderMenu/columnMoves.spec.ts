@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { moveColumn } from 'utils/columnPicker';
+import { moveColumn } from 'utils/columnCatalogue';
 import { type ColumnBounds, type ColumnMove, getInsertionSlot, getMoveTarget } from './columnMoves';
 
 const columns = ['a', 'b', 'c', 'd'];

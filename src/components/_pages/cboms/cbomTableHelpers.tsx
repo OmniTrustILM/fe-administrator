@@ -28,7 +28,7 @@ function countColumn(fieldIdentifier: string, catalogueLabel: string, label: str
     };
 }
 
-/** The platform default column set for the CBOM inventory: what the page shipped before the picker. */
+/** The platform default column set for the CBOM inventory. */
 export const CBOM_COLUMNS: ColumnDefinition[] = [
     {
         fieldSource: FilterFieldSource.Property,
@@ -68,7 +68,7 @@ export function buildCbomCellRegistry({
         'property:CBOM_PROTOCOLS_COUNT': (cbom) => toFiniteNumber(cbom.protocols),
         'property:CBOM_CRYPTO_MATERIAL_COUNT': (cbom) => toFiniteNumber(cbom.cryptoMaterial),
         'property:CBOM_TOTAL_ASSETS_COUNT': (cbom) => toFiniteNumber(cbom.totalAssets),
-        // Beyond the default set: catalogued and renderable, so the picker offers them.
+        // Beyond the default set: catalogued and renderable, so the add-column menu offers them.
         'property:CBOM_TIMESTAMP': (cbom) =>
             cbom.timestamp ? <span className="whitespace-nowrap">{dateFormatter(cbom.timestamp)}</span> : null,
         'property:CBOM_ASSET_SYNC_STATE': (cbom) => (cbom.assetSyncState ? getEnumLabel(assetSyncStateEnum, cbom.assetSyncState) : null),

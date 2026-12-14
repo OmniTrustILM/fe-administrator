@@ -49,6 +49,6 @@ export interface SourcedCatalogueField extends SearchFieldDataDto {
  * A stored column resolved against the catalogue. `available: false` marks one whose field the
  * catalogue no longer publishes — a deleted custom attribute, or a renamed metadata identifier.
  */
-export interface PickerColumn extends ColumnDefinition {
+export interface ResolvedColumn extends ColumnDefinition {
     available: boolean;
 }

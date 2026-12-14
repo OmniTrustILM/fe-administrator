@@ -1,5 +1,5 @@
 import { FilterFieldSource, type SearchFieldDataByGroupDto } from 'types/openapi';
-import type { ColumnDefinition, PickerColumn, SourcedCatalogueField } from 'types/tableColumns';
+import type { ColumnDefinition, ResolvedColumn, SourcedCatalogueField } from 'types/tableColumns';
 import { getColumnKey } from './tableColumns';
 
 /** The order sources are offered in: object properties first, then the attribute sources. */
@@ -9,12 +9,6 @@ const SOURCE_ORDER: readonly FilterFieldSource[] = [
     FilterFieldSource.Meta,
     FilterFieldSource.Data,
 ];
-
-/** Fields the catalogue publishes under one source, after searching. */
-export interface CatalogueFieldGroup {
-    source: FilterFieldSource;
-    fields: SourcedCatalogueField[];
-}
 
 /**
  * The fields of a column catalogue, flattened and each stamped with the source it was published
@@ -62,7 +56,10 @@ export function matchesFieldSearch(field: SourcedCatalogueField, search: string)
  * is dropped rather than rendered as an empty heading — a resource with no custom attributes should
  * not appear to have an empty custom section.
  */
-export function groupCatalogueFields(fields: SourcedCatalogueField[], search: string): CatalogueFieldGroup[] {
+export function groupCatalogueFields(
+    fields: SourcedCatalogueField[],
+    search: string,
+): { source: FilterFieldSource; fields: SourcedCatalogueField[] }[] {
     return SOURCE_ORDER.map((source) => ({
         source,
         fields: fields.filter((field) => field.fieldSource === source && matchesFieldSearch(field, search)),
@@ -100,7 +97,7 @@ export function resolveColumns(
     stored: ColumnDefinition[],
     fields: SourcedCatalogueField[],
     standardColumns: readonly ColumnDefinition[] = [],
-): PickerColumn[] {
+): ResolvedColumn[] {
     const byKey = new Map(fields.map((field) => [getColumnKey(field), field]));
     const standardByKey = new Map(standardColumns.map((column) => [getColumnKey(column), column]));
 

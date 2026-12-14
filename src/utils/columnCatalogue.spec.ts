@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AttributeContentType, FilterFieldSource, FilterFieldType, type SearchFieldDataByGroupDto } from 'types/openapi';
 import type { ColumnDefinition, SourcedCatalogueField } from 'types/tableColumns';
-import { getDropIndex, groupCatalogueFields, moveColumn, resolveColumns, toCatalogueFields, toColumnDefinition } from './columnPicker';
+import { getDropIndex, groupCatalogueFields, moveColumn, resolveColumns, toCatalogueFields, toColumnDefinition } from './columnCatalogue';
 
 const field = (overrides: Partial<SourcedCatalogueField> = {}): SourcedCatalogueField =>
     ({
