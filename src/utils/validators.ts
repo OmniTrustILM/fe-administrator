@@ -197,6 +197,14 @@ export const validateDuration =
             : `Invalid duration. Should be formatted as: ${denominations.map((d) => '0' + d).join(' ')}.`;
     };
 
+// A duration whose every part is zero (0h, 0d 0h). Says nothing about the format: pair it with validateDuration.
+export const validatePositiveDuration =
+    (message = 'Duration must be positive') =>
+    (value: string) => {
+        const parts = value?.match(/\d+/g);
+        return parts?.every((part) => Number(part) === 0) ? message : undefined;
+    };
+
 export const validateQuartzCronExpression = () => (value: string) => {
     const unwrapped = getValueFromObject(value);
     // Keep the unwrapped {label,value}/{data} string when present; otherwise fall back to the raw
