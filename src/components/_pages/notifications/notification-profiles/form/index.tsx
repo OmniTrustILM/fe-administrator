@@ -22,6 +22,7 @@ import {
     validateRequired,
     validateNonZeroInteger,
     validateDuration,
+    validatePositiveDuration,
 } from 'utils/validators';
 import { buildValidationRules, getFieldErrorMessage } from 'utils/validators-helper';
 import { NotificationDataCategory, PlatformEnum, RecipientType } from 'types/openapi';
@@ -316,7 +317,10 @@ export default function NotificationProfileForm({
                         <Controller
                             name="frequency"
                             control={control}
-                            rules={buildValidationRules([validateDuration(['d', 'h'])])}
+                            rules={buildValidationRules([
+                                validateDuration(['d', 'h']),
+                                validatePositiveDuration('Frequency must be positive'),
+                            ])}
                             render={({ field, fieldState }) => (
                                 <>
                                     <TextInput

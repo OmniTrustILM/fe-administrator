@@ -13,6 +13,7 @@ import {
     validateMinimum,
     validateRange,
     validateDuration,
+    validatePositiveDuration,
     composeValidators,
     validateRoutelessUrl,
     validateUrlWithRoute,
@@ -205,6 +206,35 @@ describe('validators', () => {
             const result = validateDuration(['h', 'm'])('invalid');
             expect(result).toContain('0h');
             expect(result).toContain('0m');
+        });
+    });
+
+    describe('validatePositiveDuration', () => {
+        test('should reject a duration whose every part is zero', () => {
+            expect(validatePositiveDuration()('0h')).toBe('Duration must be positive');
+            expect(validatePositiveDuration()('0d')).toBe('Duration must be positive');
+            expect(validatePositiveDuration()('0d 0h')).toBe('Duration must be positive');
+            expect(validatePositiveDuration()('00h')).toBe('Duration must be positive');
+        });
+
+        test('should accept a duration with a non-zero part', () => {
+            expect(validatePositiveDuration()('1h')).toBeUndefined();
+            expect(validatePositiveDuration()('0d 4h')).toBeUndefined();
+            expect(validatePositiveDuration()('10d')).toBeUndefined();
+        });
+
+        test('should accept an empty or undefined value', () => {
+            expect(validatePositiveDuration()('')).toBeUndefined();
+            expect(validatePositiveDuration()('   ')).toBeUndefined();
+            expect(validatePositiveDuration()(undefined as unknown as string)).toBeUndefined();
+        });
+
+        test('should leave a value without numbers to the format check', () => {
+            expect(validatePositiveDuration()('invalid')).toBeUndefined();
+        });
+
+        test('should use the given message', () => {
+            expect(validatePositiveDuration('Frequency must be positive')('0h')).toBe('Frequency must be positive');
         });
     });
 
