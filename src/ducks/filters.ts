@@ -57,8 +57,7 @@ export type ListPaging = {
  * and the page it was on, because that page belongs to that ordering alone.
  */
 export type HandedInFilters =
-    | { source: 'drill-down'; scope: string }
-    | { source: 'return'; position?: ViewPosition; sort?: ColumnSort; paging?: ListPaging };
+    { source: 'drill-down'; scope: string } | { source: 'return'; position?: ViewPosition; sort?: ColumnSort; paging?: ListPaging };
 
 /**
  * What a list with a view strip held when it unmounted, kept while the user stays inside the list's route

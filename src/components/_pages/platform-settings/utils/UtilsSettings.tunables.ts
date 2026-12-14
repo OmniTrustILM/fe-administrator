@@ -1,10 +1,7 @@
 import type { IntegerTunable } from '../tunables';
 
 export type CbomSyncTunableName =
-    | 'cbomSyncOverlapSeconds'
-    | 'cbomSyncSkippedRetryRuns'
-    | 'cbomSyncMaxIngestDocuments'
-    | 'cbomSyncSkipRetentionDays';
+    'cbomSyncOverlapSeconds' | 'cbomSyncSkippedRetryRuns' | 'cbomSyncMaxIngestDocuments' | 'cbomSyncSkipRetentionDays';
 
 type CbomSyncTunable = IntegerTunable<CbomSyncTunableName>;
 
