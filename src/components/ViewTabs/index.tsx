@@ -10,7 +10,7 @@ import type { SearchFilterModel } from 'types/certificate';
 import type { ListViewModel, ListViewRequestModel, ViewSlice } from 'types/listViews';
 import type { Resource, SearchFieldDataByGroupDto } from 'types/openapi';
 import type { ColumnDefinition } from 'types/tableColumns';
-import { toCatalogueFields } from 'utils/columnPicker';
+import { toCatalogueFields } from 'utils/columnCatalogue';
 import {
     areFiltersDifferent,
     STANDARD_VIEW_ID,

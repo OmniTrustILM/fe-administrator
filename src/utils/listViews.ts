@@ -17,8 +17,8 @@ import {
     type Resource,
     type SearchFieldDataByGroupDto,
 } from 'types/openapi';
-import type { ColumnDefinition, PickerColumn, SourcedCatalogueField } from 'types/tableColumns';
-import { resolveColumns } from './columnPicker';
+import type { ColumnDefinition, ResolvedColumn, SourcedCatalogueField } from 'types/tableColumns';
+import { resolveColumns } from './columnCatalogue';
 import { type ColumnSort, getColumnHeading, getColumnKey, getSortKey } from './tableColumns';
 
 /**
@@ -445,7 +445,7 @@ export function resolveView(
 }
 
 /** A resolved column without the availability marker, which the table has no use for. */
-function toDefinition({ available, ...definition }: PickerColumn): ColumnDefinition {
+function toDefinition({ available, ...definition }: ResolvedColumn): ColumnDefinition {
     return definition;
 }
 
@@ -532,7 +532,7 @@ export function isSliceDirty(stored: ViewSlice, current: ViewSlice, against: 'st
  */
 export function toStoredColumnsKeepingUnavailable(
     rendered: readonly ColumnDefinition[],
-    resolved: readonly PickerColumn[],
+    resolved: readonly ResolvedColumn[],
 ): ListViewColumnModel[] {
     const stored = toStoredColumns(rendered);
     const renderedKeys = new Set(rendered.map(getColumnKey));

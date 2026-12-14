@@ -28,7 +28,7 @@ import { selectors as listViewSelectors } from 'ducks/listViews';
 import type { ViewSlice } from 'types/listViews';
 import { FilterFieldSource, type Resource } from 'types/openapi';
 import type { ColumnDefinition, SourcedCatalogueField } from 'types/tableColumns';
-import { moveColumn, toCatalogueFields } from 'utils/columnPicker';
+import { moveColumn, toCatalogueFields } from 'utils/columnCatalogue';
 import { storableColumnTest } from 'utils/listViews';
 import type { Availability } from 'utils/availability';
 import {

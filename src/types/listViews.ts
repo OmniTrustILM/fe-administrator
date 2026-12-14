@@ -1,6 +1,6 @@
 import type { ColumnSort } from 'utils/tableColumns';
 import type { SearchFilterModel } from './certificate';
-import type { ColumnDefinition, PickerColumn } from './tableColumns';
+import type { ColumnDefinition, ResolvedColumn } from './tableColumns';
 
 export type {
     ListViewColumnDto,
@@ -30,7 +30,7 @@ export interface ViewSlice {
 /** A stored view resolved against the live column catalogue. See `resolveView` for the rules. */
 export interface ResolvedView {
     /** Every stored column in its stored order, available or not. */
-    columns: PickerColumn[];
+    columns: ResolvedColumn[];
     /** The columns the table renders: the available ones, or the platform set when none resolved. */
     renderable: ColumnDefinition[];
     /** Whether nothing resolved at all, so the render fell back to the platform column set. */
