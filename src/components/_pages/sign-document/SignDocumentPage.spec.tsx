@@ -10,6 +10,7 @@ import {
     reasonOnlyProfile,
     signCore,
     timestampedProfile,
+    visibleSignatureAttribute,
     visibleSignatureValues,
 } from './signDocumentFixtures';
 import { SignDocumentPageTestWrapper } from './SignDocumentPageTestWrapper';
@@ -403,7 +404,11 @@ test.describe('SignDocumentPage', () => {
     test('lists the reasons a refused request gives', async ({ mount }) => {
         const core = {
             ...signCore,
-            signAnswer: { kind: 'failed' as const, status: 422, reasons: ['Attribute placementPage is not allowed'] },
+            signAnswer: {
+                kind: 'failed' as const,
+                status: 422,
+                refusal: { causes: [{ reason: 'Attribute placementPage is not allowed' }] },
+            },
         };
         const component = await mount(<SignDocumentPageTestWrapper core={core} route={`/signdocument/${placingProfile.uuid}`} />);
         await chooseDocument(component, 'contract.pdf', await pdfBytes());
@@ -411,6 +416,175 @@ test.describe('SignDocumentPage', () => {
 
         await expect(component.getByTestId('sign-failed')).toContainText('Signing was refused (422).');
         await expect(component.getByTestId('sign-failed')).toContainText('Attribute placementPage is not allowed');
+    });
+
+    test('marks each refused attribute the page shows and lists the other causes with their label', async ({ mount }) => {
+        const core = {
+            ...signCore,
+            signingProfileAttributes: [visibleSignatureAttribute],
+            signAnswer: {
+                kind: 'failed' as const,
+                status: 422,
+                refusal: {
+                    detail: "Item 'contract.pdf': the formatting connector refuses 4 attributes.",
+                    itemIdentifier: 'contract.pdf',
+                    causes: [
+                        { name: 'reason', reason: 'reason is too long' },
+                        { name: 'visibleSignature', reason: 'No placement mode is set', fillableBy: placementGroup },
+                        { name: 'signatureText', reason: 'signatureText is blank', fillableBy: 'placementPage' },
+                        { reason: 'The batch is too large.' },
+                    ],
+                },
+            },
+        };
+        const component = await mount(<SignDocumentPageTestWrapper core={core} route={`/signdocument/${placingProfile.uuid}`} />);
+        await chooseDocument(component, 'contract.pdf', await pdfBytes());
+        await component.getByRole('button', { name: 'Sign', exact: true }).click();
+
+        const result = component.getByTestId('sign-failed');
+        await expect(result).toContainText("Item 'contract.pdf': the formatting connector refuses 4 attributes.");
+        await expect(result.getByRole('listitem')).toHaveText([
+            'Visible Signature — No placement mode is set. Set a value in Visible signature placement.',
+            'signatureText — signatureText is blank. Set a value in Visible signature placement: Stamp Page.',
+            'The batch is too large.',
+        ]);
+        await expect(component.getByLabel('Signing Reason')).toHaveAttribute('aria-invalid', 'true');
+        await expect(component.getByText('reason is too long')).toBeVisible();
+    });
+
+    test('clears the reason beside a field once the tester edits it', async ({ mount }) => {
+        const core = {
+            ...signCore,
+            signAnswer: {
+                kind: 'failed' as const,
+                status: 422,
+                refusal: { detail: 'Refused.', causes: [{ name: 'reason', reason: 'reason is too long' }] },
+            },
+        };
+        const component = await mount(<SignDocumentPageTestWrapper core={core} route={`/signdocument/${placingProfile.uuid}`} />);
+        await chooseDocument(component, 'contract.pdf', await pdfBytes());
+        await component.getByRole('button', { name: 'Sign', exact: true }).click();
+        await expect(component.getByText('reason is too long')).toBeVisible();
+
+        await typeInto(component.getByLabel('Signing Reason'), 'Approved');
+
+        await expect(component.getByText('reason is too long')).toHaveCount(0);
+    });
+
+    test('clears the reason beside a field when the tester picks another document', async ({ mount }) => {
+        const core = {
+            ...signCore,
+            signAnswer: {
+                kind: 'failed' as const,
+                status: 422,
+                refusal: { detail: 'Refused.', causes: [{ name: 'reason', reason: 'reason is too long' }] },
+            },
+        };
+        const component = await mount(<SignDocumentPageTestWrapper core={core} route={`/signdocument/${placingProfile.uuid}`} />);
+        await chooseDocument(component, 'contract.pdf', await pdfBytes());
+        await component.getByRole('button', { name: 'Sign', exact: true }).click();
+        await expect(component.getByText('reason is too long')).toBeVisible();
+
+        await chooseDocument(component, 'other.pdf', await pdfBytes());
+
+        await expect(component.getByText('reason is too long')).toHaveCount(0);
+    });
+
+    test('shows the reason beside a refused stamp image and signs again once the image is replaced', async ({ mount }) => {
+        const core = {
+            ...signCore,
+            signAnswer: {
+                kind: 'failed' as const,
+                status: 422,
+                refusal: { detail: 'Refused.', causes: [{ name: 'visibleSignatureImage', reason: 'The stamp image cannot be read.' }] },
+            },
+        };
+        const component = await mount(<SignDocumentPageTestWrapper core={core} route={`/signdocument/${placingProfile.uuid}`} />);
+        await chooseDocument(component, 'contract.pdf', await pdfBytes());
+        await component.getByRole('button', { name: 'Sign', exact: true }).click();
+
+        const stampImageContent = component.locator('input[id$="visibleSignatureImage-content"]');
+        await expect(stampImageContent).toHaveAttribute('aria-invalid', 'true');
+        await expect(stampImageContent).toHaveAccessibleDescription('The stamp image cannot be read.');
+
+        await component
+            .locator('input[type="file"]')
+            .last()
+            .setInputFiles({ name: 'stamp.png', mimeType: 'image/png', buffer: Buffer.from('stamp') });
+        await expect(component.getByText('The stamp image cannot be read.')).toHaveCount(0);
+        await component.getByRole('button', { name: 'Sign', exact: true }).click();
+
+        await expect.poll(async () => (await signRequestsOf(component)).length).toBe(2);
+    });
+
+    test('hints at a request attribute that would fill a cause only when the page shows it or its group', async ({ mount }) => {
+        const core = {
+            ...signCore,
+            signableProfiles: [listed(pageOnlyProfile)],
+            profiles: [pageOnlyProfile],
+            signingProfileAttributes: [visibleSignatureAttribute],
+            signAnswer: {
+                kind: 'failed' as const,
+                status: 422,
+                refusal: {
+                    detail: 'Refused.',
+                    causes: [
+                        { name: 'visibleSignature', reason: 'No placement mode is set', fillableBy: placementGroup },
+                        { name: 'signatureText', reason: 'signatureText is blank', fillableBy: 'placementPage' },
+                        { name: 'placementOriginX', reason: 'The stamp has no left edge', fillableBy: 'placementOriginX' },
+                    ],
+                },
+            },
+        };
+        const component = await mount(<SignDocumentPageTestWrapper core={core} route={`/signdocument/${pageOnlyProfile.uuid}`} />);
+        await chooseDocument(component, 'contract.pdf', await pdfBytes());
+        await component.getByRole('button', { name: 'Sign', exact: true }).click();
+
+        await expect(component.getByTestId('sign-failed').getByRole('listitem')).toHaveText([
+            'Visible Signature — No placement mode is set. Set a value in Visible signature placement.',
+            'signatureText — signatureText is blank. Set a value in Visible signature placement: Stamp Page.',
+            'Stamp Left — The stamp has no left edge',
+        ]);
+    });
+
+    test('clears the reason beside a placement field once the tester draws a box', async ({ mount, page: browser }) => {
+        const core = {
+            ...signCore,
+            signAnswer: {
+                kind: 'failed' as const,
+                status: 422,
+                refusal: { detail: 'Refused.', causes: [{ name: 'placementWidth', reason: 'The stamp is too narrow' }] },
+            },
+        };
+        const component = await mount(<SignDocumentPageTestWrapper core={core} route={`/signdocument/${placingProfile.uuid}`} />);
+        await chooseDocument(component, 'contract.pdf', await pdfBytes());
+        await component.getByRole('button', { name: 'Sign', exact: true }).click();
+        await expect(component.getByLabel('Stamp Width')).toHaveAttribute('aria-invalid', 'true');
+
+        await drag(browser, component.getByTestId('stamp-box-overlay'), [20, 30], [200, 90]);
+
+        await expect(component.getByLabel('Stamp Width')).toHaveValue('180');
+        await expect(component.getByLabel('Stamp Width')).not.toHaveAttribute('aria-invalid', 'true');
+        await expect(component.getByText('The stamp is too narrow')).toHaveCount(0);
+    });
+
+    test('lists the message of an unknown outcome and marks no field it names', async ({ mount }) => {
+        const core = {
+            ...signCore,
+            signAnswer: {
+                kind: 'unknown' as const,
+                refusal: { causes: [{ reason: 'The gateway timed out' }, { name: 'reason', reason: 'reason is too long' }] },
+            },
+        };
+        const component = await mount(<SignDocumentPageTestWrapper core={core} route={`/signdocument/${placingProfile.uuid}`} />);
+        await chooseDocument(component, 'contract.pdf', await pdfBytes());
+        await component.getByRole('button', { name: 'Sign', exact: true }).click();
+
+        await expect(component.getByTestId('sign-unknown').getByRole('listitem')).toHaveText([
+            'The gateway timed out',
+            'Signing Reason — reason is too long',
+        ]);
+        await expect(component.getByLabel('Signing Reason')).not.toHaveAttribute('aria-invalid', 'true');
     });
 
     test('keeps the input and points to the signing records when the outcome is unknown', async ({ mount }) => {
@@ -716,7 +890,11 @@ test.describe('SignDocumentPage on a wide screen', () => {
     test('keeps the input page in place when signing is refused', async ({ mount }) => {
         const core = {
             ...signCore,
-            signAnswer: { kind: 'failed' as const, status: 422, reasons: ['Attribute placementPage is not allowed'] },
+            signAnswer: {
+                kind: 'failed' as const,
+                status: 422,
+                refusal: { causes: [{ reason: 'Attribute placementPage is not allowed' }] },
+            },
         };
         const component = await mount(<SignDocumentPageTestWrapper core={core} route={`/signdocument/${placingProfile.uuid}`} />);
         await chooseDocument(component, 'small.pdf', await pdfOfPages([[200, 100]]));

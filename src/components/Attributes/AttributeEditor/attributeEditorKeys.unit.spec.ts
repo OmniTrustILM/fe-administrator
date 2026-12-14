@@ -1,9 +1,15 @@
 import { describe, expect, test } from 'vitest';
+import type { AttributeDescriptorModel } from 'types/attributes';
+import { AttributeContentType } from 'types/openapi';
 import {
     getAttributeEditorAttributeKey,
     getAttributeEditorAttributesKey,
     getAttributeEditorDeletedAttributesKey,
+    getAttributeEditorErrorKey,
 } from './attributeEditorKeys';
+
+const descriptor = (contentType: AttributeContentType, visible = true) =>
+    ({ name: 'stampImage', contentType, properties: { label: 'Stamp Image', visible } }) as AttributeDescriptorModel;
 
 describe('AttributeEditor form keys', () => {
     test('builds matching attribute and deleted-attribute keys for an editor', () => {
@@ -20,5 +26,23 @@ describe('AttributeEditor form keys', () => {
         expect(attributesKey).toBe('__attributes__token__');
         expect(attributeKey).toBe('__attributes__token__.apiKey');
         expect(deletedAttributesKey).toBe('deletedAttributes_token');
+    });
+
+    test("puts a file attribute's error on its content and any other attribute's error on its own key", () => {
+        // when
+        const fileKey = getAttributeEditorErrorKey('token', descriptor(AttributeContentType.File));
+        const stringKey = getAttributeEditorErrorKey('token', descriptor(AttributeContentType.String));
+
+        // then
+        expect(fileKey).toBe('__attributes__token__.stampImage.content');
+        expect(stringKey).toBe('__attributes__token__.stampImage');
+    });
+
+    test('gives a hidden attribute no error key', () => {
+        // when
+        const hiddenKey = getAttributeEditorErrorKey('token', descriptor(AttributeContentType.String, false));
+
+        // then
+        expect(hiddenKey).toBeUndefined();
     });
 });

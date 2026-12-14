@@ -8,7 +8,8 @@ export const groupOf = (descriptor: BaseAttributeDto): string | undefined =>
 export const labelOf = (descriptor: BaseAttributeDto): string =>
     ('properties' in descriptor && descriptor.properties?.label) || descriptor.name;
 
-const permissionNamesFor = (descriptor: BaseAttributeDto): string[] => {
+/** The names that allow a signing request attribute: its own, and its group's when it has one. */
+export const permissionNamesFor = (descriptor: BaseAttributeDto): string[] => {
     const group = groupOf(descriptor);
     return group === undefined ? [descriptor.name] : [descriptor.name, group];
 };

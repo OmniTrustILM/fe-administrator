@@ -8,12 +8,13 @@ import {
     type SigningProfileListDto,
     SigningProtocol,
 } from 'types/openapi';
+import type { Refusal } from 'utils/refusal';
 
 /** How a signing request ended. A request that Core did not answer may still have signed, so its outcome is unknown. */
 export type SignDocumentOutcome =
     | { kind: 'signed'; result: SignDocumentResult }
-    | { kind: 'failed'; status: number; reasons: string[] }
-    | { kind: 'unknown'; reasons?: string[] };
+    | { kind: 'failed'; status: number; refusal: Refusal }
+    | { kind: 'unknown'; refusal?: Refusal };
 
 const firstServerError = 500;
 

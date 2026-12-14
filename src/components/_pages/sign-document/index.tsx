@@ -3,8 +3,19 @@ import Button from 'components/Button';
 import Container from 'components/Container';
 import Select from 'components/Select';
 import Widget from 'components/Widget';
-import { allowedSigningRequestAttributeDescriptorsOf } from 'components/_pages/signing-profiles/form/signingRequestAttributePermissions';
-import { isEnabledWithIlmNative, actions as nativeSigningActions, selectors as nativeSigningSelectors } from 'ducks/native-signing';
+import { getAttributeEditorErrorKey } from 'components/Attributes/AttributeEditor/attributeEditorKeys';
+import {
+    allowedSigningRequestAttributeDescriptorsOf,
+    labelOf,
+    permissionNamesFor,
+    permissionTitleOf,
+} from 'components/_pages/signing-profiles/form/signingRequestAttributePermissions';
+import {
+    isEnabledWithIlmNative,
+    actions as nativeSigningActions,
+    selectors as nativeSigningSelectors,
+    type SignDocumentOutcome,
+} from 'ducks/native-signing';
 import { isListedFor, actions as signingProfileActions, selectors as signingProfileSelectors } from 'ducks/signing-profiles';
 import { transformAttributeDescriptorDtoToModel } from 'ducks/transform/attributes';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -13,9 +24,12 @@ import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate, useParams } from 'react-router';
 import { isPdf } from 'utils/pdf/pdfDocument';
 import type { CoordinatePlacement } from 'utils/pdf/pdfPlacement';
-import { Resource, ResourceAction, type SigningProfileDto } from 'types/openapi';
+import type { AttributeDescriptorModel } from 'types/attributes';
+import { type BaseAttributeDto, Resource, ResourceAction, type SigningProfileDto } from 'types/openapi';
+import { joinSentences, type ListedCause, placeCauses } from 'utils/refusal';
 import { isContentSigningWorkflow } from 'utils/type-guards';
 import { useActionAvailability } from 'utils/useActionAvailability';
+import { useRefusedFieldErrors } from 'utils/useRefusedFieldErrors';
 import DocumentField from './DocumentField';
 import InputDocumentPane from './InputDocumentPane';
 import PageControls, { initialView } from './PageControls';
@@ -66,6 +80,43 @@ function profileErrorOf(
     return 'This profile is not available for signing documents.';
 }
 
+const noRefusal: { byField: Map<string, string>; listed: ListedCause[] } = { byField: new Map(), listed: [] };
+
+/**
+ * Where the page shows each cause of a refusal: a refused request's cause beside the field of the attribute it names, and every other
+ * cause in the result, under the attribute's label. A cause hints at the request attribute that would fill it only when the editor
+ * shows that attribute or its group.
+ */
+function placeRefusal(
+    outcome: SignDocumentOutcome | undefined,
+    fieldDescriptors: AttributeDescriptorModel[],
+    listedDescriptors: { signingProfileAttributes: BaseAttributeDto[]; signingRequestAttributes: BaseAttributeDto[] },
+) {
+    if (outcome?.kind === 'signed' || !outcome?.refusal) return noRefusal;
+    const shownFields = fieldDescriptors.flatMap((descriptor) => {
+        const fieldKey = getAttributeEditorErrorKey(signDocumentAttributesEditorId, descriptor);
+        return fieldKey === undefined ? [] : [{ descriptor, fieldKey }];
+    });
+    const fieldKeysByName = new Map(
+        outcome.kind === 'failed' ? shownFields.map(({ descriptor, fieldKey }) => [descriptor.name, fieldKey] as const) : [],
+    );
+    const fillableNames = new Set(shownFields.flatMap(({ descriptor }) => permissionNamesFor(descriptor as BaseAttributeDto)));
+    const { signingProfileAttributes, signingRequestAttributes } = listedDescriptors;
+    const descriptorsByName = new Map(
+        [...signingProfileAttributes, ...signingRequestAttributes].map((descriptor) => [descriptor.name, descriptor]),
+    );
+    const fillHintOf = (fillableBy: string) =>
+        fillableNames.has(fillableBy) ? `Set a value in ${permissionTitleOf(fillableBy, signingRequestAttributes)}.` : undefined;
+    return placeCauses(outcome.refusal.causes, {
+        fieldOf: (name) => fieldKeysByName.get(name),
+        labelOf: (name) => {
+            const descriptor = descriptorsByName.get(name);
+            return descriptor ? labelOf(descriptor) : name;
+        },
+        formatCause: (cause) => joinSentences(cause.reason, cause.fillableBy && fillHintOf(cause.fillableBy)),
+    });
+}
+
 /** The document a signing request carried, and whether its profile keeps the records that settle an unknown outcome. */
 type Signing = { documentName: string; recordsSignings: boolean };
 
@@ -85,6 +136,7 @@ export default function SignDocumentPage() {
     const isSigningDocument = useSelector(nativeSigningSelectors.isSigningDocument);
     const signingProfile = useSelector(signingProfileSelectors.signingProfile);
     const signingRequestAttributeDescriptors = useSelector(signingProfileSelectors.contentSigningRequestAttributeDescriptors);
+    const signingProfileAttributeDescriptors = useSelector(signingProfileSelectors.contentSigningProfileAttributeDescriptors);
     const isFetchingSigningRequestAttributes = useSelector(signingProfileSelectors.isFetchingContentSigningProfileAttributes);
     const failedSigningRequestAttributesFetch = useSelector(signingProfileSelectors.failedContentSigningProfileAttributesFetch);
     const signingRequestAttributesListedFor = useSelector(signingProfileSelectors.contentSigningAttributesListedFor);
@@ -121,6 +173,15 @@ export default function SignDocumentPage() {
                 : [],
         [descriptorsMatchWorkflow, signingRequestAttributeDescriptors, workflow?.allowedSigningRequestAttributes],
     );
+    const refusal = useMemo(
+        () =>
+            placeRefusal(outcome, allowedDescriptors, {
+                signingProfileAttributes: descriptorsMatchWorkflow ? signingProfileAttributeDescriptors : [],
+                signingRequestAttributes: descriptorsMatchWorkflow ? signingRequestAttributeDescriptors : [],
+            }),
+        [outcome, allowedDescriptors, descriptorsMatchWorkflow, signingProfileAttributeDescriptors, signingRequestAttributeDescriptors],
+    );
+    useRefusedFieldErrors(methods, outcome?.kind === 'signed' ? undefined : outcome?.refusal, refusal.byField);
     const documentIsPdf = document !== undefined && isPdf(document.bytes);
     const drawingAllowed = canDrawPlacement(allowedDescriptors);
     const placement = coordinatePlacementInForm(signDocumentAttributesEditorId, formValues);
@@ -188,7 +249,7 @@ export default function SignDocumentPage() {
     // The request leaves out an anchor the page empties. An emptied selection may not read as empty content.
     const placeBy = useCallback(
         (values: Array<[string, unknown]>) => {
-            for (const [formKey, value] of values) methods.setValue(formKey, value, { shouldDirty: true });
+            for (const [formKey, value] of values) methods.setValue(formKey, value, { shouldDirty: true, shouldValidate: true });
             setEditedNames((current) => withoutAnchorNames(new Set([...current, ...placementNames])));
         },
         [methods],
@@ -316,6 +377,7 @@ export default function SignDocumentPage() {
                                 inputName={signing.documentName}
                                 view={view}
                                 recordsSignings={signing.recordsSignings}
+                                listedCauses={refusal.listed}
                             />
                         </Widget>
                     )}

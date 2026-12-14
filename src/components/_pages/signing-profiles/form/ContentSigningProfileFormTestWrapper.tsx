@@ -17,6 +17,7 @@ import {
     type SigningWorkflowType,
 } from 'types/openapi';
 import type { ConnectorResponseModel } from 'types/connectors';
+import type { Refusal } from 'utils/refusal';
 import SigningProfileForm from './SigningProfileForm';
 
 const identity =
@@ -63,8 +64,14 @@ export interface CoreAnswers {
     pendingProfileUuid?: string;
     /** Profile an earlier page left in the store. */
     cachedProfile?: SigningProfileDto;
-    /** Reason Core gives for refusing every profile create and update; both go unanswered without it. */
-    saveRefusal?: string;
+    /** Fails every profile create and update without a refusal, as Core does on an error other than a 422. */
+    saveFails?: boolean;
+    /** Refusal Core answers every profile create and update with, as a 422 problem document. */
+    saveProblem?: Refusal;
+    /** Holds Core's answer to each profile create and update until the "Answer held saves" button is clicked. */
+    holdsSaveAnswers?: boolean;
+    /** Attributes the timestamping workflow's formatting connector declares. */
+    timestampingAttributes?: BaseAttributeDto[];
     /** Formatting-attribute listing another profile's edit page left in the store, of the PAdES family. */
     cachedListing?: { connectorUuid: string; level: SignatureLevel };
     /** Custom attribute definitions available to signing profiles. */
@@ -124,11 +131,14 @@ function answer(core: CoreAnswers, action: UnknownAction): UnknownAction | undef
         const { candidates, ineligible = [], unreadable } = core.timestampSources ?? { candidates: [], unreadable: [] };
         return actions.listTimestampSourceCandidatesSuccess({ candidates: candidates as SigningProfileDto[], ineligible, unreadable });
     }
-    if (actions.createSigningProfile.match(action) && core.saveRefusal) {
-        return actions.createSigningProfileFailure({ error: core.saveRefusal });
+    if (actions.createSigningProfile.match(action) && (core.saveProblem || core.saveFails)) {
+        return actions.createSigningProfileFailure({ requestId: action.payload.requestId, refusal: core.saveProblem });
     }
-    if (actions.updateSigningProfile.match(action) && core.saveRefusal) {
-        return actions.updateSigningProfileFailure({ error: core.saveRefusal });
+    if (actions.updateSigningProfile.match(action) && (core.saveProblem || core.saveFails)) {
+        return actions.updateSigningProfileFailure({ requestId: action.payload.requestId, refusal: core.saveProblem });
+    }
+    if (actions.listSignatureFormattingConnectorAttributes.match(action) && core.timestampingAttributes) {
+        return actions.listSignatureFormattingConnectorAttributesSuccess({ attributeDescriptors: core.timestampingAttributes });
     }
     if (actions.getSigningProfile.match(action)) {
         const signingProfile = [core.editedProfile, core.linkedProfile].find((profile) => profile?.uuid === action.payload.uuid);
@@ -141,8 +151,10 @@ function answer(core: CoreAnswers, action: UnknownAction): UnknownAction | undef
     return undefined;
 }
 
-/** Stands in for the epics: records the form's requests and answers each from `core`. */
-function coreStandIn(core: CoreAnswers, onRequest: (request: RecordedRequest) => void): Middleware {
+const isSave = (action: UnknownAction) => actions.createSigningProfile.match(action) || actions.updateSigningProfile.match(action);
+
+/** Stands in for the epics: records the form's requests and answers each from `core`, or holds a save's answer in `heldAnswers`. */
+function coreStandIn(core: CoreAnswers, onRequest: (request: RecordedRequest) => void, heldAnswers: UnknownAction[]): Middleware {
     return (store) => (next) => (action) => {
         const result = next(action);
         const { type, payload } = action as UnknownAction & { payload: unknown };
@@ -150,7 +162,8 @@ function coreStandIn(core: CoreAnswers, onRequest: (request: RecordedRequest) =>
             onRequest({ type: type.replace(/^signingProfiles\//, ''), payload });
         }
         const response = answer(core, action as UnknownAction);
-        if (response) setTimeout(() => store.dispatch(response));
+        if (response && core.holdsSaveAnswers && isSave(action as UnknownAction)) heldAnswers.push(response);
+        else if (response) setTimeout(() => store.dispatch(response));
         return result;
     };
 }
@@ -160,6 +173,7 @@ export function ContentSigningProfileFormTestWrapper({ core }: Readonly<{ core: 
     const { editedProfile, linkedProfile, cachedProfile, cachedListing, customAttributes = [] } = core;
     const editedUuid = editedProfile?.uuid ?? core.pendingProfileUuid;
     const [requests, setRequests] = useState<RecordedRequest[]>([]);
+    const [heldAnswers] = useState<UnknownAction[]>(() => []);
     const [store] = useState(() => {
         const configured = configureStore({
             reducer: combineReducers({
@@ -175,7 +189,7 @@ export function ContentSigningProfileFormTestWrapper({ core }: Readonly<{ core: 
             }),
             middleware: (getDefaultMiddleware) =>
                 getDefaultMiddleware({ serializableCheck: false }).concat(
-                    coreStandIn(core, (request) => setRequests((previous) => [...previous, request])),
+                    coreStandIn(core, (request) => setRequests((previous) => [...previous, request]), heldAnswers),
                 ),
         });
         if (cachedProfile) configured.dispatch(actions.getSigningProfileSuccess({ signingProfile: cachedProfile }));
@@ -193,6 +207,16 @@ export function ContentSigningProfileFormTestWrapper({ core }: Readonly<{ core: 
                 </Routes>
                 {linkedProfile && <Link to={`/signingprofiles/edit/${linkedProfile.uuid}`}>Edit {linkedProfile.name}</Link>}
             </MemoryRouter>
+            {core.holdsSaveAnswers && (
+                <button
+                    type="button"
+                    onClick={() => {
+                        for (const held of heldAnswers.splice(0)) store.dispatch(held);
+                    }}
+                >
+                    Answer held saves
+                </button>
+            )}
             <output data-testid="requests">{JSON.stringify(requests)}</output>
         </Provider>
     );

@@ -34,18 +34,42 @@ describe('isEnabledWithIlmNative', () => {
 });
 
 describe('failedSignDocumentOutcomeOf', () => {
-    test('lists each reason of a validation refusal', () => {
+    test('keeps the detail and each cause of a refusal problem document', () => {
+        const problem = {
+            detail: "Item 'a.pdf': the formatting connector refuses 2 attributes.",
+            itemIdentifier: 'a.pdf',
+            errorCode: 'ATTRIBUTES_REJECTED',
+            causes: [
+                { name: 'visibleSignature', reason: 'No placement mode is set', fillableBy: 'visible_signature_placement' },
+                { name: 'signatureText', reason: 'signatureText is blank' },
+            ],
+        };
+        expect(failedSignDocumentOutcomeOf(ajaxError(422, problem))).toEqual({
+            kind: 'failed',
+            status: 422,
+            refusal: {
+                detail: "Item 'a.pdf': the formatting connector refuses 2 attributes.",
+                itemIdentifier: 'a.pdf',
+                causes: [
+                    { name: 'visibleSignature', reason: 'No placement mode is set', fillableBy: 'visible_signature_placement' },
+                    { name: 'signatureText', reason: 'signatureText is blank' },
+                ],
+            },
+        });
+    });
+
+    test('lists each reason of an older validation refusal', () => {
         expect(failedSignDocumentOutcomeOf(ajaxError(422, ['placementWidth is missing', 'reason is not allowed']))).toEqual({
             kind: 'failed',
             status: 422,
-            reasons: ['placementWidth is missing', 'reason is not allowed'],
+            refusal: { causes: [{ reason: 'placementWidth is missing' }, { reason: 'reason is not allowed' }] },
         });
     });
 
     test('keeps the message of a server error, whose outcome stays unknown because a gateway sends the same shape', () => {
         expect(failedSignDocumentOutcomeOf(ajaxError(502, { message: 'The stamp reaches past the page' }))).toEqual({
             kind: 'unknown',
-            reasons: ['The stamp reaches past the page'],
+            refusal: { causes: [{ reason: 'The stamp reaches past the page' }] },
         });
     });
 
@@ -53,7 +77,7 @@ describe('failedSignDocumentOutcomeOf', () => {
         expect(failedSignDocumentOutcomeOf(ajaxError(422, [{ field: 'placementWidth' }]))).toEqual({
             kind: 'failed',
             status: 422,
-            reasons: ['failed'],
+            refusal: { causes: [{ reason: 'failed' }] },
         });
     });
 
@@ -61,7 +85,7 @@ describe('failedSignDocumentOutcomeOf', () => {
         expect(failedSignDocumentOutcomeOf(ajaxError(413, null))).toEqual({
             kind: 'failed',
             status: 413,
-            reasons: ['The document is larger than the server accepts.'],
+            refusal: { causes: [{ reason: 'The document is larger than the server accepts.' }] },
         });
     });
 
@@ -69,7 +93,7 @@ describe('failedSignDocumentOutcomeOf', () => {
         expect(failedSignDocumentOutcomeOf(ajaxError(400, 'Bad Request'))).toEqual({
             kind: 'failed',
             status: 400,
-            reasons: ['Bad Request'],
+            refusal: { causes: [{ reason: 'Bad Request' }] },
         });
     });
 
@@ -152,7 +176,7 @@ describe('signDocument', () => {
         expect(
             await run('signDocument', actions.signDocument({ signingProfileUuid: 'p-1', request }), { nativeSigning: { signDocument } }),
         ).toEqual([
-            actions.signDocumentFailure({ outcome: { kind: 'failed', status: 401, reasons: ['Unauthorized'] } }),
+            actions.signDocumentFailure({ outcome: { kind: 'failed', status: 401, refusal: { causes: [{ reason: 'Unauthorized' }] } } }),
             appRedirectActions.setUnAuthorized(),
         ]);
     });

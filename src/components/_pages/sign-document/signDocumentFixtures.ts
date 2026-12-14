@@ -41,6 +41,9 @@ export const signingRequestAttributes: BaseAttributeDto[] = [
     signingRequestAttribute('visibleSignatureImage', 'Stamp Image', AttributeContentType.File),
 ];
 
+/** A signing profile attribute, which a request cannot set. */
+export const visibleSignatureAttribute = signingRequestAttribute('visibleSignature', 'Visible Signature', AttributeContentType.Boolean);
+
 /** The profile values of a profile that draws the signature on the page. */
 export const visibleSignatureValues = [{ name: 'visibleSignature', content: [{ data: true }] }];
 

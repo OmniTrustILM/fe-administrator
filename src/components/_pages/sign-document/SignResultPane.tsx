@@ -1,6 +1,7 @@
 import Button from 'components/Button';
 import Callout from 'components/Callout';
 import PdfPageView from 'components/PdfPageView';
+import RefusalCauses from 'components/RefusalCauses';
 import type { SignDocumentOutcome } from 'ducks/native-signing';
 import { useMemo } from 'react';
 import { Link } from 'react-router';
@@ -8,6 +9,7 @@ import type { SignDocumentResult } from 'types/openapi';
 import { base64ToBytes } from 'utils/base64Bytes';
 import { triggerBlobDownload } from 'utils/download';
 import { isPdf } from 'utils/pdf/pdfDocument';
+import type { ListedCause } from 'utils/refusal';
 import type { PdfView } from './PageControls';
 import { signedFileNameOf } from './signDocumentRequest';
 import { usePdfDocument } from './usePdfDocument';
@@ -18,13 +20,15 @@ type Props = {
     view: PdfView;
     /** Whether the profile keeps a signing record of each signing, where an unknown outcome can be checked. */
     recordsSignings: boolean;
+    /** The causes of a refusal that no field shows, under the label of the attribute each names. */
+    listedCauses: ListedCause[];
 };
 
 /**
- * How the signing ended: the signed output to download, with a preview when it is a PDF, the reasons Core gave for a refusal, or an
- * unknown outcome that points to the signing records. A preview is a sibling of the download, so a grid can start it level with the input.
+ * How the signing ended: the signed output to download, with a preview when it is a PDF, Core's summary of a refusal with the causes no
+ * field shows, or an unknown outcome that points to the signing records. A preview is a sibling of the download, so a grid can start it level with the input.
  */
-export default function SignResultPane({ outcome, inputName, view, recordsSignings }: Readonly<Props>) {
+export default function SignResultPane({ outcome, inputName, view, recordsSignings, listedCauses }: Readonly<Props>) {
     switch (outcome.kind) {
         case 'signed':
             return <SignedOutput result={outcome.result} inputName={inputName} view={view} />;
@@ -32,7 +36,7 @@ export default function SignResultPane({ outcome, inputName, view, recordsSignin
             return (
                 <Callout severity="danger" role="alert" dataTestId="sign-failed">
                     <p className="font-medium">Signing was refused ({outcome.status}).</p>
-                    <Reasons reasons={outcome.reasons} />
+                    <RefusalCauses detail={outcome.refusal?.detail} causes={listedCauses} />
                 </Callout>
             );
         case 'unknown':
@@ -49,21 +53,10 @@ export default function SignResultPane({ outcome, inputName, view, recordsSignin
                             'This profile keeps no signing records to check.'
                         )}
                     </p>
-                    <Reasons reasons={outcome.reasons} />
+                    <RefusalCauses detail={outcome.refusal?.detail} causes={listedCauses} />
                 </Callout>
             );
     }
-}
-
-function Reasons({ reasons }: Readonly<{ reasons?: string[] }>) {
-    if (!reasons?.length) return null;
-    return (
-        <ul className="mt-1 list-disc pl-5">
-            {reasons.map((reason) => (
-                <li key={reason}>{reason}</li>
-            ))}
-        </ul>
-    );
 }
 
 function SignedOutput({ result, inputName, view }: Readonly<{ result: SignDocumentResult; inputName: string; view: PdfView }>) {

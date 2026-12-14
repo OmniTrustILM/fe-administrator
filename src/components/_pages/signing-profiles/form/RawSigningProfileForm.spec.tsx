@@ -223,8 +223,7 @@ test.describe('SigningProfileForm - raw signing workflow', () => {
     });
 
     test("keeps the operator's values when Core refuses the save", async ({ mount, page }) => {
-        const saveRefusal = 'The signing key signs, or has signed, for Signing Profile(s) of another workflow.';
-        await mount(<ContentSigningProfileFormTestWrapper core={{ ...core, saveRefusal }} />);
+        await mount(<ContentSigningProfileFormTestWrapper core={{ ...core, saveFails: true }} />);
         await fillRawSigningProfile(page);
 
         await page.getByRole('button', { name: 'Create', exact: true }).click();

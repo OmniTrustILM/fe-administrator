@@ -4,6 +4,7 @@ import { catchError, exhaustMap, expand, filter, map, mergeMap, switchMap, takeU
 import { AjaxError } from 'rxjs/ajax';
 import { FilterConditionOperator, FilterFieldSource, SigningWorkflowType } from 'types/openapi';
 import { extractErrorReason } from 'utils/net';
+import { refusalOf } from 'utils/refusal';
 import { expiredSessionActions } from './app-redirect';
 import { isEnabledWithIlmNative, isRefusal, type SignDocumentOutcome, slice } from './native-signing';
 
@@ -13,30 +14,23 @@ const noResponse = 0;
 
 const payloadTooLarge = 413;
 
-/** The reasons an error body gives: a list of messages, or an object with a message. */
-function reasonsIn(response: unknown): string[] | undefined {
-    if (Array.isArray(response)) {
-        const reasons = response.filter((reason): reason is string => typeof reason === 'string');
-        return reasons.length > 0 ? reasons : undefined;
-    }
-    if (typeof response === 'object' && response !== null && 'message' in response && typeof response.message === 'string') {
-        return [response.message];
-    }
-    return undefined;
-}
-
 /**
  * The outcome of a failed signing request, known only for a refusal. After a server error or without an answer, Core may have signed,
  * because a gateway in front of it can report an error of its own.
  */
 export function failedSignDocumentOutcomeOf(error: unknown): Exclude<SignDocumentOutcome, { kind: 'signed' }> {
     if (!(error instanceof AjaxError) || error.status === noResponse) return { kind: 'unknown' };
-    const reasons = reasonsIn(error.response);
-    if (!isRefusal(error.status)) return { kind: 'unknown', reasons };
-    if (reasons) return { kind: 'failed', status: error.status, reasons };
+    const refusal = refusalOf(error.response);
+    if (!isRefusal(error.status)) return refusal ? { kind: 'unknown', refusal } : { kind: 'unknown' };
+    if (refusal) return { kind: 'failed', status: error.status, refusal };
     if (error.status === payloadTooLarge)
-        return { kind: 'failed', status: error.status, reasons: ['The document is larger than the server accepts.'] };
-    return { kind: 'failed', status: error.status, reasons: [extractErrorReason(error)].filter((reason): reason is string => !!reason) };
+        return {
+            kind: 'failed',
+            status: error.status,
+            refusal: { causes: [{ reason: 'The document is larger than the server accepts.' }] },
+        };
+    const reason = extractErrorReason(error);
+    return { kind: 'failed', status: error.status, refusal: { causes: reason ? [{ reason }] : [] } };
 }
 
 const listSignableProfiles: AppEpic = (action$, _state$, deps) => {

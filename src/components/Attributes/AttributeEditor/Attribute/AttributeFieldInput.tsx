@@ -26,6 +26,8 @@ import {
     type FieldValidator,
 } from './attributeHelpers';
 
+const errorIdOf = (name: string) => `${name}-error`;
+
 interface FieldStateError {
     isTouched: boolean;
     invalid: boolean;
@@ -78,6 +80,8 @@ function StandardInputControl({
                     onChange={(checked) => field.onChange(checked)}
                     disabled={descriptor.properties.readOnly || busy}
                     secondaryLabel={descriptor.properties.label}
+                    ariaInvalid={errorVisible}
+                    ariaDescribedBy={errorVisible ? errorIdOf(name) : undefined}
                 />
                 {deleteButton}
             </div>
@@ -300,8 +304,8 @@ export function AttributeFieldInput({ name, descriptor, busy, deleteButton }: Re
                                         {liveJerError}
                                     </div>
                                 )}
-                                {descriptor.contentType !== AttributeContentType.Boolean && fieldErrorVisible && (
-                                    <div className="mt-1 text-sm text-danger">
+                                {fieldErrorVisible && (
+                                    <div id={errorIdOf(name)} className="mt-1 text-sm text-danger">
                                         {typeof fieldState.error === 'string' ? fieldState.error : fieldState.error?.message}
                                         {(regexpConstraint?.description || regexpConstraint?.data) && (
                                             <div className="mt-1 text-xs text-content-muted">
