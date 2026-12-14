@@ -109,11 +109,18 @@ test.describe('Checkbox', () => {
     // @tailwindcss/forms paints the checked box with `background-color: currentColor` from the
     // base layer, and any unconditional bg-* utility outranks it because utilities is the later
     // cascade layer. The checkmark is a white SVG, so clobbering that fill with a light surface
-    // makes a checked box look unchecked. Hence not-checked:bg-surface-raised rather than
-    // bg-surface-raised, and hence these two tests assert computed colour: class-name assertions
-    // cannot tell the two apart.
+    // makes a checked box look unchecked. The mixed box is painted the same way with a white minus,
+    // and it is not :checked either. Hence not-checked:not-indeterminate:bg-surface-raised rather
+    // than bg-surface-raised, and hence these tests assert computed colour: class-name assertions
+    // cannot tell them apart.
     test('should keep the brand fill on the checked box', async ({ mount }) => {
         const component = await mount(<Checkbox checked={true} onChange={() => {}} />);
+
+        await expect(component.getByTestId('checkbox')).toHaveCSS('background-color', 'rgb(0, 115, 207)');
+    });
+
+    test('should keep the brand fill on the mixed box', async ({ mount }) => {
+        const component = await mount(<Checkbox checked={false} indeterminate onChange={() => {}} />);
 
         await expect(component.getByTestId('checkbox')).toHaveCSS('background-color', 'rgb(0, 115, 207)');
     });

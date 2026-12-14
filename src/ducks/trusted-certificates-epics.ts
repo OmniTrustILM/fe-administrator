@@ -1,7 +1,7 @@
 import type { UnknownAction } from '@reduxjs/toolkit';
 import type { AppEpic } from 'ducks';
 import { concat, type Observable, of } from 'rxjs';
-import { catchError, filter, map, mergeMap, switchMap } from 'rxjs/operators';
+import { catchError, filter, map, mergeMap, switchMap, toArray } from 'rxjs/operators';
 import {
     CertificateSubjectType,
     CertificateType,
@@ -181,9 +181,17 @@ const updateTrustedCertificates: AppEpic = (action$, _state$, deps) => {
         filter(slice.actions.updateTrustedCertificates.match),
         mergeMap((action) =>
             bulkOutcome(
-                deps.apiClients.trustedCertificates.updateTrustedCertificatesV2({
-                    trustedCertificateUpdateRequestDto: transformTrustedCertificateUpdateRequestModelToDto(action.payload.request),
-                }),
+                // Where the deployment sets platform trust, the dialog splits a selection by platform purpose.
+                concat(
+                    ...action.payload.requests.map((request) =>
+                        deps.apiClients.trustedCertificates.updateTrustedCertificatesV2({
+                            trustedCertificateUpdateRequestDto: transformTrustedCertificateUpdateRequestModelToDto(request),
+                        }),
+                    ),
+                ).pipe(
+                    toArray(),
+                    map((results) => ({ items: results.flatMap((result) => result.items) })),
+                ),
                 (result) => slice.actions.updateTrustedCertificatesSuccess({ result }),
                 (error) => slice.actions.updateTrustedCertificatesFailure({ error }),
                 'Failed to update Trusted Certificates',

@@ -27,15 +27,17 @@ import { validateRequired } from 'utils/validators';
 import { buildValidationRules } from 'utils/validators-helper';
 import ContentSigningFormattingFields, { type ContentSigningFormattingDraft } from './ContentSigningFormattingFields';
 import AllowedSigningRequestAttributeSwitch from './AllowedSigningRequestAttributeSwitch';
+import AllowedSigningRequestGroupSwitch from './AllowedSigningRequestGroupSwitch';
 import type { CertificatePurposeFormValues } from './CertificatePurposeFields';
 import {
+    groupOf,
     labelOf,
-    permissionNamesOf,
+    declaredPermissionNamesOf,
     profileOnlyGroup,
     readableGroupTitle,
+    requestGroupMemberNamesOf,
     requestGroupCodesOf,
     splitRequestGroupOf,
-    ungroupedSigningRequestAttributeNamesOf,
     ungroupedRequestGroup,
     withPanesByKind,
 } from './signingRequestAttributePermissions';
@@ -80,7 +82,7 @@ export interface ContentSigningFormValues {
     signatureFamilyCode: string;
     signatureLevel: SignatureLevel | '';
     timestampSourceProfileUuid: string;
-    /** Groups and ungrouped signing request attributes a signing request may set. */
+    /** Names of the permission groups and signing request attributes the profile allows. */
     allowedSigningRequestAttributes: string[];
 }
 
@@ -167,8 +169,7 @@ export default function ContentSigningWorkflowFields({ signingProfileUuid, saved
     const failedFormattingAttributesFetch = useSelector(signingProfileSelectors.failedContentSigningProfileAttributesFetch);
     const signingRequestAttributeDescriptors = useSelector(signingProfileSelectors.contentSigningRequestAttributeDescriptors);
     const requestGroupCodes = requestGroupCodesOf(signingRequestAttributeDescriptors);
-    const permissionNames = permissionNamesOf(signingRequestAttributeDescriptors);
-    const ungroupedSigningRequestAttributeNames = ungroupedSigningRequestAttributeNamesOf(signingRequestAttributeDescriptors);
+    const declaredPermissionNames = declaredPermissionNamesOf(signingRequestAttributeDescriptors);
     const editorDescriptors = useMemo(
         () => withPanesByKind(formattingAttributeModels, signingRequestAttributeDescriptors),
         [formattingAttributeModels, signingRequestAttributeDescriptors],
@@ -176,9 +177,22 @@ export default function ContentSigningWorkflowFields({ signingProfileUuid, saved
     const listedFor = useSelector(signingProfileSelectors.contentSigningAttributesListedFor);
     const { control, trigger, getValues, setValue } = useFormContext<ContentSigningFormValues>();
     const allowedNames = useWatch({ control, name: 'allowedSigningRequestAttributes' });
-    const allowedUngroupedLabels = signingRequestAttributeDescriptors
-        .filter((descriptor) => ungroupedSigningRequestAttributeNames.has(descriptor.name) && allowedNames.includes(descriptor.name))
-        .map(labelOf);
+    const individuallyAllowedLabelsIn = (connectorGroup: string | undefined) =>
+        signingRequestAttributeDescriptors
+            .filter((descriptor) => groupOf(descriptor) === connectorGroup && allowedNames.includes(descriptor.name))
+            .map(labelOf);
+    // The editor's descriptors carry pane codes in place of connector groups, so switches read the listing's own descriptors.
+    const listedSigningRequestAttributesByName = new Map(
+        signingRequestAttributeDescriptors.map((descriptor) => [descriptor.name, descriptor]),
+    );
+    const summaryNoteOf = (pane: string) => {
+        if (pane === ungroupedRequestGroup) return requestMaySetNote(individuallyAllowedLabelsIn(undefined));
+        const isRequestGroup = requestGroupCodes.has(pane);
+        if (!isRequestGroup) return undefined;
+        const isWholeGroupAllowed = allowedNames.includes(pane);
+        const allowedMemberLabels = individuallyAllowedLabelsIn(pane);
+        return !isWholeGroupAllowed && allowedMemberLabels.length > 0 ? requestMaySetNote(allowedMemberLabels) : undefined;
+    };
     // The editor unmounts while a listing is pending. These values hold the draft, so the editor shows it again when it reloads.
     const [draftAttributes, setDraftAttributes] = useState<{
         connectorUuid: string;
@@ -293,29 +307,35 @@ export default function ContentSigningWorkflowFields({ signingProfileUuid, saved
                             attributes={shownAttributes}
                             groupTitle={groupTitleOf}
                             collapsibleGroups
-                            groupSummaryNote={(group) =>
-                                group === ungroupedRequestGroup ? requestMaySetNote(allowedUngroupedLabels) : undefined
-                            }
+                            groupSummaryNote={summaryNoteOf}
                             renderGroupControl={(group) => {
                                 if (requestGroupCodes.has(group))
                                     return (
-                                        <AllowedSigningRequestAttributeSwitch permissionName={group} label={readableGroupTitle(group)} />
+                                        <AllowedSigningRequestGroupSwitch
+                                            groupCode={group}
+                                            title={readableGroupTitle(group)}
+                                            memberNames={requestGroupMemberNamesOf(group, signingRequestAttributeDescriptors)}
+                                        />
                                     );
                                 return group === profileOnlyGroup && profileOnlyNote;
                             }}
-                            renderAttributeControl={(descriptor) =>
-                                ungroupedSigningRequestAttributeNames.has(descriptor.name) && (
-                                    <AllowedSigningRequestAttributeSwitch
-                                        permissionName={descriptor.name}
-                                        label={descriptor.properties.label}
-                                    />
-                                )
-                            }
+                            renderAttributeControl={(editorDescriptor) => {
+                                const listedDescriptor = listedSigningRequestAttributesByName.get(editorDescriptor.name);
+                                return (
+                                    listedDescriptor && (
+                                        <AllowedSigningRequestAttributeSwitch
+                                            name={editorDescriptor.name}
+                                            label={editorDescriptor.properties.label}
+                                            enclosingGroup={groupOf(listedDescriptor)}
+                                        />
+                                    )
+                                );
+                            }}
                         />
                     )}
                     {signingRequestAttributeDescriptors.length > 0 && (
                         <output className="block" data-testid="allowed-signing-request-attributes-status">
-                            {!allowedNames.some((name) => permissionNames.has(name)) && (
+                            {!allowedNames.some((name) => declaredPermissionNames.has(name)) && (
                                 <p className="text-xs text-content-subtle">
                                     Signing requests under this profile can set no signing request attribute.
                                 </p>

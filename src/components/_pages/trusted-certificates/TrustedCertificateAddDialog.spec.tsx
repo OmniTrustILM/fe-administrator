@@ -4,8 +4,8 @@ import type { CertificateListResponseModel } from 'types/certificate';
 import { ResourceAction, TrustedCertificatePlatformSource } from 'types/openapi';
 import TrustedCertificateAddDialogWithStore from './TrustedCertificateAddDialogWithStore';
 
-const selfHosted = { managed: false, source: TrustedCertificatePlatformSource.None, certificates: [] };
-const saas = { managed: true, source: TrustedCertificatePlatformSource.Provisioning, certificates: [], sync: { initialImportDone: true } };
+const selfHosted = { managed: false, source: TrustedCertificatePlatformSource.None };
+const saas = { managed: true, source: TrustedCertificatePlatformSource.Provisioning, sync: { initialImportDone: true } };
 
 const candidate = (uuid: string, subjectDn: string, issuerDn: string) =>
     ({ uuid, subjectDn, issuerDn, notAfter: '2030-01-01T00:00:00Z' }) as unknown as CertificateListResponseModel;

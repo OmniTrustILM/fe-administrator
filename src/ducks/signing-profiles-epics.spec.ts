@@ -992,7 +992,7 @@ describe('signingProfiles epics', () => {
             {
                 code: 'pades',
                 label: 'PAdES',
-                levels: [{ level: SignatureLevel.Signed, name: 'PAdES-B' }],
+                levels: [{ level: SignatureLevel.Signed, name: 'PAdES-B-B' }],
                 transferModes: [],
             },
         ];
@@ -1212,11 +1212,16 @@ describe('signingProfiles epics', () => {
             signingScheme: { signingScheme: SigningScheme.Managed, managedSigningType: ManagedSigningType.StaticKey },
             recordPolicy: { recordingEnabled: true, persistenceMode: SigningRecordPersistenceMode.Immediate },
         };
-        const unrecordedTsa = { ...durableTsa, uuid: 'tsa-unrecorded', name: 'Unrecorded TSA', recordPolicy: { recordingEnabled: false } };
+        const policylessTsa = {
+            ...durableTsa,
+            uuid: 'tsa-policyless',
+            name: 'Policyless TSA',
+            workflow: { type: SigningWorkflowType.Timestamping },
+        };
 
-        test('lists managed TIMESTAMPING profiles, offers those whose detail meets the floor and names the others', async () => {
+        test('lists managed TIMESTAMPING profiles, offers those whose detail meets the requirements and names the others', async () => {
             let capturedSearch: any;
-            const details: Record<string, any> = { 'tsa-durable': durableTsa, 'tsa-unrecorded': unrecordedTsa };
+            const details: Record<string, any> = { 'tsa-durable': durableTsa, 'tsa-policyless': policylessTsa };
             const emitted = await runEpic(
                 SigningProfilesEpicIndex.ListTimestampSourceCandidates,
                 signingProfileActions.listTimestampSourceCandidates(),
@@ -1224,7 +1229,7 @@ describe('signingProfiles epics', () => {
                     signingProfiles: {
                         listSigningProfiles: (args: any) => {
                             capturedSearch = args.searchRequestDto;
-                            return of({ items: [durableTsa, unrecordedTsa], totalItems: 2 });
+                            return of({ items: [durableTsa, policylessTsa], totalItems: 2 });
                         },
                         getSigningProfile: ({ uuid }: { uuid: string }) => of(details[uuid]),
                     },
@@ -1239,7 +1244,7 @@ describe('signingProfiles epics', () => {
             expect(emitted[0]).toEqual(
                 signingProfileActions.listTimestampSourceCandidatesSuccess({
                     candidates: [durableTsa] as any,
-                    ineligible: [{ uuid: 'tsa-unrecorded', name: 'Unrecorded TSA' }],
+                    ineligible: [{ uuid: 'tsa-policyless', name: 'Policyless TSA' }],
                     unreadable: [],
                 }),
             );

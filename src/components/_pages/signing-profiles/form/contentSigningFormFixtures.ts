@@ -57,7 +57,7 @@ export const core: CoreAnswers = {
                 code: 'pades',
                 label: 'PAdES',
                 levels: [
-                    { level: SignatureLevel.Signed, name: 'PAdES-B' },
+                    { level: SignatureLevel.Signed, name: 'PAdES-B-B' },
                     { level: SignatureLevel.Timestamped, name: 'PAdES-B-T' },
                 ],
                 transferModes: [],
@@ -68,7 +68,7 @@ export const core: CoreAnswers = {
                 code: 'pades',
                 label: 'PAdES',
                 levels: [
-                    { level: SignatureLevel.Signed, name: 'PAdES-B' },
+                    { level: SignatureLevel.Signed, name: 'PAdES-B-B' },
                     { level: SignatureLevel.Timestamped, name: 'PAdES-B-T' },
                 ],
                 transferModes: [],

@@ -10,10 +10,10 @@
  * Do not edit the class manually.
  */
 
-import type { PlatformBundleCertificateDto, TrustedCertificatePlatformSource, TrustedCertificateSyncDto } from './';
+import type { TrustedCertificatePlatformSource, TrustedCertificateSyncDto } from './';
 
 /**
- * What the platform trusts and whether ILM manages it
+ * Where platform trust comes from and whether ILM manages it
  * @export
  * @interface TrustedCertificatePlatformDto
  */
@@ -25,19 +25,13 @@ export interface TrustedCertificatePlatformDto {
      */
     managed: boolean;
     /**
-     * Where platform trust comes from
+     * Where platform trust comes from. With the deployment source, the platform purpose of every trusted certificate comes from the deployment configuration and is read-only in ILM.
      * @type {TrustedCertificatePlatformSource}
      * @memberof TrustedCertificatePlatformDto
      */
     source: TrustedCertificatePlatformSource;
     /**
-     * Certificates of the deployment bundle; empty unless the source is deployment, since managed platform trust is listed with the trusted certificates
-     * @type {Array<PlatformBundleCertificateDto>}
-     * @memberof TrustedCertificatePlatformDto
-     */
-    certificates: Array<PlatformBundleCertificateDto>;
-    /**
-     * Health of the comparison with the platform; present only when the source is provisioning
+     * Health of platform trust in ILM: with the provisioning source, the comparison with the platform; with the deployment source, the sync of the deployment configuration into the trusted certificates at the last start. Absent when no source is configured.
      * @type {TrustedCertificateSyncDto}
      * @memberof TrustedCertificatePlatformDto
      */

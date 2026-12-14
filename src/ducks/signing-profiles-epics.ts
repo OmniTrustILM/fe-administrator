@@ -586,7 +586,7 @@ type CandidateRead = { listed: SigningProfileListDto; listPosition: number } & (
 
 const inListOrder = (reads: CandidateRead[]) => [...reads].sort((a, b) => a.listPosition - b.listPosition);
 
-/** Each candidate's detail is read to decide its eligibility. The list response lacks the managed signing type and the record policy. */
+/** Each candidate's detail is read to decide its eligibility. The list response lacks the managed signing type and the default policy ID. */
 const listTimestampSourceCandidates: AppEpic = (action$, _state$, deps) => {
     const readPage = (pageNumber: number) =>
         deps.apiClients.signingProfiles
