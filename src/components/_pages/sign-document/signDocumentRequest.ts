@@ -6,7 +6,7 @@ import { DocumentTransferMode } from 'types/openapi';
 import { collectFormAttributes } from 'utils/attributes/attributes';
 import { bytesToBase64 } from 'utils/base64Bytes';
 
-export const signDocumentAttributesEditorId = 'signDocumentRequestAttributes';
+export const signDocumentAttributesEditorId = 'signDocumentSigningRequestAttributes';
 
 /** A file chosen for signing, kept as read. The request and the preview see the same bytes. */
 export interface ChosenDocument {
@@ -15,36 +15,36 @@ export interface ChosenDocument {
 }
 
 /** The form's values and the names of the attributes the tester edited. */
-export interface RequestAttributesForm {
+export interface SigningRequestAttributesForm {
     values: FieldValues;
     editedNames: ReadonlySet<string>;
 }
 
 const attributeFieldPrefix = `${getAttributeEditorAttributesKey(signDocumentAttributesEditorId)}.`;
 
-/** The name of the attribute a form field belongs to, or nothing for a field outside the request attributes. */
+/** The name of the attribute a form field belongs to, or nothing for a field outside the signing request attributes. */
 export function attributeNameOf(fieldName: string): string | undefined {
     if (!fieldName.startsWith(attributeFieldPrefix)) return undefined;
     return fieldName.slice(attributeFieldPrefix.length).split('.')[0] || undefined;
 }
 
 /**
- * A request that signs the document inline, identified by its file name, under the request attributes the tester set. An unedited or
+ * A request that signs the document inline, identified by its file name, under the signing request attributes the tester set. An unedited or
  * emptied field is left out, so the profile value applies even where the editor filled in a connector default.
  */
 export function signDocumentRequestOf(
     document: ChosenDocument,
     allowedDescriptors: AttributeDescriptorModel[],
-    { values, editedNames }: RequestAttributesForm,
+    { values, editedNames }: SigningRequestAttributesForm,
 ): SingleDocumentRequest {
     const editedDescriptors = allowedDescriptors.filter((descriptor) => editedNames.has(descriptor.name));
-    const requestAttributes = collectFormAttributes(signDocumentAttributesEditorId, editedDescriptors, values, undefined, {
+    const signingRequestAttributes = collectFormAttributes(signDocumentAttributesEditorId, editedDescriptors, values, undefined, {
         omitEmptyContent: true,
     });
     return {
         transferMode: DocumentTransferMode.Inline,
         items: [{ identifier: document.name, document: bytesToBase64(document.bytes) }],
-        ...(requestAttributes.length > 0 && { requestAttributes }),
+        ...(signingRequestAttributes.length > 0 && { signingRequestAttributes }),
     };
 }
 

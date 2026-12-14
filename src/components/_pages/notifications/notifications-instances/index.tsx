@@ -9,9 +9,12 @@ import { Link } from 'react-router';
 import Badge from 'components/Badge';
 import { LockWidgetNameEnum } from 'types/user-interface';
 import NotificationInstanceForm from '../notification-instance-form';
+import { Resource, ResourceAction } from 'types/openapi';
+import { useActionAvailability } from 'utils/useActionAvailability';
 
 const NotificationInstanceList = () => {
     const dispatch = useDispatch();
+    const can = useActionAvailability(Resource.NotificationInstances);
 
     const notificationInstances = useSelector(notificationsSelectors.notificationInstances);
     const isFetchingNotificationInstances = useSelector(notificationsSelectors.isFetchingNotificationInstances);
@@ -54,6 +57,7 @@ const NotificationInstanceList = () => {
                 icon: 'plus',
                 disabled: false,
                 tooltip: 'Create',
+                requires: can(ResourceAction.Create),
                 onClick: () => {
                     onAddClick();
                 },
@@ -67,7 +71,7 @@ const NotificationInstanceList = () => {
                 },
             },
         ],
-        [checkedRows, onAddClick],
+        [checkedRows, onAddClick, can],
     );
     const notificationInstanceHeaders: TableHeader[] = useMemo(
         () => [

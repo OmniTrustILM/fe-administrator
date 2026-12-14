@@ -34,6 +34,7 @@ export enum EntityType {
     SIGNING_RECORD,
     CRYPTO_ASSET,
     CBOM_SYNC_SKIP,
+    TRUSTED_CERTIFICATE,
 }
 
 /** Where a list's view strip stood: the tab it was on, and whether Standard was showing a drill-down's filters. */
@@ -186,11 +187,16 @@ export const slice = createSlice({
          *
          * A drill-down is dropped on leaving its own scope even when its list never mounted: a navigation
          * superseded while the lazy route loads, or a route that failed to load, leaves no record behind.
+         * Its filters go with it, as no user set them: a list with views would replace them with its opening
+         * view on the next visit, but a list without views would open on them again.
          */
         routeChanged: (state, action: PayloadAction<{ pathname: string }>) => {
             const pathname = toRoutePath(action.payload.pathname);
             for (const { filter } of state.filters) {
-                if (filter.handedIn?.source === 'drill-down' && !isInScope(pathname, filter.handedIn.scope)) filter.handedIn = undefined;
+                if (filter.handedIn?.source === 'drill-down' && !isInScope(pathname, filter.handedIn.scope)) {
+                    filter.handedIn = undefined;
+                    filter.currentFilters = [];
+                }
 
                 const left = filter.leftList;
                 if (!left || pathname === left.path) continue;

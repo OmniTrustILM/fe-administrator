@@ -1,4 +1,8 @@
-import { actions as approvalProfileActions, selectors as approvalProfileSelectors } from 'ducks/approval-profiles';
+import {
+    ALL_APPROVAL_PROFILES_PAGE,
+    actions as approvalProfileActions,
+    selectors as approvalProfileSelectors,
+} from 'ducks/approval-profiles';
 import { actions as raProfilesActions, selectors as raProfilesSelectors } from 'ducks/ra-profiles';
 import Select from 'components/Select';
 import Button from 'components/Button';
@@ -31,7 +35,7 @@ const AssociateApprovalProfileDialogBody = ({ raProfile, visible, onClose, avail
     useEffect(() => {
         if (!visible) return;
 
-        dispatch(approvalProfileActions.listApprovalProfiles());
+        dispatch(approvalProfileActions.listApprovalProfiles(ALL_APPROVAL_PROFILES_PAGE));
     }, [dispatch, visible]);
 
     const optionsForApprovalProfiles = useMemo(
@@ -85,6 +89,7 @@ const AssociateApprovalProfileDialogBody = ({ raProfile, visible, onClose, avail
                             <Select
                                 id="approvalProfileSelect"
                                 options={optionsForApprovalProfiles}
+                                isSearchable
                                 value={field.value ?? null}
                                 onChange={(value) => field.onChange(value)}
                                 placeholder="Select Approval profile to be associated"

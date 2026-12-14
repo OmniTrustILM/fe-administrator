@@ -125,6 +125,15 @@ describe('transformCertificateDetailResponseDtoToModel', () => {
         expect(result.customAttributes).toHaveLength(1);
     });
 
+    test.each(['X.509', 'CVC', 'SSH'])('keeps the %s type of the certificate and of its request', (certificateType) => {
+        const input = { uuid: 'cert1', certificateType, certificateRequest: { certificateType, content: 'AAAA' } } as any;
+
+        const result = transformCertificateDetailResponseDtoToModel(input);
+
+        expect(result.certificateType).toBe(certificateType);
+        expect(result.certificateRequest?.certificateType).toBe(certificateType);
+    });
+
     test('sets groups to undefined when groups is empty array', () => {
         const input = {
             uuid: 'cert1',

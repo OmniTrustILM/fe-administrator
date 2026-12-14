@@ -417,10 +417,10 @@ const listContentSigningProfileAttributes: AppEpic = (action$, state$, deps) => 
         filter(slice.actions.listContentSigningProfileAttributes.match),
         switchMap((action) =>
             deps.apiClients.signingProfiles.listSignatureFormattingConnectorContentSigningAttributes(action.payload).pipe(
-                map(({ profileAttributes, requestAttributes }) =>
+                map(({ signingProfileAttributes, signingRequestAttributes }) =>
                     slice.actions.listContentSigningProfileAttributesSuccess({
-                        profileAttributes: profileAttributes ?? [],
-                        requestAttributes: requestAttributes ?? [],
+                        signingProfileAttributes: signingProfileAttributes ?? [],
+                        signingRequestAttributes: signingRequestAttributes ?? [],
                     }),
                 ),
                 catchError((error) => of(slice.actions.listContentSigningProfileAttributesFailure({ reason: extractErrorReason(error) }))),
@@ -586,7 +586,7 @@ type CandidateRead = { listed: SigningProfileListDto; listPosition: number } & (
 
 const inListOrder = (reads: CandidateRead[]) => [...reads].sort((a, b) => a.listPosition - b.listPosition);
 
-/** Each candidate's detail is read to decide its eligibility. The list response lacks the managed signing type and the record policy. */
+/** Each candidate's detail is read to decide its eligibility. The list response lacks the managed signing type and the default policy ID. */
 const listTimestampSourceCandidates: AppEpic = (action$, _state$, deps) => {
     const readPage = (pageNumber: number) =>
         deps.apiClients.signingProfiles

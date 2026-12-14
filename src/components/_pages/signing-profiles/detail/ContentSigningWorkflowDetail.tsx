@@ -6,10 +6,11 @@ import CustomTable, { type TableDataRow } from 'components/CustomTable';
 import Widget from 'components/Widget';
 import { getEnumLabel, selectors as enumSelectors } from 'ducks/enums';
 import { actions as signingProfileActions, selectors as signingProfileSelectors } from 'ducks/signing-profiles';
-import { type ContentSigningWorkflowDto, PlatformEnum, Resource } from 'types/openapi';
+import { type ContentSigningWorkflowDto, PlatformEnum, Resource, SignatureLevel } from 'types/openapi';
 import { createWidgetDetailHeaders } from 'utils/widget';
-import { permissionTitleOf } from 'components/_pages/signing-profiles/form/requestAttributePermissions';
-import { absent, certificatePurposeRows, chips } from './certificatePurposeRows';
+import { embedsTimestamp } from 'components/_pages/signing-profiles/form/ContentSigningWorkflowFields';
+import { permissionTitleOf } from 'components/_pages/signing-profiles/form/signingRequestAttributePermissions';
+import { absent, chips } from './detailCells';
 
 interface Props {
     workflow: ContentSigningWorkflowDto;
@@ -18,15 +19,15 @@ interface Props {
 }
 
 /**
- * Content-signing workflow widgets: the configuration under the connector's own family and level names, and the formatting
- * connector's attribute values.
+ * Shows the family label and Core's name for the level, or the family code and level label when Core's declarations are unavailable.
+ * The level row hides only once the declarations show a SIGNED-only family, which has no level to choose.
  */
 export default function ContentSigningWorkflowDetail({ workflow, signingProfileUuid }: Readonly<Props>): ReactElement {
     const dispatch = useDispatch();
     const declarations = useSelector(signingProfileSelectors.signatureFormattingConnectorDeclarations);
     const levelEnum = useSelector(enumSelectors.platformEnum(PlatformEnum.SignatureLevel));
     const listedFor = useSelector(signingProfileSelectors.contentSigningAttributesListedFor);
-    const listedRequestAttributes = useSelector(signingProfileSelectors.contentSigningRequestAttributeDescriptors);
+    const listedSigningRequestAttributes = useSelector(signingProfileSelectors.contentSigningRequestAttributeDescriptors);
     const connector = workflow.signatureFormattingConnector;
     const { family, level } = workflow;
 
@@ -57,11 +58,33 @@ export default function ContentSigningWorkflowDetail({ workflow, signingProfileU
         const connectorDeclarations = connector && declarations?.connectorUuid === connector.uuid ? declarations.declarations : [];
         const familyDeclaration = connectorDeclarations.find((declaration) => declaration.code === workflow.family);
         const levelName = familyDeclaration?.levels.find((declared) => declared.level === workflow.level)?.name;
+        const declaresSignedAlone = familyDeclaration?.levels.every((declared) => declared.level === SignatureLevel.Signed) ?? false;
+        const levelRows: TableDataRow[] =
+            workflow.level && (embedsTimestamp(workflow.level) || !declaresSignedAlone)
+                ? [{ id: 'level', columns: ['Signature Level', levelName ?? getEnumLabel(levelEnum, workflow.level)] }]
+                : [];
         const timestampSource = workflow.timestampSource?.signingProfile;
-        const allowedRequestAttributes = workflow.allowedRequestAttributes ?? [];
+        const allowedSigningRequestAttributes = workflow.allowedSigningRequestAttributes ?? [];
         const listsThisWorkflow =
             listedFor?.connectorUuid === connector?.uuid && listedFor?.family === workflow.family && listedFor?.level === workflow.level;
-        const requestAttributes = listsThisWorkflow ? listedRequestAttributes : [];
+        const signingRequestAttributeDescriptors = listsThisWorkflow ? listedSigningRequestAttributes : [];
+        const timestampSourceRows: TableDataRow[] = embedsTimestamp(workflow.level ?? '')
+            ? [
+                  {
+                      id: 'timestampSource',
+                      columns: [
+                          'Timestamp Source',
+                          timestampSource ? (
+                              <Link key="value" to={`/${Resource.SigningProfiles.toLowerCase()}/detail/${timestampSource.uuid}`}>
+                                  {timestampSource.name}
+                              </Link>
+                          ) : (
+                              absent('None')
+                          ),
+                      ],
+                  },
+              ]
+            : [];
 
         return [
             {
@@ -78,39 +101,20 @@ export default function ContentSigningWorkflowDetail({ workflow, signingProfileU
                 ],
             },
             { id: 'connectorUuid', columns: ['Content Signing Formatting Connector UUID', connector?.uuid ?? absent('—')] },
+            { id: 'family', columns: ['Signature Family', familyDeclaration?.label ?? (workflow.family || absent('—'))] },
+            ...levelRows,
+            ...timestampSourceRows,
             {
-                id: 'family',
-                columns: ['Signature Family', familyDeclaration?.label ?? (workflow.family || absent('—'))],
-            },
-            {
-                id: 'level',
-                columns: ['Signature Level', levelName ?? (workflow.level ? getEnumLabel(levelEnum, workflow.level) : absent('—'))],
-            },
-            {
-                id: 'timestampSource',
+                id: 'allowedSigningRequestAttributes',
                 columns: [
-                    'Timestamp Source',
-                    timestampSource ? (
-                        <Link key="value" to={`/${Resource.SigningProfiles.toLowerCase()}/detail/${timestampSource.uuid}`}>
-                            {timestampSource.name}
-                        </Link>
-                    ) : (
-                        absent('None')
-                    ),
-                ],
-            },
-            ...certificatePurposeRows(workflow),
-            {
-                id: 'allowedRequestAttributes',
-                columns: [
-                    'Allowed Request Attributes',
-                    allowedRequestAttributes.length > 0
-                        ? chips(allowedRequestAttributes, (name) => permissionTitleOf(name, requestAttributes))
+                    'Allowed Signing Request Attributes',
+                    allowedSigningRequestAttributes.length > 0
+                        ? chips(allowedSigningRequestAttributes, (name) => permissionTitleOf(name, signingRequestAttributeDescriptors))
                         : absent('None'),
                 ],
             },
         ];
-    }, [workflow, connector, declarations, levelEnum, listedFor, listedRequestAttributes]);
+    }, [workflow, connector, declarations, levelEnum, listedFor, listedSigningRequestAttributes]);
 
     const attributes = workflow.signatureFormattingConnectorAttributes ?? [];
 

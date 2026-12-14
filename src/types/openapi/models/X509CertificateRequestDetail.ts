@@ -28,7 +28,7 @@ export interface X509CertificateRequestDetail {
      * @type {CertificateType}
      * @memberof X509CertificateRequestDetail
      */
-    certificateType: CertificateType;
+    certificateType: X509CertificateRequestDetailCertificateTypeEnum;
     /**
      * Certificate request format
      * @type {CertificateRequestFormat}
@@ -125,4 +125,14 @@ export interface X509CertificateRequestDetail {
      * @memberof X509CertificateRequestDetail
      */
     altKeyUuid?: string;
+}
+
+/**
+ * @export
+ * @enum {string}
+ */
+export enum X509CertificateRequestDetailCertificateTypeEnum {
+    X509 = 'X.509',
+    Ssh = 'SSH',
+    Cvc = 'CVC',
 }

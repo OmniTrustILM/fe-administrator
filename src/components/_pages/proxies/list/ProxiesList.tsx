@@ -9,15 +9,17 @@ import Widget from 'components/Widget';
 import type { WidgetButtonProps } from 'components/WidgetButtons';
 import { actions, selectors } from 'ducks/proxies';
 import { LockWidgetNameEnum } from 'types/user-interface';
-import type { ProxyStatus } from 'types/openapi';
+import { type ProxyStatus, Resource, ResourceAction } from 'types/openapi';
 import { dateFormatter } from 'utils/dateUtil';
 import { PROXY_STATUS_OPTIONS } from 'utils/proxy';
 import { useRunOnSuccessfulFinish } from 'utils/common-hooks';
 import { ProxyStatusBadge } from '../ProxyStatusBadge';
 import { ProxyForm } from '../form/ProxyForm';
+import { useActionAvailability } from 'utils/useActionAvailability';
 
 export const ProxiesList = () => {
     const dispatch = useDispatch();
+    const can = useActionAvailability(Resource.Proxies);
 
     const checkedRows = useSelector(selectors.checkedRows);
     const proxies = useSelector(selectors.proxies);
@@ -96,6 +98,7 @@ export const ProxiesList = () => {
                 icon: 'plus',
                 disabled: false,
                 tooltip: 'Create',
+                requires: can(ResourceAction.Create),
                 onClick: handleOpenAddModal,
             },
             {
@@ -108,7 +111,7 @@ export const ProxiesList = () => {
                 },
             },
         ],
-        [checkedRows, filterStatus, handleOpenAddModal],
+        [checkedRows, filterStatus, handleOpenAddModal, can],
     );
 
     const proxiesRowHeaders: TableHeader[] = useMemo(

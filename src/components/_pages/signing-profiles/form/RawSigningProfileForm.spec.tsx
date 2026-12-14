@@ -1,8 +1,9 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from 'playwright/ct-test';
-import { type SigningProfileRequestDto, SigningWorkflowType } from 'types/openapi';
+import type { CustomAttributeModel } from 'types/attributes';
+import { type SigningProfileDto, type SigningProfileRequestDto, SigningWorkflowType } from 'types/openapi';
 import { ContentSigningProfileFormTestWrapper } from './ContentSigningProfileFormTestWrapper';
-import { core, DOCUMENT_SIGNING_EKU, rawSigningProfile } from './contentSigningFormFixtures';
+import { core, DOCUMENT_SIGNING_EKU, rawSigningProfile, savedProfile } from './contentSigningFormFixtures';
 import { rawIlmNativeProfile, rawProfileWithoutPurpose, tspTimestampingProfile } from './rawSigningFormFixtures';
 import {
     addExtendedKeyUsage,
@@ -11,21 +12,28 @@ import {
     editDescription,
     lastWorkflow,
     requests,
-    TAB_CONTENT_SIGNING,
     TAB_GENERAL,
-    TAB_RAW_SIGNING,
+    TAB_RAW_SIGNING_SCHEME,
     TAB_SIGNING_SCHEME,
     toggleSwitch,
 } from './signingProfileFormTestHelpers';
 
 const SIGNATURE_ALGORITHM_NOTE =
-    "Integrators sign through the ILM Native API. The certificate's key and the Signing Operation Attributes on the Signing Scheme tab set the signature algorithm, and each request must name the digest algorithm that goes with it.";
+    "Integrators sign through the ILM Native API. The certificate's key and the Signing Operation Attributes below set the signature algorithm. Each request must name the digest algorithm that goes with it.";
 
 const RAW_SIGNING_CERTIFICATES_HINT =
     'Raw signing lists only certificates whose RSA or ECDSA key is on a cryptography provider registered through a v2 connector that supports data digest signing.';
 
 const ILM_NATIVE_WARNING = 'Saving under the Timestamping workflow deactivates ILM Native on this profile.';
 const TSP_WARNING = 'Saving under this workflow deactivates TSP on this profile.';
+
+const DEPARTMENT_ATTRIBUTE = {
+    uuid: 'department-uuid',
+    name: 'department',
+    type: 'custom',
+    contentType: 'string',
+    properties: { label: 'Department', visible: true, required: true, readOnly: false, list: false, multiSelect: false },
+} as unknown as CustomAttributeModel;
 
 const lastCertificateQuery = async (page: Page) => (await requests(page, 'listSigningCertificates')).at(-1);
 
@@ -34,24 +42,60 @@ async function fillRawSigningProfile(page: Page) {
     await nameInput.focus();
     await nameInput.fill('RawSigning');
     await chooseWorkflow(page, 'Raw Signing');
-    await page.getByRole('tab', { name: TAB_RAW_SIGNING }).click();
+    await page.getByRole('tab', { name: TAB_RAW_SIGNING_SCHEME }).click();
     await toggleSwitch(page, 'requireNonRepudiation', true);
     await addExtendedKeyUsage(page, DOCUMENT_SIGNING_EKU);
-    await page.getByRole('tab', { name: TAB_SIGNING_SCHEME }).click();
     await choose(page, 'certificateUuid', 'Qualified Cert (2)');
 }
 
 test.describe('SigningProfileForm - raw signing workflow', () => {
-    test('offers the certificate purpose and no formatting on the raw-signing tab', async ({ mount, page }) => {
+    test('leaves out the workflow tab and numbers the remaining tabs in order', async ({ mount, page }) => {
         await mount(<ContentSigningProfileFormTestWrapper core={core} />);
 
         await chooseWorkflow(page, 'Raw Signing');
-        await page.getByRole('tab', { name: TAB_RAW_SIGNING }).click();
 
+        await expect(page.getByRole('tab')).toHaveText([TAB_GENERAL, TAB_RAW_SIGNING_SCHEME, '3 · Record Policy', '4 · Custom Attributes']);
+    });
+
+    test('keeps a custom attribute the operator edited before choosing raw signing', async ({ mount, page }) => {
+        const profileInSales = {
+            ...savedProfile,
+            customAttributes: [{ uuid: 'department-uuid', name: 'department', contentType: 'string', content: [{ data: 'Sales' }] }],
+        } as SigningProfileDto;
+        await mount(
+            <ContentSigningProfileFormTestWrapper
+                core={{ ...core, editedProfile: profileInSales, customAttributes: [DEPARTMENT_ATTRIBUTE] }}
+            />,
+        );
+        await page.getByRole('tab', { name: '5 · Custom Attributes' }).click();
+        const department = page.getByLabel('Department');
+        await expect(department).toHaveValue('Sales');
+        await department.focus();
+        await department.fill('Finance');
+
+        await page.getByRole('tab', { name: TAB_GENERAL }).click();
+        await chooseWorkflow(page, 'Raw Signing');
+        await page.getByRole('tab', { name: '4 · Custom Attributes' }).click();
+
+        await expect(page.getByLabel('Department')).toHaveValue('Finance');
+    });
+
+    test('offers the certificate purpose above the certificate on the Signing Scheme tab', async ({ mount, page }) => {
+        await mount(<ContentSigningProfileFormTestWrapper core={core} />);
+
+        await chooseWorkflow(page, 'Raw Signing');
+        await page.getByRole('tab', { name: TAB_RAW_SIGNING_SCHEME }).click();
+
+        const extendedKeyUsageInput = page.getByTestId('hostname-list-input-requiredExtendedKeyUsageOidInput');
         await expect(page.locator('label[for="requireNonRepudiation"]').first()).toBeVisible();
-        await expect(page.getByTestId('hostname-list-input-requiredExtendedKeyUsageOidInput')).toBeVisible();
+        await expect(extendedKeyUsageInput).toBeVisible();
         await expect(page.getByText(SIGNATURE_ALGORITHM_NOTE)).toBeVisible();
         await expect(page.getByText('No extended key usage OIDs required')).toBeVisible();
+        const purposeBottom = await extendedKeyUsageInput.evaluate((element) => element.getBoundingClientRect().bottom);
+        const certificateTop = await page
+            .getByTestId('select-certificateUuid-trigger')
+            .evaluate((element) => element.getBoundingClientRect().top);
+        expect(purposeBottom).toBeLessThan(certificateTop);
         await expect(page.getByTestId('select-contentSigningFormattingConnector-trigger')).toHaveCount(0);
         const connectorQueries = (await requests(page, 'listSignatureFormattingConnectors')) as { workflowType: SigningWorkflowType }[];
         expect(connectorQueries.filter((query) => query.workflowType === SigningWorkflowType.RawSigning)).toEqual([]);
@@ -79,7 +123,7 @@ test.describe('SigningProfileForm - raw signing workflow', () => {
         await mount(<ContentSigningProfileFormTestWrapper core={core} />);
 
         await chooseWorkflow(page, 'Raw Signing');
-        await page.getByRole('tab', { name: TAB_RAW_SIGNING }).click();
+        await page.getByRole('tab', { name: TAB_RAW_SIGNING_SCHEME }).click();
         await toggleSwitch(page, 'requireNonRepudiation', true);
         await addExtendedKeyUsage(page, DOCUMENT_SIGNING_EKU);
 
@@ -96,7 +140,7 @@ test.describe('SigningProfileForm - raw signing workflow', () => {
         await mount(<ContentSigningProfileFormTestWrapper core={core} />);
 
         await chooseWorkflow(page, 'Raw Signing');
-        await page.getByRole('tab', { name: TAB_SIGNING_SCHEME }).click();
+        await page.getByRole('tab', { name: TAB_RAW_SIGNING_SCHEME }).click();
 
         await expect(page.getByText(RAW_SIGNING_CERTIFICATES_HINT)).toBeVisible();
     });
@@ -117,19 +161,17 @@ test.describe('SigningProfileForm - raw signing workflow', () => {
     test('resets the certificate purpose and certificate once the workflow changes from content signing', async ({ mount, page }) => {
         await mount(<ContentSigningProfileFormTestWrapper core={core} />);
         await chooseWorkflow(page, 'Content Signing');
-        await page.getByRole('tab', { name: TAB_CONTENT_SIGNING }).click();
+        await page.getByRole('tab', { name: TAB_SIGNING_SCHEME }).click();
         await toggleSwitch(page, 'requireNonRepudiation', true);
         await addExtendedKeyUsage(page, DOCUMENT_SIGNING_EKU);
-        await page.getByRole('tab', { name: TAB_SIGNING_SCHEME }).click();
         await choose(page, 'certificateUuid', 'Qualified Cert (2)');
         await page.getByRole('tab', { name: TAB_GENERAL }).click();
 
         await chooseWorkflow(page, 'Raw Signing');
 
-        await page.getByRole('tab', { name: TAB_RAW_SIGNING }).click();
+        await page.getByRole('tab', { name: TAB_RAW_SIGNING_SCHEME }).click();
         await expect(page.locator('#requireNonRepudiation')).not.toBeChecked();
         await expect(page.getByTestId('hostname-list-tags-requiredExtendedKeyUsageOidInput')).toHaveCount(0);
-        await page.getByRole('tab', { name: TAB_SIGNING_SCHEME }).click();
         await expect(page.getByTestId('select-certificateUuid-trigger')).toContainText('Select a certificate');
         await expect
             .poll(() => lastCertificateQuery(page))
@@ -139,7 +181,7 @@ test.describe('SigningProfileForm - raw signing workflow', () => {
     test('edits the certificate purpose of a saved raw-signing profile', async ({ mount, page }) => {
         await mount(<ContentSigningProfileFormTestWrapper core={{ ...core, editedProfile: rawSigningProfile }} />);
         await expect(page.locator('#signingProfileName')).toHaveValue('RawSigning');
-        await page.getByRole('tab', { name: TAB_RAW_SIGNING }).click();
+        await page.getByRole('tab', { name: TAB_RAW_SIGNING_SCHEME }).click();
 
         await toggleSwitch(page, 'requireNonRepudiation', false);
         await page.getByRole('button', { name: 'Update', exact: true }).click();
@@ -157,7 +199,7 @@ test.describe('SigningProfileForm - raw signing workflow', () => {
         await mount(<ContentSigningProfileFormTestWrapper core={{ ...core, editedProfile: rawProfileWithoutPurpose }} />);
         await editDescription(page, 'RawSigning');
 
-        await page.getByRole('tab', { name: TAB_RAW_SIGNING }).click();
+        await page.getByRole('tab', { name: TAB_RAW_SIGNING_SCHEME }).click();
         await expect(page.locator('#requireNonRepudiation')).not.toBeChecked();
         await page.getByRole('button', { name: 'Update', exact: true }).click();
 
@@ -169,7 +211,7 @@ test.describe('SigningProfileForm - raw signing workflow', () => {
     test('refuses an invalid extended key usage OID', async ({ mount, page }) => {
         await mount(<ContentSigningProfileFormTestWrapper core={core} />);
         await chooseWorkflow(page, 'Raw Signing');
-        await page.getByRole('tab', { name: TAB_RAW_SIGNING }).click();
+        await page.getByRole('tab', { name: TAB_RAW_SIGNING_SCHEME }).click();
 
         await addExtendedKeyUsage(page, '1.50.1');
 
@@ -196,7 +238,7 @@ test.describe('SigningProfileForm - raw signing workflow', () => {
         await mount(<ContentSigningProfileFormTestWrapper core={{ ...core, editedProfile: rawSigningProfile }} />);
         await expect(page.locator('#signingProfileName')).toHaveValue('RawSigning');
 
-        await page.getByRole('tab', { name: TAB_RAW_SIGNING }).click();
+        await page.getByRole('tab', { name: TAB_RAW_SIGNING_SCHEME }).click();
         await expect(page.locator('#requireNonRepudiation')).toBeChecked();
         await expect(page.getByTestId('hostname-list-tags-requiredExtendedKeyUsageOidInput')).toContainText(DOCUMENT_SIGNING_EKU);
         await expect

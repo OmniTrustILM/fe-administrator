@@ -18,4 +18,5 @@
 export enum CertificateType {
     X509 = 'X.509',
     Ssh = 'SSH',
+    Cvc = 'CVC',
 }

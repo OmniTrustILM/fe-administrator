@@ -13,7 +13,7 @@
 import type { RequestAttribute, SignatureLevel, SigningWorkflowType, TimestampSourceRequestDto } from './';
 
 /**
- * Content signing workflow configuration request. The validation material that LONG_TERM and ARCHIVAL embed is fetched by the Signature Formatting Provider and needs no configuration here.
+ * Content signing workflow configuration request
  * @export
  * @interface ContentSigningWorkflowRequestDto
  */
@@ -31,7 +31,7 @@ export interface ContentSigningWorkflowRequestDto {
      */
     signatureFormattingConnectorUuid?: string;
     /**
-     * Values of the Signature Formatting Provider\'s profile attributes and request attributes, which control DTBS construction for the content-signing workflow; a request attribute\'s value here is the one a signing request inherits; every required attribute, request attributes included, must have a value here. Must be omitted for delegated signing.
+     * Values of the Signature Formatting Provider\'s signing profile attributes and signing request attributes, which control DTBS construction for the content-signing workflow. A signing request attribute\'s value here is the one a signing request inherits. Every required attribute, signing request attributes included, must have a value here. Must be omitted for delegated signing.
      * @type {Array<RequestAttribute>}
      * @memberof ContentSigningWorkflowRequestDto
      */
@@ -49,7 +49,7 @@ export interface ContentSigningWorkflowRequestDto {
      */
     level?: SignatureLevel;
     /**
-     * Source of the timestamps embedded at level TIMESTAMPED and above. Required when level is TIMESTAMPED or higher, and must be omitted when level is SIGNED, which embeds no timestamp. Must be omitted for delegated signing.
+     * Source of the timestamps embedded at level TIMESTAMPED. Required when level is TIMESTAMPED, and must be omitted when level is SIGNED, which embeds no timestamp. Must be omitted for delegated signing.
      * @type {TimestampSourceRequestDto}
      * @memberof ContentSigningWorkflowRequestDto
      */
@@ -67,9 +67,9 @@ export interface ContentSigningWorkflowRequestDto {
      */
     requiredExtendedKeyUsageOids?: Array<string>;
     /**
-     * Names of the request-attribute groups and ungrouped request attributes a signing request may set, each declared by the formatting connector; a request setting any other request attribute is refused, even when its value matches the profile value. Empty allows none; must be omitted for delegated signing.
+     * Names of the signing request attribute groups and ungrouped signing request attributes which a signing request may set, each declared by the formatting connector. A request setting any other signing request attribute is refused, even when its value matches the profile value. Empty allows none; must be omitted for delegated signing.
      * @type {Array<string>}
      * @memberof ContentSigningWorkflowRequestDto
      */
-    allowedRequestAttributes?: Array<string>;
+    allowedSigningRequestAttributes?: Array<string>;
 }

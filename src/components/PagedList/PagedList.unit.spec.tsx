@@ -73,11 +73,19 @@ vi.mock('components/CustomTable', () => ({
         onPageChanged,
         onPageSizeChanged,
         onCheckedRowsChanged,
+        onSortChanged,
         disablePaginationControls,
         disableSelectionControls,
         disableSearchControls,
     }: any) => (
         <div data-testid="table">
+            <div data-testid="table-server-sort">{onSortChanged ? 'true' : 'false'}</div>
+            <button type="button" data-testid="table-sort-asc" onClick={() => onSortChanged?.('name', 'asc')}>
+                sort asc
+            </button>
+            <button type="button" data-testid="table-sort-desc" onClick={() => onSortChanged?.('name', 'desc')}>
+                sort desc
+            </button>
             <div data-testid="table-pagination-disabled">{disablePaginationControls ? 'true' : 'false'}</div>
             <div data-testid="table-selection-disabled">{disableSelectionControls ? 'true' : 'false'}</div>
             <div data-testid="table-search-disabled">{disableSearchControls ? 'true' : 'false'}</div>
@@ -687,6 +695,62 @@ describe('PagedList unit coverage', () => {
         await renderPagedList({ onListCallback, configurableColumns, data: undefined, headers: undefined });
 
         expect(onListCallback).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves a page that names no sort fields sorting the rows it holds, and sends no ordering', async () => {
+        const onListCallback = vi.fn();
+
+        await renderPagedList({ onListCallback });
+
+        expect(container.querySelector('[data-testid="table-server-sort"]')?.textContent).toBe('false');
+        expect(onListCallback.mock.calls[0][0].sort).toBeUndefined();
+    });
+
+    it('orders a page that names its sort fields through the server, opening on the header that declares a sort', async () => {
+        const onListCallback = vi.fn();
+        const sortedHeaders = [
+            { id: 'name', content: 'Name', sortable: true, sort: 'asc' },
+            { id: 'size', content: 'Size' },
+        ];
+
+        await renderPagedList({ onListCallback, headers: sortedHeaders, sortFields: { name: 'NAME_FIELD' } });
+
+        expect(container.querySelector('[data-testid="table-server-sort"]')?.textContent).toBe('true');
+        expect(onListCallback).toHaveBeenCalledTimes(1);
+        expect(onListCallback.mock.calls[0][0].sort).toEqual({
+            fieldSource: FilterFieldSource.Property,
+            fieldIdentifier: 'NAME_FIELD',
+            direction: 'asc',
+        });
+    });
+
+    it('lists the first page again in the order a header click asks for, and ignores the table echoing the current one', async () => {
+        const onListCallback = vi.fn();
+        const props = {
+            onListCallback,
+            headers: [{ id: 'name', content: 'Name', sortable: true, sort: 'asc' }],
+            sortFields: { name: 'NAME_FIELD' },
+        };
+        await renderPagedList(props);
+
+        await act(async () => {
+            (container.querySelector('[data-testid="table-sort-asc"]') as HTMLButtonElement).click();
+        });
+        expect(onListCallback).toHaveBeenCalledTimes(1);
+
+        await act(async () => {
+            (container.querySelector('[data-testid="table-sort-desc"]') as HTMLButtonElement).click();
+        });
+
+        expect(dispatch).toHaveBeenCalledWith(
+            expect.objectContaining({ type: 'pagings/setPagination', payload: { entity: EntityType.CBOM, pageSize: 10, pageNumber: 1 } }),
+        );
+        expect(onListCallback).toHaveBeenCalledTimes(2);
+        expect(onListCallback.mock.calls[1][0].sort).toEqual({
+            fieldSource: FilterFieldSource.Property,
+            fieldIdentifier: 'NAME_FIELD',
+            direction: 'desc',
+        });
     });
 
     it('uses plural entity name in dialog when multiple rows are selected', async () => {

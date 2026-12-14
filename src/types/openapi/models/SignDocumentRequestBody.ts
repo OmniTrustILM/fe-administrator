@@ -37,9 +37,9 @@ export interface SignDocumentRequestBody {
      */
     items: Array<SignDocumentItem>;
     /**
-     * Values the request sets for request attributes, each allowed by the Signing Profile; the formatting connector merges them over the profile\'s values. Each value takes the version of its attribute definition. Absent means none.
+     * Signing request attribute values set by the request, each attribute allowed by the Signing Profile. The formatting connector merges them over the profile\'s values. Each value takes the version of its attribute definition. Absent means none.
      * @type {Array<RequestAttribute>}
      * @memberof SignDocumentRequestBody
      */
-    requestAttributes?: Array<RequestAttribute>;
+    signingRequestAttributes?: Array<RequestAttribute>;
 }

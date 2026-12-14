@@ -23,9 +23,11 @@ import type {
     CertificateRequestDto,
     CertificateState,
     CertificateSubjectType,
+    CertificateTrustDto,
     CertificateType,
     CertificateValidationStatus,
     ComplianceStatus,
+    CvcCertificateDetail,
     GroupDto,
     KeyDto,
     LocationDto,
@@ -40,4 +42,4 @@ import type {
  * Certificate detail dependent on the certificate type
  * @export
  */
-export type CertificateDetailDto = X509CertificateDetail;
+export type CertificateDetailDto = CvcCertificateDetail | X509CertificateDetail;

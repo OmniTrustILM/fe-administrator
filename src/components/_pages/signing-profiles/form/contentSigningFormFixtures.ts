@@ -16,6 +16,7 @@ import {
     SigningWorkflowType,
     TimestampSourceType,
 } from 'types/openapi';
+import { signatureAlgorithmAttributeUuid } from 'utils/attributes/signatureAlgorithm';
 import type { CoreAnswers } from './ContentSigningProfileFormTestWrapper';
 
 export const DOCUMENT_SIGNING_EKU = '1.3.6.1.4.1.311.10.3.12';
@@ -29,7 +30,7 @@ const signingReason = {
     properties: { label: 'Signing Reason', required: false, readOnly: false, visible: true, list: false, multiSelect: false },
 } as BaseAttributeDto;
 
-export const requestAttribute = (uuid: string, name: string, group?: string, required = false, label = name) =>
+export const formattingAttribute = (uuid: string, name: string, group?: string, required = false, label = name) =>
     ({
         uuid,
         name,
@@ -39,8 +40,8 @@ export const requestAttribute = (uuid: string, name: string, group?: string, req
         properties: { label, group, required, readOnly: false, visible: true, list: false, multiSelect: false },
     }) as BaseAttributeDto;
 
-const stampPage = requestAttribute('attr-stamp-page', 'stamp-page', 'signature_appearance');
-const timestampPolicy = requestAttribute('attr-timestamp-policy', 'timestamp-policy');
+const stampPage = formattingAttribute('attr-stamp-page', 'stamp-page', 'signature_appearance');
+const timestampPolicy = formattingAttribute('attr-timestamp-policy', 'timestamp-policy');
 
 export const core: CoreAnswers = {
     connectorsByWorkflow: {
@@ -56,9 +57,8 @@ export const core: CoreAnswers = {
                 code: 'pades',
                 label: 'PAdES',
                 levels: [
-                    { level: SignatureLevel.Signed, name: 'PAdES-B' },
+                    { level: SignatureLevel.Signed, name: 'PAdES-B-B' },
                     { level: SignatureLevel.Timestamped, name: 'PAdES-B-T' },
-                    { level: SignatureLevel.LongTerm, name: 'PAdES-B-LT' },
                 ],
                 transferModes: [],
             },
@@ -68,7 +68,7 @@ export const core: CoreAnswers = {
                 code: 'pades',
                 label: 'PAdES',
                 levels: [
-                    { level: SignatureLevel.Signed, name: 'PAdES-B' },
+                    { level: SignatureLevel.Signed, name: 'PAdES-B-B' },
                     { level: SignatureLevel.Timestamped, name: 'PAdES-B-T' },
                 ],
                 transferModes: [],
@@ -86,8 +86,8 @@ export const core: CoreAnswers = {
             extendedKeyUsageOids: [DOCUMENT_SIGNING_EKU],
         },
     ],
-    profileAttributesByLevel: { [SignatureLevel.Signed]: [signingReason], [SignatureLevel.Timestamped]: [signingReason] },
-    requestAttributesByLevel: {
+    signingProfileAttributesByLevel: { [SignatureLevel.Signed]: [signingReason], [SignatureLevel.Timestamped]: [signingReason] },
+    signingRequestAttributesByLevel: {
         [SignatureLevel.Signed]: [stampPage],
         [SignatureLevel.Timestamped]: [stampPage, timestampPolicy],
     },
@@ -105,62 +105,103 @@ export const core: CoreAnswers = {
 };
 
 const stampImage = {
-    ...requestAttribute('attr-stamp-image', 'stamp-image', 'signature_appearance'),
+    ...formattingAttribute('attr-stamp-image', 'stamp-image', 'signature_appearance'),
     contentType: AttributeContentType.File,
     version: 3,
 } as BaseAttributeDto;
 
 export const coreWithStampImage: CoreAnswers = {
     ...core,
-    requestAttributesByLevel: { [SignatureLevel.Timestamped]: [stampPage, timestampPolicy, stampImage] },
+    signingRequestAttributesByLevel: { [SignatureLevel.Timestamped]: [stampPage, timestampPolicy, stampImage] },
 };
 
 const stampPageWithDefault = { ...stampPage, content: [{ data: 'first' }] } as BaseAttributeDto;
 
-/** Core declares a default stamp page at both levels that list request attributes. */
+/** Core declares a default stamp page at both levels that list signing request attributes. */
 export const coreWithDefaultStampPage: CoreAnswers = {
     ...core,
-    requestAttributesByLevel: {
+    signingRequestAttributesByLevel: {
         [SignatureLevel.Signed]: [stampPageWithDefault],
         [SignatureLevel.Timestamped]: [stampPageWithDefault, timestampPolicy],
     },
 };
 
-const requiredStampPage = requestAttribute('attr-stamp-page', 'stamp-page', 'signature_appearance', true);
+const requiredStampPage = formattingAttribute('attr-stamp-page', 'stamp-page', 'signature_appearance', true);
 
 export const coreWithRequiredStampPage: CoreAnswers = {
     ...core,
-    requestAttributesByLevel: { [SignatureLevel.Timestamped]: [requiredStampPage, timestampPolicy] },
+    signingRequestAttributesByLevel: { [SignatureLevel.Timestamped]: [requiredStampPage, timestampPolicy] },
 };
 
-const stampFont = requestAttribute('attr-stamp-font', 'stamp-font', 'signature_appearance');
+const stampFont = formattingAttribute('attr-stamp-font', 'stamp-font', 'signature_appearance');
 
-/** Core lists a profile attribute in the same group as the stamp page, a request attribute. */
+/** Core lists a signing profile attribute in the same group as the stamp page, a signing request attribute. */
 export const coreWithMixedAppearanceGroup: CoreAnswers = {
     ...core,
-    profileAttributesByLevel: { [SignatureLevel.Timestamped]: [signingReason, stampFont] },
+    signingProfileAttributesByLevel: { [SignatureLevel.Timestamped]: [signingReason, stampFont] },
 };
 
 const stampHeight = {
-    ...requestAttribute('attr-stamp-height', 'stamp-height'),
+    ...formattingAttribute('attr-stamp-height', 'stamp-height'),
     contentType: AttributeContentType.Integer,
 } as BaseAttributeDto;
 
-/** Core lists an integer profile attribute at both levels. */
+/** Core lists an integer signing profile attribute at both levels. */
 export const coreWithStampHeight: CoreAnswers = {
     ...core,
-    profileAttributesByLevel: { [SignatureLevel.Signed]: [stampHeight], [SignatureLevel.Timestamped]: [stampHeight] },
+    signingProfileAttributesByLevel: { [SignatureLevel.Signed]: [stampHeight], [SignatureLevel.Timestamped]: [stampHeight] },
 };
 
-const signingPin = { ...requestAttribute('attr-signing-pin', 'signing-pin'), contentType: AttributeContentType.Secret } as BaseAttributeDto;
+const signingPin = {
+    ...formattingAttribute('attr-signing-pin', 'signing-pin'),
+    contentType: AttributeContentType.Secret,
+} as BaseAttributeDto;
 
-/** Core lists a secret profile attribute at both levels. */
+/** Core lists a secret signing profile attribute at both levels. */
 export const coreWithSigningPin: CoreAnswers = {
     ...core,
-    profileAttributesByLevel: { [SignatureLevel.Signed]: [signingPin], [SignatureLevel.Timestamped]: [signingPin] },
+    signingProfileAttributesByLevel: { [SignatureLevel.Signed]: [signingPin], [SignatureLevel.Timestamped]: [signingPin] },
 };
 
-export const SAVED_REQUEST_ATTRIBUTES = ['signature_appearance', 'timestamp-policy'];
+const mlDsa65SignatureAlgorithm = {
+    type: AttributeType.Data,
+    uuid: signatureAlgorithmAttributeUuid,
+    name: 'signatureAlgorithm',
+    version: 3,
+    schemaVersion: 'v3',
+    contentType: AttributeContentType.String,
+    content: [{ contentType: AttributeContentType.String, data: 'ML-DSA-65', reference: 'ML-DSA-65 (Dilithium)' }],
+    properties: { label: 'Signature Algorithm', required: true, readOnly: false, visible: true, list: true, multiSelect: false },
+} as unknown as BaseAttributeDto;
+
+/** Core offers a certificate whose ML-DSA-65 key fixes its signature algorithm. */
+export const coreWithMlDsa65Certificate: CoreAnswers = {
+    ...core,
+    certificates: [
+        ...core.certificates,
+        { uuid: 'cert-mldsa65', displayName: 'ML-DSA-65 Cert', commonName: 'ML-DSA-65 Cert', serialNumber: '3' },
+    ],
+    signingOperationAttributes: [mlDsa65SignatureAlgorithm],
+};
+
+/** Core offers a certificate whose key lets the operator pick the digest. */
+export const coreWithDigestChoice: CoreAnswers = {
+    ...core,
+    signingOperationAttributes: [
+        {
+            ...mlDsa65SignatureAlgorithm,
+            uuid: '5c7a3f8e-2d41-4b6a-9e0c-7f1d2a3b4c5d',
+            name: 'data_sigDigest',
+            content: [
+                { contentType: AttributeContentType.String, data: 'SHA-256', reference: 'SHA-256' },
+                { contentType: AttributeContentType.String, data: 'SHA-384', reference: 'SHA-384' },
+            ],
+            properties: { label: 'Digest', required: true, readOnly: false, visible: true, list: true, multiSelect: false },
+        } as unknown as BaseAttributeDto,
+    ],
+};
+
+export const SAVED_SIGNING_REQUEST_ATTRIBUTES = ['signature_appearance', 'timestamp-policy'];
 
 const savedValue = (uuid: string, name: string, data: string) => ({
     uuid,
@@ -199,7 +240,7 @@ export const savedProfile: SigningProfileDto = {
         timestampSource: { signingProfile: { uuid: 'tsa-1', name: 'Durable TSA' }, type: TimestampSourceType.Internal },
         requireNonRepudiation: true,
         requiredExtendedKeyUsageOids: [DOCUMENT_SIGNING_EKU],
-        allowedRequestAttributes: SAVED_REQUEST_ATTRIBUTES,
+        allowedSigningRequestAttributes: SAVED_SIGNING_REQUEST_ATTRIBUTES,
     },
     signingScheme: {
         signingScheme: SigningScheme.Managed,
@@ -257,7 +298,7 @@ export const rawSigningProfile: SigningProfileDto = {
     },
 } as SigningProfileDto;
 
-/** Saved request-attribute value as the update request carries it. */
+/** Saved value of a signing request attribute, as the update request carries it. */
 export const requestValue = (uuid: string, name: string, data: string) => ({
     uuid,
     name,

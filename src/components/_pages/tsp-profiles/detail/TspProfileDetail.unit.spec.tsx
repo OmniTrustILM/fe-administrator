@@ -14,10 +14,17 @@ vi.mock('react-redux', async () => {
 });
 const deniedGrants = vi.hoisted(() => new Set<string>());
 vi.mock('utils/useActionAvailability', () => ({
-    useActionAvailability: (resource: string) => (action: string) =>
-        deniedGrants.has(`${resource}/${action}`)
-            ? { available: false, hidden: false, loading: false, reason: `Denied ${resource}/${action}` }
-            : { available: true, hidden: false, loading: false },
+    useActionAvailability:
+        (resource: string, requested?: string | readonly string[]) => (action: string, options?: { objects?: readonly string[] }) => {
+            const objects = options?.objects ?? [];
+            if (objects.some((uuid) => !requested?.includes(uuid))) return { available: false, hidden: false, loading: true };
+            const denied = [`${resource}/${action}`, ...objects.map((uuid) => `${resource}/${action}/${uuid}`)].find((key) =>
+                deniedGrants.has(key),
+            );
+            return denied
+                ? { available: false, hidden: false, loading: false, reason: `Denied ${denied}` }
+                : { available: true, hidden: false, loading: false };
+        },
 }));
 
 vi.mock('react-router', () => ({
@@ -219,6 +226,24 @@ describe('TspProfileDetail Basic Credentials widget', () => {
         });
 
         expect(rowDeleteButton(container, 'cred-1').disabled).toBe(true);
+    });
+
+    it('disables editing and deleting a credential the answer for that credential does not allow', async () => {
+        const other = { ...CREDENTIAL, uuid: 'cred-2', username: 'bob' };
+        state.tspProfileBasicCredentials.credentials = [CREDENTIAL, other];
+        deniedGrants.add(`${Resource.TspProfileBasicCredentials}/${ResourceAction.Update}/cred-1`);
+        deniedGrants.add(`${Resource.TspProfileBasicCredentials}/${ResourceAction.Delete}/cred-1`);
+
+        await act(async () => {
+            root.render(<TspProfileDetail />);
+        });
+
+        const rowEditButton = (rowId: string) =>
+            container.querySelector(`[data-testid="row-${rowId}"]`)?.querySelector('button[title="Edit"]') as HTMLButtonElement;
+        expect(rowEditButton('cred-1').disabled).toBe(true);
+        expect(rowDeleteButton(container, 'cred-1').disabled).toBe(true);
+        expect(rowEditButton('cred-2').disabled).toBe(false);
+        expect(rowDeleteButton(container, 'cred-2').disabled).toBe(false);
     });
 
     it('resets the credentials slice on unmount so state does not leak across profiles', async () => {

@@ -15,7 +15,7 @@ import { selectors as cryptographyOperationSelectors } from 'ducks/cryptographic
 import { actions as tokenProfileActions } from 'ducks/token-profiles';
 import type { CertificateDetailResponseModel } from 'types/certificate';
 import { CertificateRegistrationState, CertificateRequestFormat } from 'types/openapi';
-import { collectFormAttributes } from 'utils/attributes/attributes';
+import { collectFormAttributes, collectSignatureAttributes } from 'utils/attributes/attributes';
 
 type Props = Readonly<{
     certificate: CertificateDetailResponseModel;
@@ -40,6 +40,7 @@ const keySourceOptions = [
 export default function CompleteRegisteredDialog({ certificate, onCancel }: Props) {
     const dispatch = useDispatch();
     const signatureAttributeDescriptors = useSelector(cryptographyOperationSelectors.signatureAttributeDescriptors);
+    const signatureAttributeFields = useSelector(cryptographyOperationSelectors.signatureAttributeFields);
     const csrAttributeDescriptors = useSelector(certificateSelectors.csrAttributeDescriptors);
     const isFetchingCsrAttributes = useSelector(certificateSelectors.isFetchingCsrAttributes);
     const isIssuing = useSelector(certificateSelectors.isIssuing);
@@ -127,7 +128,7 @@ export default function CompleteRegisteredDialog({ certificate, onCancel }: Prop
             // the identity in csrAttributes, so both must be sent; the upload path carries a complete CSR.
             const signatureAttrs = isUploadSource
                 ? undefined
-                : collectFormAttributes('signatureAttributes', signatureAttributeDescriptors, combinedValues);
+                : collectSignatureAttributes('signatureAttributes', signatureAttributeFields, combinedValues);
             const csrAttrs = isUploadSource
                 ? undefined
                 : collectFormAttributes('csrAttributes', csrAttributeDescriptors, combinedValues, undefined, { omitEmptyContent: true });
@@ -159,7 +160,7 @@ export default function CompleteRegisteredDialog({ certificate, onCancel }: Prop
             hasChallenge,
             isIssuing,
             isUploadSource,
-            signatureAttributeDescriptors,
+            signatureAttributeFields,
         ],
     );
 

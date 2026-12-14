@@ -9,13 +9,15 @@ import { actions, selectors } from 'ducks/globalMetadata';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link } from 'react-router';
-import { PlatformEnum } from 'types/openapi';
+import { PlatformEnum, Resource, ResourceAction } from 'types/openapi';
 import { LockWidgetNameEnum } from 'types/user-interface';
 import ConnectorMetadataDialog from './ConnectorMetadataDialog';
 import GlobalMetadataForm from '../form';
+import { useActionAvailability } from 'utils/useActionAvailability';
 
 export default function GlobalMetadataList() {
     const dispatch = useDispatch();
+    const can = useActionAvailability(Resource.Attributes);
 
     const checkedRows = useSelector(selectors.checkedRows);
     const globalMetadata = useSelector(selectors.globalMetadataList);
@@ -64,11 +66,17 @@ export default function GlobalMetadataList() {
 
     const buttons: WidgetButtonProps[] = useMemo(
         () => [
-            { icon: 'plus', disabled: false, tooltip: 'Create', onClick: handleOpenAddModal },
-            { icon: 'push', disabled: false, tooltip: 'Promote', onClick: () => setShowPromote(true) },
+            { icon: 'plus', disabled: false, tooltip: 'Create', requires: can(ResourceAction.Create), onClick: handleOpenAddModal },
+            {
+                icon: 'push',
+                disabled: false,
+                tooltip: 'Promote',
+                requires: can(ResourceAction.Update),
+                onClick: () => setShowPromote(true),
+            },
             { icon: 'trash', disabled: checkedRows.length === 0, tooltip: 'Delete', onClick: () => setConfirmDelete(true) },
         ],
-        [checkedRows, handleOpenAddModal],
+        [checkedRows, handleOpenAddModal, can],
     );
 
     const globalMetadataTableHeaders: TableHeader[] = useMemo(

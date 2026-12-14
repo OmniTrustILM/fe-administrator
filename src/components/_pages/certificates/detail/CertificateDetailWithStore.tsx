@@ -3,8 +3,10 @@ import { Provider, useDispatch, useSelector } from 'react-redux';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import type { UnknownAction } from '@reduxjs/toolkit';
 import { actions as certificateActions, initialState as certificatesInitialState } from 'ducks/certificates';
+import { EntityType } from 'ducks/filters';
 import locationsReducer, { actions as locationActions, initialState as locationsInitialState } from 'ducks/locations';
 import { testInitialState, testReducers } from 'ducks/test-reducers';
+import { LockWidgetNameEnum } from 'types/user-interface';
 import type { CertificateDetailResponseModel } from 'types/certificate';
 import type { LocationResponseModel } from 'types/locations';
 import {
@@ -37,6 +39,12 @@ type Props = Readonly<{
     storedValidationResult?: { resultStatus: CertificateValidationStatus };
     /** A chain request the store still waits for, as one left by the certificate shown before. */
     chainRequestPending?: boolean;
+    /** The request for the locations to push to failed, which leaves the lock its epic inserts. */
+    locationListFailed?: boolean;
+    /** The request for the locations to push to is still in flight. */
+    locationListPending?: boolean;
+    /** The certificate's own locations are being requested again. */
+    certificateLocationsPending?: boolean;
 }>;
 
 const certificate = {
@@ -59,6 +67,7 @@ const recorded = {
             'certificates/listCertificateLocations',
             'certificates/listCertificateApprovals',
             'resource/listObjectAllowedActions',
+            'locations/listLocations',
         ].includes((action as { type: string }).type),
 };
 
@@ -94,6 +103,9 @@ export default function CertificateDetailWithStore({
     certificateFields,
     storedValidationResult,
     chainRequestPending,
+    locationListFailed = false,
+    locationListPending = false,
+    certificateLocationsPending = false,
 }: Props) {
     const preloadedState = useMemo(
         () => ({
@@ -108,9 +120,17 @@ export default function CertificateDetailWithStore({
                 ...(storedValidationResult && { validationResult: storedValidationResult }),
                 ...(chainRequestPending && { isFetchingCertificateChain: true }),
                 certificateLocations,
+                ...(certificateLocationsPending && { isFetchingLocations: true }),
                 ...(successorCertificates && { certificateRelations: { predecessorCertificates: [], successorCertificates } }),
             },
             locations: { ...locationsInitialState, locations: pushableLocations ?? [] },
+            pagings: {
+                pagings: locationListPending ? [{ entity: EntityType.LOCATION, paging: { isFetchingList: true } }] : [],
+            },
+            userInterface: {
+                ...testInitialState.userInterface,
+                widgetLocks: locationListFailed ? [{ widgetName: LockWidgetNameEnum.LocationsStore }] : [],
+            },
             resource: {
                 ...testInitialState.resource,
                 resourcesList: [
@@ -138,6 +158,9 @@ export default function CertificateDetailWithStore({
             certificateFields,
             storedValidationResult,
             chainRequestPending,
+            locationListFailed,
+            locationListPending,
+            certificateLocationsPending,
         ],
     );
     const { store, dispatched } = useRecordingStore(preloadedState as never, recorded, reducer);

@@ -32,12 +32,19 @@ vi.mock('components/Button', () => ({
 }));
 
 vi.mock('components/Select', () => ({
-    default: ({ onChange }: any) => (
-        <button data-testid="select-compliance-profile" onClick={() => onChange('cp-2')}>
+    default: ({ onChange, options }: any) => (
+        <button
+            data-testid="select-compliance-profile"
+            data-options={options.map((option: { label: string }) => option.label).join(',')}
+            onClick={() => onChange('cp-2')}
+        >
             select
         </button>
     ),
 }));
+
+const renderedOptions = (container: HTMLElement) =>
+    container.querySelector('[data-testid="select-compliance-profile"]')?.getAttribute('data-options');
 
 describe('AssociateComplianceProfileDialogBody', () => {
     let container: HTMLDivElement;
@@ -73,7 +80,7 @@ describe('AssociateComplianceProfileDialogBody', () => {
                     onClose={() => {}}
                     resource={Resource.VaultProfiles}
                     resourceObject={{ uuid: 'vp-1', name: 'Vault Profile One' }}
-                    availableComplianceProfileUuids={['cp-1']}
+                    offeredComplianceProfileUuids={['cp-2']}
                 />,
             );
         });
@@ -101,5 +108,24 @@ describe('AssociateComplianceProfileDialogBody', () => {
                 },
             }),
         );
+    });
+    it.each([
+        { offered: ['cp-2'], expected: 'Compliance 2' },
+        { offered: ['cp-1', 'cp-2'], expected: 'Compliance 1,Compliance 2' },
+        { offered: [], expected: '' },
+    ])('offers only the compliance profiles in $offered', async ({ offered, expected }) => {
+        await act(async () => {
+            root.render(
+                <AssociateComplianceProfileDialogBody
+                    visible
+                    onClose={() => {}}
+                    resource={Resource.VaultProfiles}
+                    resourceObject={{ uuid: 'vp-1', name: 'Vault Profile One' }}
+                    offeredComplianceProfileUuids={offered}
+                />,
+            );
+        });
+
+        expect(renderedOptions(container)).toBe(expected);
     });
 });

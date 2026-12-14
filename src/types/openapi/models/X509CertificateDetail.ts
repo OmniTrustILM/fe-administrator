@@ -23,6 +23,7 @@ import type {
     CertificateRequestDto,
     CertificateState,
     CertificateSubjectType,
+    CertificateTrustDto,
     CertificateType,
     CertificateValidationStatus,
     ComplianceStatus,
@@ -188,7 +189,7 @@ export interface X509CertificateDetail {
      * @type {CertificateType}
      * @memberof X509CertificateDetail
      */
-    certificateType: CertificateType;
+    certificateType: X509CertificateDetailCertificateTypeEnum;
     /**
      * Serial number of the issuer. X.509 only; absent for other types.
      * @type {string}
@@ -214,7 +215,7 @@ export interface X509CertificateDetail {
      */
     privateKeyAvailability: boolean;
     /**
-     * Indicator whether CA is marked as trusted, set to null if certificate is not CA
+     * Trusted for validation; null when the certificate is not a CA or self-signed certificate
      * @type {boolean}
      * @memberof X509CertificateDetail
      */
@@ -261,6 +262,12 @@ export interface X509CertificateDetail {
      * @memberof X509CertificateDetail
      */
     registration?: CertificateRegistrationDetailDto;
+    /**
+     * Trust of this certificate, for any subject type; absent when the certificate is neither trusted nor waiting for a platform removal
+     * @type {CertificateTrustDto}
+     * @memberof X509CertificateDetail
+     */
+    trust?: CertificateTrustDto;
     /**
      * Certificate compliance check result. Deprecated, use `complianceResult` property instead.
      * @type {Array<CertificateComplianceResultDto>}
@@ -387,4 +394,14 @@ export interface X509CertificateDetail {
      * @memberof X509CertificateDetail
      */
     altKey?: KeyDto;
+}
+
+/**
+ * @export
+ * @enum {string}
+ */
+export enum X509CertificateDetailCertificateTypeEnum {
+    X509 = 'X.509',
+    Ssh = 'SSH',
+    Cvc = 'CVC',
 }

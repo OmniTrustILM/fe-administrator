@@ -13,7 +13,7 @@
 import type { NameAndUuidDto, ResponseAttribute, SignatureLevel, SigningWorkflowType, TimestampSourceDto } from './';
 
 /**
- * Content signing workflow configuration. The validation material that LONG_TERM and ARCHIVAL embed is fetched by the Signature Formatting Provider and is not configured here.
+ * Content signing workflow configuration
  * @export
  * @interface ContentSigningWorkflowDto
  */
@@ -31,7 +31,7 @@ export interface ContentSigningWorkflowDto {
      */
     signatureFormattingConnector?: NameAndUuidDto;
     /**
-     * Values of the Signature Formatting Provider\'s profile attributes and request attributes, which control DTBS construction for the content-signing workflow; a request attribute\'s value here is the one a signing request inherits. Applicable only when ILM-managed signing is used.
+     * Values of the Signature Formatting Provider\'s signing profile attributes and signing request attributes, which control DTBS construction for the content-signing workflow. A signing request attribute\'s value here is the one a signing request inherits. Applicable only when ILM-managed signing is used.
      * @type {Array<ResponseAttribute>}
      * @memberof ContentSigningWorkflowDto
      */
@@ -49,7 +49,7 @@ export interface ContentSigningWorkflowDto {
      */
     level?: SignatureLevel;
     /**
-     * Source of the timestamps embedded at level TIMESTAMPED and above. Set when level is TIMESTAMPED or higher.
+     * Source of the timestamps embedded at level TIMESTAMPED. Set when level is TIMESTAMPED.
      * @type {TimestampSourceDto}
      * @memberof ContentSigningWorkflowDto
      */
@@ -67,9 +67,9 @@ export interface ContentSigningWorkflowDto {
      */
     requiredExtendedKeyUsageOids?: Array<string>;
     /**
-     * Names of the request-attribute groups and ungrouped request attributes a signing request may set; a request setting any other request attribute is refused, even when its value matches the profile value. Empty allows none and is always empty for delegated signing.
+     * Names of the signing request attribute groups and ungrouped signing request attributes which a signing request may set. A request setting any other signing request attribute is refused, even when its value matches the profile value. Empty allows none and is always empty for delegated signing.
      * @type {Array<string>}
      * @memberof ContentSigningWorkflowDto
      */
-    allowedRequestAttributes?: Array<string>;
+    allowedSigningRequestAttributes?: Array<string>;
 }

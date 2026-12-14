@@ -18,12 +18,12 @@ import Container from 'components/Container';
 
 type Props = Readonly<{
     raProfile?: RaProfileResponseModel;
-    availableComplianceProfileUuids?: string[];
+    offeredComplianceProfileUuids: readonly string[];
     visible: boolean;
     onClose: () => void;
 }>;
 
-export default function AssociateComplianceProfileDialogBody({ raProfile, availableComplianceProfileUuids, visible, onClose }: Props) {
+export default function AssociateComplianceProfileDialogBody({ raProfile, offeredComplianceProfileUuids, visible, onClose }: Props) {
     const dispatch = useDispatch();
 
     const complianceProfiles = useSelector(selectors.complianceProfiles);
@@ -44,12 +44,12 @@ export default function AssociateComplianceProfileDialogBody({ raProfile, availa
     const optionsForComplianceProfiles = useMemo(
         () =>
             complianceProfiles
-                .filter((e) => !availableComplianceProfileUuids?.includes(e.uuid))
+                .filter((e) => offeredComplianceProfileUuids.includes(e.uuid))
                 .map((raProfile) => ({
                     value: raProfile.uuid,
                     label: raProfile.name,
                 })),
-        [complianceProfiles, availableComplianceProfileUuids],
+        [complianceProfiles, offeredComplianceProfileUuids],
     );
 
     const methods = useForm({

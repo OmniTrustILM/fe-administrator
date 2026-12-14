@@ -23,9 +23,6 @@ const OAuth2ProviderDetail = lazyWithRetry(() => import('./_pages/auth-settings/
 
 const LoggingSettings = lazyWithRetry(() => import('./_pages/logging-settings'));
 
-const TrustedCertificateDetail = lazyWithRetry(() =>
-    import('./_pages/trusted-certificates/detail/TrustedCertificateDetail').then((m) => ({ default: m.TrustedCertificateDetail })),
-);
 const TrustedCertificatesList = lazyWithRetry(() =>
     import('./_pages/trusted-certificates/list/TrustedCertificateList').then((m) => ({ default: m.TrustedCertificatesList })),
 );
@@ -192,7 +189,7 @@ const RouteFallback = () => <Spinner size="xl" />;
 export default function AppRouter() {
     const profile = useSelector(selectors.profile);
 
-    const { isProxiesEnabled, isTrustedCertificatesEnabled } = featureFlags;
+    const { isProxiesEnabled } = featureFlags;
 
     const canListCryptoAssets = profile?.permissions.allowedListings.includes(Resource.CryptoAssets) ?? false;
 
@@ -482,15 +479,7 @@ export default function AppRouter() {
                     <Route path={'/custom-oids'} element={<CustomOIDList />} />
                     <Route path={'/custom-oids/detail/:id'} element={<CustomOIDDetail />} />
 
-                    {isTrustedCertificatesEnabled && (
-                        <>
-                            <Route path={`/${Resource.TrustedCertificates.toLowerCase()}`} element={<TrustedCertificatesList />} />
-                            <Route
-                                path={`/${Resource.TrustedCertificates.toLowerCase()}/detail/:id`}
-                                element={<TrustedCertificateDetail />}
-                            />
-                        </>
-                    )}
+                    <Route path={`/${Resource.TrustedCertificates.toLowerCase()}`} element={<TrustedCertificatesList />} />
 
                     <Route path={`/${Resource.Cboms.toLowerCase()}`} element={<CbomsList />} />
                     <Route path={`/${Resource.Cboms.toLowerCase()}/sync-skips`} element={<CbomSyncSkipsList />} />
@@ -512,7 +501,7 @@ export default function AppRouter() {
                 <Route path="*" element={<h1>404</h1>} />
             </>
         ),
-        [isProxiesEnabled, isTrustedCertificatesEnabled, canListCryptoAssets],
+        [isProxiesEnabled, canListCryptoAssets],
     );
 
     return (

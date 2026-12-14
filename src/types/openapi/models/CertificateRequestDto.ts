@@ -10,11 +10,18 @@
  * Do not edit the class manually.
  */
 
-import type { CertificateRequestFormat, CertificateType, ComplianceStatus, ResponseAttribute, X509CertificateRequestDetail } from './';
+import type {
+    CertificateRequestFormat,
+    CertificateType,
+    ComplianceStatus,
+    CvcCertificateRequestDetail,
+    ResponseAttribute,
+    X509CertificateRequestDetail,
+} from './';
 
 /**
  * @type CertificateRequestDto
  * Certificate request dependent on the certificate type
  * @export
  */
-export type CertificateRequestDto = X509CertificateRequestDetail;
+export type CertificateRequestDto = CvcCertificateRequestDetail | X509CertificateRequestDetail;

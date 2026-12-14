@@ -17,7 +17,7 @@ import CustomAttributeWidget from 'components/Attributes/CustomAttributeWidget';
 import AttributeViewer from 'components/Attributes/AttributeViewer';
 import TabLayout from 'components/Layout/TabLayout';
 import ContentSigningWorkflowDetail from './ContentSigningWorkflowDetail';
-import RawSigningWorkflowDetail from './RawSigningWorkflowDetail';
+import { certificatePurposeRows } from './certificatePurposeRows';
 
 import { actions, selectors } from 'ducks/signing-profiles';
 import { selectors as enumSelectors, getEnumLabel } from 'ducks/enums';
@@ -37,7 +37,12 @@ import {
     type StaticKeyManagedSigningDto,
     type TimestampingWorkflowDto,
 } from 'types/openapi';
-import { isContentSigningWorkflow, isRawSigningWorkflow, isStaticKeyManagedSigning, isTimestampingWorkflow } from 'utils/type-guards';
+import {
+    isCertificatePurposeWorkflow,
+    isContentSigningWorkflow,
+    isStaticKeyManagedSigning,
+    isTimestampingWorkflow,
+} from 'utils/type-guards';
 import { LockWidgetNameEnum } from 'types/user-interface';
 import { createWidgetDetailHeaders } from 'utils/widget';
 import { useActionAvailability } from 'utils/useActionAvailability';
@@ -142,9 +147,9 @@ export default function SigningProfileDetail() {
         : 'Signing Workflow Properties';
 
     const staticKeyScheme = useMemo((): StaticKeyManagedSigningDto | undefined => {
-        if (!signingProfile || !isStaticKeyManagedSigning(signingProfile.signingScheme)) return undefined;
-        return signingProfile.signingScheme;
-    }, [signingProfile]);
+        if (!loadedProfile || !isStaticKeyManagedSigning(loadedProfile.signingScheme)) return undefined;
+        return loadedProfile.signingScheme;
+    }, [loadedProfile]);
 
     // ── Data fetching ──────────────────────────────────────────────────────────
 
@@ -431,8 +436,8 @@ export default function SigningProfileDetail() {
     // ── Signing Scheme ─────────────────────────────────────────────────────────
 
     const signingSchemeData: TableDataRow[] = useMemo(() => {
-        if (!signingProfile) return [];
-        const sc = signingProfile.signingScheme as StaticKeyManagedSigningDto;
+        if (!loadedProfile) return [];
+        const sc = loadedProfile.signingScheme as StaticKeyManagedSigningDto;
         const rows: TableDataRow[] = [
             {
                 id: 'signingScheme',
@@ -462,6 +467,9 @@ export default function SigningProfileDetail() {
         }
 
         if (staticKeyScheme) {
+            if (isCertificatePurposeWorkflow(loadedProfile.workflow)) {
+                rows.push(...certificatePurposeRows(loadedProfile.workflow));
+            }
             const cert = staticKeyScheme.certificate;
             rows.push({
                 id: 'certificate',
@@ -498,7 +506,7 @@ export default function SigningProfileDetail() {
         }
 
         return rows;
-    }, [signingProfile, staticKeyScheme]);
+    }, [loadedProfile, staticKeyScheme]);
 
     // ── Record Policy ──────────────────────────────────────────────────────────
 
@@ -687,9 +695,6 @@ export default function SigningProfileDetail() {
         if (loadedProfile && isContentSigningWorkflow(loadedProfile.workflow)) {
             return <ContentSigningWorkflowDetail workflow={loadedProfile.workflow} signingProfileUuid={loadedProfile.uuid} />;
         }
-        if (loadedProfile && isRawSigningWorkflow(loadedProfile.workflow)) {
-            return <RawSigningWorkflowDetail workflow={loadedProfile.workflow} />;
-        }
         return (
             <Widget title="Signing Workflow Configuration" titleSize="large">
                 <p className="text-content-subtle text-sm">No workflow configuration available.</p>
@@ -746,6 +751,7 @@ export default function SigningProfileDetail() {
                             // Stable key: the display title changes once the profile loads, which would
                             // otherwise change the URL slug and break links captured before load.
                             tabKey: 'workflow',
+                            hidden: workflowType === SigningWorkflowType.RawSigning,
                             title: workflowTabTitle,
                             content: workflowTabContent(),
                         },

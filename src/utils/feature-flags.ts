@@ -10,7 +10,4 @@ const env = (globalThis as typeof globalThis & { __ENV__?: Env }).__ENV__;
 export const featureFlags = {
     /** When `false`, all proxy-related UI (routes, sidebar, columns, forms) is hidden. */
     isProxiesEnabled: env?.ENABLE_PROXIES === true,
-
-    /** When `false`, all trusted-certificate-related UI is hidden. */
-    isTrustedCertificatesEnabled: env?.ENABLE_TRUSTED_CERTIFICATES === true,
 } as const;

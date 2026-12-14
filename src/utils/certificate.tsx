@@ -33,12 +33,68 @@ export function supportsOperation(
 }
 
 /**
- * The request format to send for a certificate of the type: PKCS#10 for X.509. For another type no format is named, so
- * that Core applies the default of that type.
+ * The request format to send for a certificate of the type: PKCS#10 for X.509 and the CV request for a CVC. For another
+ * type no format is named, so that Core applies the default of that type.
  */
 export function issueRequestFormatFor(certificateType: CertificateType | undefined): CertificateRequestFormat | undefined {
+    if (certificateType === CertificateType.Cvc) return CertificateRequestFormat.Cvc;
     return !certificateType || certificateType === CertificateType.X509 ? CertificateRequestFormat.Pkcs10 : undefined;
 }
+
+/** Whether the content of the upload field holds nothing but whitespace: a pasted text arrives base64-encoded, so a blank paste is not an empty string. */
+export function isBlankUploadContent(content: string): boolean {
+    try {
+        return new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(atob(content), (c) => c.codePointAt(0) ?? 0)).trim() === '';
+    } catch {
+        return content.trim() === '';
+    }
+}
+
+function padBase64(base64: string): string {
+    return base64.padEnd(Math.ceil(base64.length / 4) * 4, '=');
+}
+
+/**
+ * The base64 of the DER of a CV request, from the content of the upload field.
+ *
+ * A chosen file arrives as the base64 of its bytes, which already is the request. A pasted request arrives as the base64
+ * of the pasted text, which is the request's own base64. The content is taken for pasted text when it decodes to base64
+ * text whose first byte opens a CV request (0x7F) or an authenticated one (0x67). That is a heuristic on the first byte,
+ * not a parse: Core reads the request and refuses what is not one.
+ */
+export function normalizeCvcUploadContent(content: string): string {
+    if (!content) return content;
+    let text: string;
+    try {
+        text = new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(atob(content), (c) => c.codePointAt(0) ?? 0));
+    } catch {
+        return content;
+    }
+    const pasted = text.replace(/\s+/g, '');
+    if (!/^[A-Za-z0-9+/]+={0,2}$/.test(pasted)) return content;
+    try {
+        const first = atob(pasted).codePointAt(0);
+        return first === 0x7f || first === 0x67 ? padBase64(pasted) : content;
+    } catch {
+        return content;
+    }
+}
+
+/**
+ * Whether the content of the upload field is an authenticated CV request, one that its outer signature, made with the
+ * key of the current certificate, wraps (0x67). Renewal and rekey of a CVC accept nothing else.
+ */
+export function isAuthenticatedCvcRequest(content: string | undefined): boolean {
+    if (!content) return false;
+    try {
+        return atob(normalizeCvcUploadContent(content)).codePointAt(0) === 0x67;
+    } catch {
+        return false;
+    }
+}
+
+export const notAuthenticatedCvcRequestMessage =
+    'The CV request must be authenticated with the key of the current certificate: Renew and Rekey accept no plain request.';
 
 export const emptyCertificate: CertificateDetailResponseModel = {
     uuid: '',

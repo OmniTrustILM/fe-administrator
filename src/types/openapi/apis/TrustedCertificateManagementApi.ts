@@ -39,6 +39,7 @@ export interface GetTrustedCertificateRequest {
  */
 export class TrustedCertificateManagementApi extends BaseAPI {
     /**
+     * Deprecated, removed in the release after 2.21.0: use /v2/trustedCertificates. Lists and changes platform trust only. Only CA and self-signed certificates that are neither archived nor expired can be trusted. Creating also needs the permission to create certificates.
      * Create a new Trusted Certificate
      */
     createTrustedCertificate({ trustedCertificateRequestDto }: CreateTrustedCertificateRequest): Observable<UuidDto>;
@@ -68,6 +69,7 @@ export class TrustedCertificateManagementApi extends BaseAPI {
     }
 
     /**
+     * Deprecated, removed in the release after 2.21.0: use /v2/trustedCertificates. Lists and changes platform trust only.
      * Delete a Trusted Certificate
      */
     deleteTrustedCertificate({ uuid }: DeleteTrustedCertificateRequest): Observable<void>;
@@ -85,6 +87,7 @@ export class TrustedCertificateManagementApi extends BaseAPI {
     }
 
     /**
+     * Deprecated, removed in the release after 2.21.0: use /v2/trustedCertificates. Lists and changes platform trust only.
      * Get details of a Trusted Certificate
      */
     getTrustedCertificate({ uuid }: GetTrustedCertificateRequest): Observable<TrustedCertificateDto>;
@@ -105,6 +108,7 @@ export class TrustedCertificateManagementApi extends BaseAPI {
     }
 
     /**
+     * Deprecated, removed in the release after 2.21.0: use /v2/trustedCertificates. Lists and changes platform trust only.
      * List Trusted Certificates
      */
     listTrustedCertificates(): Observable<Array<TrustedCertificateDto>>;

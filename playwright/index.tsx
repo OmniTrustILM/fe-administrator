@@ -24,7 +24,6 @@ if (typeof window !== 'undefined') {
             LOGIN_URL: '/login',
             LOGOUT_URL: '/logout',
             ENABLE_PROXIES: true,
-            ENABLE_TRUSTED_CERTIFICATES: true,
         };
     }
 }

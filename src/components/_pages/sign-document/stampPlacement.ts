@@ -5,7 +5,7 @@ import { mapAttributeContentToOptionValue } from 'utils/attributes/attributes';
 import { AttributeContentType } from 'types/openapi';
 import type { CoordinatePlacement } from 'utils/pdf/pdfPlacement';
 
-/** The PAdES connector's request attributes that place a visible stamp by coordinates, which drawing fills. */
+/** The PAdES connector's signing request attributes that place a visible stamp by coordinates, which drawing fills. */
 export const coordinateAttributeNames = {
     page: 'placementPage',
     originX: 'placementOriginX',
@@ -16,17 +16,17 @@ export const coordinateAttributeNames = {
 
 const coordinateFields = Object.entries(coordinateAttributeNames) as Array<[keyof CoordinatePlacement, string]>;
 
-/** The PAdES connector's request attribute naming an existing signature field, which carries its own page and rectangle. */
+/** The PAdES connector's signing request attribute naming an existing signature field, which carries its own page and rectangle. */
 export const fieldIdAttributeName = 'placementFieldId';
 
-/** The PAdES connector's request attributes that anchor a visible stamp to the page. A chosen field or a drawn box empties them. */
+/** The PAdES connector's signing request attributes that anchor a visible stamp to the page. A chosen field or a drawn box empties them. */
 export const anchorAttributeNames: ReadonlySet<string> = new Set([
     'placementAlignmentHorizontal',
     'placementAlignmentVertical',
     'placementZoom',
 ]);
 
-/** The PAdES connector's request attribute that draws the signature on the page. Without it, the connector ignores the placement. */
+/** The PAdES connector's signing request attribute that draws the signature on the page. Without it, the connector ignores the placement. */
 const visibleSignatureAttributeName = 'visibleSignature';
 
 const numericContentTypes = new Set<AttributeContentType>([AttributeContentType.Integer, AttributeContentType.Float]);
@@ -98,11 +98,11 @@ const pagePlacementNames: ReadonlySet<string> = new Set([...placementNames, ...a
 export function seededPlacementFields(
     editorId: string,
     allowedDescriptors: AttributeDescriptorModel[],
-    profileAttributes: AttributeResponseModel[] = [],
+    profileValues: AttributeResponseModel[] = [],
 ): Array<[string, unknown]> {
     return [...pagePlacementNames].map((name) => {
         const descriptor = allowedDescriptors.find((candidate) => candidate.name === name);
-        return [getAttributeEditorAttributeKey(editorId, name), seededValue(descriptor, profileContentOf(profileAttributes, name))];
+        return [getAttributeEditorAttributeKey(editorId, name), seededValue(descriptor, profileContentOf(profileValues, name))];
     });
 }
 
@@ -120,10 +120,10 @@ function seededValue(descriptor: AttributeDescriptorModel | undefined, profileCo
 
 type AttributeContent = Parameters<typeof mapAttributeContentToOptionValue>[0];
 
-const profileContentOf = (profileAttributes: AttributeResponseModel[], name: string) =>
-    profileAttributes.find((attribute) => attribute.name === name)?.content?.[0] as AttributeContent | undefined;
+const profileContentOf = (profileValues: AttributeResponseModel[], name: string) =>
+    profileValues.find((attribute) => attribute.name === name)?.content?.[0] as AttributeContent | undefined;
 
-const profileValueOf = (profileAttributes: AttributeResponseModel[], name: string) => profileContentOf(profileAttributes, name)?.data;
+const profileValueOf = (profileValues: AttributeResponseModel[], name: string) => profileContentOf(profileValues, name)?.data;
 
 export function withoutPagePlacementNames(names: ReadonlySet<string>): Set<string> {
     return new Set([...names].filter((name) => !pagePlacementNames.has(name)));
@@ -138,11 +138,11 @@ export function drawsVisibleSignature(
     editorId: string,
     values: FieldValues,
     editedNames: ReadonlySet<string>,
-    profileAttributes: AttributeResponseModel[] = [],
+    profileValues: AttributeResponseModel[] = [],
 ): boolean {
     const value = editedNames.has(visibleSignatureAttributeName)
         ? attributeFieldsIn(editorId, values)[visibleSignatureAttributeName]
-        : profileValueOf(profileAttributes, visibleSignatureAttributeName);
+        : profileValueOf(profileValues, visibleSignatureAttributeName);
     return value === true;
 }
 

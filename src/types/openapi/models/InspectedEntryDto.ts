@@ -10,7 +10,7 @@
  * Do not edit the class manually.
  */
 
-import type { InspectedEntryKind, KeyAlgorithm } from './';
+import type { CertificateType, InspectedEntryKind, KeyAlgorithm } from './';
 
 /**
  * One entry found in an uploaded file
@@ -19,7 +19,7 @@ import type { InspectedEntryKind, KeyAlgorithm } from './';
  */
 export interface InspectedEntryDto {
     /**
-     * Reference for this entry, used to select it when importing.  The lowercase hex SHA-256 of the entry\'s DER: of the certificate for a certificate, of the `SubjectPublicKeyInfo` for a key pair or private key, of the key as the file holds it for a secret key or a key of an algorithm the platform does not support, and of the request for a certificate request. It is never derived from the entry\'s position in the file, so a reference cannot come to mean a different entry between inspecting and importing.
+     * Reference for this entry, used to select it when importing.  The lowercase hex SHA-256 of the entry\'s DER: of the certificate for a certificate, of the `SubjectPublicKeyInfo` for a key pair or private key, of the key as the file holds it for a secret key or a key of an algorithm the platform does not support, and of the request for a certificate request. For a certificate or a request of a type other than X.509, it is the SHA-256 of the entry as its type encodes it. It is never derived from the entry\'s position in the file, so a reference cannot come to mean a different entry between inspecting and importing.
      * @type {string}
      * @memberof InspectedEntryDto
      */
@@ -37,19 +37,37 @@ export interface InspectedEntryDto {
      */
     alias?: string;
     /**
-     * Subject distinguished name of the entry\'s certificate
+     * Type of the entry\'s certificate or certificate request. Absent for a key with no certificate.
+     * @type {CertificateType}
+     * @memberof InspectedEntryDto
+     */
+    certificateType?: CertificateType;
+    /**
+     * Who the entry\'s certificate was issued to, as its type names the holder. Reported for a certificate of a type other than X.509, which has no subject distinguished name.
+     * @type {string}
+     * @memberof InspectedEntryDto
+     */
+    holder?: string;
+    /**
+     * How the entry\'s certificate names its issuer, where its type has such a reference. Types other than X.509 only, which have no issuer distinguished name.
+     * @type {string}
+     * @memberof InspectedEntryDto
+     */
+    issuerReference?: string;
+    /**
+     * Subject distinguished name of the entry\'s certificate. X.509 only; absent for other types.
      * @type {string}
      * @memberof InspectedEntryDto
      */
     subjectDn?: string;
     /**
-     * Issuer distinguished name of the entry\'s certificate
+     * Issuer distinguished name of the entry\'s certificate. X.509 only; absent for other types.
      * @type {string}
      * @memberof InspectedEntryDto
      */
     issuerDn?: string;
     /**
-     * Serial number of the entry\'s certificate
+     * Serial number of the entry\'s certificate, or the identifier its type gives it
      * @type {string}
      * @memberof InspectedEntryDto
      */
@@ -73,7 +91,7 @@ export interface InspectedEntryDto {
      */
     notAfter?: string;
     /**
-     * Subject alternative names of the entry\'s certificate
+     * Subject alternative names of the entry\'s certificate. X.509 only; absent for other types.
      * @type {Array<string>}
      * @memberof InspectedEntryDto
      */

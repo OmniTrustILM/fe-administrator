@@ -33,6 +33,7 @@ import type {
     CertificateSignRequestModel,
     CertificateUploadDto,
     CertificateUploadModel,
+    CertificateRequestOfAnyType,
     RaProfileSimplifiedDto,
     RaProfileSimplifiedModel,
     SearchFieldDto,
@@ -45,6 +46,7 @@ import type {
     SearchRequestModel,
 } from 'types/certificate';
 import type { OtherProperties } from 'types/flowchart';
+import { CertificateType, type CertificateRequestDto } from 'types/openapi';
 import type { LocationResponseModel } from 'types/locations';
 import type { RaProfileResponseModel } from 'types/ra-profiles';
 import type { UserResponseModel } from 'types/users';
@@ -70,15 +72,31 @@ export function transformCertificateComplianceResponseDtoToModel(
     return { ...cerCompliance, attributes: cerCompliance.attributes?.map(transformAttributeResponseDtoToModel) };
 }
 
-export function transformCertificateDetailResponseDtoToModel(certificate: CertificateDetailResponseDto): CertificateDetailResponseModel {
+function transformCertificateTypeDtoToModel(
+    certificateType: CertificateDetailResponseDto['certificateType'] | CertificateRequestDto['certificateType'] | undefined,
+): CertificateType {
+    // The enums of the types share the values of CertificateType, so a type of the contract keeps its own value
+    return (
+        Object.values(CertificateType).find((type) => (type as string) === certificateType) ??
+        (certificateType as unknown as CertificateType)
+    );
+}
+
+function transformCertificateRequestDtoToModel(request: CertificateRequestDto): CertificateRequestOfAnyType {
+    return { ...request, certificateType: transformCertificateTypeDtoToModel(request.certificateType) } as CertificateRequestOfAnyType;
+}
+
+export function transformCertificateDetailResponseDtoToModel(dto: CertificateDetailResponseDto): CertificateDetailResponseModel {
     return {
-        ...certificate,
-        metadata: certificate.metadata?.map(transformMetadataDtoToModel),
-        raProfile: certificate.raProfile ? transformRaProfileSimplifiedDtoToModel(certificate.raProfile) : undefined,
-        locations: certificate.locations?.map(transformLocationResponseDtoToModel),
-        groups: certificate.groups?.length ? certificate.groups.map(transformCertificateGroupResponseDtoToModel) : undefined,
-        nonCompliantRules: certificate.nonCompliantRules?.map(transformCertificateComplianceResponseDtoToModel),
-        customAttributes: certificate.customAttributes?.map(transformAttributeResponseDtoToModel),
+        ...dto,
+        certificateType: transformCertificateTypeDtoToModel(dto.certificateType),
+        certificateRequest: dto.certificateRequest ? transformCertificateRequestDtoToModel(dto.certificateRequest) : undefined,
+        metadata: dto.metadata?.map(transformMetadataDtoToModel),
+        raProfile: dto.raProfile ? transformRaProfileSimplifiedDtoToModel(dto.raProfile) : undefined,
+        locations: dto.locations?.map(transformLocationResponseDtoToModel),
+        groups: dto.groups?.length ? dto.groups.map(transformCertificateGroupResponseDtoToModel) : undefined,
+        nonCompliantRules: dto.nonCompliantRules?.map(transformCertificateComplianceResponseDtoToModel),
+        customAttributes: dto.customAttributes?.map(transformAttributeResponseDtoToModel),
     };
 }
 
@@ -157,7 +175,7 @@ export function transformCertificateComplianceCheckModelToDto(check: Certificate
 }
 
 function addCertificateNode(
-    certificate: CertificateDetailResponseDto,
+    certificate: CertificateDetailResponseModel,
     nodes: CustomNode[],
     certificateChain: CertificateChainResponseModel | undefined,
 ) {

@@ -28,6 +28,8 @@ type Props = Readonly<{
     withoutAuthority?: boolean;
     /** The route's authority segment, when it should differ from the loaded profile's authority. */
     authoritySegment?: string;
+    /** Compliance profiles in the list, each with the allowed-actions answer for it; none when omitted. */
+    complianceProfiles?: { uuid: string; name: string; allowedActions: ResourceAction[]; associated?: boolean }[];
 }>;
 
 const raProfile = {
@@ -56,6 +58,7 @@ export default function RaProfileDetailWithStore({
     scenario,
     withoutAuthority = false,
     authoritySegment,
+    complianceProfiles = [],
 }: Props) {
     const loaded = withoutAuthority ? { ...raProfile, authorityInstanceUuid: undefined, authorityInstanceName: undefined } : raProfile;
     const [store] = useState(() => {
@@ -72,9 +75,22 @@ export default function RaProfileDetailWithStore({
             resourceGrants,
             objectAccess,
             realSlices: [acmeProfilesSlice, approvalProfilesSlice, cmpProfilesSlice, estProfilesSlice, scepProfilesSlice],
+            otherObjectAnswers: Object.fromEntries(
+                complianceProfiles.map(({ uuid, allowedActions }) => [
+                    `${Resource.ComplianceProfiles}/${uuid}`,
+                    { status: 'loaded' as const, allowedActions },
+                ]),
+            ),
             preloadedState: {
                 raprofiles: { ...raProfilesInitialState, ...testInitialState.raprofiles, raProfile: loaded },
-                complianceProfiles: { ...complianceProfilesInitialState, ...testInitialState.complianceProfiles },
+                complianceProfiles: {
+                    ...complianceProfilesInitialState,
+                    ...testInitialState.complianceProfiles,
+                    complianceProfiles: complianceProfiles.map(({ uuid, name }) => ({ uuid, name })),
+                    associatedComplianceProfiles: complianceProfiles
+                        .filter(({ associated }) => associated)
+                        .map(({ uuid, name }) => ({ uuid, name })),
+                },
                 ...permissions,
             },
         });

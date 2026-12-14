@@ -42,7 +42,7 @@ export interface ClientCertificateIssueRequestDto {
      */
     request: string;
     /**
-     * Format of the request, which says how to read it. When absent, the default format of the certificate type applies: pkcs10 for X.509
+     * Format of the request, which says how to read it. pkcs10 and crmf apply to X.509, cvc applies to CVC; a format that does not belong to the certificate type is refused. When absent, the default format of the certificate type applies: pkcs10 for X.509, cvc for CVC
      * @type {CertificateRequestFormat}
      * @memberof ClientCertificateIssueRequestDto
      */

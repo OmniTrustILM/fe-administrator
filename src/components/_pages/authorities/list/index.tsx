@@ -13,9 +13,12 @@ import type { WidgetButtonProps } from 'components/WidgetButtons';
 import { LockWidgetNameEnum } from 'types/user-interface';
 import Badge from 'components/Badge';
 import ConnectorLink from 'components/ConnectorLink';
+import { Resource, ResourceAction } from 'types/openapi';
+import { useActionAvailability } from 'utils/useActionAvailability';
 
 function AuthorityList() {
     const dispatch = useDispatch();
+    const can = useActionAvailability(Resource.Authorities);
     const navigate = useNavigate();
 
     const checkedRows = useSelector(selectors.checkedRows);
@@ -76,6 +79,7 @@ function AuthorityList() {
                 icon: 'plus',
                 disabled: false,
                 tooltip: 'Create',
+                requires: can(ResourceAction.Create),
                 onClick: onAddClick,
             },
             {
@@ -87,7 +91,7 @@ function AuthorityList() {
                 },
             },
         ],
-        [checkedRows, onAddClick],
+        [checkedRows, onAddClick, can],
     );
 
     const authoritiesRowHeaders: TableHeader[] = useMemo(

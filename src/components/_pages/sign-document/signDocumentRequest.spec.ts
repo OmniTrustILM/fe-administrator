@@ -34,13 +34,13 @@ describe('signDocumentRequestOf', () => {
         });
     });
 
-    test('carries the request attributes the form sets', () => {
+    test('carries the signing request attributes the form sets', () => {
         const request = signDocumentRequestOf(
             document,
             [descriptor('reason', AttributeContentType.String)],
             formWithEveryFieldEdited({ reason: 'Approved' }),
         );
-        expect(request.requestAttributes).toEqual([
+        expect(request.signingRequestAttributes).toEqual([
             expect.objectContaining({ name: 'reason', contentType: AttributeContentType.String, content: [{ data: 'Approved' }] }),
         ]);
     });
@@ -50,7 +50,7 @@ describe('signDocumentRequestOf', () => {
             values: { [attributesKey]: { reason: 'Connector default' } },
             editedNames: new Set(),
         });
-        expect(request.requestAttributes).toBeUndefined();
+        expect(request.signingRequestAttributes).toBeUndefined();
     });
 
     test('leaves out an emptied field, so the profile value applies', () => {
@@ -59,7 +59,7 @@ describe('signDocumentRequestOf', () => {
             [descriptor('reason', AttributeContentType.String)],
             formWithEveryFieldEdited({ reason: '' }),
         );
-        expect(request.requestAttributes).toBeUndefined();
+        expect(request.signingRequestAttributes).toBeUndefined();
     });
 
     test('leaves out a field whose attribute the profile does not allow', () => {
@@ -68,7 +68,7 @@ describe('signDocumentRequestOf', () => {
             [descriptor('reason', AttributeContentType.String)],
             formWithEveryFieldEdited({ location: 'Prague' }),
         );
-        expect(request.requestAttributes).toBeUndefined();
+        expect(request.signingRequestAttributes).toBeUndefined();
     });
 });
 
@@ -78,7 +78,7 @@ describe('attributeNameOf', () => {
         expect(attributeNameOf(`${attributesKey}.stampImage.fileName`)).toBe('stampImage');
     });
 
-    test('names nothing for a field outside the request attributes', () => {
+    test('names nothing for a field outside the signing request attributes', () => {
         expect(attributeNameOf('profile')).toBeUndefined();
         expect(attributeNameOf(attributesKey)).toBeUndefined();
     });

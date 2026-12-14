@@ -30,7 +30,6 @@ export const TspProfileDetail = () => {
 
     const { id } = useParams();
     const can = useActionAvailability(Resource.TspProfiles, id);
-    const canOnCredentials = useActionAvailability(Resource.TspProfileBasicCredentials);
     const canOnSecrets = useActionAvailability(Resource.Secrets);
     const canOnUsers = useActionAvailability(Resource.Users);
 
@@ -47,6 +46,8 @@ export const TspProfileDetail = () => {
     const isFetchingCredentials = useSelector(basicCredentialSelectors.isFetchingList);
     const isDeletingCredential = useSelector(basicCredentialSelectors.isDeleting);
     const credentialDeleteErrorMessage = useSelector(basicCredentialSelectors.deleteErrorMessage);
+    const credentialUuids = useMemo(() => basicCredentials.map((credential) => credential.uuid), [basicCredentials]);
+    const canOnCredentials = useActionAvailability(Resource.TspProfileBasicCredentials, credentialUuids);
 
     const [confirmDelete, setConfirmDelete] = useState<boolean>(false);
     const [credentialDialogOpen, setCredentialDialogOpen] = useState<boolean>(false);
@@ -286,7 +287,7 @@ export const TspProfileDetail = () => {
                                 id: 'editCredential',
                                 icon: 'pencil',
                                 disabled: isDeletingCredential,
-                                requires: canOnCredentials(ResourceAction.Update, { onObjects: true }),
+                                requires: canOnCredentials(ResourceAction.Update, { onObjects: true, objects: [credential.uuid] }),
                                 tooltip: 'Edit',
                                 onClick: () => {
                                     setEditCredential(credential);
@@ -297,7 +298,7 @@ export const TspProfileDetail = () => {
                                 id: 'deleteCredential',
                                 icon: 'trash',
                                 disabled: isDeletingCredential,
-                                requires: canOnCredentials(ResourceAction.Delete, { onObjects: true }),
+                                requires: canOnCredentials(ResourceAction.Delete, { onObjects: true, objects: [credential.uuid] }),
                                 tooltip: 'Delete',
                                 onClick: () => setConfirmDeleteCredentialUuid(credential.uuid),
                             },

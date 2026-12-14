@@ -1,7 +1,8 @@
 import { useMemo } from 'react';
 import Select from 'components/Select';
 import type { WidgetButtonProps } from 'components/WidgetButtons';
-import type { Resource } from 'types/openapi';
+import { type Resource, ResourceAction } from 'types/openapi';
+import { useActionAvailability } from 'utils/useActionAvailability';
 
 type ResourceOption = {
     label: string;
@@ -9,6 +10,7 @@ type ResourceOption = {
 };
 
 type Params = {
+    ownerResource: Resource;
     resourceOptionsWithRuleEvaluator: ResourceOption[];
     selectedResource?: Resource;
     setSelectedResource: (resource?: Resource) => void;
@@ -18,6 +20,7 @@ type Params = {
 };
 
 export function useResourceFilterButtons({
+    ownerResource,
     resourceOptionsWithRuleEvaluator,
     selectedResource,
     setSelectedResource,
@@ -25,6 +28,7 @@ export function useResourceFilterButtons({
     handleOpenAddModal,
     setConfirmDelete,
 }: Params): WidgetButtonProps[] {
+    const can = useActionAvailability(ownerResource);
     return useMemo(
         () => [
             {
@@ -50,6 +54,7 @@ export function useResourceFilterButtons({
                 icon: 'plus',
                 disabled: false,
                 tooltip: 'Create',
+                requires: can(ResourceAction.Create),
                 onClick: handleOpenAddModal,
             },
             {
@@ -59,6 +64,14 @@ export function useResourceFilterButtons({
                 onClick: () => setConfirmDelete(true),
             },
         ],
-        [checkedRows.length, resourceOptionsWithRuleEvaluator, selectedResource, handleOpenAddModal, setConfirmDelete, setSelectedResource],
+        [
+            checkedRows.length,
+            resourceOptionsWithRuleEvaluator,
+            selectedResource,
+            handleOpenAddModal,
+            setConfirmDelete,
+            setSelectedResource,
+            can,
+        ],
     );
 }

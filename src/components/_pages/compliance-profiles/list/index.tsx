@@ -14,9 +14,12 @@ import Widget from 'components/Widget';
 import type { WidgetButtonProps } from 'components/WidgetButtons';
 import { LockWidgetNameEnum } from 'types/user-interface';
 import Badge from 'components/Badge';
+import { Resource, ResourceAction } from 'types/openapi';
+import { useActionAvailability } from 'utils/useActionAvailability';
 
 export default function AdministratorsList() {
     const dispatch = useDispatch();
+    const can = useActionAvailability(Resource.ComplianceProfiles);
 
     const checkedRows = useSelector(selectors.checkedRows);
     const complianceProfiles = useSelector(selectors.complianceProfiles);
@@ -92,6 +95,7 @@ export default function AdministratorsList() {
                 icon: 'plus',
                 disabled: false,
                 tooltip: 'Create',
+                requires: can(ResourceAction.Create),
                 onClick: handleOpenAddModal,
                 id: 'create-compliance-profile',
             },
@@ -114,7 +118,7 @@ export default function AdministratorsList() {
                 id: 'delete-compliance-profile',
             },
         ],
-        [checkedRows, handleOpenAddModal],
+        [checkedRows, handleOpenAddModal, can],
     );
 
     const forceDeleteBody = (

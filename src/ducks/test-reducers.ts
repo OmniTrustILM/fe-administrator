@@ -6,6 +6,12 @@ import type { NameAndUuidModel } from 'types/locations';
 import type { RoleDetailModel, SubjectPermissionsModel } from 'types/roles';
 import type { ConnectInfoDto, ListViewDto } from 'types/openapi';
 import type { EventTriggerAssociationModel, TriggerModel } from 'types/rules';
+import type { CertificateListResponseModel } from 'types/certificate';
+import type {
+    TrustedCertificateBulkResultModel,
+    TrustedCertificateModel,
+    TrustedCertificatePlatformModel,
+} from 'types/trusted-certificates';
 import { toRoutePath } from 'utils/route-path';
 
 // IMPORTANT: This file is used ONLY in component tests (Playwright CT).
@@ -268,7 +274,9 @@ function filtersTestReducer(state: FiltersTestState = filtersTestInitialState, a
                 const handedIn = current.filter.handedIn;
                 const leftDrillDown =
                     handedIn?.source === 'drill-down' && pathname !== handedIn.scope && !pathname.startsWith(`${handedIn.scope}/`);
-                const entry = leftDrillDown ? { ...current, filter: { ...current.filter, handedIn: undefined } } : current;
+                const entry = leftDrillDown
+                    ? { ...current, filter: { ...current.filter, handedIn: undefined, currentFilters: [] } }
+                    : current;
                 const left = entry.filter.leftList;
                 if (!left || pathname === left.path) return entry;
                 const inScope = pathname === left.scope || pathname.startsWith(`${left.scope}/`);
@@ -376,6 +384,44 @@ const resourceTestInitialState: ResourceTestState = {
 
 function resourceTestReducer(state: ResourceTestState | undefined, _action: UnknownAction): ResourceTestState {
     return state ?? resourceTestInitialState;
+}
+
+export type TrustedCertificatesTestState = {
+    trustedCertificates: TrustedCertificateModel[];
+    platform?: TrustedCertificatePlatformModel;
+    platformUnavailable: boolean;
+    candidates: CertificateListResponseModel[];
+    candidatesTotal: number;
+    preselectedCandidate?: CertificateListResponseModel;
+    lastResult?: TrustedCertificateBulkResultModel;
+    listRefreshToken: number;
+    listBackgroundRefreshToken: number;
+    isFetchingCandidates: boolean;
+    isAdding: boolean;
+    isUpdating: boolean;
+    isRemoving: boolean;
+    isApplying: boolean;
+};
+
+const trustedCertificatesTestInitialState: TrustedCertificatesTestState = {
+    trustedCertificates: [],
+    platformUnavailable: false,
+    candidates: [],
+    candidatesTotal: 0,
+    listRefreshToken: 0,
+    listBackgroundRefreshToken: 0,
+    isFetchingCandidates: false,
+    isAdding: false,
+    isUpdating: false,
+    isRemoving: false,
+    isApplying: false,
+};
+
+function trustedCertificatesTestReducer(
+    state: TrustedCertificatesTestState | undefined,
+    _action: UnknownAction,
+): TrustedCertificatesTestState {
+    return state ?? trustedCertificatesTestInitialState;
 }
 
 export type LoginTestState = {
@@ -1777,6 +1823,7 @@ export const testReducers = combineReducers({
     branding: brandingTestReducer,
     login: loginTestReducer,
     resource: resourceTestReducer,
+    trustedCertificates: trustedCertificatesTestReducer,
 });
 
 export const testInitialState = {
@@ -1823,4 +1870,5 @@ export const testInitialState = {
     branding: brandingTestInitialState,
     login: loginTestInitialState,
     resource: resourceTestInitialState,
+    trustedCertificates: trustedCertificatesTestInitialState,
 };

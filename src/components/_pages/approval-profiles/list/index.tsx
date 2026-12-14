@@ -11,9 +11,12 @@ import ApprovalProfileForm from '../form';
 import Widget from 'components/Widget';
 import type { WidgetButtonProps } from 'components/WidgetButtons';
 import { LockWidgetNameEnum } from 'types/user-interface';
+import { Resource, ResourceAction } from 'types/openapi';
+import { useActionAvailability } from 'utils/useActionAvailability';
 
 export default function ApprovalProfilesList() {
     const dispatch = useDispatch();
+    const can = useActionAvailability(Resource.ApprovalProfiles);
     const [pageNumber, setPageNumber] = useState<number>(1);
     const [pageSize, setPageSize] = useState<number>(10);
 
@@ -62,10 +65,11 @@ export default function ApprovalProfilesList() {
                 icon: 'plus',
                 disabled: false,
                 tooltip: 'Create',
+                requires: can(ResourceAction.Create),
                 onClick: handleOpenAddModal,
             },
         ],
-        [handleOpenAddModal],
+        [handleOpenAddModal, can],
     );
 
     const approvalProfilesTableHeader: TableHeader[] = useMemo(

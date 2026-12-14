@@ -500,7 +500,7 @@ export class SigningProfileManagementApi extends BaseAPI {
     }
 
     /**
-     * Returns the formatting attribute descriptors a content-signing Signing Profile can reach, merged by name across operations and split into profile attributes and request attributes, with the connector\'s default values. A request attribute\'s `properties.group` names its permission group, which the Signing Profile\'s `allowedRequestAttributes` may list. Core asks the connector for the descriptors of the given family and merges those of every operation the given level reaches. The connector must serve that family up to that level. The signingProfileUuid parameter is used for authorization only and does not affect the returned descriptors.
+     * Returns the formatting attribute descriptors a content-signing Signing Profile can reach, merged by name across operations and split into signing profile attributes and signing request attributes, with the connector\'s default values. A signing request attribute\'s `properties.group` names its permission group, which the Signing Profile\'s `allowedSigningRequestAttributes` may list. Core asks the connector for the descriptors of the given family and merges those of every operation the given level reaches. The connector must serve that family up to that level. The signingProfileUuid parameter is used for authorization only and does not affect the returned descriptors.
      * List content-signing attribute descriptors
      */
     listSignatureFormattingConnectorContentSigningAttributes({

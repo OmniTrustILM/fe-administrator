@@ -14,10 +14,12 @@ import ForceDeleteErrorTable from 'components/ForceDeleteErrorTable';
 import StatusBadge from 'components/StatusBadge';
 import Widget from 'components/Widget';
 import type { WidgetButtonProps } from 'components/WidgetButtons';
-import { PlatformEnum } from 'types/openapi';
+import { PlatformEnum, Resource, ResourceAction } from 'types/openapi';
 import { LockWidgetNameEnum } from 'types/user-interface';
 import { useRunOnSuccessfulFinish } from 'utils/common-hooks';
 import EstProfileForm from '../form';
+import { useActionAvailability } from 'utils/useActionAvailability';
+import { profileListButtons } from 'components/_pages/profileListButtons';
 
 const estProfilesTableHeader: TableHeader[] = [
     { id: 'name', content: 'Name', sortable: true, sort: 'asc', width: '10%' },
@@ -30,6 +32,7 @@ const estProfilesTableHeader: TableHeader[] = [
 
 export default function EstProfilesList() {
     const dispatch = useDispatch();
+    const can = useActionAvailability(Resource.EstProfiles);
 
     const checkedRows = useSelector(selectors.checkedRows);
     const estProfiles = useSelector(selectors.estProfiles);
@@ -92,33 +95,16 @@ export default function EstProfilesList() {
     );
 
     const buttons: WidgetButtonProps[] = useMemo(
-        () => [
-            {
-                icon: 'plus',
-                disabled: false,
-                tooltip: 'Create',
-                onClick: () => setIsAddModalOpen(true),
-            },
-            {
-                icon: 'trash',
-                disabled: checkedRows.length === 0,
-                tooltip: 'Delete',
-                onClick: () => setConfirmDelete(true),
-            },
-            {
-                icon: 'check',
-                disabled: checkedRows.length === 0,
-                tooltip: 'Enable',
-                onClick: () => dispatch(actions.bulkEnableEstProfiles({ uuids: checkedRows })),
-            },
-            {
-                icon: 'times',
-                disabled: checkedRows.length === 0,
-                tooltip: 'Disable',
-                onClick: () => dispatch(actions.bulkDisableEstProfiles({ uuids: checkedRows })),
-            },
-        ],
-        [checkedRows, dispatch],
+        () =>
+            profileListButtons({
+                checkedCount: checkedRows.length,
+                createRequires: can(ResourceAction.Create),
+                onCreate: () => setIsAddModalOpen(true),
+                onDelete: () => setConfirmDelete(true),
+                onEnable: () => dispatch(actions.bulkEnableEstProfiles({ uuids: checkedRows })),
+                onDisable: () => dispatch(actions.bulkDisableEstProfiles({ uuids: checkedRows })),
+            }),
+        [checkedRows, dispatch, can],
     );
 
     const estProfilesTableData: TableDataRow[] = useMemo(

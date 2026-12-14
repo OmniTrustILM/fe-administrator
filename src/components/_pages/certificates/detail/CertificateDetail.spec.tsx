@@ -24,6 +24,7 @@ test.describe('CertificateDetail — permission-aware loading', () => {
 
         await expect(page.getByRole('tab', { name: 'Locations' })).toBeVisible();
         await expect(page.getByTestId('dispatched')).toContainText('certificates/listCertificateLocations');
+        await expect(page.getByTestId('dispatched')).toContainText('locations/listLocations');
     });
 
     test('hides the Locations tab and skips the locations request without locations list', async ({ mount, page }) => {
@@ -33,6 +34,7 @@ test.describe('CertificateDetail — permission-aware loading', () => {
         await expect(page.getByRole('tab', { name: 'Locations' })).toHaveCount(0);
         await expect(page.getByTestId('dispatched')).toContainText('certificates/getCertificateDetail');
         await expect(page.getByTestId('dispatched')).not.toContainText('certificates/listCertificateLocations');
+        await expect(page.getByTestId('dispatched')).not.toContainText('locations/listLocations');
     });
 
     test('shows the Approvals tab and requests the approvals for a user who may list approvals', async ({ mount, page }) => {
@@ -223,37 +225,155 @@ test.describe('CertificateDetail — permission to change each location', () => 
         await expect(page.getByTestId('trash-button')).toBeDisabled();
     });
 
-    test('asks for the allowed actions of every location of the certificate in one request', async ({ mount, page }) => {
+    test('asks for the allowed actions of the certificate locations and of the locations to push to, once each', async ({
+        mount,
+        page,
+    }) => {
         await mountLocations(mount);
 
-        await expect.poll(() => allowedActionsRequests(page)).toBe(2);
-        expect(await allowedActionsRequests(page)).toBe(2);
+        await expect.poll(() => allowedActionsRequests(page)).toBe(3);
+        expect(await allowedActionsRequests(page)).toBe(3);
     });
 
-    const pushCases = [
-        { name: 'offers Push for a location that allows update', row: 'Third location', enabled: true },
-        { name: 'disables Push for a location that does not allow update', row: 'Fourth location', enabled: false },
-    ];
+    test('offers only the locations that allow update in the push dialog', async ({ mount, page }) => {
+        await mountLocations(mount);
+        await page.getByRole('tab', { name: 'Locations' }).click();
+        await page.getByTestId('plus-button').click();
 
-    for (const { name, row, enabled } of pushCases) {
-        test(name, async ({ mount, page }) => {
-            await mountLocations(mount);
-            await page.getByRole('tab', { name: 'Locations' }).click();
-            await page.getByTestId('plus-button').click();
+        const dialog = page.getByRole('dialog');
+        await expect(dialog.getByRole('row', { name: /Fourth location/ })).toHaveCount(0);
+        await checkRow(dialog, 'Third location');
+        await expect(dialog.getByRole('button', { name: 'Push' })).toBeEnabled();
+    });
 
-            await checkRow(page.getByRole('dialog'), row);
+    test('leaves Push to location to the server when the locations could not be listed, whatever rows were kept', async ({
+        mount,
+        page,
+    }) => {
+        await mount(
+            <CertificateDetailWithStore
+                allowedListings={listings}
+                allowedActions={[ResourceAction.Detail]}
+                certificateLocations={certificateLocations}
+                pushableLocations={[location('loc-4', 'Fourth location')]}
+                locationAnswers={answers}
+                locationListFailed
+            />,
+        );
+        await page.getByRole('tab', { name: 'Locations' }).click();
 
-            const push = page.getByRole('dialog').getByRole('button', { name: 'Push' });
-            if (enabled) {
-                await expect(push).toBeEnabled();
-            } else {
-                await expect(push).toBeDisabled();
-                await expect(push).not.toHaveAttribute('aria-busy');
-                await push.hover();
-                await expect(page.getByRole('tooltip')).toContainText('You need the update permission on locations.');
-            }
-        });
-    }
+        await expect(page.getByTestId('plus-button')).toBeEnabled();
+    });
+
+    test('lists the locations again when the push dialog opens after the list failed', async ({ mount, page }) => {
+        await mount(
+            <CertificateDetailWithStore
+                allowedListings={listings}
+                allowedActions={[ResourceAction.Detail]}
+                certificateLocations={certificateLocations}
+                locationAnswers={answers}
+                locationListFailed
+            />,
+        );
+        await page.getByRole('tab', { name: 'Locations' }).click();
+        const locationListRequests = async () =>
+            (JSON.parse((await page.getByTestId('dispatched').textContent()) ?? '[]') as string[]).filter(
+                (type) => type === 'locations/listLocations',
+            ).length;
+        await expect.poll(locationListRequests).toBe(1);
+
+        await page.getByTestId('plus-button').click();
+
+        await expect.poll(locationListRequests).toBe(2);
+    });
+
+    test('shows Push to location as loading while the locations are listed again, whatever rows were kept', async ({ mount, page }) => {
+        await mount(
+            <CertificateDetailWithStore
+                allowedListings={listings}
+                allowedActions={[ResourceAction.Detail]}
+                certificateLocations={certificateLocations}
+                pushableLocations={[location('loc-4', 'Fourth location')]}
+                locationAnswers={answers}
+                locationListPending
+            />,
+        );
+        await page.getByRole('tab', { name: 'Locations' }).click();
+
+        await expect(page.getByTestId('plus-button')).toHaveAttribute('aria-busy', 'true');
+    });
+
+    test('asks about no location to push to while the certificate locations reload', async ({ mount, page }) => {
+        await mount(
+            <CertificateDetailWithStore
+                allowedListings={listings}
+                allowedActions={[ResourceAction.Detail]}
+                certificateLocations={[]}
+                pushableLocations={[certificateLocations[0], location('loc-3', 'Third location')]}
+                locationAnswers={answers}
+                certificateLocationsPending
+            />,
+        );
+
+        await expect.poll(() => allowedActionsRequests(page)).toBe(1);
+        await page.waitForTimeout(500);
+        expect(await allowedActionsRequests(page)).toBe(1);
+    });
+
+    test('disables Push to location when no location allows update, even with object access', async ({ mount, page }) => {
+        await mount(
+            <CertificateDetailWithStore
+                allowedListings={listings}
+                allowedActions={[ResourceAction.Detail]}
+                certificateLocations={certificateLocations}
+                pushableLocations={[location('loc-4', 'Fourth location')]}
+                locationAnswers={answers}
+            />,
+        );
+        await page.getByRole('tab', { name: 'Locations' }).click();
+
+        const pushToLocation = page.getByTestId('plus-button');
+        await expect(pushToLocation).toBeDisabled();
+        await expect(pushToLocation).not.toHaveAttribute('aria-busy');
+        await pushToLocation.hover();
+        await expect(page.getByRole('tooltip')).toContainText('You need the update permission on locations.');
+    });
+
+    test('disables Push to location when no location is left to push to, whatever the profile grants', async ({ mount, page }) => {
+        await mount(
+            <CertificateDetailWithStore
+                allowedListings={listings}
+                allowedActions={[ResourceAction.Detail]}
+                profileActions={[{ resource: Resource.Locations, actions: [ResourceAction.Detail, ResourceAction.Update] }]}
+                certificateLocations={certificateLocations}
+                pushableLocations={[certificateLocations[0]]}
+                locationAnswers={answers}
+            />,
+        );
+        await page.getByRole('tab', { name: 'Locations' }).click();
+
+        const pushToLocation = page.getByTestId('plus-button');
+        await expect(pushToLocation).toBeDisabled();
+        await pushToLocation.hover();
+        await expect(page.getByRole('tooltip')).toContainText('There is no location to push the certificate to.');
+    });
+
+    test('lists the locations to push to once while a push runs', async ({ mount, page }) => {
+        await mountLocations(mount);
+        await page.getByRole('tab', { name: 'Locations' }).click();
+        const locationListRequests = async () =>
+            (JSON.parse((await page.getByTestId('dispatched').textContent()) ?? '[]') as string[]).filter(
+                (type) => type === 'locations/listLocations',
+            ).length;
+        await page.getByTestId('plus-button').click();
+        const dialog = page.getByRole('dialog');
+        await checkRow(dialog, 'Third location');
+
+        await dialog.getByRole('button', { name: 'Push' }).click();
+        await page.waitForTimeout(500);
+
+        expect(await locationListRequests()).toBe(1);
+    });
 });
 
 test.describe('CertificateDetail — validation result of the certificate shown before', () => {

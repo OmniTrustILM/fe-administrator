@@ -9,6 +9,7 @@ import { useRunOnSuccessfulFinish } from 'utils/common-hooks';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link, useParams } from 'react-router';
 import ApprovalProfileForm from '../form';
+import ApprovalProfileAssociations from './ApprovalProfileAssociations';
 import { ApproverType, type ProfileApprovalStepModel } from 'types/approval-profiles';
 import { PlatformEnum, Resource, ResourceAction } from 'types/openapi';
 import { useActionAvailability } from 'utils/useActionAvailability';
@@ -217,9 +218,17 @@ const ApprovalProfileDetails = () => {
                     <Widget title="Approval Profile Details" titleSize="large" widgetButtons={buttons} refreshAction={getFreshData}>
                         <CustomTable headers={detailHeaders} data={detailData} />
                     </Widget>
-                    <Widget title="Approval Profile Steps">
-                        <CustomTable headers={stepsHeaders} data={stepsRows} />
-                    </Widget>
+                    <Container>
+                        <Widget title="Approval Profile Steps">
+                            <CustomTable headers={stepsHeaders} data={stepsRows} />
+                        </Widget>
+                        {profileApprovalDetail && (
+                            <ApprovalProfileAssociations
+                                approvalProfileUuid={profileApprovalDetail.uuid}
+                                requires={can(ResourceAction.Update)}
+                            />
+                        )}
+                    </Container>
                 </Container>
                 {profileApprovalDetail && (
                     <Container marginTop>

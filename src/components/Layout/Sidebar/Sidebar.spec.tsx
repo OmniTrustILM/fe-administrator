@@ -185,17 +185,26 @@ test.describe('Sidebar', () => {
         await expect(links).toHaveCount(0);
     });
 
-    test('shows Trusted Certificates under Settings when Settings resource is allowed', async ({ mount }) => {
+    test('shows Trusted Certificates under Settings when the TrustedCertificates resource is allowed', async ({ mount }) => {
         const store = createMockStore();
         const component = await mount(
-            withProviders(<Sidebar allowedResources={[Resource.Settings]} />, {
+            withProviders(<Sidebar allowedResources={[Resource.TrustedCertificates]} />, {
                 store,
-                initialRoute: '/trusted-certificates',
+                initialRoute: '/trustedcertificates',
             }),
         );
 
         await expect(component.getByRole('button', { name: 'Settings' })).toBeVisible();
         await expect(component.getByRole('link', { name: 'Trusted Certificates' })).toBeVisible();
+    });
+
+    test('hides Trusted Certificates when only Settings is allowed', async ({ mount }) => {
+        const store = createMockStore();
+        const component = await mount(withProviders(<Sidebar allowedResources={[Resource.Settings]} />, { store, initialRoute: '/' }));
+
+        await expect(component.getByRole('button', { name: 'Settings' })).toBeVisible();
+        await expect(component.getByRole('link', { name: 'Logging' })).toBeAttached();
+        await expect(component.getByRole('link', { name: 'Trusted Certificates' })).toHaveCount(0);
     });
 
     test('highlights the active headerLink item in the brand colour', async ({ mount }) => {

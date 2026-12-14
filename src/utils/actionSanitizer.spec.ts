@@ -156,13 +156,13 @@ describe('sanitizeAction', () => {
 
     test("masks a trusted certificate's uploaded content, and keeps the rest of it", () => {
         const upload = {
-            type: 'trustedCertificates/createTrustedCertificate',
-            payload: { trustedCertificate: { name: 'root', certificateContent: 'MIIB' } },
+            type: 'trustedCertificates/addTrustedCertificates',
+            payload: { request: { purposes: ['validation'], certificateContent: 'MIIB' } },
         };
 
         expect(sanitizeAction(upload)).toEqual({
             ...upload,
-            payload: { trustedCertificate: { name: 'root', certificateContent: MASKED } },
+            payload: { request: { purposes: ['validation'], certificateContent: MASKED } },
         });
     });
 

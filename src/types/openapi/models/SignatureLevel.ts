@@ -11,13 +11,11 @@
  */
 
 /**
- * Level a signature has reached, ordered from SIGNED up to ARCHIVAL with each level containing the one before it
+ * Level a signature has reached, ordered from SIGNED up to TIMESTAMPED with each level containing the one before it
  * @export
  * @enum {string}
  */
 export enum SignatureLevel {
     Signed = 'signed',
     Timestamped = 'timestamped',
-    LongTerm = 'long_term',
-    Archival = 'archival',
 }

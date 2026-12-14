@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
-import { SignatureLevel, SigningProtocol, SigningWorkflowType } from 'types/openapi';
+import { AttributeContentType, AttributeType, AttributeVersion, SignatureLevel, SigningProtocol, SigningWorkflowType } from 'types/openapi';
+import { signatureAlgorithmAttributeUuid } from 'utils/attributes/signatureAlgorithm';
 import reducer, { actions, initialState, selectors } from './signing-profiles';
 
 describe('signingProfiles slice', () => {
@@ -511,7 +512,7 @@ describe('signingProfiles slice', () => {
         test('names the selection Core listed', () => {
             const next = reducer(
                 listing,
-                actions.listContentSigningProfileAttributesSuccess({ profileAttributes: [], requestAttributes: [] }),
+                actions.listContentSigningProfileAttributesSuccess({ signingProfileAttributes: [], signingRequestAttributes: [] }),
             );
 
             expect(listedFor(next)).toEqual(selection);
@@ -522,6 +523,20 @@ describe('signingProfiles slice', () => {
 
             expect(listedFor(next)).toBeUndefined();
         });
+    });
+
+    test('contentSigningProfileAndSigningRequestAttributeModels lists the signing profile attributes before the signing request attributes', () => {
+        const next = reducer(
+            initialState,
+            actions.listContentSigningProfileAttributesSuccess({
+                signingProfileAttributes: [{ uuid: 'p-1', name: 'reason', type: 'data', contentType: 'string' }] as any,
+                signingRequestAttributes: [{ uuid: 'r-1', name: 'location', type: 'data', contentType: 'string' }] as any,
+            }),
+        );
+
+        const models = selectors.contentSigningProfileAndSigningRequestAttributeModels({ signingProfiles: next } as any);
+
+        expect(models.map((model) => model.uuid)).toEqual(['p-1', 'r-1']);
     });
 
     test('listSignatureAttributesForCertificate sets flag and clears previous descriptors', () => {
@@ -837,5 +852,36 @@ describe('signingProfiles selectors', () => {
             expect(next.isActivatingIlmNative).toBe(false);
             expect(next.signingProfile?.enabledProtocols).toEqual([SigningProtocol.Tsp]);
         });
+    });
+});
+
+const mlDsa65 = { contentType: AttributeContentType.String, data: 'ML-DSA-65', reference: 'ML-DSA-65 (Dilithium)' };
+const fixedSignatureAlgorithm = {
+    type: AttributeType.Data,
+    uuid: signatureAlgorithmAttributeUuid,
+    name: 'signatureAlgorithm',
+    version: 3,
+    schemaVersion: 'v3',
+    contentType: AttributeContentType.String,
+    content: [mlDsa65],
+    properties: { label: 'Signature Algorithm', required: true, readOnly: false, visible: true, list: true, multiSelect: false },
+} as any;
+const selectingMlDsa65 = {
+    uuid: signatureAlgorithmAttributeUuid,
+    name: 'signatureAlgorithm',
+    contentType: AttributeContentType.String,
+    version: AttributeVersion.V3,
+    content: [mlDsa65],
+};
+
+describe('signingProfiles signing operation attributes a key fixes', () => {
+    const state = { signingProfiles: { ...initialState, signingOperationAttributeDescriptors: [fixedSignatureAlgorithm] } } as any;
+
+    test('leaves the fixed signature algorithm out of the attributes the form shows', () => {
+        expect(selectors.signingOperationAttributeModels(state)).toEqual([]);
+    });
+
+    test('selects the fixed signature algorithm for the request', () => {
+        expect(selectors.signingOperationAttributeFields(state).fixed).toEqual([selectingMlDsa65]);
     });
 });

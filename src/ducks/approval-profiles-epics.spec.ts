@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import type { UnknownAction } from '@reduxjs/toolkit';
-import { firstValueFrom, of, throwError } from 'rxjs';
-import { take, toArray } from 'rxjs/operators';
+import { firstValueFrom, from, of, throwError, timer } from 'rxjs';
+import { map, take, toArray } from 'rxjs/operators';
 
 import { actions as approvalProfileActions } from './approval-profiles';
 import { actions as appRedirectActions } from './app-redirect';
@@ -20,6 +20,7 @@ type EpicDeps = {
             getAssociatedApprovalProfiles1: (args: any) => any;
             associateApprovalProfile: (args: any) => any;
             disassociateApprovalProfile: (args: any) => any;
+            getAssociations: (args: any) => any;
         };
     };
 };
@@ -33,6 +34,7 @@ enum ApprovalProfilesEpicIndex {
     GetAssociated = 5,
     Associate = 6,
     Dissociate = 7,
+    GetAssociations = 8,
 }
 
 async function runEpic(
@@ -40,6 +42,7 @@ async function runEpic(
     action: any,
     depsOverrides: Partial<EpicDeps['apiClients']['approvalProfiles']> = {},
     takeCount = 1,
+    state: unknown = {},
 ): Promise<UnknownAction[]> {
     const { default: epics } = await import('./approval-profiles-epics');
 
@@ -52,6 +55,7 @@ async function runEpic(
         getAssociatedApprovalProfiles1: () => of([{ uuid: 'ap-1' }]),
         associateApprovalProfile: () => of(undefined),
         disassociateApprovalProfile: () => of(undefined),
+        getAssociations: () => of([]),
     };
 
     const deps: EpicDeps = {
@@ -64,7 +68,7 @@ async function runEpic(
     };
 
     const epic = (epics as any)[epicIndex];
-    const output$ = epic(of(action), of({}) as any, deps as any);
+    const output$ = epic(of(action), { value: state } as any, deps as any);
     return firstValueFrom(output$.pipe(take(takeCount), toArray()));
 }
 
@@ -327,5 +331,112 @@ describe('approvalProfiles epics', () => {
 
         expect(emitted[0]).toEqual(appRedirectActions.fetchError({ error: err, message: 'Failed to disassociate Approval Profile' }));
         expect(emitted[1].type).toBe(approvalProfileActions.dissociateApprovalProfileFromResourceFailure.type);
+    });
+
+    test('getApprovalProfileAssociations success emits success and removeWidgetLock', async () => {
+        const associations = [{ resource: Resource.RaProfiles, objectUuid: 'ra-1', name: 'RA 1' }];
+        const emitted = await runEpic(
+            ApprovalProfilesEpicIndex.GetAssociations,
+            approvalProfileActions.getApprovalProfileAssociations({ uuid: 'ap-1' }),
+            {
+                getAssociations: ({ uuid }: { uuid: string }) => {
+                    expect(uuid).toBe('ap-1');
+                    return of(associations);
+                },
+            },
+            2,
+        );
+
+        expect(emitted).toEqual([
+            approvalProfileActions.getApprovalProfileAssociationsSuccess({ associations }),
+            userInterfaceActions.removeWidgetLock(LockWidgetNameEnum.ApprovalProfileAssociations),
+        ]);
+    });
+
+    test('getApprovalProfileAssociations failure emits insertWidgetLock and failure', async () => {
+        const err = new Error('associations failed');
+        const emitted = await runEpic(
+            ApprovalProfilesEpicIndex.GetAssociations,
+            approvalProfileActions.getApprovalProfileAssociations({ uuid: 'ap-1' }),
+            { getAssociations: () => throwError(() => err) },
+            2,
+        );
+
+        expect(emitted[0]).toEqual(userInterfaceActions.insertWidgetLock(err, LockWidgetNameEnum.ApprovalProfileAssociations));
+        expect(emitted[1].type).toBe(approvalProfileActions.getApprovalProfileAssociationsFailure.type);
+    });
+
+    test('getApprovalProfileAssociations is cancelled when the shown associations are cleared', async () => {
+        const { default: epics } = await import('./approval-profiles-epics');
+        const deps = { apiClients: { approvalProfiles: { getAssociations: () => timer(5).pipe(map(() => [])) } } };
+        const emitted: UnknownAction[] = await firstValueFrom(
+            (epics as any)
+                [ApprovalProfilesEpicIndex.GetAssociations](
+                    from([
+                        approvalProfileActions.getApprovalProfileAssociations({ uuid: 'ap-1' }),
+                        approvalProfileActions.clearApprovalProfileAssociations(),
+                    ]),
+                    { value: {} } as any,
+                    deps as any,
+                )
+                .pipe(toArray()),
+        );
+        expect(emitted).toEqual([]);
+    });
+
+    test.each([
+        ['associate', ApprovalProfilesEpicIndex.Associate, approvalProfileActions.associateApprovalProfileToResource],
+        ['dissociate', ApprovalProfilesEpicIndex.Dissociate, approvalProfileActions.dissociateApprovalProfileFromResource],
+    ] as const)('%s success re-reads the shown associations', async (_name, index, actionCreator) => {
+        const emitted = await runEpic(
+            index,
+            actionCreator({ uuid: 'ap-1', resource: Resource.RaProfiles, associationObjectUuid: 'ra-1' }),
+            {},
+            3,
+            { approvalProfiles: { approvalProfileAssociationsUuid: 'ap-1' } },
+        );
+        expect(emitted[2]).toEqual(approvalProfileActions.getApprovalProfileAssociations({ uuid: 'ap-1' }));
+    });
+
+    test.each([
+        ['associate', ApprovalProfilesEpicIndex.Associate, approvalProfileActions.associateApprovalProfileToResource],
+        ['dissociate', ApprovalProfilesEpicIndex.Dissociate, approvalProfileActions.dissociateApprovalProfileFromResource],
+    ] as const)('%s success leaves associations of another approval profile alone', async (_name, index, actionCreator) => {
+        const emitted = await runEpic(
+            index,
+            actionCreator({ uuid: 'ap-1', resource: Resource.RaProfiles, associationObjectUuid: 'ra-1' }),
+            {},
+            3,
+            { approvalProfiles: { approvalProfileAssociationsUuid: 'ap-2' } },
+        );
+        expect(emitted).toHaveLength(2);
+    });
+
+    test.each([
+        [
+            'associate',
+            ApprovalProfilesEpicIndex.Associate,
+            approvalProfileActions.associateApprovalProfileToResource,
+            'associateApprovalProfile',
+        ],
+        [
+            'dissociate',
+            ApprovalProfilesEpicIndex.Dissociate,
+            approvalProfileActions.dissociateApprovalProfileFromResource,
+            'disassociateApprovalProfile',
+        ],
+    ] as const)('%s does not cancel an earlier pending request', async (_name, index, actionCreator, apiMethod) => {
+        const { default: epics } = await import('./approval-profiles-epics');
+        const request = (associationObjectUuid: string) =>
+            actionCreator({ uuid: 'ap-1', resource: Resource.RaProfiles, associationObjectUuid });
+        const delayed = () => timer(5).pipe(map(() => undefined));
+        const deps = { apiClients: { approvalProfiles: { [apiMethod]: delayed, getAssociatedApprovalProfiles1: () => of([]) } } };
+
+        const emitted: UnknownAction[] = await firstValueFrom(
+            (epics as any)[index](from([request('ra-1'), request('ra-2')]), of({}) as any, deps as any).pipe(toArray()),
+        );
+
+        const successType = `${actionCreator.type}Success`;
+        expect(emitted.filter((action) => action.type === successType)).toHaveLength(2);
     });
 });

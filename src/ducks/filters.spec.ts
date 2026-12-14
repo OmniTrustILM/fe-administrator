@@ -335,6 +335,30 @@ describe('handed-in filters', () => {
         expect(secretsHandedIn(visited)).toBeUndefined();
     });
 
+    const trustedFilters = (next: typeof initialState) => selectors.currentFilters(EntityType.TRUSTED_CERTIFICATE)(stateFor(next));
+    const drillIntoTrusted = (from: typeof initialState) =>
+        reducer(
+            from,
+            actions.setDrillDownFilters({ entity: EntityType.TRUSTED_CERTIFICATE, filters: drilledInto, path: '/trustedcertificates' }),
+        );
+
+    // A list without views has no opening view to replace filters left over from an earlier visit.
+    test('a drill-down left untouched is cleared from the filters once the user leaves its scope', () => {
+        const onList = route(drillIntoTrusted(initialState), '/trustedcertificates');
+        const away = route(onList, '/certificates/detail/1');
+
+        expect(trustedFilters(onList)).toEqual(drilledInto);
+        expect(trustedFilters(away)).toEqual([]);
+    });
+
+    test('a drill-down the user changed stays as their filters once they leave its scope', () => {
+        const onList = route(drillIntoTrusted(initialState), '/trustedcertificates');
+        const changed = reducer(onList, actions.setCurrentFilters({ entity: EntityType.TRUSTED_CERTIFICATE, currentFilters: narrowed }));
+        const away = route(changed, '/dashboard');
+
+        expect(trustedFilters(away)).toEqual(narrowed);
+    });
+
     test('an empty drill-down hands nothing in, so the list opens on its view', () => {
         const drilled = reducer(
             initialState,

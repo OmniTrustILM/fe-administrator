@@ -5,12 +5,12 @@ import RaProfileDetailWithStore from './RaProfileDetailWithStore';
 
 const controls = ['edit', 'delete', 'disable', 'check-compliance', 'associate-compliance-profile', 'add'] as const;
 
-// Compliance profiles take grants per object, so the server decides associating one; the compliance check and approval
-// profiles follow the profile, where only the administrator holds them.
+// No compliance profile is listed, so associating one, the compliance check and approval profiles follow the profile,
+// where only the administrator holds them.
 const expectations: OfferedControls<(typeof controls)[number]>[] = [
     { scenario: administrator, offered: [...controls] },
-    { scenario: readOnly, offered: ['associate-compliance-profile'] },
-    { scenario: objectGrant, offered: ['edit', 'disable', 'associate-compliance-profile'] },
+    { scenario: readOnly, offered: [] },
+    { scenario: objectGrant, offered: ['edit', 'disable'] },
 ];
 
 test.describe('RaProfileDetail actions by permission scenario', () => {

@@ -21,8 +21,8 @@ export interface DetailCoreAnswers {
     declarations: SignatureFamilyDeclaration[] | { refusal: string };
     /** Protocols Core supports for the profile's workflow, or the reason Core gives for refusing them. */
     supportedProtocols: SigningProtocol[] | { refusal: string };
-    /** Request attributes the connector declares for the workflow, or the reason Core gives for refusing them. */
-    requestAttributes: BaseAttributeDto[] | { refusal: string };
+    /** Signing request attributes the connector declares for the workflow, or the reason Core gives for refusing them. */
+    signingRequestAttributes: BaseAttributeDto[] | { refusal: string };
 }
 
 /** Route of a profile other than the one the page opens on. */
@@ -54,9 +54,12 @@ function answer(core: DetailCoreAnswers, action: UnknownAction): UnknownAction |
         return actions.listSupportedProtocolsSuccess({ supportedProtocols: core.supportedProtocols });
     }
     if (actions.listContentSigningProfileAttributes.match(action)) {
-        if ('refusal' in core.requestAttributes)
-            return actions.listContentSigningProfileAttributesFailure({ reason: core.requestAttributes.refusal });
-        return actions.listContentSigningProfileAttributesSuccess({ profileAttributes: [], requestAttributes: core.requestAttributes });
+        if ('refusal' in core.signingRequestAttributes)
+            return actions.listContentSigningProfileAttributesFailure({ reason: core.signingRequestAttributes.refusal });
+        return actions.listContentSigningProfileAttributesSuccess({
+            signingProfileAttributes: [],
+            signingRequestAttributes: core.signingRequestAttributes,
+        });
     }
     if (actions.activateIlmNative.match(action)) return actions.activateIlmNativeSuccess(action.payload);
     if (actions.deactivateIlmNative.match(action)) return actions.deactivateIlmNativeSuccess(action.payload);
