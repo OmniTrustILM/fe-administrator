@@ -349,6 +349,26 @@ test.describe('RaProfileForm (edit mode) save chain', () => {
         expect((await capturedActions(page)).some((a) => a.type === UPDATE_PROFILE_ACTION)).toBe(false);
     });
 
+    test('an RA profile that issues only CVC replaces the request-attributes editor with a note', async ({ mount, page }) => {
+        await mount(
+            <RaProfileFormCreateWithStore
+                raProfileId="profile-1"
+                preloadedState={{
+                    ...editModeState,
+                    raprofiles: {
+                        ...editModeState.raprofiles,
+                        certificateTypes: { 'profile-1': { authorityUuid: 'auth-1', certificateTypes: ['CVC'] } },
+                    },
+                }}
+            />,
+        );
+
+        await page.getByRole('tab', { name: 'Request Attributes' }).click();
+
+        await expect(page.getByTestId('request-attributes-fixed-note')).toBeVisible();
+        await expect(page.getByTestId('request-attribute-authoring-attribute-add')).toHaveCount(0);
+    });
+
     test('opening Edit over a cached profile takes the description from the fresh detail response', async ({ mount, page }) => {
         const cached = { ...editModeState.raprofiles.raProfile, description: 'Cached description' };
         await mount(

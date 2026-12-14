@@ -1076,6 +1076,7 @@ export type RaProfilesTestState = {
     raProfiles: any[];
     raProfile?: any;
     isFetchingDetail?: boolean;
+    certificateTypes?: { [raProfileUuid: string]: { authorityUuid: string; certificateTypes: string[] } };
 };
 
 const raProfilesTestInitialState: RaProfilesTestState = {
@@ -1084,6 +1085,7 @@ const raProfilesTestInitialState: RaProfilesTestState = {
     createRaProfileSucceeded: false,
     createdRaProfileUuid: null,
     raProfiles: [],
+    certificateTypes: {},
 };
 
 function raProfilesTestReducer(state: RaProfilesTestState | undefined, action: UnknownAction): RaProfilesTestState {

@@ -852,6 +852,21 @@ export function raProfileLacksX509(
     const entry = raProfileUuid ? entries[raProfileUuid] : undefined;
     return entry !== undefined && entry.authorityUuid === authorityUuid && !entry.certificateTypes.includes(CertificateType.X509);
 }
+/** Whether the types read for the RA profile under the authority say it issues CVC certificates only. */
+export function raProfileIssuesOnlyCvc(
+    entries: State['certificateTypes'],
+    raProfileUuid: string | undefined,
+    authorityUuid: string | undefined,
+): boolean {
+    const entry = raProfileUuid ? entries[raProfileUuid] : undefined;
+    return (
+        entry !== undefined &&
+        entry.authorityUuid === authorityUuid &&
+        entry.certificateTypes.length > 0 &&
+        entry.certificateTypes.every((type) => type === CertificateType.Cvc)
+    );
+}
+
 const issuanceAttributes = createSelector(state, (state: State) => state.issuanceAttributesDescriptors);
 const revocationAttributes = createSelector(state, (state: State) => state.revocationAttributesDescriptors);
 

@@ -9,7 +9,12 @@ import Widget from 'components/Widget';
 import WidgetButtons, { type WidgetButtonProps } from 'components/WidgetButtons';
 
 import { actions as approvalProfileActions } from 'ducks/approval-profiles';
-import { actions as raProfilesActions, raProfileLacksX509, selectors as raProfilesSelectors } from 'ducks/ra-profiles';
+import {
+    actions as raProfilesActions,
+    raProfileIssuesOnlyCvc,
+    raProfileLacksX509,
+    selectors as raProfilesSelectors,
+} from 'ducks/ra-profiles';
 import { actions as settingsActions, selectors as settingsSelectors } from 'ducks/settings';
 import { actions as complianceProfileActions, selectors as complianceProfileSelectors } from 'ducks/compliance-profiles';
 
@@ -251,6 +256,7 @@ export default function RaProfileDetail() {
     }, [dispatch, reloadCertificateTypes]);
 
     const protocolsNeedX509 = raProfileLacksX509(certificateTypesByRaProfile, loadedRaProfileUuid, loadedAuthorityUuid);
+    const requestAttributesFixed = raProfileIssuesOnlyCvc(certificateTypesByRaProfile, loadedRaProfileUuid, loadedAuthorityUuid);
 
     const refreshProtocols = useCallback(() => {
         getFreshAvailableProtocols();
@@ -1301,6 +1307,7 @@ export default function RaProfileDetail() {
                                                         raProfileUuid={raProfile.uuid}
                                                         certificateRequestAttributes={raProfile.certificateRequestAttributes}
                                                         disabled={!can(ResourceAction.Update).available}
+                                                        issuesOnlyCvc={requestAttributesFixed}
                                                     />
                                                     {can(ResourceAction.Update).reason && (
                                                         <p className="mt-4 text-sm text-content-muted">

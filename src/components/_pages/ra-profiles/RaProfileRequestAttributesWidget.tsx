@@ -1,3 +1,4 @@
+import FixedRequestAttributesNote from 'components/RequestAttributes/FixedRequestAttributesNote';
 import RequestAttributeAuthoringEditor from 'components/RequestAttributes/RequestAttributeAuthoringEditor';
 import ResolvedRequestAttributesPreview from 'components/RequestAttributes/ResolvedRequestAttributesPreview';
 import { useKeyUsageOptions } from 'components/RequestAttributes/useKeyUsageOptions';
@@ -21,6 +22,7 @@ type Props = Readonly<{
     raProfileUuid: string;
     certificateRequestAttributes?: RaProfileCertificateRequestAttributesDto;
     disabled?: boolean;
+    issuesOnlyCvc?: boolean;
 }>;
 
 export default function RaProfileRequestAttributesWidget({
@@ -28,6 +30,7 @@ export default function RaProfileRequestAttributesWidget({
     raProfileUuid,
     certificateRequestAttributes,
     disabled = false,
+    issuesOnlyCvc = false,
 }: Props) {
     const dispatch = useDispatch();
 
@@ -68,10 +71,10 @@ export default function RaProfileRequestAttributesWidget({
     // author a per-profile set the operator needs to see what the fallback actually resolves to.
     // `GET /v1/certificates/csr/attributes?raProfileUuid=` returns exactly that resolved set.
     useEffect(() => {
-        if (showPlatformDefaultNote && raProfileUuid) {
+        if (showPlatformDefaultNote && raProfileUuid && !issuesOnlyCvc) {
             dispatch(certificatesActions.getCsrAttributes({ raProfileUuid }));
         }
-    }, [dispatch, showPlatformDefaultNote, raProfileUuid]);
+    }, [dispatch, showPlatformDefaultNote, raProfileUuid, issuesOnlyCvc]);
 
     const onChange = useCallback(
         (next: RequestAttributeAuthoringFormValues) => {
@@ -100,6 +103,14 @@ export default function RaProfileRequestAttributesWidget({
         setDirty(false);
     }, [certificateRequestAttributes]);
     useRunOnFailedFinish(isUpdating, updateSucceeded, revertToPersisted);
+
+    if (issuesOnlyCvc) {
+        return (
+            <div className="space-y-4" data-testid="ra-profile-request-attributes-widget">
+                <FixedRequestAttributesNote />
+            </div>
+        );
+    }
 
     return (
         <div className="space-y-4" data-testid="ra-profile-request-attributes-widget">

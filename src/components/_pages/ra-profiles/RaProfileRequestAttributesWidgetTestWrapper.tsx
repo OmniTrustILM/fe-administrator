@@ -10,6 +10,7 @@ import RaProfileRequestAttributesWidget from './RaProfileRequestAttributesWidget
 
 type Props = Readonly<{
     certificateRequestAttributes?: RaProfileCertificateRequestAttributesDto;
+    issuesOnlyCvc?: boolean;
     preloadedState?: Partial<ReturnType<typeof testReducers>>;
 }>;
 
@@ -19,7 +20,7 @@ type Props = Readonly<{
  * CertificateFormTestWrapper. Every dispatched action is recorded on window.__raProfileWidgetActions__
  * so the spec can assert what the widget sends to the store (there are no epics here).
  */
-export function RaProfileRequestAttributesWidgetTestWrapper({ certificateRequestAttributes, preloadedState }: Props) {
+export function RaProfileRequestAttributesWidgetTestWrapper({ certificateRequestAttributes, issuesOnlyCvc, preloadedState }: Props) {
     const store = useMemo(() => {
         const capturedActions: UnknownAction[] = [];
         (globalThis as unknown as { __raProfileWidgetActions__: UnknownAction[] }).__raProfileWidgetActions__ = capturedActions;
@@ -41,6 +42,7 @@ export function RaProfileRequestAttributesWidgetTestWrapper({ certificateRequest
                     authorityUuid="auth-1"
                     raProfileUuid="ra-1"
                     certificateRequestAttributes={certificateRequestAttributes}
+                    issuesOnlyCvc={issuesOnlyCvc}
                 />
                 <button
                     type="button"

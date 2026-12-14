@@ -1,5 +1,6 @@
 import AttributeEditor from 'components/Attributes/AttributeEditor';
 import ProgressButton from 'components/ProgressButton';
+import FixedRequestAttributesNote from 'components/RequestAttributes/FixedRequestAttributesNote';
 import RequestAttributeAuthoringEditor from 'components/RequestAttributes/RequestAttributeAuthoringEditor';
 import { useKeyUsageOptions } from 'components/RequestAttributes/useKeyUsageOptions';
 import { useOidMappingOptions } from 'components/RequestAttributes/useOidMappingOptions';
@@ -9,7 +10,7 @@ import { actions as authoritiesActions, selectors as authoritiesSelectors } from
 import { actions as connectorActions } from 'ducks/connectors';
 
 import { actions as appRedirectActions } from 'ducks/app-redirect';
-import { actions as raProfilesActions, selectors as raProfilesSelectors } from 'ducks/ra-profiles';
+import { actions as raProfilesActions, raProfileIssuesOnlyCvc, selectors as raProfilesSelectors } from 'ducks/ra-profiles';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Controller, FormProvider, useForm, useWatch } from 'react-hook-form';
 import { useDispatch, useSelector } from 'react-redux';
@@ -129,6 +130,17 @@ export default function RaProfileForm({
             dispatch(authoritiesActions.getRAProfilesAttributesDescriptors({ authorityUuid: authorityId }));
         }
     }, [dispatch, authorityId]);
+
+    // An RA profile that issues only CVC certificates takes no request attributes, so its editor is replaced by a note.
+    const certificateTypesByRaProfile = useSelector(raProfilesSelectors.certificateTypes);
+    useEffect(() => {
+        if (!editMode || !id || !authorityId) return;
+        dispatch(raProfilesActions.listCertificateTypes({ authorityUuid: authorityId, uuid: id }));
+        return () => {
+            dispatch(raProfilesActions.cancelListCertificateTypes());
+        };
+    }, [dispatch, editMode, id, authorityId]);
+    const requestAttributesFixed = editMode && raProfileIssuesOnlyCvc(certificateTypesByRaProfile, id, authorityId);
 
     const previousIdRef = useRef<string | undefined>(undefined);
 
@@ -501,7 +513,9 @@ export default function RaProfileForm({
                                 {
                                     title: 'Request Attributes',
                                     disabled: !watchedAuthority,
-                                    content: editMode ? (
+                                    content: requestAttributesFixed ? (
+                                        <FixedRequestAttributesNote />
+                                    ) : editMode ? (
                                         <div className="space-y-4">
                                             <p className="text-sm text-content-subtle">Changes are saved when you click Update.</p>
                                             <RequestAttributeAuthoringEditor

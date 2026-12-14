@@ -85,6 +85,18 @@ test.describe('RaProfileRequestAttributesWidget', () => {
         await expect(page.getByTestId('resolved-set-row').getByTestId('request-attribute-mapping-badge')).toContainText('Key Usage');
     });
 
+    test('an RA profile that issues only CVC shows the fixed-attributes note and no editor or resolved set', async ({ mount, page }) => {
+        await mount(<RaProfileRequestAttributesWidgetTestWrapper issuesOnlyCvc />);
+
+        await expect(page.getByTestId('request-attributes-fixed-note')).toBeVisible();
+        await expect(page.getByTestId('request-attribute-authoring-attribute-add')).toHaveCount(0);
+        await expect(page.getByTestId('request-attributes-platform-default-note')).toHaveCount(0);
+        const actions = await page.evaluate(
+            () => (globalThis as unknown as { __raProfileWidgetActions__: { type: string }[] }).__raProfileWidgetActions__,
+        );
+        expect(actions.some((a) => a.type === 'certificates/getCsrAttributes')).toBe(false);
+    });
+
     test('with an authored set, the platform-default note and preview stay hidden', async ({ mount, page }) => {
         await mount(<RaProfileRequestAttributesWidgetTestWrapper certificateRequestAttributes={authoredSet} />);
 
