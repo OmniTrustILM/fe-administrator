@@ -11,8 +11,7 @@ import { actions as raProfileActions, selectors as raProfileSelectors } from 'du
 import { composeValidators, validatePositiveInteger, validateRange } from 'utils/validators';
 
 export type EarlyRenewalTarget =
-    | { kind: 'raProfile'; authorityUuid: string; raProfileUuid: string; name?: string }
-    | { kind: 'selection'; uuids: string[] };
+    { kind: 'raProfile'; authorityUuid: string; raProfileUuid: string; name?: string } | { kind: 'selection'; uuids: string[] };
 
 type Props = Readonly<{
     target: EarlyRenewalTarget;

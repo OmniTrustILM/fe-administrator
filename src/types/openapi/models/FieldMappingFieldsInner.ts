@@ -27,8 +27,4 @@ import type {
  * @export
  */
 export type FieldMappingFieldsInner =
-    | ExtendedKeyUsageMappedField
-    | ExtensionMappedField
-    | KeyUsageMappedField
-    | RdnMappedField
-    | SanMappedField;
+    ExtendedKeyUsageMappedField | ExtensionMappedField | KeyUsageMappedField | RdnMappedField | SanMappedField;

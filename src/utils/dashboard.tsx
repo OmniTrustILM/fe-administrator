@@ -13,11 +13,7 @@ import { toChartHex } from './chart-contrast';
 import { getSecretStatusColor, useGetSecretStatusText } from './secret';
 
 type Status =
-    | CertificateState
-    | CertificateValidationStatus
-    | CertificateEventHistoryDtoStatusEnum
-    | ComplianceStatus
-    | ComplianceRuleStatus;
+    CertificateState | CertificateValidationStatus | CertificateEventHistoryDtoStatusEnum | ComplianceStatus | ComplianceRuleStatus;
 
 export function useGetLabels(data: DashboardDict) {
     const getStatusText = useGetStatusText();
