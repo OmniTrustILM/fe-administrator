@@ -34,11 +34,20 @@ type Props = Readonly<{
     protocol: Protocol;
     raProfileUuid?: string;
     authorityInstanceUuid?: string;
+    /** Why Activate is unavailable, when the lookup answered after the dialog was opened. */
+    activationBlockedReason?: string;
     visible: boolean;
     onClose: () => void;
 }>;
 
-export default function ProtocolActivationDialogBody({ protocol, raProfileUuid, authorityInstanceUuid, visible, onClose }: Props) {
+export default function ProtocolActivationDialogBody({
+    protocol,
+    raProfileUuid,
+    authorityInstanceUuid,
+    activationBlockedReason,
+    visible,
+    onClose,
+}: Props) {
     const dispatch = useDispatch();
 
     const acmeProfiles = useSelector(acmeProfilesSelectors.acmeProfiles);
@@ -135,7 +144,7 @@ export default function ProtocolActivationDialogBody({ protocol, raProfileUuid, 
 
     const onActivateSubmit = useCallback(
         (values: { profiles: string | undefined }) => {
-            if (!raProfileUuid || !values.profiles) return;
+            if (!raProfileUuid || !values.profiles || activationBlockedReason) return;
 
             const allValues = watch();
             const issuanceAttribs: AttributeRequestModel[] =
@@ -209,6 +218,7 @@ export default function ProtocolActivationDialogBody({ protocol, raProfileUuid, 
             revokeGroupAttributesCallbackAttributes,
             raProfileUuid,
             authorityInstanceUuid,
+            activationBlockedReason,
             onClose,
             protocol,
             watch,
@@ -296,7 +306,8 @@ export default function ProtocolActivationDialogBody({ protocol, raProfileUuid, 
                         <Button
                             type="submit"
                             color="primary"
-                            disabled={formState.isSubmitting || !formState.isValid}
+                            disabled={formState.isSubmitting || !formState.isValid || !!activationBlockedReason}
+                            disabledTooltip={activationBlockedReason}
                             onClick={handleSubmit(onActivateSubmit)}
                         >
                             Activate

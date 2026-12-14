@@ -10,6 +10,7 @@ import type {
     RaProfileCertificateRequestAttributesUpdateDto,
     Resource,
 } from 'types/openapi';
+import { CertificateType } from 'types/openapi';
 import type {
     ComplianceProfileSimplifiedModel,
     RaProfileAcmeDetailResponseModel,
@@ -40,6 +41,8 @@ export type State = {
     scepDetails?: RaProfileScepDetailResponseModel;
     cmpDetails?: RaProfileCmpDetailResponseModel;
     estDetails?: RaProfileEstDetailResponseModel;
+    // The types the authority of an RA profile issues, by RA profile UUID; absent until the answer arrives.
+    certificateTypes: { [raProfileUuid: string]: { authorityUuid: string; certificateTypes: CertificateType[] } };
     associatedApprovalProfiles: ProfileApprovalModel[];
 
     issuanceAttributesDescriptors?: AttributeDescriptorModel[];
@@ -109,6 +112,7 @@ export const initialState: State = {
     isFetchingScepDetails: false,
     isFetchingCmpDetails: false,
     isFetchingEstDetails: false,
+    certificateTypes: {},
     isFetchingAssociatedComplianceProfiles: false,
     isCreating: false,
     createRaProfileSucceeded: false,
@@ -581,6 +585,25 @@ export const slice = createSlice({
             state.isFetchingEstDetails = false;
         },
 
+        // The types already known for the profile stay until the answer arrives.
+        listCertificateTypes: (state, action: PayloadAction<{ authorityUuid: string; uuid: string }>) => {},
+
+        listCertificateTypesSuccess: (
+            state,
+            action: PayloadAction<{ authorityUuid: string; uuid: string; certificateTypes: CertificateType[] }>,
+        ) => {
+            state.certificateTypes[action.payload.uuid] = {
+                authorityUuid: action.payload.authorityUuid,
+                certificateTypes: action.payload.certificateTypes,
+            };
+        },
+
+        listCertificateTypesFailure: (state, action: PayloadAction<{ uuid: string; error: string | undefined }>) => {
+            delete state.certificateTypes[action.payload.uuid];
+        },
+
+        cancelListCertificateTypes: () => {},
+
         bulkDeleteRaProfiles: (state, action: PayloadAction<{ uuids: string[] }>) => {
             state.bulkDeleteErrorMessages = [];
             state.isBulkDeleting = true;
@@ -818,6 +841,17 @@ const acmeDetails = createSelector(state, (state: State) => state.acmeDetails);
 const scepDetails = createSelector(state, (state: State) => state.scepDetails);
 const cmpDetails = createSelector(state, (state: State) => state.cmpDetails);
 const estDetails = createSelector(state, (state: State) => state.estDetails);
+const certificateTypes = createSelector(state, (state: State) => state.certificateTypes);
+
+/** Whether the types read for the RA profile under the authority say it issues no X.509; unknown types say it does not. */
+export function raProfileLacksX509(
+    entries: State['certificateTypes'],
+    raProfileUuid: string | undefined,
+    authorityUuid: string | undefined,
+): boolean {
+    const entry = raProfileUuid ? entries[raProfileUuid] : undefined;
+    return entry !== undefined && entry.authorityUuid === authorityUuid && !entry.certificateTypes.includes(CertificateType.X509);
+}
 const issuanceAttributes = createSelector(state, (state: State) => state.issuanceAttributesDescriptors);
 const revocationAttributes = createSelector(state, (state: State) => state.revocationAttributesDescriptors);
 
@@ -872,6 +906,7 @@ export const selectors = {
     scepDetails,
     cmpDetails,
     estDetails,
+    certificateTypes,
     issuanceAttributes,
     revocationAttributes,
 
