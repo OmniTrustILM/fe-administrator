@@ -1029,14 +1029,14 @@ test.describe('CertificateForm — certificate type', () => {
         await expect.poll(parses).toBe(1);
     });
 
-    test('offers a CVC only the external key source and labels the upload as a CV request', async ({ mount, page }) => {
+    test('offers a CVC both key sources and labels the upload as a CV request', async ({ mount, page }) => {
         await mount(<CertificateFormTestWrapper preloadedState={withTypes([CertificateType.Cvc])} />);
         await selectRaProfile(page);
 
         await page.getByTestId('keySource-trigger').click();
 
         await expect(page.getByRole('option', { name: 'External', exact: true })).toBeVisible();
-        await expect(page.getByRole('option', { name: 'Existing Key' })).toHaveCount(0);
+        await expect(page.getByRole('option', { name: 'Existing Key' })).toBeVisible();
         await page.getByRole('option', { name: 'External', exact: true }).click();
         await expect(page.getByText(/CV request file/)).toBeVisible();
     });
@@ -1087,36 +1087,7 @@ test.describe('CertificateForm — certificate type', () => {
         expect(issued?.payload.signRequest).toMatchObject({ format: 'cvc', request: requestBase64 });
     });
 
-    test('drops the existing key chosen for X.509 when the type changes to CVC', async ({ mount, page }) => {
-        const dispatched: DispatchedAction[] = [];
-        await mount(
-            <CertificateFormTestWrapper
-                onAction={(action) => dispatched.push(action)}
-                preloadedState={{ ...withTypes([CertificateType.X509, CertificateType.Cvc]), ...existingKeyState }}
-            />,
-        );
-        await selectRaProfile(page);
-        await page.getByTestId('certificateType-trigger').click();
-        await page.getByRole('option', { name: 'X.509' }).click();
-        await selectExistingKey(page, 'keySource');
-
-        await page.getByTestId('certificateType-trigger').click();
-        await page.getByRole('option', { name: 'CVC' }).click();
-
-        await expect(page.getByText(/CV request file/)).toBeVisible();
-        const requestBytes = Buffer.from([0x7f, 0x21, 0x05, 0x01, 0x02, 0x03, 0x04, 0x05]);
-        await page
-            .locator('input[type="file"]')
-            .setInputFiles({ name: 'request.cvreq', mimeType: 'application/octet-stream', buffer: requestBytes });
-        await page.getByRole('button', { name: 'Create' }).click();
-        await expect.poll(() => dispatched.filter((action) => action.type === 'certificates/issueCertificate').length).toBe(1);
-        const issued = dispatched.find((action) => action.type === 'certificates/issueCertificate');
-        expect(issued?.payload.signRequest).toMatchObject({ certificateType: 'CVC', request: requestBytes.toString('base64') });
-        expect(issued?.payload.signRequest.keyUuid).toBeUndefined();
-        expect(issued?.payload.signRequest.tokenProfileUuid).toBeUndefined();
-    });
-
-    test('sends no alternative key of an X.509 request when the type changes to CVC', async ({ mount, page }) => {
+    test('sends the key but no alternative key of an X.509 request when the type changes to CVC', async ({ mount, page }) => {
         const dispatched: DispatchedAction[] = [];
         const keys = [{ uuid: 'key-uuid', name: 'Test Key', tokenProfileUuid: 'token-profile-uuid', items: [] }];
         await mount(
@@ -1145,11 +1116,12 @@ test.describe('CertificateForm — certificate type', () => {
 
         await page.getByTestId('certificateType-trigger').click();
         await page.getByRole('option', { name: 'CVC' }).click();
-        await page.getByLabel('File content').fill(btoa(String.fromCharCode(0x7f, 0x21, 0x01, 0x01)));
+        await expect(page.getByText('Include Alternative Key')).toHaveCount(0);
         await page.getByRole('button', { name: 'Create' }).click();
 
         await expect.poll(() => dispatched.filter((action) => action.type === 'certificates/issueCertificate').length).toBe(1);
         const issued = dispatched.find((action) => action.type === 'certificates/issueCertificate');
+        expect(issued?.payload.signRequest).toMatchObject({ certificateType: 'CVC', keyUuid: 'key-uuid' });
         expect(issued?.payload.signRequest.altKeyUuid).toBeUndefined();
         expect(issued?.payload.signRequest.altTokenProfileUuid).toBeUndefined();
         expect(issued?.payload.signRequest.altSignatureAttributes).toBeUndefined();
@@ -1255,6 +1227,8 @@ test.describe('CertificateForm — certificate type', () => {
         await selectExistingKey(page, 'keySource');
         await page.getByTestId('certificateType-trigger').click();
         await page.getByRole('option', { name: 'CVC' }).click();
+        await page.getByTestId('keySource-trigger').click();
+        await page.getByRole('option', { name: 'External', exact: true }).click();
         await expect(page.getByLabel('File content')).toHaveValue('');
         await page.getByRole('button', { name: 'Create' }).click();
 

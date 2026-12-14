@@ -185,17 +185,14 @@ function missingRequestMessage(requestMissing: boolean, isCvcRequest: boolean): 
     return `A ${isCvcRequest ? 'CV request' : 'CSR'} is required`;
 }
 
-/** A CV request is built and signed outside the platform, so a CVC leaves the existing key chosen for another type. */
-function useExternalKeySourceForCvc(isCvcRequest: boolean, { getValues, setValue }: UseFormReturn<CertificateFormValues>) {
+/** A CV request has one key, so a CVC leaves the alternative key chosen for another type. */
+function useNoAlternativeKeyForCvc(isCvcRequest: boolean, { setValue }: UseFormReturn<CertificateFormValues>) {
     useEffect(() => {
-        if (!isCvcRequest || getValues('uploadCsrSource') !== 'existing') return;
-        setValue('uploadCsrSource', 'external', { shouldValidate: true });
-        setValue('tokenProfileUuid', undefined);
-        setValue('keyUuid', undefined);
+        if (!isCvcRequest) return;
         setValue('includeAltKey', false);
         setValue('altTokenProfileUuid', undefined);
         setValue('altKeyUuid', undefined);
-    }, [isCvcRequest, getValues, setValue]);
+    }, [isCvcRequest, setValue]);
 }
 
 function useDropRequestWithItsUpload(uploadShown: boolean, dropRequest: () => void) {
@@ -549,14 +546,13 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
 
     const groupOptions = useMemo(() => certificateGroups.map((group) => ({ label: group.name, value: group.uuid })), [certificateGroups]);
 
-    // A CV request is built and signed outside the platform, so a CVC has no existing key to build it from
     const isCvcRequest = chosenCertificateType === CertificateType.Cvc;
-    const keySourceOptions = useMemo(
-        () => [{ label: 'External', value: 'external' }, ...(isCvcRequest ? [] : [{ label: 'Existing Key', value: 'existing' }])],
-        [isCvcRequest],
-    );
+    const keySourceOptions = [
+        { label: 'External', value: 'external' },
+        { label: 'Existing Key', value: 'existing' },
+    ];
 
-    useExternalKeySourceForCvc(isCvcRequest, methods);
+    useNoAlternativeKeyForCvc(isCvcRequest, methods);
 
     const isExternalSource = uploadCsrSource === 'external';
     const needsUploadedRequest = !isRegister && isExternalSource && !!selectedRaProfile;
@@ -597,7 +593,7 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
     // wipe entered values). Register: Request Attributes | Custom Attributes | Ownership. Issue-now:
     // Request Attributes (existing key) | Signature | [Alt Signature] | Custom Attributes | Connector.
     const showRequestAttributesTab = isRegister || (isExistingKeySource && !!tokenProfileUuid);
-    const showSignatureTab = !isRegister && isExistingKeySource && !!tokenProfileUuid;
+    const showSignatureTab = !isRegister && isExistingKeySource && !!tokenProfileUuid && !isCvcRequest;
     const showAltSignatureTab = !isRegister && includeAltKey && !!altTokenProfileUuid;
     const showConnectorTab = !isRegister;
     const showOwnershipTab = isRegister;
@@ -887,7 +883,7 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
                                     <RenderTokenProfile type="normal" name="tokenProfileUuid" />
                                     <RenderRequestKey type="normal" name="keyUuid" tokenProfileField="tokenProfileUuid" />
 
-                                    {tokenProfileUuid ? (
+                                    {tokenProfileUuid && !isCvcRequest ? (
                                         <Controller
                                             control={control}
                                             name="includeAltKey"
