@@ -74,7 +74,7 @@ export type ViewTabsProps = Readonly<{
      * so returning to the tab restores it and a page opening on it is not reported as drifted.
      */
     standardSort?: ColumnSort;
-    /** The column keys the page has a cell renderer for; gates a stored view's columns and the picker. */
+    /** The column keys the page has a cell renderer for; gates a stored view's columns and the add-column menu. */
     renderableProperties?: ReadonlySet<string>;
     /** The columns the table is showing, which a saved view may since have drifted from. */
     columns: ColumnDefinition[];

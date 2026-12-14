@@ -12,7 +12,7 @@ export interface BuildSigningRecordCellsOpts {
     dateFormatter: (date: string | Date) => string;
 }
 
-/** The platform default column set for the signing records inventory: what the page shipped before the picker. */
+/** The platform default column set for the signing records inventory: what the page shipped before custom columns. */
 export const SIGNING_RECORD_COLUMNS: ColumnDefinition[] = [
     {
         fieldSource: FilterFieldSource.Property,
@@ -42,7 +42,7 @@ export const SIGNING_RECORD_COLUMNS: ColumnDefinition[] = [
 
 /**
  * `SIGNING_RECORD_SIGNED_DOCUMENT_RETRIEVED_AT` is catalogued but absent from `SigningRecordListDto`, so no renderer
- * is registered for it and the picker does not offer it.
+ * is registered for it and the add-column menu does not offer it.
  */
 export function buildSigningRecordCellRegistry({
     signingProtocolEnum,
@@ -61,7 +61,7 @@ export function buildSigningRecordCellRegistry({
             record.signingTime ? <span className="whitespace-nowrap">{dateFormatter(record.signingTime)}</span> : null,
         'property:SIGNING_RECORD_CREATED': (record) =>
             record.createdAt ? <span className="whitespace-nowrap">{dateFormatter(record.createdAt)}</span> : null,
-        // Beyond the default set: catalogued and renderable, so the picker offers them.
+        // Beyond the default set: catalogued and renderable, so the add-column menu offers them.
         'property:SIGNING_RECORD_PROTOCOL': (record) => (record.protocol ? getEnumLabel(signingProtocolEnum, record.protocol) : null),
         'property:SIGNING_RECORD_SIGNING_PROFILE_VERSION': (record) => record.signingProfile?.version?.toString(),
     };

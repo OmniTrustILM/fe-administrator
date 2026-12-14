@@ -130,7 +130,7 @@ export function buildConnectorCellRegistry({
             const [label, color] = inventoryStatus(connector.status);
             return <Badge color={color}>{label}</Badge>;
         },
-        // Beyond the default set: catalogued and renderable, so the picker offers them.
+        // Beyond the default set: catalogued and renderable, so the add-column menu offers them.
         'property:CONNECTOR_AUTH_TYPE': (connector) => (connector.authType ? getEnumLabel(authTypeEnum, connector.authType) : null),
         // The interfaces cell renders these only for a v1 connector, so a v2 connector's function groups
         // are reachable nowhere else.

@@ -26,7 +26,7 @@ export const DISCOVERY_DEFAULT_SORT: ColumnSort = {
  * The platform default column set for the discoveries inventory.
  *
  * `DISCOVERY_DURATION` is not in the filter-field catalogue: it is computed from the start and end times rather than
- * stored, so no `FilterField` resolves it. It is display-only — shown here, absent from the picker, not sortable, and
+ * stored, so no `FilterField` resolves it. It is display-only — shown here, absent from the add-column menu, not sortable, and
  * dropped on write by `toStorableColumns`. It keeps a natural identifier, so cataloguing it in Core and removing its
  * `displayOnly` flag is all a change needs. `DISCOVERY_CONNECTOR_INTERFACE` is display-only for the same reason: it
  * is what tells an operator at a glance which generation a run used, and the list is where runs are compared.
@@ -138,7 +138,7 @@ export function buildDiscoveryCellRegistry({
         ),
         'property:DISCOVERY_TOTAL_ITEMS_DISCOVERED': (discovery) => String(discovery.totalItemsDiscovered),
         'property:DISCOVERY_TOTAL_CERT_DISCOVERED': (discovery) => discovery.totalCertificatesDiscovered?.toString() ?? '0',
-        // Beyond the default set: catalogued and renderable, so the picker offers it.
+        // Beyond the default set: catalogued and renderable, so the add-column menu offers it.
         'property:DISCOVERY_END_TIME': (discovery) =>
             discovery.endTime ? <span className="whitespace-nowrap">{dateFormatter(discovery.endTime)}</span> : null,
     };
