@@ -61,6 +61,8 @@ export type ImportWizardAnswers = Readonly<{
     pendingCustomAttributes?: Resource[];
     /** The resources whose first custom attribute listing fails; a later one is answered. */
     failedCustomAttributes?: Resource[];
+    /** The resources whose custom attribute listing Core refuses with 403, as it does a user without permission. */
+    forbiddenCustomAttributes?: Resource[];
     importAnswers?: ImportAnswer[];
     onAction?: (action: UnknownAction) => void;
 }>;
@@ -84,6 +86,7 @@ export function importWizardTestMiddleware(
         keyCustomAttributes,
         pendingCustomAttributes,
         failedCustomAttributes,
+        forbiddenCustomAttributes,
         importAnswers,
         onAction,
     }: ImportWizardAnswers,
@@ -146,11 +149,12 @@ export function importWizardTestMiddleware(
         api: MiddlewareAPI,
         resource: Resource,
         success: UnknownAction,
-        failure: (payload: { error: string }) => UnknownAction,
+        failure: (payload: { error: string; status?: number }) => UnknownAction,
     ) => {
         if (pendingCustomAttributes?.includes(resource)) return;
-        if (customAttributeFailuresLeft.delete(resource)) {
-            api.dispatch(failure({ error: 'Failed to get Resource Custom Attributes list' }));
+        const forbidden = forbiddenCustomAttributes?.includes(resource);
+        if (forbidden || customAttributeFailuresLeft.delete(resource)) {
+            api.dispatch(failure({ error: 'Failed to get Resource Custom Attributes list', status: forbidden ? 403 : undefined }));
             api.dispatch(appRedirectActions.fetchError({ error: undefined, message: 'Failed to get Resource Custom Attributes list' }));
         } else {
             api.dispatch(success);
