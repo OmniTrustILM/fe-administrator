@@ -12,7 +12,7 @@ export interface BuildSigningRecordCellsOpts {
     dateFormatter: (date: string | Date) => string;
 }
 
-/** The platform default column set for the signing records inventory: what the page shipped before custom columns. */
+/** The platform default column set for the signing records inventory. */
 export const SIGNING_RECORD_COLUMNS: ColumnDefinition[] = [
     {
         fieldSource: FilterFieldSource.Property,

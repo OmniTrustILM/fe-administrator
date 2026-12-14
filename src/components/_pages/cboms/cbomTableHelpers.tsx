@@ -28,7 +28,7 @@ function countColumn(fieldIdentifier: string, catalogueLabel: string, label: str
     };
 }
 
-/** The platform default column set for the CBOM inventory: what the page shipped before custom columns. */
+/** The platform default column set for the CBOM inventory. */
 export const CBOM_COLUMNS: ColumnDefinition[] = [
     {
         fieldSource: FilterFieldSource.Property,
