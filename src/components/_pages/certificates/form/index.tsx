@@ -264,6 +264,8 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
     const isFetchingCsrAttributes = useSelector(certificateSelectors.isFetchingCsrAttributes);
     const signatureAttributeDescriptors = useSelector(cryptographyOperationSelectors.signatureAttributeDescriptors);
     const altSignatureAttributeDescriptors = useSelector(cryptographyOperationSelectors.altSignatureAttributeDescriptors);
+    const signatureAttributeFields = useSelector(cryptographyOperationSelectors.signatureAttributeFields);
+    const altSignatureAttributeFields = useSelector(cryptographyOperationSelectors.altSignatureAttributeFields);
 
     const isIssuing = useSelector(certificateSelectors.isIssuing);
     const isRegistering = useSelector(certificateSelectors.isRegistering);
@@ -664,13 +666,7 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
                 certificateType: formValues.certificateType,
                 attributes: issuanceAttributes,
                 csrAttributes: csrAttrs,
-                ...requestAndKeyFields(
-                    formValues,
-                    combinedValues,
-                    fileContent,
-                    signatureAttributeDescriptors,
-                    altSignatureAttributeDescriptors,
-                ),
+                ...requestAndKeyFields(formValues, combinedValues, fileContent, signatureAttributeFields, altSignatureAttributeFields),
                 keyUuid: formValues.keyUuid,
                 tokenProfileUuid: formValues.tokenProfileUuid,
                 customAttributes: customAttrs,
@@ -685,7 +681,7 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
             );
         },
         [
-            altSignatureAttributeDescriptors,
+            altSignatureAttributeFields,
             csrAttributeDescriptors,
             dispatch,
             fileContent,
@@ -695,7 +691,7 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
             registerAttributeDescriptors,
             registerAttributesCallbackAttributes,
             resourceCustomAttributes,
-            signatureAttributeDescriptors,
+            signatureAttributeFields,
         ],
     );
 

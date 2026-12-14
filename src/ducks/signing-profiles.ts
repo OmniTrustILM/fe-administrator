@@ -20,6 +20,7 @@ import {
 import type { BulkActionMessageDto } from 'types/openapi/models/BulkActionMessageDto';
 import type { SearchRequestModel } from 'types/certificate';
 import type { ConnectorResponseModel } from 'types/connectors';
+import { toSignatureAttributeFields } from 'utils/attributes/signatureAlgorithm';
 
 /** The protocols Core supports for a workflow, and the failure of their listing. */
 export interface SupportedProtocolList {
@@ -656,9 +657,11 @@ const signatureFormattingConnectorAttributeDescriptors = createSelector(
     state,
     (state) => state.signatureFormattingConnectorAttributeDescriptors,
 );
-const signingOperationAttributeModels = createSelector(signingOperationAttributeDescriptors, (descriptors) =>
+const offeredSigningOperationAttributeModels = createSelector(signingOperationAttributeDescriptors, (descriptors) =>
     descriptors.map(transformAttributeDescriptorDtoToModel),
 );
+const signingOperationAttributeFields = createSelector(offeredSigningOperationAttributeModels, toSignatureAttributeFields);
+const signingOperationAttributeModels = createSelector(signingOperationAttributeFields, (fields) => fields.descriptors);
 const signatureFormattingConnectorAttributeModels = createSelector(signatureFormattingConnectorAttributeDescriptors, (descriptors) =>
     descriptors.map(transformAttributeDescriptorDtoToModel),
 );
@@ -764,6 +767,7 @@ export const selectors = {
     failedSigningCertificatesFetch,
     signingOperationAttributeDescriptors,
     signingOperationAttributeModels,
+    signingOperationAttributeFields,
     signatureFormattingConnectorAttributeDescriptors,
     signatureFormattingConnectorAttributeModels,
     signatureFormattingConnectorListFor,

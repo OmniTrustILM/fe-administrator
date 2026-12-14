@@ -1,11 +1,7 @@
 import {
     type AttributeDescriptorModel,
     type AttributeRequestModel,
-    type AttributeRequestModelV2,
-    type AttributeRequestModelV3,
     type AttributeResponseModel,
-    type BaseAttributeContentDtoV2,
-    type BaseAttributeContentDtoV3,
     type BaseAttributeContentModel,
     type CodeBlockAttributeContentDataModel,
     type CodeBlockAttributeContentDtoV2,
@@ -27,6 +23,8 @@ import { base64ToUtf8, utf8ToBase64 } from 'utils/common-utils';
 import { getFormattedDate, getFormattedDateTime } from 'utils/dateUtil';
 import CodeBlock from '../../components/Attributes/CodeBlock';
 import { getDatetimeFormValue, getDateFormValue } from './attributeFormValues';
+import { buildAttributeRequestModel, type FormAttributeContentItem } from './attributeRequest';
+import type { SignatureAttributeFields } from './signatureAlgorithm';
 
 /**
  * Value carried by a react-select option produced from an attribute's content.
@@ -38,13 +36,6 @@ export type AttributeSelectOptionValue = string | number | object;
 
 /** A react-select option produced from / consumed by attribute editing components. */
 export type AttributeSelectOption = { label: string; value: AttributeSelectOptionValue; disabled?: boolean };
-
-/**
- * Loosely-shaped attribute content produced while collecting values from the form.
- * The form stores raw user input which is normalised into this partial content shape
- * before being cast to the strict request content DTOs.
- */
-export type FormAttributeContentItem = { data?: unknown; reference?: string; contentType?: AttributeContentType };
 
 export const attributeFieldNameTransform: { [name: string]: string } = {
     name: 'Name',
@@ -312,37 +303,6 @@ const resolveFinalAttributeVersion = (
     return AttributeVersion.V2;
 };
 
-export const buildAttributeRequestModel = (
-    attributeName: string,
-    contentArray: FormAttributeContentItem[],
-    descriptor: DataAttributeModel | CustomAttributeModel,
-    version: AttributeVersion,
-): AttributeRequestModel => {
-    if (version === AttributeVersion.V3) {
-        const finalContent = contentArray.map((item) => ({
-            ...item,
-            contentType: descriptor.contentType,
-        })) as BaseAttributeContentDtoV3[];
-        const attr: AttributeRequestModelV3 = {
-            name: attributeName,
-            content: finalContent,
-            contentType: descriptor.contentType,
-            uuid: descriptor.uuid,
-            version,
-        };
-        return attr;
-    }
-    const finalContent = contentArray as BaseAttributeContentDtoV2[];
-    const attr: AttributeRequestModelV2 = {
-        name: attributeName,
-        content: finalContent,
-        contentType: descriptor.contentType,
-        uuid: descriptor.uuid,
-        version,
-    };
-    return attr;
-};
-
 // The resource picker leaves a stub entry in the form value when the operator
 // clears a previously-selected resource. Whatever shape the picker produces —
 // primitive empty, object with empty data, single-pick scalar, react-select
@@ -487,6 +447,10 @@ export function collectFormAttributes(
         attrs.push(buildAttributeRequestModel(attributeName, contentArray, descriptor, version));
     }
     return attrs;
+}
+
+export function collectSignatureAttributes(id: string, signature: SignatureAttributeFields, values: FieldValues): AttributeRequestModel[] {
+    return [...collectFormAttributes(id, signature.descriptors, values), ...signature.fixed];
 }
 
 /** Collected values in the shape an attribute editor prefills from, so a reloaded editor shows the draft again. A value stays only while a data or custom descriptor of its name labels it, because only those can be prefilled. */

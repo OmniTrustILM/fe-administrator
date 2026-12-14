@@ -205,6 +205,7 @@ export default function SigningProfileForm() {
                                     !isValid ||
                                     !formattingAttributesListed ||
                                     isFetchingSigningCertificates ||
+                                    isFetchingSignatureAttributes ||
                                     awaitsTimestampSources
                                 }
                                 type="submit"

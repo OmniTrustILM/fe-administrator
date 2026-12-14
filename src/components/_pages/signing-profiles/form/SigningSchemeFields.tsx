@@ -75,18 +75,10 @@ function SigningOperationAttributes({ savedAttributes }: Readonly<{ savedAttribu
         if (certificateUuid) dispatch(signingProfileActions.listSignatureAttributesForCertificate({ certificateUuid }));
     }, [dispatch, certificateUuid]);
 
-    if (!certificateUuid) return null;
+    if (!certificateUuid || descriptors.length === 0) return null;
     return (
         <Widget title="Signing Operation Attributes" noBorder busy={isFetching}>
-            {descriptors.length > 0 ? (
-                <AttributeEditor id={signingOperationAttributesEditorId} attributeDescriptors={descriptors} attributes={savedAttributes} />
-            ) : (
-                !isFetching && (
-                    <p className="text-xs text-content-subtle">
-                        No signing operation attributes are available for the selected certificate's key algorithm.
-                    </p>
-                )
-            )}
+            <AttributeEditor id={signingOperationAttributesEditorId} attributeDescriptors={descriptors} attributes={savedAttributes} />
         </Widget>
     );
 }

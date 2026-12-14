@@ -19,12 +19,8 @@ import { isCustomAttributeModel, isDataAttributeModel } from 'types/attributes';
 import type { ConnectorRequestModel, ConnectorResponseModel } from 'types/connectors';
 import { AuthType, ConnectorStatus, ConnectorVersion, PlatformEnum, Resource } from 'types/openapi';
 
-import {
-    buildAttributeRequestModel,
-    collectFormAttributes,
-    getAttributeFormValue,
-    resolveAttributeVersion,
-} from 'utils/attributes/attributes';
+import { collectFormAttributes, getAttributeFormValue, resolveAttributeVersion } from 'utils/attributes/attributes';
+import { buildAttributeRequestModel } from 'utils/attributes/attributeRequest';
 import { featureFlags } from 'utils/feature-flags';
 
 import { validateAlphaNumericWithSpecialChars, validateRequired, validateUrlWithRoute } from 'utils/validators';

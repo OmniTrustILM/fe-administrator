@@ -10,6 +10,8 @@
  * Do not edit the class manually.
  */
 
+import type { CertificateType } from './';
+
 /**
  * @export
  * @interface DiscoveryCertificateDto
@@ -34,7 +36,7 @@ export interface DiscoveryCertificateDto {
      */
     commonName: string;
     /**
-     * Certificate Serial Number
+     * Certificate identifier: the serial number for X.509 or the holder reference for CVC.
      * @type {string}
      * @memberof DiscoveryCertificateDto
      */
@@ -87,4 +89,10 @@ export interface DiscoveryCertificateDto {
      * @memberof DiscoveryCertificateDto
      */
     processedError?: string;
+    /**
+     * Type of the discovered certificate
+     * @type {CertificateType}
+     * @memberof DiscoveryCertificateDto
+     */
+    certificateType: CertificateType;
 }

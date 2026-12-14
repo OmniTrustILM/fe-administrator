@@ -3,6 +3,7 @@ import { Provider } from 'react-redux';
 import { MemoryRouter } from 'react-router';
 
 import certificatesReducer, { actions as certificateActions } from 'ducks/certificates';
+import { actions as filterActions } from 'ducks/filters';
 import { testInitialState } from 'ducks/test-reducers';
 
 import type { CertificateDetailResponseModel } from 'types/certificate';
@@ -82,6 +83,12 @@ const NO_TRUST_ACTIONS: ResourceAction[] = [];
 
 const rootReducer = overlaySliceReducer('certificates', certificatesReducer, dialogActions);
 
+// The certificate operations, and the filters the trust row's Manage link hands to the trusted certificate list.
+const recorded = {
+    match: (action: unknown) =>
+        (action as { type: string }).type.startsWith('certificates/') || filterActions.setDrillDownFilters.match(action),
+};
+
 const profile = { username: 'user' } as UserProfileDetailModel;
 
 export function CertificateDetailsContentTestWrapper({
@@ -126,7 +133,7 @@ export function CertificateDetailsContentTestWrapper({
         }),
         [trustActions, trustListing],
     );
-    const { store, dispatched } = useRecordingStore(preloaded as never, 'certificates/', rootReducer);
+    const { store, dispatched } = useRecordingStore(preloaded as never, recorded, rootReducer);
 
     return (
         <Provider store={store}>

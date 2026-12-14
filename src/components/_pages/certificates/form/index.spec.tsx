@@ -2,7 +2,8 @@ import { test, expect, type Page } from '../../../../../playwright/ct-test';
 import { completeFileRead, failFileRead, holdFileReads } from '../../../../../playwright/fileReads';
 import { testInitialState } from 'ducks/test-reducers';
 import type { AttributeDescriptorModel } from 'types/attributes';
-import { AttributeContentType, AttributeType, CertificateRequestFormat, CertificateType } from 'types/openapi';
+import { AttributeContentType, AttributeType, CertificateRequestFormat, CertificateType, KeyType } from 'types/openapi';
+import { signatureAlgorithmAttributeUuid } from 'utils/attributes/signatureAlgorithm';
 import {
     csrAttributesState,
     type DispatchedAction,
@@ -1152,6 +1153,65 @@ test.describe('CertificateForm — certificate type', () => {
         expect(issued?.payload.signRequest.altKeyUuid).toBeUndefined();
         expect(issued?.payload.signRequest.altTokenProfileUuid).toBeUndefined();
         expect(issued?.payload.signRequest.altSignatureAttributes).toBeUndefined();
+    });
+
+    test("sends each key's fixed signature algorithm with that key", async ({ mount, page }) => {
+        const dispatched: DispatchedAction[] = [];
+        const keyWith = (uuid: string, name: string) => ({
+            uuid,
+            name,
+            tokenProfileUuid: 'token-profile-uuid',
+            tokenInstanceUuid: 'token-instance-uuid',
+            items: [{ uuid: `${uuid}-private`, type: KeyType.Private }],
+        });
+        const keys = [keyWith('key-uuid', 'Test Key'), keyWith('alt-key-uuid', 'Alt Key')];
+        const fixing = (algorithm: string) =>
+            ({
+                type: AttributeType.Data,
+                uuid: signatureAlgorithmAttributeUuid,
+                name: 'signatureAlgorithm',
+                version: 3,
+                schemaVersion: 'v3',
+                contentType: AttributeContentType.String,
+                content: [{ contentType: AttributeContentType.String, data: algorithm, reference: algorithm }],
+                properties: {
+                    label: 'Signature Algorithm',
+                    required: true,
+                    readOnly: false,
+                    visible: true,
+                    list: true,
+                    multiSelect: false,
+                },
+            }) as unknown as AttributeDescriptorModel;
+        await mount(
+            <CertificateFormTestWrapper
+                onAction={(action) => dispatched.push(action)}
+                signatureAttributesByKey={{ 'key-uuid': [fixing('ML-DSA-65')], 'alt-key-uuid': [fixing('ML-DSA-87')] }}
+                preloadedState={{
+                    ...withTypes([CertificateType.X509]),
+                    ...existingKeyState,
+                    cryptographicKeys: {
+                        ...existingKeyState.cryptographicKeys,
+                        cryptographicKeyPairs: keys,
+                        altCryptographicKeyPairs: keys,
+                    },
+                }}
+            />,
+        );
+        await selectRaProfile(page);
+        await selectExistingKey(page, 'keySource');
+        await page.getByText('Include Alternative Key').click();
+        await page.getByTestId('select-altTokenProfileUuid-trigger').click();
+        await page.getByRole('option', { name: 'Test Token Profile' }).click();
+        await page.getByTestId('select-altKeyUuid-trigger').click();
+        await page.getByRole('option', { name: 'Alt Key' }).click();
+        await page.getByRole('button', { name: 'Create' }).click();
+
+        await expect.poll(() => dispatched.filter((action) => action.type === 'certificates/issueCertificate').length).toBe(1);
+        const issued = dispatched.find((action) => action.type === 'certificates/issueCertificate');
+        const algorithmOf = (attributes: { content: { data: unknown }[] }[]) => attributes.map((attribute) => attribute.content[0].data);
+        expect(algorithmOf(issued?.payload.signRequest.signatureAttributes)).toEqual(['ML-DSA-65']);
+        expect(algorithmOf(issued?.payload.signRequest.altSignatureAttributes)).toEqual(['ML-DSA-87']);
     });
 
     test('does not issue a CVC without a CV request and asks for one', async ({ mount, page }) => {

@@ -13,31 +13,31 @@
 import type { TrustedCertificateLastApplyDto } from './';
 
 /**
- * Health of the comparison between the trusted certificates and the platform
+ * Health of platform trust in ILM. With the provisioning source it describes the comparison between the trusted certificates and the platform; with the deployment source, the sync of the deployment configuration into the trusted certificates, which runs at each start.
  * @export
  * @interface TrustedCertificateSyncDto
  */
 export interface TrustedCertificateSyncDto {
     /**
-     * Whether ILM has completed its first load of the platform trust
+     * Whether ILM has completed its first load of platform trust: the first import from the platform, or the first sync of the deployment configuration
      * @type {boolean}
      * @memberof TrustedCertificateSyncDto
      */
     initialImportDone: boolean;
     /**
-     * When the platform was last compared successfully
+     * When the platform was last compared, or the deployment configuration last synced, successfully
      * @type {string}
      * @memberof TrustedCertificateSyncDto
      */
     lastSuccessfulCheckAt?: string;
     /**
-     * Why the last comparison failed, absent when it succeeded
+     * Why the last comparison or sync failed, absent when it succeeded
      * @type {string}
      * @memberof TrustedCertificateSyncDto
      */
     lastError?: string;
     /**
-     * The last deployment to the platform. Absent when ILM does not manage platform trust, before the first deployment, and when the platform does not report deployment status.
+     * The last deployment to the platform. Absent when ILM does not manage platform trust, as with the deployment source, before the first deployment, and when the platform does not report deployment status.
      * @type {TrustedCertificateLastApplyDto}
      * @memberof TrustedCertificateSyncDto
      */

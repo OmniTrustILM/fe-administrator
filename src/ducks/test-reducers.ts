@@ -274,7 +274,9 @@ function filtersTestReducer(state: FiltersTestState = filtersTestInitialState, a
                 const handedIn = current.filter.handedIn;
                 const leftDrillDown =
                     handedIn?.source === 'drill-down' && pathname !== handedIn.scope && !pathname.startsWith(`${handedIn.scope}/`);
-                const entry = leftDrillDown ? { ...current, filter: { ...current.filter, handedIn: undefined } } : current;
+                const entry = leftDrillDown
+                    ? { ...current, filter: { ...current.filter, handedIn: undefined, currentFilters: [] } }
+                    : current;
                 const left = entry.filter.leftList;
                 if (!left || pathname === left.path) return entry;
                 const inScope = pathname === left.scope || pathname.startsWith(`${left.scope}/`);

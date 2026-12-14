@@ -19,7 +19,6 @@ import type { AttributeDescriptorModel } from 'types/attributes';
 import type { CertificateDetailResponseModel, CertificateRegistrationRequestModel } from 'types/certificate';
 import type { CryptographicKeyPairResponseModel } from 'types/cryptographic-keys';
 import { CertificateRegistrationState, CertificateRequestFormat, CertificateType, KeyType } from 'types/openapi';
-import { collectFormAttributes } from 'utils/attributes/attributes';
 import { buildValidationRules } from 'utils/validators-helper';
 import { validateRequired } from 'utils/validators';
 
@@ -37,6 +36,7 @@ import {
     normalizeCvcUploadContent,
     notAuthenticatedCvcRequestMessage,
 } from 'utils/certificate';
+import { collectSignatureAttributes } from 'utils/attributes/attributes';
 import FileUpload from '../../../Input/FileUpload/FileUpload';
 import TabLayout from 'components/Layout/TabLayout';
 import Switch from 'components/Switch';
@@ -74,6 +74,8 @@ export default function CertificateRekeyDialog({ onCancel, onDone, onRegister, c
     const isFetchingSignatureAttributes = useSelector(cryptographyOperationSelectors.isFetchingSignatureAttributes);
     const signatureAttributeDescriptors = useSelector(cryptographyOperationSelectors.signatureAttributeDescriptors);
     const altSignatureAttributeDescriptors = useSelector(cryptographyOperationSelectors.altSignatureAttributeDescriptors);
+    const signatureAttributeFields = useSelector(cryptographyOperationSelectors.signatureAttributeFields);
+    const altSignatureAttributeFields = useSelector(cryptographyOperationSelectors.altSignatureAttributeFields);
 
     const tokenProfiles = useSelector(tokenProfileSelectors.tokenProfiles);
 
@@ -151,7 +153,9 @@ export default function CertificateRekeyDialog({ onCancel, onDone, onRegister, c
                         request: (isCvc ? normalizeCvcUploadContent(fileContent) : fileContent) || undefined,
                         format: isCvc ? CertificateRequestFormat.Cvc : CertificateRequestFormat.Pkcs10,
                         authorizationSecret: hasChallenge ? values.authorizationSecret : undefined,
-                        signatureAttributes: collectFormAttributes('signatureAttributes', signatureAttributeDescriptors, allValues),
+                        signatureAttributes: values.uploadCsr
+                            ? []
+                            : collectSignatureAttributes('signatureAttributes', signatureAttributeFields, allValues),
                         attributes: renew.collect(allValues),
                         keyUuid: values.key?.uuid || '',
                         tokenProfileUuid: values.tokenProfile || '',
@@ -159,18 +163,16 @@ export default function CertificateRekeyDialog({ onCancel, onDone, onRegister, c
                             ? {
                                   altKeyUuid: values.altKey?.uuid,
                                   altTokenProfileUuid: values.altTokenProfile,
-                                  altSignatureAttributes: collectFormAttributes(
-                                      'altSignatureAttributes',
-                                      altSignatureAttributeDescriptors,
-                                      allValues,
-                                  ),
+                                  altSignatureAttributes: values.uploadCsr
+                                      ? []
+                                      : collectSignatureAttributes('altSignatureAttributes', altSignatureAttributeFields, allValues),
                               }
                             : {}),
                     },
                 }),
             );
         },
-        [certificate, dispatch, fileContent, hasChallenge, signatureAttributeDescriptors, altSignatureAttributeDescriptors, renew, isCvc],
+        [certificate, dispatch, fileContent, hasChallenge, signatureAttributeFields, altSignatureAttributeFields, renew, isCvc],
     );
 
     const onTokenProfileChange = useCallback(

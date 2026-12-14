@@ -1,7 +1,22 @@
 import type { BadgeColor } from 'components/Badge';
+import type { SearchFilterModel } from 'types/certificate';
+import { FilterConditionOperator, FilterFieldSource } from 'types/openapi';
 
 export const MISSING_TRUSTED_CERTIFICATE_FIELD_NORMAL = '-';
 export const MISSING_TRUSTED_CERTIFICATE_FIELD_CLICKABLE = '<empty>';
+
+/**
+ * The trusted certificate list filter that matches one certificate by its fingerprint. Core offers the fingerprint as a
+ * text field, so the value is a plain string, the shape the filter editor writes back when the filter is updated.
+ */
+export const fingerprintFilter = (fingerprint: string): SearchFilterModel[] => [
+    {
+        fieldSource: FilterFieldSource.Property,
+        fieldIdentifier: 'TRUSTED_CERTIFICATE_FINGERPRINT',
+        condition: FilterConditionOperator.Equals,
+        value: fingerprint,
+    },
+];
 
 export const formatTrustedCertificateValue = (value?: string | null, clickable?: boolean): string => {
     if (value == null || value.trim() === '') {
