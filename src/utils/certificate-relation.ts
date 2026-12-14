@@ -9,8 +9,7 @@ export type RelationCandidate = {
 };
 
 export type RelatedCertificateResolution =
-    | { relation: CertificateRelationRole; reason?: undefined }
-    | { relation?: undefined; reason: string };
+    { relation: CertificateRelationRole; reason?: undefined } | { relation?: undefined; reason: string };
 
 export const RELATION_REASON = {
     self: 'A certificate cannot be related to itself.',

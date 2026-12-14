@@ -330,8 +330,7 @@ export const measureDataUri = (dataUri: string): Promise<{ width: number; height
     });
 
 export type LogoReadResult =
-    | { dataUri: string; ratio?: number; error?: undefined }
-    | { dataUri?: undefined; ratio?: undefined; error: string };
+    { dataUri: string; ratio?: number; error?: undefined } | { dataUri?: undefined; ratio?: undefined; error: string };
 
 /** The bytes a base64 data URI carries, or undefined for anything else. */
 const decodeDataUri = (dataUri: string): Uint8Array | undefined => {

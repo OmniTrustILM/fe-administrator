@@ -18,9 +18,7 @@ export type ActionRule = {
  * when the object was left out of the answer, which the server does for an object the caller may neither list nor view.
  */
 export type ObjectAllowedActionsAnswer =
-    | { status: 'loading' }
-    | { status: 'failed' }
-    | { status: 'loaded'; allowedActions: ResourceAction[] | undefined };
+    { status: 'loading' } | { status: 'failed' } | { status: 'loaded'; allowedActions: ResourceAction[] | undefined };
 
 export type Availability = {
     available: boolean;

@@ -243,11 +243,7 @@ export type MetadataAttributeModel = Omit<MetadataAttributeDto, 'content | prope
 
 export type AttributeDescriptorDto = BaseAttributeDto;
 export type AttributeDescriptorModel =
-    | DataAttributeModel
-    | GroupAttributeModel
-    | InfoAttributeModel
-    | CustomAttributeModel
-    | MetadataAttributeModel;
+    DataAttributeModel | GroupAttributeModel | InfoAttributeModel | CustomAttributeModel | MetadataAttributeModel;
 
 export type AttributeDescriptorCollectionDto = {
     [functionGroup: string]: {
