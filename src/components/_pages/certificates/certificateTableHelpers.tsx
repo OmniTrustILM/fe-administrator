@@ -25,7 +25,7 @@ import MultiValueCell from 'components/CustomTable/columns/MultiValueCell';
 import type { ColumnDefinition } from 'types/tableColumns';
 import type { ListCellValue } from 'utils/attributes/listCellValues';
 import { isX509Certificate } from 'utils/certificate';
-import { getFormattedDate } from 'utils/dateUtil';
+import { cvcValidityDate, getFormattedDate } from 'utils/dateUtil';
 import { EnumValueDescription } from 'components/EnumDescription';
 import Tooltip from 'components/Tooltip';
 import CertificateStatus from './CertificateStatus';
@@ -215,9 +215,21 @@ export function buildCertificateCellRegistry(opts: BuildCertificateRowColumnsOpt
             ) : null,
         'property:COMMON_NAME': (certificate) => buildCommonNameCell(certificate, opts),
         'property:NOT_BEFORE': (certificate) =>
-            certificate.notBefore ? <span className="whitespace-nowrap">{dateFormatter(new Date(certificate.notBefore))}</span> : null,
+            certificate.notBefore ? (
+                <span className="whitespace-nowrap">
+                    {certificate.certificateType === CertificateType.Cvc
+                        ? cvcValidityDate(certificate.notBefore)
+                        : dateFormatter(new Date(certificate.notBefore))}
+                </span>
+            ) : null,
         'property:NOT_AFTER': (certificate) =>
-            certificate.notAfter ? <span className="whitespace-nowrap">{dateFormatter(new Date(certificate.notAfter))}</span> : null,
+            certificate.notAfter ? (
+                <span className="whitespace-nowrap">
+                    {certificate.certificateType === CertificateType.Cvc
+                        ? cvcValidityDate(certificate.notAfter, 1)
+                        : dateFormatter(new Date(certificate.notAfter))}
+                </span>
+            ) : null,
         'property:GROUP_NAME': (certificate) => {
             const groups = buildGroupsValues(certificate, isLinkDisabled);
             return groups.length > 0 ? <MultiValueCell values={groups} dataTestId="cell-groups" /> : null;

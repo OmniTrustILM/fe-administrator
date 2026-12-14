@@ -13,7 +13,7 @@ import Button from 'components/Button';
 
 import { CertificateType, PlatformEnum } from 'types/openapi';
 import type { TriggerHistorySummaryModel } from 'types/rules';
-import { dateFormatter } from 'utils/dateUtil';
+import { cvcValidityDate, dateFormatter } from 'utils/dateUtil';
 import PagedCustomTable from '../../../CustomTable/PagedCustomTable';
 import TabLayout from '../../../Layout/TabLayout';
 import TriggerHistorySummaryViewer from './TriggerHistorySummaryViewer';
@@ -31,14 +31,6 @@ const TABS: ReadonlyArray<{ tabKey: string; title: string; newlyDiscovered?: boo
     { tabKey: 'new', title: 'New', newlyDiscovered: true },
     { tabKey: 'existing', title: 'Existing', newlyDiscovered: false },
 ];
-
-function cvcValidityDate(timestamp: string, daysToSubtract = 0): string {
-    const date = new Date(timestamp);
-    if (Number.isNaN(date.getTime())) return '';
-
-    date.setUTCDate(date.getUTCDate() - daysToSubtract);
-    return date.toISOString().slice(0, 10);
-}
 
 export default function DiscoveryCertificates({ id, triggerHistorySummary }: Props) {
     const dispatch = useDispatch();

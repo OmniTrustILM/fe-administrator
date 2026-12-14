@@ -6,6 +6,7 @@ import { setupReactActEnvironment } from '../test-utils/reactActEnvironment';
 import { AutoRenewalMode, CertificateState, CertificateType, CertificateValidationStatus, RenewalWindowSource } from 'types/openapi';
 import type { EnumItemModel } from 'types/enums';
 import type { CertificateDetailResponseModel } from 'types/certificate';
+import { dateFormatter } from 'utils/dateUtil';
 
 setupReactActEnvironment();
 
@@ -151,6 +152,51 @@ describe('buildCertificateCellRegistry', () => {
                 'property:TRUSTED_CA',
             ].sort(),
         );
+    });
+
+    describe('validity of a CVC', () => {
+        const cvc = { certificateType: CertificateType.Cvc, notBefore: '2025-03-01T00:00:00Z', notAfter: '2028-03-01T00:00:00Z' };
+        const x509 = { certificateType: CertificateType.X509, notBefore: '2025-03-01T00:00:00Z', notAfter: '2028-03-01T00:00:00Z' };
+
+        async function renderedCell(
+            identifier: 'NOT_BEFORE' | 'NOT_AFTER',
+            certificate: object,
+            formatDate: (d: Date) => string = opts.dateFormatter,
+        ) {
+            const { buildCertificateCellRegistry } = await import('./certificateTableHelpers');
+            const cell = buildCertificateCellRegistry({ ...opts, dateFormatter: formatDate })[`property:${identifier}`];
+            await act(async () => {
+                root.render(<>{cell(certificate as any)}</>);
+            });
+            return container.textContent;
+        }
+
+        const originalTimeZone = process.env.TZ;
+
+        afterEach(() => {
+            if (originalTimeZone === undefined) delete process.env.TZ;
+            else process.env.TZ = originalTimeZone;
+        });
+
+        it.each(['Europe/Prague', 'America/Los_Angeles'])(
+            'shows the effective and expiration dates of a CVC without time, in %s',
+            async (timeZone) => {
+                process.env.TZ = timeZone;
+
+                expect(await renderedCell('NOT_BEFORE', cvc)).toBe('2025-03-01');
+                expect(await renderedCell('NOT_AFTER', cvc)).toBe('2028-02-29');
+            },
+        );
+
+        it.each([
+            ['Europe/Prague', '2025-03-01 01:00:00', '2028-03-01 01:00:00'],
+            ['America/Los_Angeles', '2025-02-28 16:00:00', '2028-02-29 16:00:00'],
+        ])('keeps the local timestamps of an X.509 certificate, in %s', async (timeZone, notBefore, notAfter) => {
+            process.env.TZ = timeZone;
+
+            expect(await renderedCell('NOT_BEFORE', x509, dateFormatter)).toBe(notBefore);
+            expect(await renderedCell('NOT_AFTER', x509, dateFormatter)).toBe(notAfter);
+        });
     });
 
     it('renders the renewal window start as a date, and nothing without one', async () => {

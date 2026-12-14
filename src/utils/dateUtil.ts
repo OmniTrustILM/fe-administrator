@@ -38,6 +38,18 @@ export function timeFormatter(date: DateInput): string {
     }
 }
 
+/**
+ * The date of a CVC validity instant, as `YYYY-MM-DD` in UTC. Core stores a CVC's effective date as the start of that day
+ * and its expiration date as the start of the day after it, so the expiration date is the stored instant minus one day.
+ */
+export function cvcValidityDate(timestamp: DateInput, daysToSubtract = 0): string {
+    const date = new Date(timestamp);
+    if (Number.isNaN(date.getTime())) return '';
+
+    date.setUTCDate(date.getUTCDate() - daysToSubtract);
+    return date.toISOString().slice(0, 10);
+}
+
 export function dateFormatter(date: DateInput | null | undefined): string {
     try {
         const dateObj = new Date(date as DateInput);
