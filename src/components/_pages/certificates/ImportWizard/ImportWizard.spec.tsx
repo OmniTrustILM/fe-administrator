@@ -635,6 +635,38 @@ test.describe('ImportWizard', () => {
         await expect(page.getByRole('button', { name: 'Import 1 entry' })).toBeEnabled();
     });
 
+    test('imports without certificate custom attributes, when Core refuses to list them', async ({ mount, page }) => {
+        await mount(
+            <ImportWizardWithStore
+                certificateCustomAttributes={[department]}
+                forbiddenCustomAttributes={[Resource.Certificates]}
+                inspectAnswers={[{ inspection: inspection([certificate]) }]}
+            />,
+        );
+
+        await chooseFile(page);
+
+        await expect(page.getByRole('region', { name: 'Certificate custom attributes' })).toHaveCount(0);
+        await expect(page.getByRole('button', { name: 'Import 1 entry' })).toBeEnabled();
+    });
+
+    test('imports without key custom attributes, when Core refuses to list them', async ({ mount, page }) => {
+        await mount(
+            <ImportWizardWithStore
+                keyCustomAttributes={[ownerTeam]}
+                forbiddenCustomAttributes={[Resource.Keys]}
+                inspectAnswers={[{ inspection: inspection([keyPair]) }]}
+                importableTokenProfiles={[profile]}
+            />,
+        );
+
+        await chooseFile(page);
+        await chooseProfile(page);
+
+        await expect(page.getByRole('region', { name: 'Key custom attributes' })).toHaveCount(0);
+        await expect(page.getByRole('button', { name: 'Import 1 entry' })).toBeEnabled();
+    });
+
     test('says why the key custom attributes could not be listed, and lists them again on Retry', async ({ mount, page }) => {
         await mount(
             <ImportWizardWithStore
