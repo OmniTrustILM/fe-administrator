@@ -593,7 +593,7 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
     // wipe entered values). Register: Request Attributes | Custom Attributes | Ownership. Issue-now:
     // Request Attributes (existing key) | Signature | [Alt Signature] | Custom Attributes | Connector.
     const showRequestAttributesTab = isRegister || (isExistingKeySource && !!tokenProfileUuid);
-    const showSignatureTab = !isRegister && isExistingKeySource && !!tokenProfileUuid && !isCvcRequest;
+    const showSignatureTab = !isRegister && isExistingKeySource && !!tokenProfileUuid;
     const showAltSignatureTab = !isRegister && includeAltKey && !!altTokenProfileUuid;
     const showConnectorTab = !isRegister;
     const showOwnershipTab = isRegister;

@@ -1087,6 +1087,31 @@ test.describe('CertificateForm — certificate type', () => {
         expect(issued?.payload.signRequest).toMatchObject({ format: 'cvc', request: requestBase64 });
     });
 
+    test('offers the signature attributes of the key to a CVC built from an existing key', async ({ mount, page }) => {
+        const keys = [{ uuid: 'key-uuid', name: 'Test Key', tokenProfileUuid: 'token-profile-uuid', items: [] }];
+        await mount(
+            <CertificateFormTestWrapper
+                preloadedState={{
+                    ...withTypes([CertificateType.X509, CertificateType.Cvc]),
+                    ...existingKeyState,
+                    cryptographicKeys: {
+                        ...existingKeyState.cryptographicKeys,
+                        cryptographicKeyPairs: keys,
+                        altCryptographicKeyPairs: keys,
+                    },
+                }}
+            />,
+        );
+        await selectRaProfile(page);
+        await page.getByTestId('certificateType-trigger').click();
+        await page.getByRole('option', { name: 'X.509' }).click();
+        await selectExistingKey(page, 'keySource');
+        await page.getByTestId('certificateType-trigger').click();
+        await page.getByRole('option', { name: 'CVC' }).click();
+
+        await expect(page.getByRole('tab', { name: /Signature Attributes/ })).toBeVisible();
+    });
+
     test('sends the key but no alternative key of an X.509 request when the type changes to CVC', async ({ mount, page }) => {
         const dispatched: DispatchedAction[] = [];
         const keys = [{ uuid: 'key-uuid', name: 'Test Key', tokenProfileUuid: 'token-profile-uuid', items: [] }];
