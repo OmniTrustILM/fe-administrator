@@ -41,6 +41,16 @@ describe('dateUtil', () => {
             },
         );
 
+        test.each([
+            ['America/Los_Angeles', '2026-11-02T00:00:00Z', '2026-11-01'],
+            ['Europe/Prague', '2026-10-26T00:00:00Z', '2026-10-25'],
+            ['America/Los_Angeles', '2026-03-09T00:00:00Z', '2026-03-08'],
+        ])('subtracts a whole day across a clock change, in %s', (timeZone, stored, expected) => {
+            process.env.TZ = timeZone;
+
+            expect(cvcValidityDate(stored, 1)).toBe(expected);
+        });
+
         test('shows a leap day expiration date, which is stored as the start of the following March', () => {
             expect(cvcValidityDate('2028-03-01T00:00:00Z', 1)).toBe('2028-02-29');
         });
