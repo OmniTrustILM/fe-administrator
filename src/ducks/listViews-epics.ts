@@ -58,9 +58,7 @@ const listViews: AppEpic = (action$, state$, deps) => {
 };
 
 type MutationAction =
-    | ReturnType<typeof slice.actions.createView>
-    | ReturnType<typeof slice.actions.updateView>
-    | ReturnType<typeof slice.actions.deleteView>;
+    ReturnType<typeof slice.actions.createView> | ReturnType<typeof slice.actions.updateView> | ReturnType<typeof slice.actions.deleteView>;
 
 function isMutation(action: UnknownAction): action is MutationAction {
     return slice.actions.createView.match(action) || slice.actions.updateView.match(action) || slice.actions.deleteView.match(action);
