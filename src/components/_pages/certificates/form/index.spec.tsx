@@ -2,7 +2,7 @@ import { test, expect, type Page } from '../../../../../playwright/ct-test';
 import { completeFileRead, failFileRead, holdFileReads } from '../../../../../playwright/fileReads';
 import { testInitialState } from 'ducks/test-reducers';
 import type { AttributeDescriptorModel } from 'types/attributes';
-import { AttributeContentType, AttributeType, CertificateRequestFormat, CertificateType, KeyType } from 'types/openapi';
+import { AttributeContentType, AttributeType, CertificateRequestFormat, CertificateType, KeyAlgorithm, KeyType } from 'types/openapi';
 import { signatureAlgorithmAttributeUuid } from 'utils/attributes/signatureAlgorithm';
 import {
     csrAttributesState,
@@ -919,6 +919,13 @@ test.describe('CertificateForm — certificate type', () => {
         },
     });
 
+    const cvcSignableKey = {
+        uuid: 'key-uuid',
+        name: 'Test Key',
+        tokenProfileUuid: 'token-profile-uuid',
+        items: [{ uuid: 'key-uuid-private', type: KeyType.Private, keyAlgorithm: KeyAlgorithm.Ecdsa }],
+    };
+
     const selectRaProfile = async (page: Page) => {
         await page.getByTestId('select-raProfile-trigger').click();
         await page.getByRole('option', { name: 'RA One' }).click();
@@ -1088,7 +1095,7 @@ test.describe('CertificateForm — certificate type', () => {
     });
 
     test('offers the signature attributes of the key to a CVC built from an existing key', async ({ mount, page }) => {
-        const keys = [{ uuid: 'key-uuid', name: 'Test Key', tokenProfileUuid: 'token-profile-uuid', items: [] }];
+        const keys = [cvcSignableKey];
         await mount(
             <CertificateFormTestWrapper
                 preloadedState={{
@@ -1112,9 +1119,62 @@ test.describe('CertificateForm — certificate type', () => {
         await expect(page.getByRole('tab', { name: /Signature Attributes/ })).toBeVisible();
     });
 
+    test('offers a CVC only the keys that can sign it, and drops a selected key the new type cannot use', async ({ mount, page }) => {
+        const keyWith = (uuid: string, name: string, keyAlgorithm: KeyAlgorithm) => ({
+            uuid,
+            name,
+            tokenProfileUuid: 'token-profile-uuid',
+            tokenInstanceUuid: 'token-instance-uuid',
+            items: [{ uuid: `${uuid}-private`, type: KeyType.Private, keyAlgorithm }],
+        });
+        const keys = [keyWith('ec-key', 'EC Key', KeyAlgorithm.Ecdsa), keyWith('ml-key', 'Test Key', KeyAlgorithm.MlDsa)];
+        await mount(
+            <CertificateFormTestWrapper
+                preloadedState={{
+                    ...withTypes([CertificateType.X509, CertificateType.Cvc]),
+                    ...existingKeyState,
+                    cryptographicKeys: {
+                        ...existingKeyState.cryptographicKeys,
+                        cryptographicKeyPairs: keys,
+                        altCryptographicKeyPairs: keys,
+                    },
+                }}
+            />,
+        );
+        await selectRaProfile(page);
+        await page.getByTestId('certificateType-trigger').click();
+        await page.getByRole('option', { name: 'X.509' }).click();
+        await selectExistingKey(page, 'keySource');
+        await expect(page.getByTestId('select-keyUuid-trigger')).toContainText('Test Key');
+
+        await page.getByTestId('certificateType-trigger').click();
+        await page.getByRole('option', { name: 'CVC' }).click();
+
+        await expect(page.getByTestId('select-keyUuid-trigger')).not.toContainText('Test Key');
+        await expect(page.getByTestId('select-keyUuid-input').locator('option')).toHaveText(['Choose', 'EC Key']);
+    });
+
+    test('does not offer the fixed CVC request attributes to a registration', async ({ mount, page }) => {
+        await mount(
+            <CertificateFormTestWrapper
+                preloadedState={{
+                    ...withTypes([CertificateType.Cvc]),
+                    certificates: {
+                        ...withTypes([CertificateType.Cvc]).certificates,
+                        csrAttributeDescriptors: [csrDataDescriptor],
+                    },
+                }}
+            />,
+        );
+        await selectRaProfile(page);
+        await page.getByTestId('requestType-register').click();
+
+        await expect(page.getByText('Data Field')).toHaveCount(0);
+    });
+
     test('sends the key but no alternative key of an X.509 request when the type changes to CVC', async ({ mount, page }) => {
         const dispatched: DispatchedAction[] = [];
-        const keys = [{ uuid: 'key-uuid', name: 'Test Key', tokenProfileUuid: 'token-profile-uuid', items: [] }];
+        const keys = [cvcSignableKey];
         await mount(
             <CertificateFormTestWrapper
                 onAction={(action) => dispatched.push(action)}
@@ -1331,7 +1391,10 @@ test.describe('CertificateForm — certificate type', () => {
         });
     });
 
-    test('does not ask for the types of an RA profile when pre-registering', async ({ mount, page }) => {
+    test('asks for the types of an RA profile when pre-registering, to keep the fixed CVC set out of the registration', async ({
+        mount,
+        page,
+    }) => {
         const dispatched: DispatchedAction[] = [];
         await mount(<CertificateFormTestWrapper onAction={(action) => dispatched.push(action)} preloadedState={withTypes()} />);
         await page.getByTestId('requestType-register').click();
@@ -1339,7 +1402,7 @@ test.describe('CertificateForm — certificate type', () => {
         await selectRaProfile(page);
 
         await expect.poll(() => ofType(dispatched, 'certificates/getRegisterAttributes')).toHaveLength(1);
-        expect(ofType(dispatched, 'certificates/listSupportedCertificateTypes')).toHaveLength(0);
+        expect(ofType(dispatched, 'certificates/listSupportedCertificateTypes')).toHaveLength(1);
     });
 
     test('asks for the types of the selected RA profile when the mode becomes Request now', async ({ mount, page }) => {
@@ -1352,24 +1415,6 @@ test.describe('CertificateForm — certificate type', () => {
 
         await expect.poll(() => ofType(dispatched, 'certificates/listSupportedCertificateTypes')).toHaveLength(1);
         expect(ofType(dispatched, 'certificates/listSupportedCertificateTypes')[0].payload.raProfileUuid).toBe('ra-1');
-    });
-
-    test('drops a pending lookup of the types when the mode becomes Pre-register', async ({ mount, page }) => {
-        const dispatched: DispatchedAction[] = [];
-        await mount(
-            <CertificateFormTestWrapper
-                onAction={(action) => dispatched.push(action)}
-                preloadedState={withTypes()}
-                awaitsCertificateTypes
-            />,
-        );
-        await selectRaProfile(page);
-        await expect(page.getByRole('status').filter({ hasText: typesLoading })).toBeVisible();
-
-        await page.getByTestId('requestType-register').click();
-
-        await expect.poll(() => ofType(dispatched, 'certificates/cancelListSupportedCertificateTypes')).toHaveLength(1);
-        expect(ofType(dispatched, 'certificates/cancelListSupportedCertificateTypes')[0].payload).toEqual({ raProfileUuid: 'ra-1' });
     });
 
     for (const [name, answeredTypes, parsesAfterTheAnswer] of [

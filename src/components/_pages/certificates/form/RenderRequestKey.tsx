@@ -7,15 +7,17 @@ import { useCallback, useEffect, useMemo } from 'react';
 import { Controller, useFormContext } from 'react-hook-form';
 import { useDispatch, useSelector } from 'react-redux';
 import { actions as userInterfaceActions, selectors as userInterfaceSelectors } from '../../../../ducks/user-interface';
-import { KeyType } from '../../../../types/openapi';
+import { type KeyAlgorithm, KeyType } from '../../../../types/openapi';
 
 type Props = {
     type: 'alt' | 'normal';
     name: string;
     tokenProfileField: string;
+    /** When given, only keys whose private key item uses one of these algorithms are offered. */
+    allowedAlgorithms?: readonly KeyAlgorithm[];
 };
 
-const RenderRequestKey = ({ type, name, tokenProfileField }: Props) => {
+const RenderRequestKey = ({ type, name, tokenProfileField, allowedAlgorithms }: Props) => {
     const dispatch = useDispatch();
     const { control, watch, setValue } = useFormContext();
     const initiateFormCallback = useSelector(userInterfaceSelectors.selectInitiateFormCallback);
@@ -27,9 +29,24 @@ const RenderRequestKey = ({ type, name, tokenProfileField }: Props) => {
     const selectedTokenProfileUuid: string | undefined = watch(tokenProfileField);
 
     const availableKeys = useMemo(
-        () => (isAltKey ? altKeys : keys).filter((key) => key.tokenProfileUuid === selectedTokenProfileUuid),
-        [altKeys, isAltKey, keys, selectedTokenProfileUuid],
+        () =>
+            (isAltKey ? altKeys : keys)
+                .filter((key) => key.tokenProfileUuid === selectedTokenProfileUuid)
+                .filter(
+                    (key) =>
+                        !allowedAlgorithms ||
+                        key.items.some((item) => item.type === KeyType.Private && allowedAlgorithms.includes(item.keyAlgorithm)),
+                ),
+        [allowedAlgorithms, altKeys, isAltKey, keys, selectedTokenProfileUuid],
     );
+
+    const selectedKeyUuid: string | undefined = watch(name);
+    useEffect(() => {
+        if (selectedKeyUuid && !availableKeys.some((key) => key.uuid === selectedKeyUuid)) {
+            setValue(name, undefined);
+            dispatch(cryptographyOperationActions.clearSignatureAttributeDescriptors(type));
+        }
+    }, [availableKeys, dispatch, name, selectedKeyUuid, setValue, type]);
 
     const keyOptions = useMemo(
         () =>

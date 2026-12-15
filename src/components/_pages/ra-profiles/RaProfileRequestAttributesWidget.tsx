@@ -23,6 +23,8 @@ type Props = Readonly<{
     certificateRequestAttributes?: RaProfileCertificateRequestAttributesDto;
     disabled?: boolean;
     issuesOnlyCvc?: boolean;
+    /** The certificate types of the RA profile are being read, so whether it takes request attributes is not known yet. */
+    certificateTypesPending?: boolean;
 }>;
 
 export default function RaProfileRequestAttributesWidget({
@@ -31,6 +33,7 @@ export default function RaProfileRequestAttributesWidget({
     certificateRequestAttributes,
     disabled = false,
     issuesOnlyCvc = false,
+    certificateTypesPending = false,
 }: Props) {
     const dispatch = useDispatch();
 
@@ -71,10 +74,10 @@ export default function RaProfileRequestAttributesWidget({
     // author a per-profile set the operator needs to see what the fallback actually resolves to.
     // `GET /v1/certificates/csr/attributes?raProfileUuid=` returns exactly that resolved set.
     useEffect(() => {
-        if (showPlatformDefaultNote && raProfileUuid && !issuesOnlyCvc) {
+        if (showPlatformDefaultNote && raProfileUuid && !issuesOnlyCvc && !certificateTypesPending) {
             dispatch(certificatesActions.getCsrAttributes({ raProfileUuid }));
         }
-    }, [dispatch, showPlatformDefaultNote, raProfileUuid, issuesOnlyCvc]);
+    }, [dispatch, showPlatformDefaultNote, raProfileUuid, issuesOnlyCvc, certificateTypesPending]);
 
     const onChange = useCallback(
         (next: RequestAttributeAuthoringFormValues) => {
@@ -103,6 +106,10 @@ export default function RaProfileRequestAttributesWidget({
         setDirty(false);
     }, [certificateRequestAttributes]);
     useRunOnFailedFinish(isUpdating, updateSucceeded, revertToPersisted);
+
+    if (certificateTypesPending) {
+        return <div className="space-y-4" data-testid="ra-profile-request-attributes-widget" aria-busy="true" />;
+    }
 
     if (issuesOnlyCvc) {
         return (

@@ -1077,6 +1077,9 @@ export type RaProfilesTestState = {
     raProfile?: any;
     isFetchingDetail?: boolean;
     certificateTypes?: { [raProfileUuid: string]: { authorityUuid: string; certificateTypes: string[] } };
+    certificateTypesFailed?: { [raProfileUuid: string]: true };
+    /** Leaves a certificate-types lookup unanswered, as a slow connector does, instead of settling it as unknown. */
+    holdCertificateTypesLookup?: boolean;
 };
 
 const raProfilesTestInitialState: RaProfilesTestState = {
@@ -1086,6 +1089,7 @@ const raProfilesTestInitialState: RaProfilesTestState = {
     createdRaProfileUuid: null,
     raProfiles: [],
     certificateTypes: {},
+    certificateTypesFailed: {},
 };
 
 function raProfilesTestReducer(state: RaProfilesTestState | undefined, action: UnknownAction): RaProfilesTestState {
@@ -1095,9 +1099,18 @@ function raProfilesTestReducer(state: RaProfilesTestState | undefined, action: U
     // the test dispatches these actions to stand in for the (epic-less) create outcome.
     const a = action as { type: string; payload?: { uuid?: string; authorityUuid?: string; certificateTypes?: string[] } };
     switch (a.type) {
+        case 'raprofiles/listCertificateTypes': {
+            // The epic is not wired in CT, so the lookup settles as unknown unless the test holds it.
+            const uuid = a.payload?.uuid ?? '';
+            if (current.holdCertificateTypesLookup || current.certificateTypes?.[uuid]) return current;
+            return { ...current, certificateTypesFailed: { ...current.certificateTypesFailed, [uuid]: true } };
+        }
         case 'raprofiles/listCertificateTypesSuccess':
             return {
                 ...current,
+                certificateTypesFailed: Object.fromEntries(
+                    Object.entries(current.certificateTypesFailed ?? {}).filter(([uuid]) => uuid !== a.payload?.uuid),
+                ) as { [raProfileUuid: string]: true },
                 certificateTypes: {
                     ...current.certificateTypes,
                     [a.payload?.uuid ?? '']: {

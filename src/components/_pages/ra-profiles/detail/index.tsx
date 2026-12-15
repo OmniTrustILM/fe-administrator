@@ -11,6 +11,7 @@ import WidgetButtons, { type WidgetButtonProps } from 'components/WidgetButtons'
 import { actions as approvalProfileActions } from 'ducks/approval-profiles';
 import {
     actions as raProfilesActions,
+    raProfileCertificateTypesPending,
     raProfileIssuesOnlyCvc,
     raProfileLacksX509,
     selectors as raProfilesSelectors,
@@ -82,6 +83,7 @@ export default function RaProfileDetail() {
     const cmpDetails = useSelector(raProfilesSelectors.cmpDetails);
     const estDetails = useSelector(raProfilesSelectors.estDetails);
     const certificateTypesByRaProfile = useSelector(raProfilesSelectors.certificateTypes);
+    const certificateTypesFailed = useSelector(raProfilesSelectors.certificateTypesFailed);
     const associatedComplianceProfiles = useSelector(complianceProfileSelectors.associatedComplianceProfiles);
     const associatedApprovalProfiles = useSelector(raProfilesSelectors.associatedApprovalProfiles);
     const isDissociatingApprovalProfile = useSelector(raProfilesSelectors.isDissociatingApprovalProfile);
@@ -257,11 +259,19 @@ export default function RaProfileDetail() {
 
     const protocolsNeedX509 = raProfileLacksX509(certificateTypesByRaProfile, loadedRaProfileUuid, loadedAuthorityUuid);
     const requestAttributesFixed = raProfileIssuesOnlyCvc(certificateTypesByRaProfile, loadedRaProfileUuid, loadedAuthorityUuid);
+    const certificateTypesPending =
+        !isLegacyAuthority &&
+        raProfileCertificateTypesPending(certificateTypesByRaProfile, certificateTypesFailed, loadedRaProfileUuid, loadedAuthorityUuid);
 
     const refreshProtocols = useCallback(() => {
         getFreshAvailableProtocols();
         reloadCertificateTypes();
     }, [getFreshAvailableProtocols, reloadCertificateTypes]);
+
+    const refreshRequestAttributes = useCallback(() => {
+        getFreshRaProfileDetail();
+        reloadCertificateTypes();
+    }, [getFreshRaProfileDetail, reloadCertificateTypes]);
 
     useEffect(() => {
         if (platformSettings) return;
@@ -1297,7 +1307,7 @@ export default function RaProfileDetail() {
                                                 <Widget
                                                     title="Request Attributes"
                                                     titleSize="large"
-                                                    refreshAction={getFreshRaProfileDetail}
+                                                    refreshAction={refreshRequestAttributes}
                                                     lockSize="large"
                                                     className="w-full"
                                                     dataTestId="ra-profile-request-attributes-widget-card"
@@ -1308,6 +1318,7 @@ export default function RaProfileDetail() {
                                                         certificateRequestAttributes={raProfile.certificateRequestAttributes}
                                                         disabled={!can(ResourceAction.Update).available}
                                                         issuesOnlyCvc={requestAttributesFixed}
+                                                        certificateTypesPending={certificateTypesPending}
                                                     />
                                                     {can(ResourceAction.Update).reason && (
                                                         <p className="mt-4 text-sm text-content-muted">

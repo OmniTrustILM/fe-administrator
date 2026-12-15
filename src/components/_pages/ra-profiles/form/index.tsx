@@ -10,7 +10,12 @@ import { actions as authoritiesActions, selectors as authoritiesSelectors } from
 import { actions as connectorActions } from 'ducks/connectors';
 
 import { actions as appRedirectActions } from 'ducks/app-redirect';
-import { actions as raProfilesActions, raProfileIssuesOnlyCvc, selectors as raProfilesSelectors } from 'ducks/ra-profiles';
+import {
+    actions as raProfilesActions,
+    raProfileCertificateTypesPending,
+    raProfileIssuesOnlyCvc,
+    selectors as raProfilesSelectors,
+} from 'ducks/ra-profiles';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Controller, FormProvider, useForm, useWatch } from 'react-hook-form';
 import { useDispatch, useSelector } from 'react-redux';
@@ -133,13 +138,18 @@ export default function RaProfileForm({
 
     // An RA profile that issues only CVC certificates takes no request attributes, so its editor is replaced by a note.
     const certificateTypesByRaProfile = useSelector(raProfilesSelectors.certificateTypes);
+    const certificateTypesFailed = useSelector(raProfilesSelectors.certificateTypesFailed);
     useEffect(() => {
         if (!editMode || !id || !authorityId) return;
         dispatch(raProfilesActions.listCertificateTypes({ authorityUuid: authorityId, uuid: id }));
     }, [dispatch, editMode, id, authorityId]);
     const requestAttributesFixed = editMode && raProfileIssuesOnlyCvc(certificateTypesByRaProfile, id, authorityId);
 
-    // A draft made before the types arrived would be sent with the next save and refused by Core, so it is dropped.
+    // A draft is not saved before the types are known, since the profile may turn out to take no request attributes.
+    const certificateTypesPending =
+        editMode && raProfileCertificateTypesPending(certificateTypesByRaProfile, certificateTypesFailed, id, authorityId);
+
+    // A draft made before the types arrived is dropped once they say the profile takes no request attributes.
     useEffect(() => {
         if (!requestAttributesFixed) return;
         setRequestAttributesForm(emptyAuthoringForm());
@@ -578,7 +588,13 @@ export default function RaProfileForm({
                                 title={editMode ? 'Update' : 'Create'}
                                 inProgressTitle={editMode ? 'Updating...' : 'Creating...'}
                                 inProgress={isSaving || createInFlight}
-                                disabled={(!isDirty && !requestAttributesDirty) || isSaving || !isValid || createInFlight}
+                                disabled={
+                                    (!isDirty && !requestAttributesDirty) ||
+                                    isSaving ||
+                                    !isValid ||
+                                    createInFlight ||
+                                    (requestAttributesDirty && certificateTypesPending)
+                                }
                                 type="submit"
                             />
                         </Container>

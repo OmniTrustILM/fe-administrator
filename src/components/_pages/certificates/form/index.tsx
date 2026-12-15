@@ -22,7 +22,7 @@ import { Controller, FormProvider, useForm, type UseFormReturn, useWatch } from 
 import { type AttributeDescriptorModel, isDataAttributeModel } from 'types/attributes';
 import { splitAttributeValidationErrors } from 'utils/raProfileValidation';
 import type { CertificateDetailResponseModel } from '../../../../types/certificate';
-import { CertificateType, PlatformEnum, Resource } from '../../../../types/openapi';
+import { CertificateType, KeyAlgorithm, PlatformEnum, Resource } from '../../../../types/openapi';
 import { isBlankUploadContent, issueRequestFormatFor } from 'utils/certificate';
 import { requestAndKeyFields } from './requestAndKeyFields';
 import { selectors as enumSelectors, getEnumLabel } from 'ducks/enums';
@@ -180,6 +180,9 @@ function renderRegisterAttributesTabContent(params: {
     );
 }
 
+// A CVC request is signed with RSA or ECDSA only.
+const CVC_KEY_ALGORITHMS: readonly KeyAlgorithm[] = [KeyAlgorithm.Rsa, KeyAlgorithm.Ecdsa];
+
 function missingRequestMessage(requestMissing: boolean, isCvcRequest: boolean): string | undefined {
     if (!requestMissing) return undefined;
     return `A ${isCvcRequest ? 'CV request' : 'CSR'} is required`;
@@ -257,7 +260,7 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
     const isFetchingRegisterAttributes = useSelector(certificateSelectors.isFetchingRegisterAttributes);
     const resourceCustomAttributes = useSelector(customAttributesSelectors.resourceCustomAttributes);
     const isFetchingResourceCustomAttributes = useSelector(customAttributesSelectors.isFetchingResourceCustomAttributes);
-    const csrAttributeDescriptors = useSelector(certificateSelectors.csrAttributeDescriptors);
+    const requestedCsrAttributeDescriptors = useSelector(certificateSelectors.csrAttributeDescriptors);
     const isFetchingCsrAttributes = useSelector(certificateSelectors.isFetchingCsrAttributes);
     const signatureAttributeDescriptors = useSelector(cryptographyOperationSelectors.signatureAttributeDescriptors);
     const altSignatureAttributeDescriptors = useSelector(cryptographyOperationSelectors.altSignatureAttributeDescriptors);
@@ -298,6 +301,17 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
     });
 
     const { control, handleSubmit, getValues, setValue, setError, clearErrors, formState } = methods;
+
+    const selectedRaProfileUuid = useWatch({ control, name: 'raProfileUuid' });
+    const requestType = useWatch({ control, name: 'requestType' });
+    const isRegister = requestType === 'register';
+    const raProfileCertificateTypes = selectedRaProfileUuid ? supportedCertificateTypes?.[selectedRaProfileUuid] : undefined;
+
+    // A registration describes an X.509 identity, but Core answers with the fixed set of a type when the RA profile issues
+    // only that type, so that set is not offered for a registration.
+    const registersForCvcOnly =
+        isRegister && raProfileCertificateTypes?.length === 1 && raProfileCertificateTypes[0] === CertificateType.Cvc;
+    const csrAttributeDescriptors = registersForCvcOnly ? [] : requestedCsrAttributeDescriptors;
 
     // Attribute-level backend errors (`Extension value of attribute <label>: ...`) are attributed by
     // label to the request-attribute field they belong to; only what cannot be matched stays in the
@@ -367,7 +381,6 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
         );
     }, [parsedCertificateRequest]);
 
-    const selectedRaProfileUuid = useWatch({ control, name: 'raProfileUuid' });
     const selectedRaProfile = useMemo(
         () => raProfiles.find((profile) => profile.uuid === selectedRaProfileUuid),
         [raProfiles, selectedRaProfileUuid],
@@ -376,16 +389,13 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
     const includeAltKey = useWatch({ control, name: 'includeAltKey' });
     const tokenProfileUuid = useWatch({ control, name: 'tokenProfileUuid' });
     const altTokenProfileUuid = useWatch({ control, name: 'altTokenProfileUuid' });
-    const requestType = useWatch({ control, name: 'requestType' });
     const chosenCertificateType = useWatch({ control, name: 'certificateType' });
-    const isRegister = requestType === 'register';
     const authorizationSecret = useWatch({ control, name: 'authorizationSecret' });
     // Core decides with String.isBlank(), so an all-whitespace value creates no authorization row —
     // treat it as unchallenged here too, or the operator would see a challenge-gated form for a
     // pre-registration Core leaves open.
     const hasChallenge = !!authorizationSecret?.trim();
 
-    const raProfileCertificateTypes = selectedRaProfileUuid ? supportedCertificateTypes?.[selectedRaProfileUuid] : undefined;
     // Until the types of the chosen RA profile are known, an issue request would name no type and be taken for X.509.
     const isFetchingCertificateTypes =
         !isRegister && !!selectedRaProfileUuid && !!fetchingSupportedCertificateTypes?.[selectedRaProfileUuid];
@@ -508,11 +518,11 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
         ],
     );
 
-    // Only a request made now names a certificate type, so the types are looked up for it alone; a lookup still
-    // pending when the profile or the mode changes is dropped with its outcome.
+    // The types are looked up for a request made now, which names one, and for a registration, which does not take the fixed
+    // set of a CVC-only RA profile; a lookup still pending when the profile changes is dropped with its outcome.
     const selectedAuthorityUuid = selectedRaProfile?.authorityInstanceUuid;
     useEffect(() => {
-        if (isRegister || !selectedRaProfileUuid || !selectedAuthorityUuid) return;
+        if (!selectedRaProfileUuid || !selectedAuthorityUuid) return;
         dispatch(
             certificateActions.listSupportedCertificateTypes({
                 raProfileUuid: selectedRaProfileUuid,
@@ -522,7 +532,7 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
         return () => {
             dispatch(certificateActions.cancelListSupportedCertificateTypes({ raProfileUuid: selectedRaProfileUuid }));
         };
-    }, [dispatch, isRegister, selectedRaProfileUuid, selectedAuthorityUuid]);
+    }, [dispatch, selectedRaProfileUuid, selectedAuthorityUuid]);
 
     const raProfileOptions = useMemo(
         () =>
@@ -881,7 +891,12 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
                             {!isRegister && isExistingKeySource && selectedRaProfile ? (
                                 <div className="space-y-4 mb-4">
                                     <RenderTokenProfile type="normal" name="tokenProfileUuid" />
-                                    <RenderRequestKey type="normal" name="keyUuid" tokenProfileField="tokenProfileUuid" />
+                                    <RenderRequestKey
+                                        type="normal"
+                                        name="keyUuid"
+                                        tokenProfileField="tokenProfileUuid"
+                                        allowedAlgorithms={isCvcRequest ? CVC_KEY_ALGORITHMS : undefined}
+                                    />
 
                                     {tokenProfileUuid && !isCvcRequest ? (
                                         <Controller

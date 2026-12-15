@@ -97,6 +97,21 @@ test.describe('RaProfileRequestAttributesWidget', () => {
         expect(actions.some((a) => a.type === 'certificates/getCsrAttributes')).toBe(false);
     });
 
+    test('while the certificate types are being read it shows neither the editor nor the note and never asks for the resolved set', async ({
+        mount,
+        page,
+    }) => {
+        await mount(<RaProfileRequestAttributesWidgetTestWrapper certificateTypesPending />);
+
+        await expect(page.getByTestId('ra-profile-request-attributes-widget')).toHaveAttribute('aria-busy', 'true');
+        await expect(page.getByTestId('request-attribute-authoring-attribute-add')).toHaveCount(0);
+        await expect(page.getByTestId('request-attributes-fixed-note')).toHaveCount(0);
+        const actions = await page.evaluate(
+            () => (globalThis as unknown as { __raProfileWidgetActions__: { type: string }[] }).__raProfileWidgetActions__,
+        );
+        expect(actions.some((a) => a.type === 'certificates/getCsrAttributes')).toBe(false);
+    });
+
     test('with an authored set, the platform-default note and preview stay hidden', async ({ mount, page }) => {
         await mount(<RaProfileRequestAttributesWidgetTestWrapper certificateRequestAttributes={authoredSet} />);
 
