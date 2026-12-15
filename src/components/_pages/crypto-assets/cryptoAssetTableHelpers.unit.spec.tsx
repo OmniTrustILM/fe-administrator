@@ -136,6 +136,52 @@ describe('buildCryptoAssetCellRegistry', () => {
         expect(link?.getAttribute('href')).toBe('/cryptoassets/detail/asset-1');
     });
 
+    test('a filtered result keeps its asset link and names the exact revision and supporting observation', async () => {
+        const matchingSource = {
+            cbomUuid: 'cbom-v3',
+            serialNumber: 'urn:uuid:source',
+            version: 3,
+            application: 'payments-app',
+            observation: {
+                componentRef: 'cert-ref',
+                occurrenceIndex: 1,
+                location: 'tcp://endpoint.test:8443',
+                producerHost: 'scanner.test',
+                service: 'payments-tls',
+                port: 8443,
+            },
+        };
+        await renderRow([{ ...asset(), matchingSource }]);
+
+        const name = cell('CBOM_ASSET_NAME');
+        const [assetLink, sourceLink] = name.querySelectorAll('a');
+        expect(assetLink.getAttribute('href')).toBe('/cryptoassets/detail/asset-1');
+        expect(sourceLink?.getAttribute('href')).toBe('/cboms/detail/cbom-v3');
+        expect(sourceLink?.textContent).toBe('CBOM v3');
+        expect(sourceLink?.getAttribute('aria-label')).toBe('Open matching CBOM urn:uuid:source, revision 3');
+        for (const evidence of [
+            'Application payments-app',
+            'Producer host scanner.test',
+            'Observed service payments-tls',
+            'Observed port 8443',
+            'tcp://endpoint.test:8443',
+            'Occurrence 2 in cert-ref',
+        ]) {
+            expect(name.textContent).toContain(evidence);
+        }
+        expect(name.textContent).not.toContain('Quarantined');
+    });
+
+    test('an application-only match links the revision without inventing an observation', async () => {
+        const matchingSource = { cbomUuid: 'cbom-v1', serialNumber: 'urn:uuid:source', version: 1, application: 'reporting-app' };
+        await renderRow([{ ...asset(), matchingSource }]);
+
+        const name = cell('CBOM_ASSET_NAME');
+        expect(name.querySelector('a[href="/cboms/detail/cbom-v1"]')?.textContent).toBe('CBOM v1');
+        expect(name.textContent).toContain('Application reporting-app');
+        expect(name.textContent).not.toContain('Observed');
+    });
+
     test('a nameless asset shows its uuid, still linked to the detail page', async () => {
         await renderRow([asset({ name: undefined })]);
 
