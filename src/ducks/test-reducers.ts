@@ -1093,8 +1093,19 @@ function raProfilesTestReducer(state: RaProfilesTestState | undefined, action: U
     // Mirror the real slice's create lifecycle so CT can drive the create → request-attributes PATCH →
     // redirect chain: the component's finish-hooks fire on the isCreating true -> false transition, so
     // the test dispatches these actions to stand in for the (epic-less) create outcome.
-    const a = action as { type: string; payload?: { uuid?: string } };
+    const a = action as { type: string; payload?: { uuid?: string; authorityUuid?: string; certificateTypes?: string[] } };
     switch (a.type) {
+        case 'raprofiles/listCertificateTypesSuccess':
+            return {
+                ...current,
+                certificateTypes: {
+                    ...current.certificateTypes,
+                    [a.payload?.uuid ?? '']: {
+                        authorityUuid: a.payload?.authorityUuid ?? '',
+                        certificateTypes: a.payload?.certificateTypes ?? [],
+                    },
+                },
+            };
         case 'raprofiles/createRaProfile':
             return { ...current, isCreating: true, createRaProfileSucceeded: false, createdRaProfileUuid: null };
         case 'raprofiles/createRaProfileSuccess':

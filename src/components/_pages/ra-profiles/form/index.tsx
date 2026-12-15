@@ -136,11 +136,15 @@ export default function RaProfileForm({
     useEffect(() => {
         if (!editMode || !id || !authorityId) return;
         dispatch(raProfilesActions.listCertificateTypes({ authorityUuid: authorityId, uuid: id }));
-        return () => {
-            dispatch(raProfilesActions.cancelListCertificateTypes());
-        };
     }, [dispatch, editMode, id, authorityId]);
     const requestAttributesFixed = editMode && raProfileIssuesOnlyCvc(certificateTypesByRaProfile, id, authorityId);
+
+    // A draft made before the types arrived would be sent with the next save and refused by Core, so it is dropped.
+    useEffect(() => {
+        if (!requestAttributesFixed) return;
+        setRequestAttributesForm(emptyAuthoringForm());
+        setRequestAttributesDirty(false);
+    }, [requestAttributesFixed]);
 
     const previousIdRef = useRef<string | undefined>(undefined);
 
