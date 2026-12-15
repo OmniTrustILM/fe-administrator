@@ -142,4 +142,18 @@ describe('placeCauses', () => {
             ).byField,
         ).toEqual(new Map([['attributes.reason', 'reason is too long. reason is sent 2 times']]));
     });
+
+    test('lists a repeated cause once', () => {
+        expect(
+            placeCauses(
+                [
+                    { reason: 'Invalid value' },
+                    { reason: 'Invalid value' },
+                    { name: 'visibleSignature', reason: 'No placement is set' },
+                    { name: 'visibleSignature', reason: 'No placement is set' },
+                ],
+                placement,
+            ).listed,
+        ).toEqual([{ text: 'Invalid value' }, { label: 'Visible Signature', text: 'No placement is set' }]);
+    });
 });

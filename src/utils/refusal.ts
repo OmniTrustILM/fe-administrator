@@ -69,6 +69,9 @@ export interface ListedCause {
     text: string;
 }
 
+/** The line a listed cause shows. */
+export const listedLine = ({ label, text }: ListedCause): string => (label ? `${label} — ${text}` : text);
+
 export interface CausePlacement {
     /** The form field that shows the cause beside it, or nothing to list the cause apart. */
     fieldOf: (name: string) => string | undefined;
@@ -76,18 +79,25 @@ export interface CausePlacement {
     formatCause: (cause: RefusalCause) => string;
 }
 
-/** The causes split into the text shown beside each form field they name, and the causes listed apart. */
+/** The causes split into the text shown beside each form field they name, and the causes listed apart, each line once. */
 export function placeCauses(
     causes: RefusalCause[],
     { fieldOf, labelOf, formatCause }: CausePlacement,
 ): { byField: Map<string, string>; listed: ListedCause[] } {
     const byField = new Map<string, string>();
     const listed: ListedCause[] = [];
+    const listedLines = new Set<string>();
     for (const cause of causes) {
         const text = formatCause(cause);
         const field = cause.name === undefined ? undefined : fieldOf(cause.name);
-        if (field === undefined) listed.push(cause.name === undefined ? { text } : { label: labelOf(cause.name), text });
-        else {
+        if (field === undefined) {
+            const entry = cause.name === undefined ? { text } : { label: labelOf(cause.name), text };
+            const line = listedLine(entry);
+            if (!listedLines.has(line)) {
+                listedLines.add(line);
+                listed.push(entry);
+            }
+        } else {
             const shown = byField.get(field);
             byField.set(field, shown === undefined ? text : joinSentences(shown, text));
         }
