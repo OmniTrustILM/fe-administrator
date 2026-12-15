@@ -683,6 +683,9 @@ describe('crypto asset detail sections', () => {
             expect(one('[data-testid="row-cbom-1"]')?.textContent).toContain('payments-app');
             await clickButton('Show');
 
+            expect(text('[data-testid="crypto-asset-evidence"] p')).toBe('Locations in urn:uuid:7c1e · v3');
+            expect(one('[data-testid="crypto-asset-evidence-capped-note"]')).toBeNull();
+
             const observations = one('[data-testid="crypto-asset-source-observations"]');
             expect(observations?.textContent).toContain('certificate-ref');
             expect(observations?.textContent).toContain('54');

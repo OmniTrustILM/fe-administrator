@@ -508,7 +508,7 @@ function EvidenceTable({ source, panelId }: Readonly<{ source: CryptographicAsse
                 Locations in {source.serialNumber} · v{source.version}
             </p>
             {evidence.length > 0 && <CustomTable headers={EVIDENCE_HEADERS} data={rows} />}
-            {evidence.length < toFiniteNumber(source.occurrenceCount) && (
+            {evidence.length > 0 && evidence.length < toFiniteNumber(source.occurrenceCount) && (
                 <p className="text-xs text-content-subtle" data-testid="crypto-asset-evidence-capped-note">
                     {CAPPED_LOCATIONS_TOOLTIP}. The count is the true total; the list is a sample.
                 </p>

@@ -42,7 +42,7 @@ export interface CryptographicAssetSourceDto {
      */
     occurrenceCount: number;
     /**
-     * Legacy CBOM source label from the metadata component name
+     * Legacy CBOM source label from the metadata component name. Omitted when the metadata component has no name.
      * @type {string}
      * @memberof CryptographicAssetSourceDto
      */
