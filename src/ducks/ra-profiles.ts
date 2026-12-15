@@ -866,7 +866,7 @@ export function raProfileCertificateTypesPending(
     raProfileUuid: string | undefined,
     authorityUuid: string | undefined,
 ): boolean {
-    if (!raProfileUuid) return false;
+    if (!raProfileUuid || !authorityUuid) return false;
     const entry = entries[raProfileUuid];
     return !(entry !== undefined && entry.authorityUuid === authorityUuid) && !failed[raProfileUuid];
 }

@@ -313,6 +313,12 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
         isRegister && raProfileCertificateTypes?.length === 1 && raProfileCertificateTypes[0] === CertificateType.Cvc;
     const csrAttributeDescriptors = registersForCvcOnly ? [] : requestedCsrAttributeDescriptors;
 
+    // A registration needs an X.509 identity, which an RA profile that issues only CVC has none to give.
+    useEffect(() => {
+        if (registersForCvcOnly) setValue('requestType', 'issue');
+    }, [registersForCvcOnly, setValue]);
+    const preRegisterUnavailable = raProfileCertificateTypes?.length === 1 && raProfileCertificateTypes[0] === CertificateType.Cvc;
+
     // Attribute-level backend errors (`Extension value of attribute <label>: ...`) are attributed by
     // label to the request-attribute field they belong to; only what cannot be matched stays in the
     // generic panel below the tabs.
@@ -396,9 +402,9 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
     // pre-registration Core leaves open.
     const hasChallenge = !!authorizationSecret?.trim();
 
-    // Until the types of the chosen RA profile are known, an issue request would name no type and be taken for X.509.
-    const isFetchingCertificateTypes =
-        !isRegister && !!selectedRaProfileUuid && !!fetchingSupportedCertificateTypes?.[selectedRaProfileUuid];
+    // Until the types of the chosen RA profile are known, an issue request would name no type and be taken for X.509, and a
+    // registration could be sent with the fixed set of a CVC-only profile.
+    const isFetchingCertificateTypes = !!selectedRaProfileUuid && !!fetchingSupportedCertificateTypes?.[selectedRaProfileUuid];
     // The preview parses a PKCS#10 request, the request of an X.509 certificate and of a request that names no type
     // because its RA profile reports none. While the types are loading, or are known and none is chosen yet, the
     // request may still turn out to be of another type, so nothing is previewed.
@@ -760,6 +766,7 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
                                             </RadioRow>
                                             <RadioRow
                                                 checked={field.value === 'register'}
+                                                disabled={preRegisterUnavailable}
                                                 onSelect={() => {
                                                     field.onChange('register');
                                                     // Stale validation/compliance errors from the other mode must not linger.
@@ -770,7 +777,9 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
                                                     Pre-register
                                                 </span>
                                                 <span className="text-content-subtle">
-                                                    Register a certificate to be issued later using a challenge secret.
+                                                    {preRegisterUnavailable
+                                                        ? 'Not available for an RA profile that issues only CVC certificates.'
+                                                        : 'Register a certificate to be issued later using a challenge secret.'}
                                                 </span>
                                             </RadioRow>
                                         </div>

@@ -1154,22 +1154,25 @@ test.describe('CertificateForm — certificate type', () => {
         await expect(page.getByTestId('select-keyUuid-input').locator('option')).toHaveText(['Choose', 'EC Key']);
     });
 
-    test('does not offer the fixed CVC request attributes to a registration', async ({ mount, page }) => {
-        await mount(
-            <CertificateFormTestWrapper
-                preloadedState={{
-                    ...withTypes([CertificateType.Cvc]),
-                    certificates: {
-                        ...withTypes([CertificateType.Cvc]).certificates,
-                        csrAttributeDescriptors: [csrDataDescriptor],
-                    },
-                }}
-            />,
-        );
+    test('disables Pre-register, with a note, for an RA profile that issues only CVC', async ({ mount, page }) => {
+        await mount(<CertificateFormTestWrapper preloadedState={withTypes([CertificateType.Cvc])} />);
+
         await selectRaProfile(page);
+
+        await expect(page.getByTestId('requestType-register')).toBeVisible();
+        await expect(page.getByRole('radio', { name: /Pre-register/ })).toBeDisabled();
+        await expect(page.getByText('Not available for an RA profile that issues only CVC certificates.')).toBeVisible();
+    });
+
+    test('keeps Create disabled while pre-registering until the types of the RA profile are known', async ({ mount, page }) => {
+        const raprofiles = { ...testInitialState.raprofiles, raProfiles: [selectableRaProfile] };
+        const certificates = { ...testInitialState.certificates, isFetchingSupportedCertificateTypes: { 'ra-1': true } };
+        await mount(<CertificateFormTestWrapper preloadedState={{ raprofiles, certificates }} />);
         await page.getByTestId('requestType-register').click();
 
-        await expect(page.getByText('Data Field')).toHaveCount(0);
+        await selectRaProfile(page);
+
+        await expect(page.getByRole('button', { name: 'Create' })).toBeDisabled();
     });
 
     test('sends the key but no alternative key of an X.509 request when the type changes to CVC', async ({ mount, page }) => {
