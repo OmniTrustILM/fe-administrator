@@ -6,6 +6,7 @@ import CustomAttributeWidget from 'components/Attributes/CustomAttributeWidget';
 import DetailPageSkeleton from 'components/DetailPageSkeleton';
 import TabLayout from 'components/Layout/TabLayout';
 import Widget from 'components/Widget';
+import CbomRevisionEvidence from 'components/_pages/cboms/detail/CbomRevisionEvidence';
 import { actions, selectors } from 'ducks/crypto-assets';
 import { getEnumLabel, selectors as enumSelectors } from 'ducks/enums';
 import { useCallback, useEffect } from 'react';
@@ -136,9 +137,10 @@ export default function CryptoAssetDetail() {
                     />
                 </Widget>
             </div>
-            <Widget title="Source CBOMs" titleSize="large">
+            <Widget title="Current source CBOMs" titleSize="large">
                 <CryptoAssetSources detail={detail} />
             </Widget>
+            <CbomRevisionEvidence evidence={detail.revisionEvidence} truncated={detail.revisionEvidenceTruncated} />
             <Widget title="Crypto properties" titleSize="large">
                 <CryptoAssetPayloads detail={detail} />
             </Widget>
