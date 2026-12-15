@@ -424,6 +424,58 @@ export default function RaProfileForm({
         );
     }, [customAttributesLoading, raProfile, resourceCustomAttributes]);
 
+    const renderRequestAttributesTab = () => {
+        if (requestAttributesFixed) {
+            return <FixedRequestAttributesNote />;
+        }
+        if (editMode) {
+            return (
+                <div className="space-y-4">
+                    <p className="text-sm text-content-subtle">Changes are saved when you click Update.</p>
+                    <RequestAttributeAuthoringEditor
+                        value={requestAttributesForm}
+                        onChange={onChangeRequestAttributes}
+                        showMergeMode
+                        showBindings={false}
+                        rdnOptions={rdnOptions}
+                        extensionOptions={extensionOptions}
+                        extendedKeyUsageOptions={extendedKeyUsageOptions}
+                        keyUsageOptions={keyUsageOptions}
+                        rdnOptionsError={rdnOptionsError}
+                        extensionOptionsError={extensionOptionsError}
+                        extendedKeyUsageOptionsError={extendedKeyUsageOptionsError}
+                        rdnOptionsLoaded={rdnOptionsLoaded}
+                        extensionOptionsLoaded={extensionOptionsLoaded}
+                        extendedKeyUsageOptionsLoaded={extendedKeyUsageOptionsLoaded}
+                        disabled={isUpdatingRequestAttributes || !requestAttributesSeeded}
+                    />
+                </div>
+            );
+        }
+        return (
+            <div className="space-y-4">
+                {!watchedAuthority && <p className="text-sm text-content-subtle">Select an authority to configure request attributes.</p>}
+                <RequestAttributeAuthoringEditor
+                    value={requestAttributesForm}
+                    onChange={setRequestAttributesForm}
+                    showMergeMode
+                    showBindings={false}
+                    rdnOptions={rdnOptions}
+                    extensionOptions={extensionOptions}
+                    extendedKeyUsageOptions={extendedKeyUsageOptions}
+                    keyUsageOptions={keyUsageOptions}
+                    rdnOptionsError={rdnOptionsError}
+                    extensionOptionsError={extensionOptionsError}
+                    extendedKeyUsageOptionsError={extendedKeyUsageOptionsError}
+                    rdnOptionsLoaded={rdnOptionsLoaded}
+                    extensionOptionsLoaded={extensionOptionsLoaded}
+                    extendedKeyUsageOptionsLoaded={extendedKeyUsageOptionsLoaded}
+                    disabled={!watchedAuthority || isCreating || isUpdatingRequestAttributes}
+                />
+            </div>
+        );
+    };
+
     return (
         <FormProvider {...methods}>
             <form onSubmit={handleSubmit(onSubmit)}>
@@ -527,55 +579,7 @@ export default function RaProfileForm({
                                 {
                                     title: 'Request Attributes',
                                     disabled: !watchedAuthority,
-                                    content: requestAttributesFixed ? (
-                                        <FixedRequestAttributesNote />
-                                    ) : editMode ? (
-                                        <div className="space-y-4">
-                                            <p className="text-sm text-content-subtle">Changes are saved when you click Update.</p>
-                                            <RequestAttributeAuthoringEditor
-                                                value={requestAttributesForm}
-                                                onChange={onChangeRequestAttributes}
-                                                showMergeMode
-                                                showBindings={false}
-                                                rdnOptions={rdnOptions}
-                                                extensionOptions={extensionOptions}
-                                                extendedKeyUsageOptions={extendedKeyUsageOptions}
-                                                keyUsageOptions={keyUsageOptions}
-                                                rdnOptionsError={rdnOptionsError}
-                                                extensionOptionsError={extensionOptionsError}
-                                                extendedKeyUsageOptionsError={extendedKeyUsageOptionsError}
-                                                rdnOptionsLoaded={rdnOptionsLoaded}
-                                                extensionOptionsLoaded={extensionOptionsLoaded}
-                                                extendedKeyUsageOptionsLoaded={extendedKeyUsageOptionsLoaded}
-                                                disabled={isUpdatingRequestAttributes || !requestAttributesSeeded}
-                                            />
-                                        </div>
-                                    ) : (
-                                        <div className="space-y-4">
-                                            {!watchedAuthority && (
-                                                <p className="text-sm text-content-subtle">
-                                                    Select an authority to configure request attributes.
-                                                </p>
-                                            )}
-                                            <RequestAttributeAuthoringEditor
-                                                value={requestAttributesForm}
-                                                onChange={setRequestAttributesForm}
-                                                showMergeMode
-                                                showBindings={false}
-                                                rdnOptions={rdnOptions}
-                                                extensionOptions={extensionOptions}
-                                                extendedKeyUsageOptions={extendedKeyUsageOptions}
-                                                keyUsageOptions={keyUsageOptions}
-                                                rdnOptionsError={rdnOptionsError}
-                                                extensionOptionsError={extensionOptionsError}
-                                                extendedKeyUsageOptionsError={extendedKeyUsageOptionsError}
-                                                rdnOptionsLoaded={rdnOptionsLoaded}
-                                                extensionOptionsLoaded={extensionOptionsLoaded}
-                                                extendedKeyUsageOptionsLoaded={extendedKeyUsageOptionsLoaded}
-                                                disabled={!watchedAuthority || isCreating || isUpdatingRequestAttributes}
-                                            />
-                                        </div>
-                                    ),
+                                    content: renderRequestAttributesTab(),
                                 },
                             ]}
                         />

@@ -389,6 +389,29 @@ test.describe('RaProfileForm (edit mode) save chain', () => {
         expect((await capturedActions(page)).some((a) => a.type === PATCH_ACTION)).toBe(false);
     });
 
+    test('a request-attributes draft cannot be saved until the types of the RA profile are known', async ({ mount, page }) => {
+        await mount(
+            <RaProfileFormCreateWithStore
+                raProfileId="profile-1"
+                preloadedState={{
+                    ...editModeState,
+                    raprofiles: { ...editModeState.raprofiles, holdCertificateTypesLookup: true },
+                }}
+            />,
+        );
+        await page.getByRole('tab', { name: 'Request Attributes' }).click();
+        await page.getByTestId('request-attribute-authoring-merge-staticOnly').click();
+
+        await expect(page.getByTestId('progress-button')).toBeDisabled();
+
+        await dispatchToStore(page, {
+            type: 'raprofiles/listCertificateTypesSuccess',
+            payload: { authorityUuid: 'auth-1', uuid: 'profile-1', certificateTypes: ['X.509'] },
+        });
+
+        await expect(page.getByTestId('progress-button')).toBeEnabled();
+    });
+
     test('opening Edit over a cached profile takes the description from the fresh detail response', async ({ mount, page }) => {
         const cached = { ...editModeState.raprofiles.raProfile, description: 'Cached description' };
         await mount(

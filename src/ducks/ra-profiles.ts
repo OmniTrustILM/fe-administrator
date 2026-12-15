@@ -868,7 +868,7 @@ export function raProfileCertificateTypesPending(
 ): boolean {
     if (!raProfileUuid || !authorityUuid) return false;
     const entry = entries[raProfileUuid];
-    return !(entry !== undefined && entry.authorityUuid === authorityUuid) && !failed[raProfileUuid];
+    return entry?.authorityUuid !== authorityUuid && !failed[raProfileUuid];
 }
 /** Whether the types read for the RA profile under the authority say it issues CVC certificates only. */
 export function raProfileIssuesOnlyCvc(

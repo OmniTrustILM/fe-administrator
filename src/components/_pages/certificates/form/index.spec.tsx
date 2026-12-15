@@ -923,6 +923,7 @@ test.describe('CertificateForm — certificate type', () => {
         uuid: 'key-uuid',
         name: 'Test Key',
         tokenProfileUuid: 'token-profile-uuid',
+        tokenInstanceUuid: 'token-instance-uuid',
         items: [{ uuid: 'key-uuid-private', type: KeyType.Private, keyAlgorithm: KeyAlgorithm.Ecdsa }],
     };
 
@@ -1213,6 +1214,48 @@ test.describe('CertificateForm — certificate type', () => {
         expect(issued?.payload.signRequest.altKeyUuid).toBeUndefined();
         expect(issued?.payload.signRequest.altTokenProfileUuid).toBeUndefined();
         expect(issued?.payload.signRequest.altSignatureAttributes).toBeUndefined();
+    });
+
+    test('sends the signature attributes of the key with a CVC built from an existing key', async ({ mount, page }) => {
+        const dispatched: DispatchedAction[] = [];
+        const keys = [cvcSignableKey];
+        const digest = {
+            type: AttributeType.Data,
+            uuid: signatureAlgorithmAttributeUuid,
+            name: 'signatureAlgorithm',
+            version: 3,
+            schemaVersion: 'v3',
+            contentType: AttributeContentType.String,
+            content: [{ contentType: AttributeContentType.String, data: 'SHA-384', reference: 'SHA-384' }],
+            properties: { label: 'Signature Algorithm', required: true, readOnly: false, visible: true, list: true, multiSelect: false },
+        } as unknown as AttributeDescriptorModel;
+        await mount(
+            <CertificateFormTestWrapper
+                onAction={(action) => dispatched.push(action)}
+                signatureAttributesByKey={{ 'key-uuid': [digest] }}
+                preloadedState={{
+                    ...withTypes([CertificateType.X509, CertificateType.Cvc]),
+                    ...existingKeyState,
+                    cryptographicKeys: {
+                        ...existingKeyState.cryptographicKeys,
+                        cryptographicKeyPairs: keys,
+                        altCryptographicKeyPairs: keys,
+                    },
+                }}
+            />,
+        );
+        await selectRaProfile(page);
+        await page.getByTestId('certificateType-trigger').click();
+        await page.getByRole('option', { name: 'X.509' }).click();
+        await selectExistingKey(page, 'keySource');
+        await page.getByTestId('certificateType-trigger').click();
+        await page.getByRole('option', { name: 'CVC' }).click();
+        await page.getByRole('button', { name: 'Create' }).click();
+
+        await expect.poll(() => dispatched.filter((action) => action.type === 'certificates/issueCertificate').length).toBe(1);
+        const issued = dispatched.find((action) => action.type === 'certificates/issueCertificate');
+        const sent = issued?.payload.signRequest.signatureAttributes as { content: { data: unknown }[] }[];
+        expect(sent.map((attribute) => attribute.content[0].data)).toEqual(['SHA-384']);
     });
 
     test("sends each key's fixed signature algorithm with that key", async ({ mount, page }) => {
