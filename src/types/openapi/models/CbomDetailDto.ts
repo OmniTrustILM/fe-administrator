@@ -10,7 +10,7 @@
  * Do not edit the class manually.
  */
 
-import type { BaseAttributeContentDtoV3, CbomAssetSyncState, ResponseAttribute } from './';
+import type { BaseAttributeContentDtoV3, CbomAssetSyncState, CbomRevisionEvidenceDto, CbomScanCoverageDto, ResponseAttribute } from './';
 
 /**
  * @export
@@ -119,6 +119,24 @@ export interface CbomDetailDto {
      * @memberof CbomDetailDto
      */
     content: { [key: string]: any };
+    /**
+     * Recognized producer declarations for this revision
+     * @type {Array<CbomScanCoverageDto>}
+     * @memberof CbomDetailDto
+     */
+    scanCoverage?: Array<CbomScanCoverageDto>;
+    /**
+     * Prior observations and their status for this revision
+     * @type {Array<CbomRevisionEvidenceDto>}
+     * @memberof CbomDetailDto
+     */
+    revisionEvidence?: Array<CbomRevisionEvidenceDto>;
+    /**
+     * Whether more accessible revision evidence exists
+     * @type {boolean}
+     * @memberof CbomDetailDto
+     */
+    revisionEvidenceTruncated?: boolean;
     /**
      * Custom attribute content assigned to this CBOM
      * @type {Array<ResponseAttribute>}

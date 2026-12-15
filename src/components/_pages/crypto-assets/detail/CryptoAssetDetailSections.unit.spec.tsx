@@ -701,6 +701,25 @@ describe('crypto asset detail sections', () => {
             expect(text(`[data-testid="row-cbom-4"] ${locations}`)).toBe('none recorded');
         });
 
+        test('retained observations do not inflate current source or occurrence counts', async () => {
+            await render(
+                <CryptoAssetSources
+                    detail={detail({
+                        revisionEvidence: [{ observedCbomUuid: 'prior-revision', evidence: { location: 'tcp://127.0.0.1:443' } }],
+                    })}
+                />,
+            );
+
+            expect(text('[data-testid="crypto-asset-claims"]')).toBe(`Claimed by 2 CBOMs · ${(1321).toLocaleString()} occurrences`);
+            expect(one('a[href="/cboms/detail/prior-revision"]')).toBeNull();
+        });
+
+        test('an asset with retained evidence and no current sources does not imply inaccessible sources', async () => {
+            await render(<CryptoAssetSources detail={detail({ sourceCbomCount: 0, occurrenceCount: 0, sources: [] })} />);
+
+            expect(text('[data-testid="crypto-asset-sources-empty"]')).toBe('No current source CBOMs.');
+        });
+
         test('an asset with no visible source says so', async () => {
             await render(<CryptoAssetSources detail={detail({ sources: [] })} />);
 

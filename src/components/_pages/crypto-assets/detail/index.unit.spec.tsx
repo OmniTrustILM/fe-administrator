@@ -12,6 +12,7 @@ import {
     AttributeContentType,
     AttributeType,
     AttributeVersion,
+    CbomRevisionEvidenceDtoStatusEnum,
     type CryptographicAssetDetailDto,
     CryptographicAssetType,
     PqcVerdict,
@@ -139,8 +140,34 @@ describe('CryptoAssetDetail', () => {
         await render(storeWith({ assetDetail: loadedAsset, pqcExplanation: loadedExplanation }));
 
         expect(one('h1')?.textContent).toBe('RSA-2048');
-        expect(widgetTitles()).toEqual(['Identity', 'PQC readiness', 'Source CBOMs', 'Crypto properties']);
+        expect(widgetTitles()).toEqual(['Identity', 'PQC readiness', 'Current source CBOMs', 'Crypto properties']);
         expect(one(explanationWidget)).toBeNull();
+    });
+
+    test('shows historical evidence beside current sources with its exact observing revision', async () => {
+        const assetDetail = {
+            ...loadedAsset,
+            revisionEvidence: [
+                {
+                    assetUuid: 'asset-1',
+                    observedCbomUuid: 'prior-revision',
+                    observedVersion: 4,
+                    status: CbomRevisionEvidenceDtoStatusEnum.Historical,
+                    evidence: { location: '', line: 12, offset: 0, symbol: 'configure' },
+                },
+            ],
+        };
+
+        await render(storeWith({ assetDetail }));
+
+        expect(widgetTitles()).toContain('Current source CBOMs');
+        const evidence = one('[data-testid="cbom-revision-evidence"]');
+        expect(evidence?.textContent).toContain('Historical');
+        expect(evidence?.textContent).toContain('Line 12');
+        expect(evidence?.textContent).toContain('Offset 0');
+        expect(evidence?.textContent).toContain('configure');
+        expect(evidence?.querySelector('a')?.getAttribute('href')).toBe('/cboms/detail/prior-revision');
+        expect(evidence?.querySelectorAll('a')).toHaveLength(1);
     });
 
     test('the attributes tab shows saved content and loads the editor for this asset', async () => {

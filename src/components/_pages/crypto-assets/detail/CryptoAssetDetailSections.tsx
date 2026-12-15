@@ -484,7 +484,9 @@ export function CryptoAssetSources({ detail }: DetailProps) {
     if (sources.length === 0) {
         return (
             <p className="text-sm text-content-muted" data-testid="crypto-asset-sources-empty">
-                No source CBOM you can see. This asset is claimed only by documents outside your access.
+                {detail.sourceCbomCount === 0
+                    ? 'No current source CBOMs.'
+                    : 'No source CBOM you can see. This asset is claimed only by documents outside your access.'}
             </p>
         );
     }
