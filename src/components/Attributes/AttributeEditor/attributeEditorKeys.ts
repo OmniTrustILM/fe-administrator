@@ -1,4 +1,4 @@
-import type { AttributeDescriptorModel } from 'types/attributes';
+import { type AttributeDescriptorModel, isCustomAttributeModel, isDataAttributeModel } from 'types/attributes';
 import { AttributeContentType } from 'types/openapi';
 
 export const getAttributeEditorAttributesKey = <TId extends string>(id: TId): `__attributes__${TId}__` => `__attributes__${id}__`;
@@ -12,12 +12,21 @@ export const getAttributeEditorDeletedAttributesKey = <TId extends string>(id: T
     `deletedAttributes_${id}`;
 
 /**
- * The form key whose error the editor shows beside an attribute: a file attribute's content, else the attribute's own key. It is
- * undefined for a hidden attribute, which the editor keeps off the page, and for a code block, whose editor shows no error.
+ * The form key whose error the editor shows beside an attribute: a file input's content, else the attribute's own key, as a select
+ * shows the error of a list or resource attribute. It is undefined for a hidden attribute, which the editor keeps off the page, and
+ * for a code block outside a select, whose editor shows no error.
  */
 export function getAttributeEditorErrorKey(id: string, descriptor: AttributeDescriptorModel): string | undefined {
     if ('properties' in descriptor && descriptor.properties?.visible === false) return undefined;
-    if ('contentType' in descriptor && descriptor.contentType === AttributeContentType.Codeblock) return undefined;
     const key = getAttributeEditorAttributeKey(id, descriptor.name);
-    return 'contentType' in descriptor && descriptor.contentType === AttributeContentType.File ? `${key}.content` : key;
+    if (!('contentType' in descriptor) || rendersSelect(descriptor)) return key;
+    if (descriptor.contentType === AttributeContentType.Codeblock) return undefined;
+    return descriptor.contentType === AttributeContentType.File ? `${key}.content` : key;
+}
+
+function rendersSelect(descriptor: AttributeDescriptorModel): boolean {
+    return (
+        (isDataAttributeModel(descriptor) || isCustomAttributeModel(descriptor)) &&
+        (descriptor.properties.list || descriptor.contentType === AttributeContentType.Resource)
+    );
 }

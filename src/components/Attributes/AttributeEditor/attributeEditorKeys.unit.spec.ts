@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { AttributeDescriptorModel } from 'types/attributes';
-import { AttributeContentType } from 'types/openapi';
+import { AttributeContentType, AttributeType } from 'types/openapi';
 import {
     getAttributeEditorAttributeKey,
     getAttributeEditorAttributesKey,
@@ -8,8 +8,13 @@ import {
     getAttributeEditorErrorKey,
 } from './attributeEditorKeys';
 
-const descriptor = (contentType: AttributeContentType, visible = true) =>
-    ({ name: 'stampImage', contentType, properties: { label: 'Stamp Image', visible } }) as AttributeDescriptorModel;
+const descriptor = (contentType: AttributeContentType, visible = true, list = false) =>
+    ({
+        type: AttributeType.Data,
+        name: 'stampImage',
+        contentType,
+        properties: { label: 'Stamp Image', visible, list },
+    }) as AttributeDescriptorModel;
 
 describe('AttributeEditor form keys', () => {
     test('builds matching attribute and deleted-attribute keys for an editor', () => {
@@ -36,6 +41,16 @@ describe('AttributeEditor form keys', () => {
         // then
         expect(fileKey).toBe('__attributes__token__.stampImage.content');
         expect(stringKey).toBe('__attributes__token__.stampImage');
+    });
+
+    test("puts a list attribute's error on its own key, because the editor shows it as a select", () => {
+        // when
+        const listFileKey = getAttributeEditorErrorKey('token', descriptor(AttributeContentType.File, true, true));
+        const listCodeBlockKey = getAttributeEditorErrorKey('token', descriptor(AttributeContentType.Codeblock, true, true));
+
+        // then
+        expect(listFileKey).toBe('__attributes__token__.stampImage');
+        expect(listCodeBlockKey).toBe('__attributes__token__.stampImage');
     });
 
     test('gives a hidden attribute no error key', () => {

@@ -7,8 +7,8 @@ export default function RefusalCauses({ detail, causes }: Readonly<{ detail?: st
             {detail && <p className="mt-1">{detail}</p>}
             {causes.length > 0 && (
                 <ul className="mt-1 list-disc pl-5">
-                    {causes.map(({ label, text }, position) => (
-                        <li key={position}>
+                    {causes.map(({ label, text }) => (
+                        <li key={label ? `${label} — ${text}` : text}>
                             {label && `${label} — `}
                             {text}
                         </li>
