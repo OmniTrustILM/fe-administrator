@@ -28,25 +28,30 @@ const RenderRequestKey = ({ type, name, tokenProfileField, allowedAlgorithms }: 
 
     const selectedTokenProfileUuid: string | undefined = watch(tokenProfileField);
 
+    const profileKeys = useMemo(
+        () => (isAltKey ? altKeys : keys).filter((key) => key.tokenProfileUuid === selectedTokenProfileUuid),
+        [altKeys, isAltKey, keys, selectedTokenProfileUuid],
+    );
+
     const availableKeys = useMemo(
         () =>
-            (isAltKey ? altKeys : keys)
-                .filter((key) => key.tokenProfileUuid === selectedTokenProfileUuid)
-                .filter(
-                    (key) =>
-                        !allowedAlgorithms ||
-                        key.items.some((item) => item.type === KeyType.Private && allowedAlgorithms.includes(item.keyAlgorithm)),
-                ),
-        [allowedAlgorithms, altKeys, isAltKey, keys, selectedTokenProfileUuid],
+            profileKeys.filter(
+                (key) =>
+                    !allowedAlgorithms ||
+                    key.items.some((item) => item.type === KeyType.Private && allowedAlgorithms.includes(item.keyAlgorithm)),
+            ),
+        [allowedAlgorithms, profileKeys],
     );
 
     const selectedKeyUuid: string | undefined = watch(name);
+    // Only a key that is listed but not allowed is dropped; a key missing from a list that is still loading is kept.
     useEffect(() => {
-        if (selectedKeyUuid && !availableKeys.some((key) => key.uuid === selectedKeyUuid)) {
+        const listed = profileKeys.some((key) => key.uuid === selectedKeyUuid);
+        if (selectedKeyUuid && listed && !availableKeys.some((key) => key.uuid === selectedKeyUuid)) {
             setValue(name, undefined);
             dispatch(cryptographyOperationActions.clearSignatureAttributeDescriptors(type));
         }
-    }, [availableKeys, dispatch, name, selectedKeyUuid, setValue, type]);
+    }, [availableKeys, dispatch, name, profileKeys, selectedKeyUuid, setValue, type]);
 
     const keyOptions = useMemo(
         () =>
