@@ -661,6 +661,42 @@ describe('crypto asset detail sections', () => {
             expect(one('[data-testid="crypto-asset-evidence"]')).toBeNull();
         });
 
+        test('shows the source application and only the observations served for the opened revision', async () => {
+            const first = {
+                ...source({ evidence: [] }),
+                application: 'payments-app',
+                observations: [
+                    {
+                        componentRef: 'certificate-ref',
+                        occurrenceIndex: 53,
+                        location: 'tcp://endpoint.test:8443',
+                        producerHost: 'scanner.test',
+                        service: 'payments-tls',
+                        port: 8443,
+                    },
+                    { occurrenceIndex: 0, port: 9443 },
+                ],
+            };
+            const second = { ...disagreeingSource, observations: [{ occurrenceIndex: 0, service: 'unrelated-service' }] };
+            await render(<CryptoAssetSources detail={detail({ sources: [first, second] })} />);
+
+            expect(one('[data-testid="row-cbom-1"]')?.textContent).toContain('payments-app');
+            await clickButton('Show');
+
+            expect(text('[data-testid="crypto-asset-evidence"] p')).toBe('Locations in urn:uuid:7c1e · v3');
+            expect(one('[data-testid="crypto-asset-evidence-capped-note"]')).toBeNull();
+
+            const observations = one('[data-testid="crypto-asset-source-observations"]');
+            expect(observations?.textContent).toContain('certificate-ref');
+            expect(observations?.textContent).toContain('54');
+            expect(observations?.textContent).toContain('tcp://endpoint.test:8443');
+            expect(observations?.textContent).toContain('scanner.test');
+            expect(observations?.textContent).toContain('payments-tls');
+            expect(observations?.textContent).toContain('8443');
+            expect(observations?.textContent).toContain('9443');
+            expect(observations?.textContent).not.toContain('unrelated-service');
+        });
+
         // Every row's button says the same word, so the name has to carry the source, and the panel state has to
         // be announced rather than left to sighted reading of the table.
         test('the toggle names the source it opens and reports the panel it controls', async () => {

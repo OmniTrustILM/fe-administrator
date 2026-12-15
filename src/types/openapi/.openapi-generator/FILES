@@ -323,9 +323,11 @@ models/CryptographicAssetDetailDto.ts
 models/CryptographicAssetDto.ts
 models/CryptographicAssetEvidenceDto.ts
 models/CryptographicAssetNormalizedFieldsDto.ts
+models/CryptographicAssetObservationDto.ts
 models/CryptographicAssetOidDto.ts
 models/CryptographicAssetPqcExplanationDto.ts
 models/CryptographicAssetSourceDto.ts
+models/CryptographicAssetSourceMatchDto.ts
 models/CryptographicAssetStatisticsDto.ts
 models/CryptographicAssetSyncCompletenessDto.ts
 models/CryptographicAssetType.ts
