@@ -22,6 +22,7 @@ import { Controller, FormProvider, useForm, type UseFormReturn, useWatch } from 
 import { type AttributeDescriptorModel, isDataAttributeModel } from 'types/attributes';
 import { splitAttributeValidationErrors } from 'utils/raProfileValidation';
 import type { CertificateDetailResponseModel } from '../../../../types/certificate';
+import { CVC_REQUEST_ATTRIBUTE_DESCRIPTORS } from './cvcRequestAttributes';
 import { CertificateType, KeyAlgorithm, PlatformEnum, Resource } from '../../../../types/openapi';
 import { isBlankUploadContent, issueRequestFormatFor } from 'utils/certificate';
 import { requestAndKeyFields } from './requestAndKeyFields';
@@ -304,6 +305,7 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
 
     const selectedRaProfileUuid = useWatch({ control, name: 'raProfileUuid' });
     const requestType = useWatch({ control, name: 'requestType' });
+    const chosenCertificateType = useWatch({ control, name: 'certificateType' });
     const isRegister = requestType === 'register';
     const raProfileCertificateTypes = selectedRaProfileUuid ? supportedCertificateTypes?.[selectedRaProfileUuid] : undefined;
 
@@ -311,7 +313,14 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
     // only that type, so that set is not offered for a registration.
     const registersForCvcOnly =
         isRegister && raProfileCertificateTypes?.length === 1 && raProfileCertificateTypes[0] === CertificateType.Cvc;
-    const csrAttributeDescriptors = registersForCvcOnly ? [] : requestedCsrAttributeDescriptors;
+    // The attributes of a CVC are fixed, so an RA profile that issues other types as well, and so answers with those of
+    // X.509, does not decide them.
+    let csrAttributeDescriptors = requestedCsrAttributeDescriptors;
+    if (registersForCvcOnly) {
+        csrAttributeDescriptors = [];
+    } else if (chosenCertificateType === CertificateType.Cvc && !isRegister) {
+        csrAttributeDescriptors = CVC_REQUEST_ATTRIBUTE_DESCRIPTORS;
+    }
 
     // A registration needs an X.509 identity, which an RA profile that issues only CVC has none to give.
     useEffect(() => {
@@ -395,7 +404,6 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
     const includeAltKey = useWatch({ control, name: 'includeAltKey' });
     const tokenProfileUuid = useWatch({ control, name: 'tokenProfileUuid' });
     const altTokenProfileUuid = useWatch({ control, name: 'altTokenProfileUuid' });
-    const chosenCertificateType = useWatch({ control, name: 'certificateType' });
     const authorizationSecret = useWatch({ control, name: 'authorizationSecret' });
     // Core decides with String.isBlank(), so an all-whitespace value creates no authorization row —
     // treat it as unchallenged here too, or the operator would see a challenge-gated form for a
