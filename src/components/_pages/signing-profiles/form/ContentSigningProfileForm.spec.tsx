@@ -1425,7 +1425,7 @@ test.describe('SigningProfileForm - save refusal', () => {
         await expect(page.getByRole('tab', { name: TAB_CONTENT_SIGNING })).toHaveAttribute('aria-selected', 'true');
     });
 
-    test('shows the refusal of a save on neither profile once the operator has opened another', async ({ mount, page }) => {
+    test('shows the refusal of an abandoned save on neither profile, even once the operator returns', async ({ mount, page }) => {
         const saveProblem = { detail: 'Refused.', causes: [{ name: 'reason', reason: 'The reason cannot be parsed.' }] };
         await mount(
             <ContentSigningProfileFormTestWrapper
@@ -1441,6 +1441,12 @@ test.describe('SigningProfileForm - save refusal', () => {
         await page.getByRole('button', { name: 'Answer held saves' }).click();
 
         await expect(page.getByRole('button', { name: 'Update', exact: true })).toBeVisible();
+        await expect(page.getByTestId('save-refused')).toHaveCount(0);
+        await expect(page.getByText('The reason cannot be parsed.')).toHaveCount(0);
+
+        await page.getByRole('link', { name: 'Edit DocumentSigning' }).click();
+
+        await expect(page.locator('#signingProfileName')).toHaveValue('DocumentSigning');
         await expect(page.getByTestId('save-refused')).toHaveCount(0);
         await expect(page.getByText('The reason cannot be parsed.')).toHaveCount(0);
     });

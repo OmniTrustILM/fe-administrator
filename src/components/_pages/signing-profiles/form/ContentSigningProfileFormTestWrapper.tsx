@@ -58,7 +58,7 @@ export interface CoreAnswers {
     timestampSourcesPending?: boolean;
     /** Profile the detail fetch returns. */
     editedProfile?: SigningProfileDto;
-    /** Profile a link on the page opens for editing, while the form stays mounted. */
+    /** Profile a link on the page opens for editing, while the form stays mounted. A second link returns to the edited profile. */
     linkedProfile?: SigningProfileDto;
     /** Profile the route edits while its detail fetch stays unanswered. */
     pendingProfileUuid?: string;
@@ -206,6 +206,9 @@ export function ContentSigningProfileFormTestWrapper({ core }: Readonly<{ core: 
                     <Route path="/signingprofiles/edit/:id" element={<SigningProfileForm />} />
                 </Routes>
                 {linkedProfile && <Link to={`/signingprofiles/edit/${linkedProfile.uuid}`}>Edit {linkedProfile.name}</Link>}
+                {linkedProfile && editedProfile && (
+                    <Link to={`/signingprofiles/edit/${editedProfile.uuid}`}>Edit {editedProfile.name}</Link>
+                )}
             </MemoryRouter>
             {core.holdsSaveAnswers && (
                 <button

@@ -13,10 +13,11 @@ export const getAttributeEditorDeletedAttributesKey = <TId extends string>(id: T
 
 /**
  * The form key whose error the editor shows beside an attribute: a file attribute's content, else the attribute's own key. It is
- * undefined for a hidden attribute, which the editor keeps off the page.
+ * undefined for a hidden attribute, which the editor keeps off the page, and for a code block, whose editor shows no error.
  */
 export function getAttributeEditorErrorKey(id: string, descriptor: AttributeDescriptorModel): string | undefined {
     if ('properties' in descriptor && descriptor.properties?.visible === false) return undefined;
+    if ('contentType' in descriptor && descriptor.contentType === AttributeContentType.Codeblock) return undefined;
     const key = getAttributeEditorAttributeKey(id, descriptor.name);
     return 'contentType' in descriptor && descriptor.contentType === AttributeContentType.File ? `${key}.content` : key;
 }

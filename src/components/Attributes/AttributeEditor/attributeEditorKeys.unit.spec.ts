@@ -45,4 +45,12 @@ describe('AttributeEditor form keys', () => {
         // then
         expect(hiddenKey).toBeUndefined();
     });
+
+    test('gives a code block no error key, because its editor shows no error', () => {
+        // when
+        const codeBlockKey = getAttributeEditorErrorKey('token', descriptor(AttributeContentType.Codeblock));
+
+        // then
+        expect(codeBlockKey).toBeUndefined();
+    });
 });

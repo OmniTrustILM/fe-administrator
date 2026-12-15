@@ -157,6 +157,9 @@ export default function SigningProfileForm() {
         if (id) dispatch(signingProfileActions.getSigningProfile({ uuid: id }));
     }, [dispatch, id]);
 
+    // Opening another profile abandons the sent save, so its refusal marks no form, even after the operator comes back.
+    useEffect(() => setSentSave(undefined), [id]);
+
     // The form takes the profile's values once per profile, so a later reload keeps the operator's edits.
     const resetForIdRef = useRef<string | undefined>(undefined);
     useEffect(() => {
