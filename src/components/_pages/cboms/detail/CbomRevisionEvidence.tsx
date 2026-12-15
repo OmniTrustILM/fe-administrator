@@ -2,7 +2,7 @@ import Badge, { type BadgeColor } from 'components/Badge';
 import CustomTable, { type TableDataRow, type TableHeader } from 'components/CustomTable';
 import Widget from 'components/Widget';
 import { Link } from 'react-router';
-import { type CbomRevisionEvidenceDto, CbomRevisionEvidenceDtoStatusEnum, type CryptographicAssetEvidenceDto } from 'types/openapi';
+import { type CbomRevisionEvidenceDto, CbomRevisionEvidenceStatus, type CryptographicAssetEvidenceDto } from 'types/openapi';
 
 const headers: TableHeader[] = [
     { id: 'asset', content: 'Asset type' },
@@ -12,13 +12,13 @@ const headers: TableHeader[] = [
     { id: 'assessed', content: 'Assessed in' },
 ];
 
-const statuses: Record<CbomRevisionEvidenceDtoStatusEnum, { color: BadgeColor; label: string }> = {
-    [CbomRevisionEvidenceDtoStatusEnum.Historical]: { color: 'secondary', label: 'Historical' },
-    [CbomRevisionEvidenceDtoStatusEnum.Unverified]: { color: 'warning', label: 'Unverified' },
-    [CbomRevisionEvidenceDtoStatusEnum.ConfirmedRemoved]: { color: 'info', label: 'Confirmed removal' },
+const statuses: Partial<Record<string, { color: BadgeColor; label: string }>> = {
+    [CbomRevisionEvidenceStatus.Historical]: { color: 'secondary', label: 'Historical' },
+    [CbomRevisionEvidenceStatus.Unverified]: { color: 'warning', label: 'Unverified' },
+    [CbomRevisionEvidenceStatus.ConfirmedRemoved.toLowerCase()]: { color: 'info', label: 'Confirmed removal' },
 };
 
-function RevisionLink({ uuid, version }: Readonly<{ uuid?: string; version?: number }>) {
+function RevisionLink({ uuid, version }: Readonly<{ uuid?: string | null; version?: number | null }>) {
     const label = version == null ? undefined : `Revision ${version}`;
     return uuid ? <Link to={`/cboms/detail/${uuid}`}>{label ?? 'CBOM revision'}</Link> : (label ?? '—');
 }
@@ -43,7 +43,7 @@ export default function CbomRevisionEvidence({
     if (!evidence.length && !truncated) return null;
 
     const rows: TableDataRow[] = evidence.map((item, index) => {
-        const status = item.status ? statuses[item.status] : undefined;
+        const status = statuses[item.status?.replaceAll('_', '').toLowerCase() ?? ''];
         return {
             id: index,
             columns: [

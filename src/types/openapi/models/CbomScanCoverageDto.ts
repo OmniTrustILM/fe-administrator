@@ -11,29 +11,54 @@
  */
 
 /**
- * Recognized producer declarations for this revision
+ * A recognized coverage declaration from the selected CBOM revision. Missing or incomplete coverage cannot confirm removal
  * @export
  * @interface CbomScanCoverageDto
  */
 export interface CbomScanCoverageDto {
     /**
+     * Producer coverage category, or location for an exact occurrence target
      * @type {string}
      * @memberof CbomScanCoverageDto
      */
-    kind?: string;
+    kind: CbomScanCoverageDtoKindEnum;
     /**
+     * A recognized category scope such as loopback or filesystem_root, or the exact TCP endpoint or filesystem path for kind location. Null when the producer scope is unrecognized
      * @type {string}
      * @memberof CbomScanCoverageDto
      */
-    scope?: string;
+    scope?: string | null;
     /**
+     * Coverage outcome. Only complete exact coverage without conflicting incomplete coverage can confirm removal if the occurrence is omitted
      * @type {string}
      * @memberof CbomScanCoverageDto
      */
-    outcome?: string;
+    outcome: CbomScanCoverageDtoOutcomeEnum;
     /**
+     * Recognized producer reason codes, such as cancelled or timeout. May be empty
      * @type {Array<string>}
      * @memberof CbomScanCoverageDto
      */
-    reasons?: Array<string>;
+    reasons: Array<string>;
+}
+
+/**
+ * @export
+ * @enum {string}
+ */
+export enum CbomScanCoverageDtoKindEnum {
+    Network = 'network',
+    Filesystem = 'filesystem',
+    Location = 'location',
+}
+/**
+ * @export
+ * @enum {string}
+ */
+export enum CbomScanCoverageDtoOutcomeEnum {
+    Complete = 'complete',
+    Partial = 'partial',
+    Failed = 'failed',
+    Excluded = 'excluded',
+    Unknown = 'unknown',
 }

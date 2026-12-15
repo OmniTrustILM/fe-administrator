@@ -110,13 +110,13 @@ export interface CryptographicAssetDetailDto {
      * @type {Array<CbomRevisionEvidenceDto>}
      * @memberof CryptographicAssetDetailDto
      */
-    revisionEvidence?: Array<CbomRevisionEvidenceDto>;
+    revisionEvidence: Array<CbomRevisionEvidenceDto>;
     /**
      * Whether more accessible revision evidence exists
      * @type {boolean}
      * @memberof CryptographicAssetDetailDto
      */
-    revisionEvidenceTruncated?: boolean;
+    revisionEvidenceTruncated: boolean;
     /**
      * Object identifiers producers attached to this asset; may be empty
      * @type {Array<CryptographicAssetOidDto>}

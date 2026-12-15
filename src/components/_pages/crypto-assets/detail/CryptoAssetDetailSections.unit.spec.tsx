@@ -9,7 +9,7 @@ import type {
     PqcExplanationStepDto,
     PqcReferencedAssetDto,
 } from 'types/openapi';
-import { CryptographicAssetType, PqcExplanationStepOutcome, PqcVerdict } from 'types/openapi';
+import { CbomRevisionEvidenceStatus, CryptographicAssetType, PqcExplanationStepOutcome, PqcVerdict } from 'types/openapi';
 import { dateFormatter } from 'utils/dateUtil';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { setupReactActEnvironment } from '../../test-utils/reactActEnvironment';
@@ -113,6 +113,8 @@ const detail = (overrides: Partial<CryptographicAssetDetailDto> = {}): Cryptogra
     normalizedFields: { algorithmFamily: 'RSA', primitive: 'signature', parameterSet: '2048' },
     electedPayload,
     sources: [source(), disagreeingSource],
+    revisionEvidence: [],
+    revisionEvidenceTruncated: false,
     oids: [
         { oid: '1.2.840.113549.1.1.11', refuted: false },
         { oid: '2.16.840.1.101.3.4.2.1', refuted: true },
@@ -705,7 +707,15 @@ describe('crypto asset detail sections', () => {
             await render(
                 <CryptoAssetSources
                     detail={detail({
-                        revisionEvidence: [{ observedCbomUuid: 'prior-revision', evidence: { location: 'tcp://127.0.0.1:443' } }],
+                        revisionEvidence: [
+                            {
+                                assetUuid: 'asset-1',
+                                observedCbomUuid: 'prior-revision',
+                                observedVersion: 1,
+                                status: CbomRevisionEvidenceStatus.Unverified,
+                                evidence: { location: 'tcp://127.0.0.1:443' },
+                            },
+                        ],
                     })}
                 />,
             );

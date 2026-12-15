@@ -12,7 +12,7 @@ import {
     AttributeContentType,
     AttributeType,
     AttributeVersion,
-    CbomRevisionEvidenceDtoStatusEnum,
+    CbomRevisionEvidenceStatus,
     type CryptographicAssetDetailDto,
     CryptographicAssetType,
     PqcVerdict,
@@ -65,6 +65,8 @@ const loadedAsset: CryptographicAssetDetailDto = {
     quarantined: false,
     customAttributes: [],
     sources: [],
+    revisionEvidence: [],
+    revisionEvidenceTruncated: false,
     oids: [],
 };
 
@@ -144,31 +146,36 @@ describe('CryptoAssetDetail', () => {
         expect(one(explanationWidget)).toBeNull();
     });
 
-    test('shows historical evidence beside current sources with its exact observing revision', async () => {
-        const assetDetail = {
-            ...loadedAsset,
-            revisionEvidence: [
-                {
-                    assetUuid: 'asset-1',
-                    observedCbomUuid: 'prior-revision',
-                    observedVersion: 4,
-                    status: CbomRevisionEvidenceDtoStatusEnum.Historical,
-                    evidence: { location: '', line: 12, offset: 0, symbol: 'configure' },
-                },
-            ],
-        };
+    test.each([CbomRevisionEvidenceStatus.Historical, 'HISTORICAL'])(
+        'shows %s evidence beside current sources with its exact observing revision',
+        async (status) => {
+            const assetDetail = {
+                ...loadedAsset,
+                revisionEvidence: [
+                    {
+                        assetUuid: 'asset-1',
+                        observedCbomUuid: 'prior-revision',
+                        observedVersion: 4,
+                        assessedCbomUuid: null,
+                        assessedVersion: null,
+                        status,
+                        evidence: { location: '', line: 12, offset: 0, symbol: 'configure' },
+                    },
+                ],
+            };
 
-        await render(storeWith({ assetDetail }));
+            await render(storeWith({ assetDetail }));
 
-        expect(widgetTitles()).toContain('Current source CBOMs');
-        const evidence = one('[data-testid="cbom-revision-evidence"]');
-        expect(evidence?.textContent).toContain('Historical');
-        expect(evidence?.textContent).toContain('Line 12');
-        expect(evidence?.textContent).toContain('Offset 0');
-        expect(evidence?.textContent).toContain('configure');
-        expect(evidence?.querySelector('a')?.getAttribute('href')).toBe('/cboms/detail/prior-revision');
-        expect(evidence?.querySelectorAll('a')).toHaveLength(1);
-    });
+            expect(widgetTitles()).toContain('Current source CBOMs');
+            const evidence = one('[data-testid="cbom-revision-evidence"]');
+            expect(evidence?.textContent).toContain('Historical');
+            expect(evidence?.textContent).toContain('Line 12');
+            expect(evidence?.textContent).toContain('Offset 0');
+            expect(evidence?.textContent).toContain('configure');
+            expect(evidence?.querySelector('a')?.getAttribute('href')).toBe('/cboms/detail/prior-revision');
+            expect(evidence?.querySelectorAll('a')).toHaveLength(1);
+        },
+    );
 
     test('the attributes tab shows saved content and loads the editor for this asset', async () => {
         const customAttributes = [

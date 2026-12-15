@@ -124,19 +124,19 @@ export interface CbomDetailDto {
      * @type {Array<CbomScanCoverageDto>}
      * @memberof CbomDetailDto
      */
-    scanCoverage?: Array<CbomScanCoverageDto>;
+    scanCoverage: Array<CbomScanCoverageDto>;
     /**
      * Prior observations and their status for this revision
      * @type {Array<CbomRevisionEvidenceDto>}
      * @memberof CbomDetailDto
      */
-    revisionEvidence?: Array<CbomRevisionEvidenceDto>;
+    revisionEvidence: Array<CbomRevisionEvidenceDto>;
     /**
      * Whether more accessible revision evidence exists
      * @type {boolean}
      * @memberof CbomDetailDto
      */
-    revisionEvidenceTruncated?: boolean;
+    revisionEvidenceTruncated: boolean;
     /**
      * Custom attribute content assigned to this CBOM
      * @type {Array<ResponseAttribute>}

@@ -165,6 +165,7 @@ models/CbomContributedAssetDto.ts
 models/CbomDetailDto.ts
 models/CbomDto.ts
 models/CbomRevisionEvidenceDto.ts
+models/CbomRevisionEvidenceStatus.ts
 models/CbomScanCoverageDto.ts
 models/CbomSyncSkipDto.ts
 models/CbomSyncSkipState.ts

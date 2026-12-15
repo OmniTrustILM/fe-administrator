@@ -14,7 +14,9 @@ import {
     AttributeType,
     AttributeVersion,
     type CbomDetailDto,
-    CbomRevisionEvidenceDtoStatusEnum,
+    CbomRevisionEvidenceStatus,
+    CbomScanCoverageDtoKindEnum,
+    CbomScanCoverageDtoOutcomeEnum,
     Resource,
 } from 'types/openapi';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -224,9 +226,19 @@ describe('CBOM detail attributes', () => {
     test('the overview shows failed coverage and prior listener observations by revision and assessment', async () => {
         await render([], 'overview', {
             scanCoverage: [
-                { kind: 'network', scope: 'loopback', outcome: 'failed', reasons: ['cancelled'] },
-                { kind: 'location', scope: 'tcp://192.0.2.1:8443', outcome: 'complete' },
-                { kind: 'filesystem', outcome: 'unknown', reasons: [] },
+                {
+                    kind: CbomScanCoverageDtoKindEnum.Network,
+                    scope: 'loopback',
+                    outcome: CbomScanCoverageDtoOutcomeEnum.Failed,
+                    reasons: ['cancelled'],
+                },
+                {
+                    kind: CbomScanCoverageDtoKindEnum.Location,
+                    scope: 'tcp://192.0.2.1:8443',
+                    outcome: CbomScanCoverageDtoOutcomeEnum.Complete,
+                    reasons: [],
+                },
+                { kind: CbomScanCoverageDtoKindEnum.Filesystem, scope: null, outcome: CbomScanCoverageDtoOutcomeEnum.Unknown, reasons: [] },
             ],
             revisionEvidence: [
                 {
@@ -236,7 +248,7 @@ describe('CBOM detail attributes', () => {
                     observedVersion: 1,
                     assessedCbomUuid: 'cbom-v2',
                     assessedVersion: 2,
-                    status: CbomRevisionEvidenceDtoStatusEnum.Unverified,
+                    status: CbomRevisionEvidenceStatus.Unverified,
                     evidence: { location: 'tcp://127.0.0.1:443' },
                 },
                 {
@@ -246,7 +258,7 @@ describe('CBOM detail attributes', () => {
                     observedVersion: 2,
                     assessedCbomUuid: 'cbom-v3',
                     assessedVersion: 3,
-                    status: CbomRevisionEvidenceDtoStatusEnum.ConfirmedRemoved,
+                    status: CbomRevisionEvidenceStatus.ConfirmedRemoved,
                     evidence: { location: 'tcp://192.0.2.1:8443' },
                 },
             ],

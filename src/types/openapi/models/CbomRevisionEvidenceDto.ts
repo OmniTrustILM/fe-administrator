@@ -10,10 +10,10 @@
  * Do not edit the class manually.
  */
 
-import type { CryptographicAssetEvidenceDto } from './';
+import type { CbomRevisionEvidenceStatus, CryptographicAssetEvidenceDto } from './';
 
 /**
- * Prior observations attributed to their original CBOM revisions
+ * A previously reported occurrence and the revision that assessed it, if available
  * @export
  * @interface CbomRevisionEvidenceDto
  */
@@ -23,52 +23,45 @@ export interface CbomRevisionEvidenceDto {
      * @type {string}
      * @memberof CbomRevisionEvidenceDto
      */
-    assetUuid?: string;
+    assetUuid: string;
     /**
+     * Retained asset type as a lowercased code
      * @type {string}
      * @memberof CbomRevisionEvidenceDto
      */
-    assetName?: string;
+    assetName?: string | null;
     /**
+     * Identifier of the CBOM revision that reported the occurrence
      * @type {string}
      * @memberof CbomRevisionEvidenceDto
      */
-    observedCbomUuid?: string;
+    observedCbomUuid: string;
     /**
+     * Version of the CBOM revision that reported the occurrence
      * @type {number}
      * @memberof CbomRevisionEvidenceDto
      */
-    observedVersion?: number;
+    observedVersion: number;
     /**
-     * Revision that assessed the observation, if available
+     * Identifier of the revision that assessed the observation, if available
      * @type {string}
      * @memberof CbomRevisionEvidenceDto
      */
-    assessedCbomUuid?: string;
+    assessedCbomUuid?: string | null;
     /**
-     * Version that assessed the observation, if available
+     * Version of the revision that assessed the observation, if available
      * @type {number}
      * @memberof CbomRevisionEvidenceDto
      */
-    assessedVersion?: number;
+    assessedVersion?: number | null;
     /**
-     * @type {string}
+     * @type {CbomRevisionEvidenceStatus}
      * @memberof CbomRevisionEvidenceDto
      */
-    status?: CbomRevisionEvidenceDtoStatusEnum;
+    status: CbomRevisionEvidenceStatus;
     /**
      * @type {CryptographicAssetEvidenceDto}
      * @memberof CbomRevisionEvidenceDto
      */
-    evidence?: CryptographicAssetEvidenceDto;
-}
-
-/**
- * @export
- * @enum {string}
- */
-export enum CbomRevisionEvidenceDtoStatusEnum {
-    Historical = 'HISTORICAL',
-    Unverified = 'UNVERIFIED',
-    ConfirmedRemoved = 'CONFIRMED_REMOVED',
+    evidence: CryptographicAssetEvidenceDto;
 }

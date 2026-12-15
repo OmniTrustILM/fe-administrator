@@ -92,6 +92,7 @@ export * from './CbomContributedAssetDto';
 export * from './CbomDetailDto';
 export * from './CbomDto';
 export * from './CbomRevisionEvidenceDto';
+export * from './CbomRevisionEvidenceStatus';
 export * from './CbomScanCoverageDto';
 export * from './CbomSyncSkipDto';
 export * from './CbomSyncSkipState';
