@@ -187,3 +187,61 @@ test.describe('CustomAttributeWidget without permission to change', () => {
         await expect(component.getByText('Add custom attribute')).toHaveCount(0);
     });
 });
+
+test.describe('CustomAttributeWidget when Core refuses the definitions', () => {
+    const attributes = [
+        {
+            uuid: 'attr-1',
+            name: 'testAttr',
+            label: 'Test Attribute',
+            type: AttributeType.Custom,
+            contentType: AttributeContentType.String,
+            content: [{ data: 'initial' }],
+        },
+    ] as any;
+
+    test('lists the definitions of the resource', async ({ mount }) => {
+        const component = await mount(<CustomAttributeWidgetMountHarness attributes={attributes} />);
+
+        await expect(component.getByTestId('listed-definitions')).toContainText('listResourceCustomAttributes');
+    });
+
+    test('shows the values read-only and names the missing Members permission after a 403', async ({ mount }) => {
+        const component = await mount(<CustomAttributeWidgetMountHarness attributes={attributes} definitionsErrorStatus={403} />);
+
+        await expect(component.getByText('initial')).toBeVisible();
+        await expect(component.getByText('You need the Members permission on Attribute.')).toBeVisible();
+        await expect(component.getByTestId('edit-button')).toHaveCount(0);
+        await expect(component.getByText('Add custom attribute')).toHaveCount(0);
+    });
+
+    test('keeps the values read-only after a 403 when the change permission is granted', async ({ mount }) => {
+        const component = await mount(
+            <CustomAttributeWidgetMountHarness
+                attributes={attributes}
+                definitionsErrorStatus={403}
+                requires={{ available: true, hidden: false, loading: false }}
+            />,
+        );
+
+        await expect(component.getByText('You need the Members permission on Attribute.')).toBeVisible();
+        await expect(component.getByTestId('edit-button')).toHaveCount(0);
+    });
+
+    test('stays editable after a failure other than a 403', async ({ mount }) => {
+        const component = await mount(<CustomAttributeWidgetMountHarness attributes={attributes} definitionsErrorStatus={500} />);
+
+        await expect(component.getByTestId('edit-button')).toHaveCount(1);
+        await expect(component.getByText('You need the Members permission on Attribute.')).toHaveCount(0);
+    });
+
+    test('names the change permission before Members when both are missing', async ({ mount }) => {
+        const denied = { available: false, hidden: false, loading: false, reason: 'You need the Update permission on Certificates.' };
+        const component = await mount(
+            <CustomAttributeWidgetMountHarness attributes={attributes} definitionsErrorStatus={403} requires={denied} />,
+        );
+
+        await expect(component.getByText('You need the Update permission on Certificates.')).toBeVisible();
+        await expect(component.getByText('You need the Members permission on Attribute.')).toHaveCount(0);
+    });
+});

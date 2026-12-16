@@ -1,9 +1,11 @@
 import { MemoryRouter } from 'react-router';
 import { Provider } from 'react-redux';
-import { createMockStore } from 'utils/test-helpers';
+import { useMemo } from 'react';
+import { useRecordingStore } from 'utils/test-helpers';
+import { actions as customAttributesActions } from 'ducks/customAttributes';
 import CustomAttributeWidget from './index';
 import type { AttributeResponseModel, CustomAttributeModel } from 'types/attributes';
-import { Resource, AttributeType, AttributeContentType } from 'types/openapi';
+import { Resource, AttributeType, AttributeContentType, ResourceAction, PlatformEnum } from 'types/openapi';
 import type { Availability } from 'utils/availability';
 
 function minimalDescriptor(overrides: Partial<CustomAttributeModel> = {}): CustomAttributeModel {
@@ -25,6 +27,8 @@ function minimalDescriptor(overrides: Partial<CustomAttributeModel> = {}): Custo
     } as CustomAttributeModel;
 }
 
+const DEFAULT_DESCRIPTORS = [minimalDescriptor()];
+
 type HarnessProps = {
     resource?: Resource;
     resourceUuid?: string;
@@ -32,6 +36,7 @@ type HarnessProps = {
     className?: string;
     availableAttributes?: CustomAttributeModel[];
     requires?: Availability;
+    definitionsErrorStatus?: number;
 };
 
 /**
@@ -43,18 +48,30 @@ export default function CustomAttributeWidgetMountHarness({
     resourceUuid = 'test-resource-uuid',
     attributes,
     className,
-    availableAttributes = [minimalDescriptor()],
+    availableAttributes = DEFAULT_DESCRIPTORS,
     requires,
+    definitionsErrorStatus,
 }: Readonly<HarnessProps>) {
-    const store = createMockStore({
-        customAttributes: {
-            resourceCustomAttributes: availableAttributes,
-            resourceCustomAttributesContents: [],
-            secondaryResourceCustomAttributes: [],
-            isFetchingResourceCustomAttributes: false,
-            isUpdatingContent: false,
-        },
-    });
+    const preloaded = useMemo(
+        () => ({
+            enums: {
+                platformEnums: {
+                    [PlatformEnum.Resource]: { [Resource.Attributes]: { code: Resource.Attributes, label: 'Attribute' } },
+                    [PlatformEnum.ResourceAction]: { [ResourceAction.Members]: { code: ResourceAction.Members, label: 'Members' } },
+                },
+            },
+            customAttributes: {
+                resourceCustomAttributes: availableAttributes,
+                resourceCustomAttributesContents: [],
+                secondaryResourceCustomAttributes: [],
+                isFetchingResourceCustomAttributes: false,
+                isUpdatingContent: false,
+                resourceCustomAttributesErrorStatus: definitionsErrorStatus,
+            },
+        }),
+        [definitionsErrorStatus, availableAttributes],
+    );
+    const { store, dispatched } = useRecordingStore(preloaded as never, customAttributesActions.listResourceCustomAttributes);
     return (
         <Provider store={store}>
             <MemoryRouter>
@@ -65,6 +82,7 @@ export default function CustomAttributeWidgetMountHarness({
                     className={className}
                     requires={requires}
                 />
+                <pre data-testid="listed-definitions">{JSON.stringify(dispatched)}</pre>
             </MemoryRouter>
         </Provider>
     );

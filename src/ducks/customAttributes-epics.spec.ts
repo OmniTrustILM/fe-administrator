@@ -412,6 +412,21 @@ describe('customAttributes epics', () => {
         expect((failure[0] as any).payload.status).toBe(403);
     });
 
+    test('listResourceCustomAttributes refused with 403 raises no toast and clears the widget lock', async () => {
+        const refusal = new AjaxError('forbidden', { status: 403, response: { message: 'Access Denied' } } as never, {} as never);
+
+        const emitted = await runEpic(EpicIndex.ListResourceCustomAttributes, slice.actions.listResourceCustomAttributes(Resource.Vaults), {
+            depsOverrides: { customAttributes: { getResourceCustomAttributes: () => throwError(() => refusal) } as any },
+            takeCount: 2,
+        });
+
+        expect(emitted.map((action) => action.type)).toEqual([
+            slice.actions.listResourceCustomAttributesFailure.type,
+            userInterfaceActions.removeWidgetLock.type,
+        ]);
+        expect(emitted[1]).toEqual(userInterfaceActions.removeWidgetLock(LockWidgetNameEnum.CustomAttributeWidget));
+    });
+
     test('loadMultipleResourceCustomAttributes marks a resource whose request fails as failed and reports the error', async () => {
         const error = new Error('secret failed');
         const emitted = await runEpic(
