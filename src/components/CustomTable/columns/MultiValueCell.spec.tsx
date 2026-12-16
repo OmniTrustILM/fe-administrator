@@ -20,9 +20,13 @@ test.describe('MultiValueCell', () => {
 
         for (const length of LENGTHS) {
             const cell = page.getByTestId(`cell-${length}`);
-            await expect(cell).toContainText('+1');
-            const box = await cell.boundingBox();
-            expect(box?.width ?? Number.POSITIVE_INFINITY).toBeLessThanOrEqual(160);
+            const first = cell.getByText('x'.repeat(length), { exact: true });
+            const pill = page.getByTestId(`cell-${length}-overflow`);
+            await expect(pill).toContainText('+1');
+            await expect(first).toBeVisible();
+            const [cellBox, firstBox, pillBox] = await Promise.all([cell.boundingBox(), first.boundingBox(), pill.boundingBox()]);
+            expect(firstBox!.width).toBeGreaterThan(0);
+            expect(pillBox!.x + pillBox!.width).toBeLessThanOrEqual(cellBox!.x + cellBox!.width + 0.5);
         }
     });
 });
