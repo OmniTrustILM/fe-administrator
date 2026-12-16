@@ -1,0 +1,42 @@
+@media (any-pointer: fine) {
+    :root:has(.christmas-scene) {
+        --christmas-arrow: url("./artwork/holiday-arrow.png") 2 1, auto;
+        --christmas-hand: url("./artwork/holiday-hand.png") 11 2, pointer;
+    }
+
+    :where(:root:has(.christmas-scene)) body {
+        cursor: var(--christmas-arrow);
+    }
+
+    :where(:root:has(.christmas-scene)) :where(p, td, th):not(:where(a, button, [role="button"], .cursor-pointer) *) {
+        cursor: auto;
+    }
+
+    :where(:root:has(.christmas-scene))
+        :is(a[href], button:enabled, summary, .cursor-pointer):where(
+            :not([aria-disabled="true"], .cursor-default, .cursor-grab, .cursor-grabbing, .cursor-help, .cursor-not-allowed)
+        ) {
+        cursor: var(--christmas-hand);
+    }
+
+    :where(:root:has(.christmas-scene))
+        :is(
+            input:not([type]),
+            input:is([type="text"], [type="search"], [type="email"], [type="tel"], [type="url"], [type="password"], [type="number"]),
+            textarea,
+            [contenteditable]:not([contenteditable="false"])
+        ):not(:disabled) {
+        cursor: text;
+    }
+
+    :where(:root:has(.christmas-scene)) :is(button:disabled, input:disabled, textarea:disabled) {
+        cursor: not-allowed;
+    }
+}
+
+@media (forced-colors: active) {
+    :root:has(.christmas-scene) {
+        --christmas-arrow: auto;
+        --christmas-hand: pointer;
+    }
+}

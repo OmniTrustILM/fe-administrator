@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router';
 import { Menu } from 'lucide-react';
 import BrandLogo from 'components/BrandLogo';
 import Dropdown from 'components/Dropdown';
+import ChristmasMode from 'components/Layout/ChristmasMode';
 import ThemeToggle from 'components/ThemeToggle';
 import NotificationsOverview from 'components/_pages/notifications/overview';
 
@@ -28,6 +29,7 @@ function Header({ sidebarToggle }: Readonly<Props>) {
             <Link to="/dashboard" data-testid="header-logo-link">
                 <BrandLogo defaultLight={reversedLogo} defaultDark={reversedLogo} alt="Logo" className="h-9" dataTestId="header-logo" />
             </Link>
+            <ChristmasMode />
             <div className="flex items-center gap-2">
                 {!!profile && (
                     <Dropdown
