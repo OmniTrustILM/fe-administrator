@@ -80,7 +80,6 @@ function formatBadgeDataValue(v: unknown, field: FieldData | undefined, platform
         }
         const own = readableLabel(record);
         if (own !== undefined) return own;
-        // Only the identifier it was saved under: the matching option names it, else the identifier itself does.
         const identifier = record.reference ?? record.uuid ?? record.value;
         if (identifier == null) return toDisplayString(v);
         return matchedOptionLabel(identifier, field) ?? toDisplayString(identifier);
@@ -678,20 +677,16 @@ export default function FilterWidgetRuleAction({
         // this effect is for updating the actions when the ExecutionsList is passed
         if (!ExecutionsList) return;
 
-        const isActionDataObject = ExecutionsList.some((a) => typeof a.data === 'object');
-        if (!isActionDataObject) {
-            setActions(ExecutionsList);
-            return;
-        }
-
         const updatedActions = ExecutionsList.map((action) => {
-            if (typeof action.data !== 'object') return action;
-
             const thisCurrentField = findFieldDef(availableFilters, action.fieldSource, action.fieldIdentifier);
             if (!thisCurrentField) return action;
 
-            if (Array.isArray(action.data) && action.data.every((v) => typeof v === 'string')) {
-                const mappedData = action.data.map((v) => {
+            // Core returns a multi-value custom attribute holding a single value as a scalar.
+            const data = thisCurrentField.multiValue && typeof action.data === 'string' ? [action.data] : action.data;
+            if (typeof data !== 'object') return action;
+
+            if (Array.isArray(data) && data.every((v) => typeof v === 'string')) {
+                const mappedData = data.map((v) => {
                     if (!Array.isArray(thisCurrentField.value)) return { label: v, value: v };
 
                     const matched = (thisCurrentField.value as unknown[]).find((f) => {

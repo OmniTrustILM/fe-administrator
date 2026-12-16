@@ -619,6 +619,18 @@ test.describe('FilterWidgetRuleAction', () => {
         expect(firstAction(updates.at(-1)!).data).toEqual(['beta']);
     });
 
+    test('keeps a saved multi-value custom action that holds one value as a removable chip', async ({ mount, page }) => {
+        await mountWithExecution(mount, {
+            source: FilterFieldSource.Custom,
+            fieldDef: { ...customAttrFieldDef, multiValue: true },
+            fieldIdentifier: 'customAttr',
+            data: 'r1',
+        });
+
+        await expect(page.getByTestId('filter-value-chip')).toHaveText(['Option One']);
+        await expect(page.getByRole('button', { name: 'Remove Option One from Custom Attr', exact: true })).toBeVisible();
+    });
+
     test('emits the remaining references when a value is removed from a saved reference list', async ({ mount, page }) => {
         const updates: unknown[][] = [];
         await mountWithExecution(mount, {

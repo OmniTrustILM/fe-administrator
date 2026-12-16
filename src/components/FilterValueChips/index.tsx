@@ -32,7 +32,11 @@ function FilterValueChips({ values, filterLabel, onRemoveValue, focusIndex, onFo
         if (focusIndex === undefined) return;
         const buttons = containerRef.current?.querySelectorAll('button');
         if (!buttons?.length) return;
-        buttons[Math.min(focusIndex, buttons.length - 1)].focus();
+        const active = document.activeElement;
+        // A slow save brings the chips back after the user may have moved on; focus is only restored if it was lost.
+        if (!active || active === document.body || containerRef.current?.contains(active)) {
+            buttons[Math.min(focusIndex, buttons.length - 1)].focus();
+        }
         onFocusPlaced?.();
     }, [focusIndex, values, onFocusPlaced]);
 

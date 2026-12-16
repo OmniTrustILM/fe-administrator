@@ -18,4 +18,15 @@ test.describe('ConditionAndSetFieldExecutionItemsViewer', () => {
         await expect(page.getByTestId('current-filters')).toContainText('Bob');
         expect(await ownerValues(page)).toEqual(['Alice', 'Bob']);
     });
+
+    test('keeps the available filters it fetched when the condition is read again', async ({ mount, page }) => {
+        await mount(<ConditionItemsViewerWithStore />);
+        await expect(page.getByTestId('filter-fetches')).toHaveText('1');
+
+        await page.getByTestId('remove-bob-locally').click();
+        await page.getByTestId('refetch-condition').click();
+        await expect(page.getByTestId('current-filters')).toContainText('Bob');
+
+        await expect(page.getByTestId('filter-fetches')).toHaveText('1');
+    });
 });
