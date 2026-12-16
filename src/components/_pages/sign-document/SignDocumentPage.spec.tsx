@@ -426,7 +426,6 @@ test.describe('SignDocumentPage', () => {
         const component = await mount(<SignDocumentPageTestWrapper core={core} route={`/signdocument/${placingProfile.uuid}`} />);
         await signContract(component);
 
-        await expect(component.getByTestId('sign-failed')).toContainText('Signing was refused (422).');
         await expect(component.getByTestId('sign-failed')).toContainText('Attribute placementPage is not allowed');
     });
 
@@ -453,7 +452,6 @@ test.describe('SignDocumentPage', () => {
         await signContract(component);
 
         const result = component.getByTestId('sign-failed');
-        await expect(result).toContainText("Item 'contract.pdf': the formatting connector refuses 4 attributes.");
         await expect(result.getByRole('listitem')).toHaveText([
             'Visible Signature — No placement mode is set. Set a value in Visible signature placement.',
             'signatureText — signatureText is blank. Set a value in Visible signature placement: Stamp Page.',

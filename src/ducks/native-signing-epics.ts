@@ -4,7 +4,8 @@ import { catchError, exhaustMap, expand, filter, map, mergeMap, switchMap, takeU
 import { AjaxError } from 'rxjs/ajax';
 import { FilterConditionOperator, FilterFieldSource, SigningWorkflowType } from 'types/openapi';
 import { extractErrorReason } from 'utils/net';
-import { refusalOf } from 'utils/refusal';
+import { joinSentences, refusalOf } from 'utils/refusal';
+import { actions as alertActions } from './alerts';
 import { expiredSessionActions } from './app-redirect';
 import { isEnabledWithIlmNative, isRefusal, type SignDocumentOutcome, slice } from './native-signing';
 
@@ -68,6 +69,14 @@ const listSignableProfiles: AppEpic = (action$, _state$, deps) => {
     );
 };
 
+const unauthorized = 401;
+
+/** A refusal raises Core's summary as an alert; the page shows each cause beside the field it names. An expired session alerts nothing. */
+function refusalAlertActions(outcome: SignDocumentOutcome) {
+    if (outcome.kind !== 'failed' || outcome.status === unauthorized) return [];
+    return [alertActions.error(joinSentences(`Signing was refused (${outcome.status})`, outcome.refusal.detail))];
+}
+
 /** Signs one document at a time, because a second request would be a second signing. */
 const signDocument: AppEpic = (action$, _state$, deps) => {
     return action$.pipe(
@@ -77,12 +86,14 @@ const signDocument: AppEpic = (action$, _state$, deps) => {
                 .signDocument({ signingProfileUuid: action.payload.signingProfileUuid, signDocumentRequestBody: action.payload.request })
                 .pipe(
                     map((response) => slice.actions.signDocumentSuccess({ result: response.results[0] })),
-                    catchError((error) =>
-                        of(
-                            slice.actions.signDocumentFailure({ outcome: failedSignDocumentOutcomeOf(error) }),
+                    catchError((error) => {
+                        const outcome = failedSignDocumentOutcomeOf(error);
+                        return of(
+                            slice.actions.signDocumentFailure({ outcome }),
+                            ...refusalAlertActions(outcome),
                             ...expiredSessionActions(error),
-                        ),
-                    ),
+                        );
+                    }),
                     takeUntil(action$.pipe(filter(slice.actions.clearSignDocumentOutcome.match))),
                 ),
         ),

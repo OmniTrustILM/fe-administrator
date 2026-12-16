@@ -1278,8 +1278,6 @@ test.describe('SigningProfileForm - save refusal', () => {
             page.getByText('No stamp page is set. Set a value in Signature appearance, or allow requests to set it.'),
         ).toBeVisible();
         const alert = page.getByTestId('save-refused');
-        await expect(alert).toContainText('Failed to update Signing Profile.');
-        await expect(alert).toContainText("The formatting connector refuses 4 attributes of Signing Profile 'DocumentSigning'.");
         await expect(alert.getByRole('listitem')).toHaveText([
             'signatureReason — The signature formatting connector does not define signatureReason',
             'The connector no longer serves the family.',
@@ -1299,6 +1297,24 @@ test.describe('SigningProfileForm - save refusal', () => {
 
         await expect(page.getByText('The reason cannot be parsed.')).toHaveCount(0);
         await expect(page.getByRole('button', { name: 'Update', exact: true })).toBeEnabled();
+    });
+
+    test('drops the refusal and shows no error once another connector is chosen', async ({ mount, page }) => {
+        const saveProblem = {
+            detail: 'Refused.',
+            causes: [{ name: 'reason', reason: 'The reason cannot be parsed.' }, { reason: 'The connector no longer serves the family.' }],
+        };
+        await mount(<ContentSigningProfileFormTestWrapper core={{ ...core, editedProfile: savedProfile, saveProblem }} />);
+        await editDescription(page);
+        await update(page);
+        await expect(page.getByTestId('save-refused')).toBeVisible();
+
+        await page.getByTestId('select-contentSigningFormattingConnector-clear').click();
+        await choose(page, 'contentSigningFormattingConnector', 'CAdES Connector');
+
+        await expect(page.getByTestId('save-refused')).toHaveCount(0);
+        await expect(page.getByText('The reason cannot be parsed.')).toHaveCount(0);
+        await expect(page.locator('[aria-invalid="true"]')).toHaveCount(0);
     });
 
     test('shows the reason beside a refused switch', async ({ mount, page }) => {

@@ -96,7 +96,7 @@ export default function SigningProfileForm() {
     const {
         handleSubmit,
         control,
-        formState: { isSubmitting, isValid, isDirty },
+        formState: { isSubmitting, isSubmitted, isValid, isDirty },
         reset,
     } = methods;
     const [workflowType, connectorUuid, familyCode, level] = useWatch({
@@ -130,6 +130,18 @@ export default function SigningProfileForm() {
         [ownRefusal, refusableFields, signingRequestAttributeDescriptors],
     );
     useRefusedFieldErrors(methods, ownRefusal, refusal.byField);
+
+    // Another connector, family or level brings fields the refused save never sent, so its refusal no longer applies. A submitted form
+    // shows the error of every field, so the form returns to unsubmitted: a new field shows its error once edited or saved again.
+    const formattingChoice = `${connectorUuid}|${familyCode}|${level}`;
+    const formattingChoiceSeen = useRef(formattingChoice);
+    useEffect(() => {
+        if (formattingChoiceSeen.current === formattingChoice) return;
+        formattingChoiceSeen.current = formattingChoice;
+        setSentSave(undefined);
+        if (isSubmitted)
+            reset(undefined, { keepValues: true, keepDefaultValues: true, keepDirty: true, keepTouched: true, keepErrors: true });
+    }, [formattingChoice, isSubmitted, reset]);
 
     // The first field a refusal marks may sit on a tab the operator is not looking at. The tab opens once per refusal, when the form first
     // shows a refused field, so a later reload of the fields leaves the tab alone.
@@ -262,12 +274,9 @@ export default function SigningProfileForm() {
                             onlyActiveTabContent={false}
                             tabs={tabs}
                         />
-                        {ownRefusal && (
+                        {ownRefusal && refusal.listed.length > 0 && (
                             <Callout severity="danger" role="alert" dataTestId="save-refused" className="mt-4">
-                                <p className="font-medium">
-                                    {editMode ? 'Failed to update Signing Profile.' : 'Failed to create Signing Profile.'}
-                                </p>
-                                <RefusalCauses detail={ownRefusal.detail} causes={refusal.listed} />
+                                <RefusalCauses causes={refusal.listed} />
                             </Callout>
                         )}
                         <Container className="flex-row justify-end mt-4" gap={4}>

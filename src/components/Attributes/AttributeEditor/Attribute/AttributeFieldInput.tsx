@@ -4,7 +4,7 @@ import { useDispatch } from 'react-redux';
 import { actions as oidActions } from 'ducks/oids';
 import RetryCallout from 'components/RetryCallout';
 import Label from 'components/Label';
-import TextInput, { inputBaseClassName } from 'components/TextInput';
+import TextInput, { inputClassNameFor } from 'components/TextInput';
 import DatePicker from 'components/DatePicker';
 import Switch from 'components/Switch';
 import Editor from 'components/Input/CodeEditor/CodeEditor';
@@ -66,10 +66,7 @@ function StandardInputControl({
     const transformed = transformInputValueForDescriptor(field.value, descriptor);
     const textValue = transformed === undefined || transformed === null ? '' : String(transformed);
     const errorVisible = isAttributeErrorVisible(fieldState, submitCount);
-    const inputClassName = cn(inputBaseClassName, {
-        'border-danger focus:border-danger focus:ring-danger': errorVisible,
-        '!bg-surface': descriptor.properties.readOnly,
-    });
+    const inputClassName = cn(inputClassNameFor(errorVisible), { '!bg-surface': descriptor.properties.readOnly });
 
     if (descriptor.contentType === AttributeContentType.Boolean) {
         return (

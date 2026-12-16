@@ -5,6 +5,7 @@ import { toArray } from 'rxjs/operators';
 import { DocumentTransferMode, SigningProtocol, type SigningProfileListDto, SigningWorkflowType } from 'types/openapi';
 import { describe, expect, test, vi } from 'vitest';
 import epics, { failedSignDocumentOutcomeOf } from './native-signing-epics';
+import { actions as alertActions } from './alerts';
 import { actions as appRedirectActions } from './app-redirect';
 import { actions, isEnabledWithIlmNative, type SingleDocumentRequest } from './native-signing';
 
@@ -168,6 +169,24 @@ describe('signDocument', () => {
         expect(
             await run('signDocument', actions.signDocument({ signingProfileUuid: 'p-1', request }), { nativeSigning: { signDocument } }),
         ).toEqual([actions.signDocumentFailure({ outcome: { kind: 'unknown' } })]);
+    });
+
+    test('alerts with the summary of a refusal', async () => {
+        const detail = "The formatting connector refuses 1 attribute of Signing Profile 'PAdES invoices'.";
+        const signDocument = () =>
+            throwError(() => ajaxError(422, { detail, causes: [{ name: 'placementPage', reason: 'Set beside a field.' }] }));
+        expect(
+            await run('signDocument', actions.signDocument({ signingProfileUuid: 'p-1', request }), { nativeSigning: { signDocument } }),
+        ).toEqual([
+            actions.signDocumentFailure({
+                outcome: {
+                    kind: 'failed',
+                    status: 422,
+                    refusal: { detail, causes: [{ name: 'placementPage', reason: 'Set beside a field.' }] },
+                },
+            }),
+            alertActions.error(`Signing was refused (422). ${detail}`),
+        ]);
     });
 
     test('sends an expired session to the login page as well as showing the failure', async () => {

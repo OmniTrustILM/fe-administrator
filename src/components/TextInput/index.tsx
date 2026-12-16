@@ -4,10 +4,10 @@ import { Eye, EyeOff } from 'lucide-react';
 import Label from 'components/Label';
 import DatePicker from 'components/DatePicker';
 import TextArea from 'components/TextArea';
-import { inputBaseClassName } from './inputStyles';
+import { inputClassNameFor } from './inputStyles';
 import { joinAriaIds } from 'utils/aria';
 
-export { inputBaseClassName } from './inputStyles';
+export { inputBaseClassName, inputClassNameFor } from './inputStyles';
 
 type Props = {
     value?: string;
@@ -162,10 +162,7 @@ function TextInput({
                     ref={inputRef}
                     type={resolvedType}
                     className={cn(
-                        inputBaseClassName,
-                        {
-                            'border-danger focus:border-danger focus:ring-danger': invalid,
-                        },
+                        inputClassNameFor(invalid),
                         {
                             'bg-surface': disabled,
                             'pr-10': !!buttonRight || type === 'password',

@@ -38,14 +38,41 @@ export function applyRefusal(
     return { refusal, fields: [...applied.fields, ...markRefusedFields(form, [], unmarked)] };
 }
 
-/** Shows each refused field's reason as its form error, as {@link applyRefusal} decides. */
+/**
+ * The element that shows a form field, while it is on screen: an input carries the field's name as its id, a select adds `Select` to it,
+ * and a file input carries the name of its content field. A field on a hidden tab has no layout box.
+ */
+function elementShowing(field: string): HTMLElement | undefined {
+    const element =
+        document.getElementById(field) ??
+        document.getElementById(`${field}Select`) ??
+        document.querySelector<HTMLElement>(`[name="${CSS.escape(field)}"]`);
+    return element && element.getClientRects().length > 0 ? element : undefined;
+}
+
+/**
+ * Shows each refused field's reason as its form error, as {@link applyRefusal} decides, and scrolls the first field a refusal marks into
+ * view once the page shows it, such as after its tab opens.
+ */
 export function useRefusedFieldErrors(
     { setError, clearErrors, getFieldState }: RefusableForm,
     refusal: Refusal | undefined,
     reasonsByField: ReadonlyMap<string, string>,
 ) {
     const applied = useRef<AppliedRefusal>({ fields: [] });
+    const scrolledFor = useRef<Refusal>(undefined);
+    const fieldToScrollTo = useRef<string>(undefined);
     useEffect(() => {
         applied.current = applyRefusal({ setError, clearErrors, getFieldState }, applied.current, refusal, reasonsByField);
+        const [firstField] = applied.current.fields;
+        if (!refusal || scrolledFor.current === refusal || firstField === undefined) return;
+        scrolledFor.current = refusal;
+        fieldToScrollTo.current = firstField;
     }, [setError, clearErrors, getFieldState, refusal, reasonsByField]);
+    useEffect(() => {
+        const element = fieldToScrollTo.current ? elementShowing(fieldToScrollTo.current) : undefined;
+        if (!element) return;
+        fieldToScrollTo.current = undefined;
+        element.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    });
 }

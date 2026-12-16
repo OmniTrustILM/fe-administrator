@@ -25,18 +25,18 @@ type Props = {
 };
 
 /**
- * How the signing ended: the signed output to download, with a preview when it is a PDF, Core's summary of a refusal with the causes no
- * field shows, or an unknown outcome that points to the signing records. A preview is a sibling of the download, so a grid can start it level with the input.
+ * How the signing ended: the signed output to download, with a preview when it is a PDF, the causes of a refusal that no field shows,
+ * or an unknown outcome that points to the signing records. A preview is a sibling of the download, so a grid can start it level with the input.
  */
 export default function SignResultPane({ outcome, inputName, view, recordsSignings, listedCauses }: Readonly<Props>) {
     switch (outcome.kind) {
         case 'signed':
             return <SignedOutput result={outcome.result} inputName={inputName} view={view} />;
         case 'failed':
+            if (listedCauses.length === 0) return null;
             return (
                 <Callout severity="danger" role="alert" dataTestId="sign-failed">
-                    <p className="font-medium">Signing was refused ({outcome.status}).</p>
-                    <RefusalCauses detail={outcome.refusal.detail} causes={listedCauses} />
+                    <RefusalCauses causes={listedCauses} />
                 </Callout>
             );
         case 'unknown':

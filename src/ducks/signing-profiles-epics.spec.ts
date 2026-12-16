@@ -315,14 +315,16 @@ describe('signingProfiles epics', () => {
             signingProfileActions.createSigningProfile({ signingProfileRequestDto: {} as any, requestId: 'r-1' }),
             SigningProfilesEpicIndex.Create,
             signingProfileActions.createSigningProfileFailure({ requestId: 'r-1', refusal }),
+            'Failed to create Signing Profile',
         ],
         [
             'updateSigningProfile',
             signingProfileActions.updateSigningProfile({ uuid: 'p-1', signingProfileRequestDto: {} as any, requestId: 'r-1' }),
             SigningProfilesEpicIndex.Update,
             signingProfileActions.updateSigningProfileFailure({ requestId: 'r-1', refusal }),
+            'Failed to update Signing Profile',
         ],
-    ])('%s keeps the refusal of a 422 for the form and raises no alert', async (method, action, epicIndex, failure) => {
+    ])('%s keeps the refusal of a 422 for the form and alerts with its summary', async (method, action, epicIndex, failure, headline) => {
         const emitted = await runEpic(
             epicIndex,
             action,
@@ -330,7 +332,7 @@ describe('signingProfiles epics', () => {
             5,
         );
 
-        expect(emitted).toEqual([failure]);
+        expect(emitted).toEqual([failure, alertActions.error(`${headline}. ${refusal.detail}`)]);
     });
 
     test('createSigningProfile reads the messages of an older 422 as causes without a name', async () => {
@@ -346,6 +348,7 @@ describe('signingProfiles epics', () => {
                 requestId: 'r-1',
                 refusal: { causes: [{ reason: 'Name is already taken' }] },
             }),
+            alertActions.error('Failed to create Signing Profile'),
         ]);
     });
 

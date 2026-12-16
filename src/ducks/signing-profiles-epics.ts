@@ -4,7 +4,7 @@ import { catchError, expand, filter, map, mergeMap, switchMap, toArray } from 'r
 import type { UnknownAction } from '@reduxjs/toolkit';
 import { AjaxError } from 'rxjs/ajax';
 import { extractError, extractErrorReason } from 'utils/net';
-import { refusalOf } from 'utils/refusal';
+import { joinSentences, refusalOf } from 'utils/refusal';
 
 import { LockWidgetNameEnum } from 'types/user-interface';
 import { actions as alertActions } from './alerts';
@@ -100,10 +100,10 @@ const listSigningProfileSearchableFields: AppEpic = (action$, state$, deps) => {
 
 const unprocessable = 422;
 
-/** The form shows Core's refusal of a save beside the fields it names, so only another failure raises an alert. */
+/** A refusal of a save raises Core's summary as an alert, and the form shows each cause beside the field it names. */
 function saveFailureActions(error: Error, requestId: string, headline: string, failure: (payload: SaveFailure) => UnknownAction) {
     const refusal = error instanceof AjaxError && error.status === unprocessable ? refusalOf(error.response) : undefined;
-    if (refusal) return of(failure({ requestId, refusal }));
+    if (refusal) return of(failure({ requestId, refusal }), alertActions.error(joinSentences(headline, refusal.detail)));
     return of(failure({ requestId }), appRedirectActions.fetchError({ error, message: headline }));
 }
 
