@@ -70,7 +70,8 @@ const NORMALIZED_FIELDS: ReadonlyArray<keyof CryptographicAssetNormalizedFieldsD
 const SOURCE_HEADERS: TableHeader[] = [
     { id: 'serialNumber', content: 'Serial number' },
     { id: 'version', content: 'Version', align: 'right' },
-    { id: 'producer', content: 'Producer' },
+    { id: 'source', content: 'Source label' },
+    { id: 'application', content: 'Application' },
     { id: 'locations', content: 'Locations' },
     { id: 'action', content: '' },
 ];
@@ -80,6 +81,15 @@ const EVIDENCE_HEADERS: TableHeader[] = [
     { id: 'line', content: 'Line', align: 'right' },
     { id: 'offset', content: 'Offset', align: 'right' },
     { id: 'symbol', content: 'Symbol' },
+];
+
+const OBSERVATION_HEADERS: TableHeader[] = [
+    { id: 'location', content: 'Location' },
+    { id: 'producerHost', content: 'Producer host' },
+    { id: 'service', content: 'Observed service' },
+    { id: 'port', content: 'Observed port', align: 'right' },
+    { id: 'componentRef', content: 'Component reference' },
+    { id: 'occurrence', content: 'Occurrence', align: 'right' },
 ];
 
 const DIFFERENCE_TEXT: Record<PayloadDifferenceKind, string> = {
@@ -442,8 +452,38 @@ export function CryptoAssetPqcExplanation({
     );
 }
 
+function ObservationTable({ observations }: Readonly<{ observations: NonNullable<CryptographicAssetSourceDto['observations']> }>) {
+    const rows: TableDataRow[] = observations.map((observation, index) => ({
+        id: `attributed-${index}`,
+        columns: [
+            <span key="location" className={cn('font-mono text-xs', WRAPPING_VALUE)}>
+                {observation.location ?? EMPTY_VALUE}
+            </span>,
+            observation.producerHost ?? EMPTY_VALUE,
+            observation.service ?? EMPTY_VALUE,
+            <span key="port" className="tabular-nums">
+                {observation.port ?? EMPTY_VALUE}
+            </span>,
+            <span key="component" className={cn('font-mono text-xs', WRAPPING_VALUE)}>
+                {observation.componentRef ?? EMPTY_VALUE}
+            </span>,
+            <span key="occurrence" className="tabular-nums">
+                {observation.occurrenceIndex + 1}
+            </span>,
+        ],
+    }));
+
+    return (
+        <div className="flex flex-col gap-2" data-testid="crypto-asset-source-observations">
+            <p className="text-sm font-medium text-content">Attributed observation sample</p>
+            <CustomTable headers={OBSERVATION_HEADERS} data={rows} />
+        </div>
+    );
+}
+
 function EvidenceTable({ source, panelId }: Readonly<{ source: CryptographicAssetSourceDto; panelId: string }>) {
     const evidence = source.evidence ?? [];
+    const observations = source.observations ?? [];
     const rows: TableDataRow[] = evidence.map((entry, index) => ({
         id: `${index}#${entry.location}#${entry.line ?? ''}#${entry.offset ?? ''}#${entry.symbol ?? ''}`,
         columns: [
@@ -467,12 +507,13 @@ function EvidenceTable({ source, panelId }: Readonly<{ source: CryptographicAsse
             <p className="text-sm font-medium text-content break-words">
                 Locations in {source.serialNumber} · v{source.version}
             </p>
-            <CustomTable headers={EVIDENCE_HEADERS} data={rows} />
-            {evidence.length < toFiniteNumber(source.occurrenceCount) && (
+            {evidence.length > 0 && <CustomTable headers={EVIDENCE_HEADERS} data={rows} />}
+            {evidence.length > 0 && evidence.length < toFiniteNumber(source.occurrenceCount) && (
                 <p className="text-xs text-content-subtle" data-testid="crypto-asset-evidence-capped-note">
                     {CAPPED_LOCATIONS_TOOLTIP}. The count is the true total; the list is a sample.
                 </p>
             )}
+            {observations.length > 0 && <ObservationTable observations={observations} />}
         </div>
     );
 }
@@ -484,7 +525,9 @@ export function CryptoAssetSources({ detail }: DetailProps) {
     if (sources.length === 0) {
         return (
             <p className="text-sm text-content-muted" data-testid="crypto-asset-sources-empty">
-                No source CBOM you can see. This asset is claimed only by documents outside your access.
+                {detail.sourceCbomCount === 0
+                    ? 'No current source CBOMs.'
+                    : 'No source CBOM you can see. This asset is claimed only by documents outside your access.'}
             </p>
         );
     }
@@ -492,6 +535,7 @@ export function CryptoAssetSources({ detail }: DetailProps) {
     const hasSeveralSources = toFiniteNumber(detail.sourceCbomCount) > 1;
     const rows: TableDataRow[] = sources.map((source) => {
         const shown = source.evidence?.length ?? 0;
+        const hasObservations = (source.observations?.length ?? 0) > 0;
         const occurrences = toFiniteNumber(source.occurrenceCount);
         const isOpen = source.cbomUuid === openCbomUuid;
         const evidencePanelId = `crypto-asset-evidence-${source.cbomUuid}`;
@@ -524,6 +568,7 @@ export function CryptoAssetSources({ detail }: DetailProps) {
                     {source.version}
                 </span>,
                 source.source,
+                source.application ?? EMPTY_VALUE,
                 isCapped ? (
                     <Tooltip key="locations" content={CAPPED_LOCATIONS_TOOLTIP}>
                         {coverage}
@@ -535,7 +580,7 @@ export function CryptoAssetSources({ detail }: DetailProps) {
                     key="toggle"
                     type="button"
                     variant="outline"
-                    disabled={shown === 0}
+                    disabled={shown === 0 && !hasObservations}
                     aria-label={`${isOpen ? 'Hide' : 'Show'} locations in ${source.serialNumber}`}
                     aria-expanded={isOpen}
                     aria-controls={evidencePanelId}

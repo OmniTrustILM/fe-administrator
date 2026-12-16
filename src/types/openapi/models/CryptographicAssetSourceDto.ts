@@ -10,7 +10,7 @@
  * Do not edit the class manually.
  */
 
-import type { CryptographicAssetEvidenceDto } from './';
+import type { CryptographicAssetEvidenceDto, CryptographicAssetObservationDto } from './';
 
 /**
  * @export
@@ -42,11 +42,23 @@ export interface CryptographicAssetSourceDto {
      */
     occurrenceCount: number;
     /**
-     * Tool or scan that produced the source CBOM (e.g.: CBOM-Lens); absent when the document\'s metadata component carries no name
+     * Legacy CBOM source label from the metadata component name. Omitted when the metadata component has no name.
      * @type {string}
      * @memberof CryptographicAssetSourceDto
      */
     source?: string;
+    /**
+     * Application subject recorded by this exact CBOM revision
+     * @type {string}
+     * @memberof CryptographicAssetSourceDto
+     */
+    application?: string;
+    /**
+     * Sample of attributed search observations in this revision, up to 50. A filtered inventory row can identify a matching observation beyond this sample
+     * @type {Array<CryptographicAssetObservationDto>}
+     * @memberof CryptographicAssetSourceDto
+     */
+    observations?: Array<CryptographicAssetObservationDto>;
     /**
      * Cryptographic properties of the component as this source declared them. Keys follow the source document\'s CycloneDX version and are always source-derived — the platform adds no keys of its own. Values classified as secret material are stored and served as the redaction envelope {\"redacted\": true, \"length\": n} with no digest, and a value whose classification is absent is treated as secret.
      * @type {{ [key: string]: any; }}
