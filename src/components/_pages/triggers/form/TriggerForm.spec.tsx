@@ -33,4 +33,30 @@ test.describe('TriggerForm', () => {
         expect(dispatched[0].payload.trigger.rulesUuids).toEqual([]);
         expect(dispatched[0].payload.trigger.actionsUuids).toEqual(['action-1']);
     });
+
+    test('creates an ignored trigger with no actions after the only selected action is removed', async ({ mount, page }) => {
+        await mount(<TriggerFormWithStore />);
+
+        const name = page.locator('#name');
+        await name.click();
+        await name.fill('ignored-certificates');
+        await choose(page, 'resourceSelect', 'certificates');
+        await choose(page, 'triggerTypeSelect', 'event');
+        await choose(page, 'eventSelect', 'certificate_discovered');
+        await choose(page, 'actionsSelect', 'Notify owner');
+
+        const actions = page.getByTestId('select-actionsSelect-trigger');
+        await actions.getByRole('button', { name: 'Remove Notify owner' }).click();
+        await expect(actions.locator('[data-tag-value]')).toHaveCount(0);
+        await page.getByText('Ignore Trigger', { exact: true }).click();
+        await expect(page.getByRole('checkbox', { name: 'Ignore Trigger' })).toBeChecked();
+        await page.getByRole('button', { name: 'Create' }).click();
+
+        await expect(page.getByTestId('trigger-actions')).toContainText('rules/createTrigger');
+        const dispatched = JSON.parse((await page.getByTestId('trigger-actions').textContent()) ?? '[]') as Array<{
+            payload: { trigger: { actionsUuids?: string[]; ignoreTrigger?: boolean } };
+        }>;
+        expect(dispatched[0].payload.trigger.ignoreTrigger).toBe(true);
+        expect(dispatched[0].payload.trigger.actionsUuids).toEqual([]);
+    });
 });
