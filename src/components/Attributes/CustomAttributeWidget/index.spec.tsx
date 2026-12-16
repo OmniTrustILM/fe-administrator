@@ -189,6 +189,14 @@ test.describe('CustomAttributeWidget without permission to change', () => {
 });
 
 test.describe('CustomAttributeWidget when Core refuses the definitions', () => {
+    const descriptorProperties = { readOnly: false, required: false, list: false, multiSelect: false, visible: true };
+    const descriptor = {
+        uuid: 'attr-1',
+        name: 'testAttr',
+        type: AttributeType.Custom,
+        contentType: AttributeContentType.String,
+        properties: { ...descriptorProperties, label: 'Test Attribute' },
+    } as any;
     const attributes = [
         {
             uuid: 'attr-1',
@@ -228,11 +236,59 @@ test.describe('CustomAttributeWidget when Core refuses the definitions', () => {
         await expect(component.getByTestId('edit-button')).toHaveCount(0);
     });
 
-    test('stays editable after a failure other than a 403', async ({ mount }) => {
+    test('names no missing Members permission after a failure other than a 403', async ({ mount }) => {
         const component = await mount(<CustomAttributeWidgetMountHarness attributes={attributes} definitionsErrorStatus={500} />);
 
+        await expect(component.getByTestId('listed-definitions')).toContainText('listResourceCustomAttributes');
+        await expect(component.getByTestId('custom-attribute-read-only-reason')).toBeEmpty();
+    });
+
+    test('turns read-only and announces why when the pending definitions request is refused', async ({ mount }) => {
+        const component = await mount(<CustomAttributeWidgetMountHarness attributes={attributes} holdDefinitions />);
+        await expect(component.getByTestId('listed-definitions')).toContainText('listResourceCustomAttributes');
+        await expect(component.getByTestId('custom-attribute-read-only-reason')).toBeEmpty();
+
+        await component.getByTestId('refuse-definitions').click();
+
+        await expect(component.getByTestId('custom-attribute-read-only-reason')).toHaveText(
+            'You need the Members permission on Attribute.',
+        );
+        await expect(component.getByTestId('custom-attribute-read-only-reason')).toHaveAttribute('role', 'status');
+        await expect(component.getByText('initial')).toBeVisible();
+        await expect(component.getByTestId('edit-button')).toHaveCount(0);
+    });
+
+    test('offers no attribute to add once the definitions are refused', async ({ mount }) => {
+        const unassigned = { ...attributes[0], uuid: 'attr-2', name: 'otherAttr', properties: { ...descriptorProperties, label: 'Other' } };
+        const component = await mount(
+            <CustomAttributeWidgetMountHarness attributes={attributes} availableAttributes={[descriptor, unassigned]} holdDefinitions />,
+        );
+        await component.getByTestId('list-definitions').click();
+        await expect(component.getByText('Add custom attribute')).toBeVisible();
+
+        await component.getByTestId('refuse-definitions').click();
+
+        await expect(component.getByText('Add custom attribute')).toHaveCount(0);
+    });
+
+    test('keeps the values read-only while another view requests the definitions again', async ({ mount }) => {
+        const component = await mount(<CustomAttributeWidgetMountHarness attributes={attributes} holdDefinitions />);
+        await component.getByTestId('refuse-definitions').click();
+        await expect(component.getByTestId('custom-attribute-read-only-reason')).toHaveText(
+            'You need the Members permission on Attribute.',
+        );
+
+        await component.getByTestId('request-definitions').click();
+
+        await expect(component.getByTestId('custom-attribute-read-only-reason')).toHaveText(
+            'You need the Members permission on Attribute.',
+        );
+        await expect(component.getByText('initial')).toBeVisible();
+
+        await component.getByTestId('list-definitions').click();
+
+        await expect(component.getByTestId('custom-attribute-read-only-reason')).toBeEmpty();
         await expect(component.getByTestId('edit-button')).toHaveCount(1);
-        await expect(component.getByText('You need the Members permission on Attribute.')).toHaveCount(0);
     });
 
     test('names the change permission before Members when both are missing', async ({ mount }) => {

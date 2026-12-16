@@ -1,8 +1,8 @@
 import { MemoryRouter } from 'react-router';
 import { Provider } from 'react-redux';
-import { useMemo } from 'react';
-import { useRecordingStore } from 'utils/test-helpers';
-import { actions as customAttributesActions } from 'ducks/customAttributes';
+import { useEffect, useMemo } from 'react';
+import { overlaySliceReducer, useRecordingStore } from 'utils/test-helpers';
+import customAttributesReducer, { actions as customAttributesActions } from 'ducks/customAttributes';
 import CustomAttributeWidget from './index';
 import type { AttributeResponseModel, CustomAttributeModel } from 'types/attributes';
 import { Resource, AttributeType, AttributeContentType, ResourceAction, PlatformEnum } from 'types/openapi';
@@ -29,6 +29,15 @@ function minimalDescriptor(overrides: Partial<CustomAttributeModel> = {}): Custo
 
 const DEFAULT_DESCRIPTORS = [minimalDescriptor()];
 
+const listed = (definitions: CustomAttributeModel[]) => customAttributesActions.listResourceCustomAttributesSuccess(definitions);
+const refused = (status: number) => customAttributesActions.listResourceCustomAttributesFailure({ error: 'Failed', status });
+
+const REDUCER = overlaySliceReducer('customAttributes', customAttributesReducer as never, [
+    customAttributesActions.listResourceCustomAttributes,
+    customAttributesActions.listResourceCustomAttributesSuccess,
+    customAttributesActions.listResourceCustomAttributesFailure,
+]);
+
 type HarnessProps = {
     resource?: Resource;
     resourceUuid?: string;
@@ -36,7 +45,10 @@ type HarnessProps = {
     className?: string;
     availableAttributes?: CustomAttributeModel[];
     requires?: Availability;
+    /** The status Core refuses the definitions with; they are listed when omitted. */
     definitionsErrorStatus?: number;
+    /** Leaves every definitions request unanswered, for the spec to answer through the harness buttons. */
+    holdDefinitions?: boolean;
 };
 
 /**
@@ -51,6 +63,7 @@ export default function CustomAttributeWidgetMountHarness({
     availableAttributes = DEFAULT_DESCRIPTORS,
     requires,
     definitionsErrorStatus,
+    holdDefinitions = false,
 }: Readonly<HarnessProps>) {
     const preloaded = useMemo(
         () => ({
@@ -66,12 +79,20 @@ export default function CustomAttributeWidgetMountHarness({
                 secondaryResourceCustomAttributes: [],
                 isFetchingResourceCustomAttributes: false,
                 isUpdatingContent: false,
-                resourceCustomAttributesErrorStatus: definitionsErrorStatus,
             },
         }),
-        [definitionsErrorStatus, availableAttributes],
+        [availableAttributes],
     );
-    const { store, dispatched } = useRecordingStore(preloaded as never, customAttributesActions.listResourceCustomAttributes);
+    const { store, dispatched } = useRecordingStore(preloaded as never, customAttributesActions.listResourceCustomAttributes, REDUCER);
+
+    const requests = dispatched.length;
+    const listDefinitions = () => store.dispatch(listed(availableAttributes));
+    const refuseDefinitions = () => store.dispatch(refused(403));
+
+    useEffect(() => {
+        if (holdDefinitions || requests === 0) return;
+        store.dispatch(definitionsErrorStatus === undefined ? listed(availableAttributes) : refused(definitionsErrorStatus));
+    }, [requests, holdDefinitions, definitionsErrorStatus, availableAttributes, store]);
     return (
         <Provider store={store}>
             <MemoryRouter>
@@ -83,6 +104,19 @@ export default function CustomAttributeWidgetMountHarness({
                     requires={requires}
                 />
                 <pre data-testid="listed-definitions">{JSON.stringify(dispatched)}</pre>
+                <button
+                    type="button"
+                    data-testid="request-definitions"
+                    onClick={() => store.dispatch(customAttributesActions.listResourceCustomAttributes(resource))}
+                >
+                    request definitions
+                </button>
+                <button type="button" data-testid="list-definitions" onClick={listDefinitions}>
+                    list definitions
+                </button>
+                <button type="button" data-testid="refuse-definitions" onClick={refuseDefinitions}>
+                    refuse definitions
+                </button>
             </MemoryRouter>
         </Provider>
     );

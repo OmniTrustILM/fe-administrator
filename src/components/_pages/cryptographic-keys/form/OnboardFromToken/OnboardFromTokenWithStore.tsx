@@ -44,6 +44,8 @@ export type OnboardFromTokenWithStoreProps = Readonly<{
     /** Leaves an onboarding in flight when absent. */
     onboardingResults?: TokenKeyOnboardingResultDto[];
     keyCustomAttributes?: CustomAttributeModel[];
+    /** Refuses each listing of the key custom attributes with this status. */
+    keyCustomAttributesErrorStatus?: number;
     /** Mounts the wizard in the dialog the key list opens it in. */
     inDialog?: boolean;
     onAction?: (action: UnknownAction) => void;
@@ -74,6 +76,7 @@ export default function OnboardFromTokenWithStore({
     listingError,
     onboardingResults,
     keyCustomAttributes,
+    keyCustomAttributesErrorStatus,
     inDialog = false,
     onAction,
     onCancel = noop,
@@ -100,7 +103,15 @@ export default function OnboardFromTokenWithStore({
             } else if (tokenKeyActions.onboardTokenKeys.match(action) && onboardingResults) {
                 answerLater(api, tokenKeyActions.onboardTokenKeysSuccess({ requestId: action.meta.requestId, results: onboardingResults }));
             } else if (customAttributeActions.listResourceCustomAttributes.match(action)) {
-                answerLater(api, customAttributeActions.listResourceCustomAttributesSuccess(keyCustomAttributes ?? []));
+                answerLater(
+                    api,
+                    keyCustomAttributesErrorStatus === undefined
+                        ? customAttributeActions.listResourceCustomAttributesSuccess(keyCustomAttributes ?? [])
+                        : customAttributeActions.listResourceCustomAttributesFailure({
+                              error: 'Failed to get Resource Custom Attributes list (403): Access Denied',
+                              status: keyCustomAttributesErrorStatus,
+                          }),
+                );
             }
             return result;
         };
@@ -108,7 +119,18 @@ export default function OnboardFromTokenWithStore({
             reducer,
             middleware: (getDefault) => getDefault({ serializableCheck: false }).concat(answer),
         });
-    }, [profiles, page, relistedPage, secondPage, unansweredPage, listingError, onboardingResults, keyCustomAttributes, onAction]);
+    }, [
+        profiles,
+        page,
+        relistedPage,
+        secondPage,
+        unansweredPage,
+        listingError,
+        onboardingResults,
+        keyCustomAttributes,
+        keyCustomAttributesErrorStatus,
+        onAction,
+    ]);
     // A test answers an onboarding left in flight through this store, after acting while it runs.
     (globalThis as unknown as OnboardFromTokenStoreHolder).__onboardFromTokenStore__ = store;
 

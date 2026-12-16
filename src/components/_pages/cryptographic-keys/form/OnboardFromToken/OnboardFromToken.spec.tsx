@@ -1,6 +1,7 @@
 import type { UnknownAction } from '@reduxjs/toolkit';
 import { test, expect, type Locator, type Page } from 'playwright/ct-test';
 import { keyPairMeta } from 'ducks/__fixtures__/token-keys';
+import { actions as alertActions } from 'ducks/alerts';
 import { actions as tokenKeyActions } from 'ducks/token-keys';
 import { actions as tokenProfileActions } from 'ducks/token-profiles';
 import { handleOf } from 'ducks/transform/token-keys';
@@ -815,6 +816,21 @@ test.describe('OnboardFromToken', () => {
             await button(browser, 'Remove signer').click();
 
             await expect(browser.getByText('No key is selected. Go back to pick the keys to onboard.')).toBeVisible();
+        });
+
+        test('says on opening that Core refused the key custom attributes', async ({ mount, page: browser }) => {
+            const dispatched: UnknownAction[] = [];
+            await mount(
+                <OnboardFromTokenWithStore
+                    profiles={[profile]}
+                    page={page}
+                    keyCustomAttributesErrorStatus={403}
+                    onAction={(action) => dispatched.push(action)}
+                />,
+            );
+
+            const errors = () => dispatched.filter(alertActions.error.match).map((action) => action.payload);
+            await expect.poll(errors).toEqual(['Failed to get Resource Custom Attributes list (403): Access Denied']);
         });
 
         test('sends the key custom attributes with the onboarding', async ({ mount, page: browser }) => {

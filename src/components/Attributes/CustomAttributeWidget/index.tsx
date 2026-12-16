@@ -25,7 +25,11 @@ export type Props = {
 export default function CustomAttributeWidget({ resource, resourceUuid, attributes, className, noBorder, requires }: Readonly<Props>) {
     const dispatch = useDispatch();
     // A Members grant on some attributes only is invisible in the profile, so Core's answer decides, and editing needs the definitions.
-    const definitionsDenied = useSelector(customAttributesSelectors.resourceCustomAttributesErrorStatus) === 403;
+    const definitionsRefused = useSelector(customAttributesSelectors.resourceCustomAttributesErrorStatus) === 403;
+    const isFetchingResourceCustomAttributes = useSelector(customAttributesSelectors.isFetchingResourceCustomAttributes);
+    // Another view may request the same definitions while this one stays mounted; keep the last answer until that one settles.
+    const [definitionsDenied, setDefinitionsDenied] = useState(definitionsRefused);
+    if (!isFetchingResourceCustomAttributes && definitionsDenied !== definitionsRefused) setDefinitionsDenied(definitionsRefused);
     const resourceEnum = useSelector(enumSelectors.platformEnum(PlatformEnum.Resource));
     const actionEnum = useSelector(enumSelectors.platformEnum(PlatformEnum.ResourceAction));
     const mayChange = !requires || requires.available;
@@ -45,7 +49,6 @@ export default function CustomAttributeWidget({ resource, resourceUuid, attribut
     );
 
     const resourceCustomAttributes = useSelector(customAttributesSelectors.resourceCustomAttributes);
-    const isFetchingResourceCustomAttributes = useSelector(customAttributesSelectors.isFetchingResourceCustomAttributes);
     const isUpdatingContent = useSelector(customAttributesSelectors.isUpdatingContent);
 
     const prevAttributesRef = useRef<AttributeResponseModel[] | undefined>(undefined);
@@ -146,7 +149,13 @@ export default function CustomAttributeWidget({ resource, resourceUuid, attribut
                 onSubmit={addCustomAttribute}
                 onRemove={removeCustomAttribute}
             />
-            {readOnlyReason && <p className="mt-4 text-sm text-content-muted">{readOnlyReason}</p>}
+            <p
+                role="status"
+                data-testid="custom-attribute-read-only-reason"
+                className={readOnlyReason ? 'mt-4 text-sm text-content-muted' : undefined}
+            >
+                {readOnlyReason}
+            </p>
             {editable && options && options.length > 0 && (
                 <div className="mt-4">
                     <div className="mb-2">Add custom attribute</div>
