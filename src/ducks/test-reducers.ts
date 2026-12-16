@@ -274,7 +274,9 @@ function filtersTestReducer(state: FiltersTestState = filtersTestInitialState, a
                 const handedIn = current.filter.handedIn;
                 const leftDrillDown =
                     handedIn?.source === 'drill-down' && pathname !== handedIn.scope && !pathname.startsWith(`${handedIn.scope}/`);
-                const entry = leftDrillDown ? { ...current, filter: { ...current.filter, handedIn: undefined } } : current;
+                const entry = leftDrillDown
+                    ? { ...current, filter: { ...current.filter, handedIn: undefined, currentFilters: [] } }
+                    : current;
                 const left = entry.filter.leftList;
                 if (!left || pathname === left.path) return entry;
                 const inScope = pathname === left.scope || pathname.startsWith(`${left.scope}/`);
@@ -1074,6 +1076,10 @@ export type RaProfilesTestState = {
     raProfiles: any[];
     raProfile?: any;
     isFetchingDetail?: boolean;
+    certificateTypes?: { [raProfileUuid: string]: { authorityUuid: string; certificateTypes: string[] } };
+    certificateTypesFailed?: { [raProfileUuid: string]: true };
+    /** Leaves a certificate-types lookup unanswered, as a slow connector does, instead of settling it as unknown. */
+    holdCertificateTypesLookup?: boolean;
 };
 
 const raProfilesTestInitialState: RaProfilesTestState = {
@@ -1082,6 +1088,8 @@ const raProfilesTestInitialState: RaProfilesTestState = {
     createRaProfileSucceeded: false,
     createdRaProfileUuid: null,
     raProfiles: [],
+    certificateTypes: {},
+    certificateTypesFailed: {},
 };
 
 function raProfilesTestReducer(state: RaProfilesTestState | undefined, action: UnknownAction): RaProfilesTestState {
@@ -1089,8 +1097,28 @@ function raProfilesTestReducer(state: RaProfilesTestState | undefined, action: U
     // Mirror the real slice's create lifecycle so CT can drive the create → request-attributes PATCH →
     // redirect chain: the component's finish-hooks fire on the isCreating true -> false transition, so
     // the test dispatches these actions to stand in for the (epic-less) create outcome.
-    const a = action as { type: string; payload?: { uuid?: string } };
+    const a = action as { type: string; payload?: { uuid?: string; authorityUuid?: string; certificateTypes?: string[] } };
     switch (a.type) {
+        case 'raprofiles/listCertificateTypes': {
+            // The epic is not wired in CT, so the lookup settles as unknown unless the test holds it.
+            const uuid = a.payload?.uuid ?? '';
+            if (current.holdCertificateTypesLookup || current.certificateTypes?.[uuid]) return current;
+            return { ...current, certificateTypesFailed: { ...current.certificateTypesFailed, [uuid]: true } };
+        }
+        case 'raprofiles/listCertificateTypesSuccess':
+            return {
+                ...current,
+                certificateTypesFailed: Object.fromEntries(
+                    Object.entries(current.certificateTypesFailed ?? {}).filter(([uuid]) => uuid !== a.payload?.uuid),
+                ) as { [raProfileUuid: string]: true },
+                certificateTypes: {
+                    ...current.certificateTypes,
+                    [a.payload?.uuid ?? '']: {
+                        authorityUuid: a.payload?.authorityUuid ?? '',
+                        certificateTypes: a.payload?.certificateTypes ?? [],
+                    },
+                },
+            };
         case 'raprofiles/createRaProfile':
             return { ...current, isCreating: true, createRaProfileSucceeded: false, createdRaProfileUuid: null };
         case 'raprofiles/createRaProfileSuccess':

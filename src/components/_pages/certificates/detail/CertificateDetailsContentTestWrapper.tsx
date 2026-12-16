@@ -2,6 +2,7 @@ import { useCallback, useMemo } from 'react';
 import { Provider } from 'react-redux';
 import { MemoryRouter } from 'react-router';
 
+import { actions as filterActions } from 'ducks/filters';
 import { testInitialState } from 'ducks/test-reducers';
 
 import type { CertificateDetailResponseModel } from 'types/certificate';
@@ -49,6 +50,12 @@ const trustEnums = {
 
 const NO_TRUST_ACTIONS: ResourceAction[] = [];
 
+// The certificate operations, and the filters the trust row's Manage link hands to the trusted certificate list.
+const recorded = {
+    match: (action: unknown) =>
+        (action as { type: string }).type.startsWith('certificates/') || filterActions.setDrillDownFilters.match(action),
+};
+
 const profile = { username: 'user' } as UserProfileDetailModel;
 
 export function CertificateDetailsContentTestWrapper({
@@ -87,7 +94,7 @@ export function CertificateDetailsContentTestWrapper({
         }),
         [trustActions, trustListing],
     );
-    const { store } = useRecordingStore(preloaded as never, 'certificates/');
+    const { store, dispatched } = useRecordingStore(preloaded as never, recorded);
 
     return (
         <Provider store={store}>
@@ -99,6 +106,7 @@ export function CertificateDetailsContentTestWrapper({
                     getFreshCertificateDetail={() => {}}
                     can={can}
                 />
+                <div data-testid="dispatched">{JSON.stringify(dispatched)}</div>
             </MemoryRouter>
         </Provider>
     );

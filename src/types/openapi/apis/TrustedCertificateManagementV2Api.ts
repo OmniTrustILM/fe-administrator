@@ -58,7 +58,7 @@ export interface UpdateTrustedCertificatesV2Request {
  */
 export class TrustedCertificateManagementV2Api extends BaseAPI {
     /**
-     * Trusts the listed inventory certificates, or one uploaded certificate, for the given purposes. Only CA and self-signed certificates that are neither archived nor expired can be trusted.
+     * Trusts the listed inventory certificates, or one uploaded certificate, for the given purposes. Only CA and self-signed certificates that are neither archived nor expired can be trusted. When ILM does not manage platform trust, the platform purpose comes from the deployment configuration and an item that asks for it is refused.
      * Add Trusted Certificates
      */
     addTrustedCertificatesV2({
@@ -122,7 +122,7 @@ export class TrustedCertificateManagementV2Api extends BaseAPI {
     }
 
     /**
-     * Whether ILM manages platform trust in this deployment and, when the deployment bundle is the source, the certificates it holds.
+     * Whether ILM manages platform trust in this deployment, where it comes from, and the health of its comparison with the platform or of the sync of the deployment configuration. Certificates trusted for the platform are rows of the trusted certificate list in every deployment.
      * Get platform trust
      */
     getPlatformTrustV2(): Observable<TrustedCertificatePlatformDto>;
@@ -211,7 +211,7 @@ export class TrustedCertificateManagementV2Api extends BaseAPI {
     }
 
     /**
-     * The certificates stay in the inventory.
+     * The certificates stay in the inventory. When ILM does not manage platform trust, an item whose certificate has the platform purpose is refused: that purpose comes from the deployment configuration.
      * Remove trust from Trusted Certificates
      */
     removeTrustedCertificatesV2({
@@ -243,7 +243,7 @@ export class TrustedCertificateManagementV2Api extends BaseAPI {
     }
 
     /**
-     * Replaces the purposes of the listed trusted certificates. Adding a purpose applies the add rule: Only CA and self-signed certificates that are neither archived nor expired can be trusted. Removing a purpose has no checks.
+     * Replaces the purposes of the listed trusted certificates. Adding a purpose applies the add rule: Only CA and self-signed certificates that are neither archived nor expired can be trusted. When ILM does not manage platform trust, the platform purpose comes from the deployment configuration: an item that adds or drops it is refused, and only the validation purpose changes. Removing a purpose has no other checks.
      * Update purposes of Trusted Certificates
      */
     updateTrustedCertificatesV2({

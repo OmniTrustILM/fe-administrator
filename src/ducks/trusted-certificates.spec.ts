@@ -20,7 +20,6 @@ const row = (uuid: string): TrustedCertificateModel => ({
 const platform: TrustedCertificatePlatformModel = {
     managed: true,
     source: TrustedCertificatePlatformSource.Provisioning,
-    certificates: [],
     sync: { initialImportDone: true },
 };
 
@@ -101,10 +100,17 @@ describe('trustedCertificates slice', () => {
         expect(next.listRefreshToken).toBe(initialState.listRefreshToken);
     });
 
+    test('updateTrustedCertificatesFailure lists again keeping the selection, since an earlier request may have applied', () => {
+        const next = reducer({ ...initialState, isUpdating: true }, actions.updateTrustedCertificatesFailure({ error: 'x' }));
+        expect(next.isUpdating).toBe(false);
+        expect(next.listBackgroundRefreshToken).toBe(initialState.listBackgroundRefreshToken + 1);
+        expect(next.listRefreshToken).toBe(initialState.listRefreshToken);
+    });
+
     test.each([
         [
             'update',
-            actions.updateTrustedCertificates({ request: { uuids: ['tc-1'], purposes: [TrustedCertificatePurpose.Platform] } }),
+            actions.updateTrustedCertificates({ requests: [{ uuids: ['tc-1'], purposes: [TrustedCertificatePurpose.Platform] }] }),
             actions.updateTrustedCertificatesSuccess({ result }),
             actions.updateTrustedCertificatesFailure({ error: 'x' }),
             'isUpdating',

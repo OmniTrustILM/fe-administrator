@@ -42,7 +42,7 @@ import { actions as raProfilesActions, selectors as raProfilesSelectors } from '
 import Button from 'components/Button';
 import type { AttributeDescriptorModel, AttributeResponseModel } from 'types/attributes';
 import type { CertificateListResponseModel } from 'types/certificate';
-import { PlatformEnum, Resource, ResourceAction } from 'types/openapi';
+import { CertificateType, PlatformEnum, Resource, ResourceAction } from 'types/openapi';
 import { selectors as authSelectors } from 'ducks/auth';
 import { actions as resourceActions } from 'ducks/resource';
 import type { Availability } from 'utils/availability';
@@ -53,7 +53,7 @@ import { downloadFile, getCertificateStatusColor, supportsOperation } from 'util
 import { certificateFileBaseName } from 'utils/download';
 import { resolveRelatedCertificateRelation } from 'utils/certificate-relation';
 
-import { dateFormatter } from 'utils/dateUtil';
+import { cvcValidityDate, dateFormatter } from 'utils/dateUtil';
 import CustomAttributeWidget from '../../../Attributes/CustomAttributeWidget';
 import TabLayout from '../../../Layout/TabLayout';
 
@@ -863,14 +863,14 @@ export default function CertificateDetail() {
                 c.serialNumber || '',
                 c.notBefore ? (
                     <span key={`${c.uuid}-notbefore`} style={{ whiteSpace: 'nowrap' }}>
-                        {dateFormatter(c.notBefore)}
+                        {c.certificateType === CertificateType.Cvc ? cvcValidityDate(c.notBefore) : dateFormatter(c.notBefore)}
                     </span>
                 ) : (
                     ''
                 ),
                 c.notAfter ? (
                     <span key={`${c.uuid}-notafter`} style={{ whiteSpace: 'nowrap' }}>
-                        {dateFormatter(c.notAfter)}
+                        {c.certificateType === CertificateType.Cvc ? cvcValidityDate(c.notAfter, 1) : dateFormatter(c.notAfter)}
                     </span>
                 ) : (
                     ''

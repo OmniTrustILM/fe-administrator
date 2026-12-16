@@ -20,6 +20,7 @@ import {
 } from 'types/openapi';
 import type { TokenProfileDetailResponseModel } from 'types/token-profiles';
 import type { AttributeDescriptorModel } from 'types/attributes';
+import { signatureAlgorithmAttributeUuid } from 'utils/attributes/signatureAlgorithm';
 
 function aSynchronizedKey() {
     const key: CryptographicKeyDetailResponseModel = {
@@ -58,6 +59,20 @@ function aSynchronizedKey() {
         },
         removableFromInventory() {
             key.removableFromInventory = true;
+            return this;
+        },
+        withMlDsaPair() {
+            const privateItem = { ...key.items[0], keyAlgorithm: KeyAlgorithm.MlDsa, length: 32256, usage: [KeyUsage.Sign] };
+            const publicItem = {
+                ...privateItem,
+                uuid: 'public-key-item',
+                name: 'Public key',
+                type: KeyType.Public,
+                format: KeyFormat.SubjectPublicKeyInfo,
+                length: 15616,
+                usage: [KeyUsage.Verify],
+            };
+            key.items = [privateItem, publicItem];
             return this;
         },
         build: () => key,
@@ -531,6 +546,104 @@ test.describe('CryptographicKeyDetail signature attributes', () => {
         await dialog.locator('form').evaluate((form) => (form as HTMLFormElement).requestSubmit());
         await expect(dialog).toBeVisible();
         expect(dispatched.some(cryptographicOperationActions.signData.match)).toBe(false);
+    });
+
+    const mlDsa44 = { contentType: AttributeContentType.String, data: 'ML-DSA-44', reference: 'ML-DSA-44 (Dilithium)' };
+    const mlDsa65 = { contentType: AttributeContentType.String, data: 'ML-DSA-65', reference: 'ML-DSA-65 (Dilithium)' };
+    const reservedSignatureAlgorithm = (...content: (typeof mlDsa65)[]) =>
+        ({
+            type: AttributeType.Data,
+            uuid: signatureAlgorithmAttributeUuid,
+            name: 'signatureAlgorithm',
+            version: 3,
+            schemaVersion: 'v3',
+            contentType: AttributeContentType.String,
+            content,
+            properties: { label: 'Signature Algorithm', required: true, readOnly: false, visible: true, list: true, multiSelect: false },
+        }) as unknown as AttributeDescriptorModel;
+
+    for (const operation of ['sign', 'verify'] as const) {
+        test(`${operation} sends the key's only signature algorithm without asking for it`, async ({ mount, page }) => {
+            const tokenProfile = aTokenProfile([KeyUsage.Sign, KeyUsage.Verify]);
+            const cryptographicKey = aSynchronizedKey().withTokenProfile(tokenProfile.uuid).withMlDsaPair().build();
+            const item = operation === 'sign' ? 'private-key-item' : 'public-key-item';
+            const dispatched: UnknownAction[] = [];
+            await mount(
+                <CryptographicKeyDetailWithStore
+                    cryptographicKey={cryptographicKey}
+                    tokenProfile={tokenProfile}
+                    signatureDescriptors={[reservedSignatureAlgorithm(mlDsa65)]}
+                    onAction={(action) => dispatched.push(action)}
+                />,
+            );
+
+            await page.getByRole('tab', { name: operation === 'sign' ? KeyType.Private : KeyType.Public, exact: true }).click();
+            await page.getByTestId(`${operation}-button`).click();
+            const dialog = page.getByRole('dialog', { name: operation === 'sign' ? 'Sign Data' : 'Verify Signature' });
+            const fileContents = dialog.getByRole('textbox', { name: 'File content' });
+            await fileContents.first().fill('sample data');
+            if (operation === 'verify') await fileContents.nth(1).fill(btoa('signature'));
+            await fileContents.last().press('Tab');
+
+            await expect(dialog.getByRole('tab', { name: 'Connector Attributes' })).toHaveCount(0);
+            await expect(dialog.getByRole('button', { name: 'Select Signature Algorithm' })).toHaveCount(0);
+            const submit = dialog.getByRole('button', { name: operation === 'sign' ? 'Sign' : 'Verify', exact: true });
+            await expect(submit).toBeEnabled();
+            await submit.click();
+
+            const operationAction =
+                operation === 'sign' ? cryptographicOperationActions.signData : cryptographicOperationActions.verifyData;
+            await expect.poll(() => dispatched.find(operationAction.match)?.payload.keyItemUuid).toBe(item);
+            await expect
+                .poll(() => dispatched.find(operationAction.match)?.payload.request.signatureAttributes)
+                .toEqual([
+                    {
+                        uuid: signatureAlgorithmAttributeUuid,
+                        name: 'signatureAlgorithm',
+                        contentType: AttributeContentType.String,
+                        version: 'v3',
+                        content: [{ data: 'ML-DSA-65', reference: 'ML-DSA-65 (Dilithium)', contentType: AttributeContentType.String }],
+                    },
+                ]);
+        });
+    }
+
+    test('Sign sends the signature algorithm the operator picks when the key offers a choice', async ({ mount, page }) => {
+        const tokenProfile = aTokenProfile([KeyUsage.Sign]);
+        const cryptographicKey = aSynchronizedKey().withTokenProfile(tokenProfile.uuid).withMlDsaPair().build();
+        const dispatched: UnknownAction[] = [];
+        await mount(
+            <CryptographicKeyDetailWithStore
+                cryptographicKey={cryptographicKey}
+                tokenProfile={tokenProfile}
+                signatureDescriptors={[reservedSignatureAlgorithm(mlDsa44, mlDsa65)]}
+                onAction={(action) => dispatched.push(action)}
+            />,
+        );
+
+        await page.getByRole('tab', { name: KeyType.Private, exact: true }).click();
+        await page.getByTestId('sign-button').click();
+        const dialog = page.getByRole('dialog', { name: 'Sign Data' });
+        const data = dialog.getByRole('textbox', { name: 'File content' });
+        await data.fill('sample data');
+        await data.press('Tab');
+        const algorithm = dialog.getByRole('button', { name: 'Select Signature Algorithm' });
+        await expect(algorithm).toBeVisible();
+        await algorithm.click();
+        await page.getByRole('option', { name: 'ML-DSA-44 (Dilithium)' }).click();
+        await dialog.getByRole('button', { name: 'Sign', exact: true }).click();
+
+        await expect
+            .poll(() => dispatched.find(cryptographicOperationActions.signData.match)?.payload.request.signatureAttributes)
+            .toEqual([
+                {
+                    uuid: signatureAlgorithmAttributeUuid,
+                    name: 'signatureAlgorithm',
+                    contentType: AttributeContentType.String,
+                    version: 'v3',
+                    content: [{ data: 'ML-DSA-44', reference: 'ML-DSA-44 (Dilithium)', contentType: AttributeContentType.String }],
+                },
+            ]);
     });
 
     for (const operation of ['sign', 'verify'] as const) {

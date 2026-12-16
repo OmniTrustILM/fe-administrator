@@ -349,6 +349,69 @@ test.describe('RaProfileForm (edit mode) save chain', () => {
         expect((await capturedActions(page)).some((a) => a.type === UPDATE_PROFILE_ACTION)).toBe(false);
     });
 
+    test('an RA profile that issues only CVC replaces the request-attributes editor with a note', async ({ mount, page }) => {
+        await mount(
+            <RaProfileFormCreateWithStore
+                raProfileId="profile-1"
+                preloadedState={{
+                    ...editModeState,
+                    raprofiles: {
+                        ...editModeState.raprofiles,
+                        certificateTypes: { 'profile-1': { authorityUuid: 'auth-1', certificateTypes: ['CVC'] } },
+                    },
+                }}
+            />,
+        );
+
+        await page.getByRole('tab', { name: 'Request Attributes' }).click();
+
+        await expect(page.getByTestId('request-attributes-fixed-note')).toBeVisible();
+        await expect(page.getByTestId('request-attribute-authoring-attribute-add')).toHaveCount(0);
+    });
+
+    test('a request-attributes draft made before the types say CVC only is dropped, so the profile still saves', async ({
+        mount,
+        page,
+    }) => {
+        await mount(<RaProfileFormCreateWithStore raProfileId="profile-1" preloadedState={editModeState} />);
+        await page.getByRole('tab', { name: 'Request Attributes' }).click();
+        await page.getByTestId('request-attribute-authoring-merge-staticOnly').click();
+
+        await dispatchToStore(page, {
+            type: 'raprofiles/listCertificateTypesSuccess',
+            payload: { authorityUuid: 'auth-1', uuid: 'profile-1', certificateTypes: ['CVC'] },
+        });
+        await expect(page.getByTestId('request-attributes-fixed-note')).toBeVisible();
+        await page.locator('#description').fill('Changed description');
+        await page.getByTestId('progress-button').click();
+
+        await expect.poll(async () => (await capturedActions(page)).some((a) => a.type === UPDATE_PROFILE_ACTION)).toBe(true);
+        expect((await capturedActions(page)).some((a) => a.type === PATCH_ACTION)).toBe(false);
+    });
+
+    test('a request-attributes draft cannot be saved until the types of the RA profile are known', async ({ mount, page }) => {
+        await mount(
+            <RaProfileFormCreateWithStore
+                raProfileId="profile-1"
+                preloadedState={{
+                    ...editModeState,
+                    raprofiles: { ...editModeState.raprofiles, holdCertificateTypesLookup: true },
+                }}
+            />,
+        );
+        await page.getByRole('tab', { name: 'Request Attributes' }).click();
+        await page.getByTestId('request-attribute-authoring-merge-staticOnly').click();
+
+        await expect(page.getByTestId('progress-button')).toBeDisabled();
+
+        await dispatchToStore(page, {
+            type: 'raprofiles/listCertificateTypesSuccess',
+            payload: { authorityUuid: 'auth-1', uuid: 'profile-1', certificateTypes: ['X.509'] },
+        });
+
+        await expect(page.getByTestId('progress-button')).toBeEnabled();
+    });
+
     test('opening Edit over a cached profile takes the description from the fresh detail response', async ({ mount, page }) => {
         const cached = { ...editModeState.raprofiles.raProfile, description: 'Cached description' };
         await mount(

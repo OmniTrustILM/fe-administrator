@@ -95,6 +95,30 @@ test.describe('CertificateDetail — permission to change', () => {
         await expect(page.getByTestId('add_related_certificate-button')).toBeEnabled();
     });
 
+    test('shows the validity of a related CVC as dates, with the expiration on its last valid day', async ({ mount, page }) => {
+        const successor = {
+            uuid: 'cvc-successor-uuid',
+            displayName: 'terminal CVC',
+            certificateType: CertificateType.Cvc,
+            state: CertificateState.Issued,
+            relationType: CertificateRelationType.Renewal,
+            notBefore: '2025-03-01T00:00:00Z',
+            notAfter: '2028-03-01T00:00:00Z',
+        } as never;
+        await mount(
+            <CertificateDetailWithStore
+                allowedListings={listings}
+                allowedActions={[ResourceAction.Detail, ResourceAction.Update]}
+                successorCertificates={[successor]}
+            />,
+        );
+        await page.getByRole('tab', { name: 'Related Certificates' }).click();
+
+        const row = page.getByRole('row').filter({ has: page.getByRole('link', { name: 'terminal CVC', exact: true }) });
+        await expect(row.getByText('2025-03-01', { exact: true })).toBeVisible();
+        await expect(row.getByText('2028-02-29', { exact: true })).toBeVisible();
+    });
+
     test('names a related certificate by its display name, in the table and when removing it', async ({ mount, page }) => {
         const successor = {
             uuid: 'successor-uuid',

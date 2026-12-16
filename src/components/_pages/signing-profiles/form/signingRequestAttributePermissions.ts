@@ -1,40 +1,40 @@
 import type { AttributeDescriptorModel } from 'types/attributes';
 import type { BaseAttributeDto } from 'types/openapi';
 
-const groupOf = (descriptor: BaseAttributeDto): string | undefined =>
+export const groupOf = (descriptor: BaseAttributeDto): string | undefined =>
     ('properties' in descriptor && descriptor.properties?.group) || undefined;
-
-const isGrouped = (descriptor: BaseAttributeDto) => groupOf(descriptor) !== undefined;
 
 /** Label a signing request attribute shows, or its name when it has none. */
 export const labelOf = (descriptor: BaseAttributeDto): string =>
     ('properties' in descriptor && descriptor.properties?.label) || descriptor.name;
 
-/** The name a profile allows a signing request attribute by: its group, or its own name when it has none. */
-const permissionName = (descriptor: BaseAttributeDto): string => groupOf(descriptor) ?? descriptor.name;
+const permissionNamesFor = (descriptor: BaseAttributeDto): string[] => {
+    const group = groupOf(descriptor);
+    return group === undefined ? [descriptor.name] : [descriptor.name, group];
+};
 
-/** The signing request attributes a profile allows, by their group or, without one, by their own name. */
+/** The signing request attributes a profile allows, by their own name or by their group. */
 export function allowedSigningRequestAttributeDescriptorsOf<T extends BaseAttributeDto>(
     signingRequestAttributeDescriptors: T[],
     allowedNames: string[],
 ): T[] {
     const allowed = new Set(allowedNames);
-    return signingRequestAttributeDescriptors.filter((descriptor) => allowed.has(permissionName(descriptor)));
+    return signingRequestAttributeDescriptors.filter((descriptor) => permissionNamesFor(descriptor).some((name) => allowed.has(name)));
 }
 
-/** Names a profile can allow, one per signing request attribute group and per ungrouped signing request attribute. */
-export function permissionNamesOf(signingRequestAttributeDescriptors: BaseAttributeDto[]): Set<string> {
-    return new Set(signingRequestAttributeDescriptors.map(permissionName));
+/** Names a profile can allow: every signing request attribute group and every signing request attribute. */
+export function declaredPermissionNamesOf(signingRequestAttributeDescriptors: BaseAttributeDto[]): Set<string> {
+    return new Set(signingRequestAttributeDescriptors.flatMap(permissionNamesFor));
 }
 
 /** Group codes of the signing request attributes, each allowing its whole group. */
 export function requestGroupCodesOf(signingRequestAttributeDescriptors: BaseAttributeDto[]): Set<string> {
-    return new Set(signingRequestAttributeDescriptors.filter(isGrouped).map(permissionName));
+    return new Set(signingRequestAttributeDescriptors.map(groupOf).filter((group) => group !== undefined));
 }
 
-/** Names of the signing request attributes without a group, each allowed on its own. */
-export function ungroupedSigningRequestAttributeNamesOf(signingRequestAttributeDescriptors: BaseAttributeDto[]): Set<string> {
-    return new Set(signingRequestAttributeDescriptors.filter((descriptor) => !isGrouped(descriptor)).map((descriptor) => descriptor.name));
+/** Names of the signing request attributes in `group`. Allowing the group allows each of them. */
+export function requestGroupMemberNamesOf(group: string, signingRequestAttributeDescriptors: BaseAttributeDto[]): string[] {
+    return signingRequestAttributeDescriptors.filter((descriptor) => groupOf(descriptor) === group).map((descriptor) => descriptor.name);
 }
 
 /** The allowed names with `name` added once or removed. The other names keep their order. */
@@ -43,17 +43,25 @@ export function withPermission(allowedNames: string[], name: string, allowed: bo
     return allowedNames.includes(name) ? allowedNames : [...allowedNames, name];
 }
 
+/** The allowed names with `group` added once or removed. A group turned on replaces the `memberNames` it now allows. */
+export function withGroupPermission(allowedNames: string[], group: string, memberNames: string[], allowed: boolean): string[] {
+    if (!allowed) return withPermission(allowedNames, group, false);
+    const withoutMembers = allowedNames.filter((allowedName) => !memberNames.includes(allowedName));
+    return withPermission(withoutMembers, group, true);
+}
+
 /** A connector's snake_case group code as a section title, so `visible_signature_placement` reads "Visible signature placement". */
 export function readableGroupTitle(group: string): string {
     const words = group.replaceAll('_', ' ');
     return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-/** Name the form shows for an allowed entry: a group's title or an ungrouped attribute's label, or the entry itself once undeclared. */
 export function permissionTitleOf(permissionName: string, signingRequestAttributeDescriptors: BaseAttributeDto[]): string {
     if (requestGroupCodesOf(signingRequestAttributeDescriptors).has(permissionName)) return readableGroupTitle(permissionName);
-    const attribute = signingRequestAttributeDescriptors.find((descriptor) => !isGrouped(descriptor) && descriptor.name === permissionName);
-    return attribute ? labelOf(attribute) : permissionName;
+    const attribute = signingRequestAttributeDescriptors.find((descriptor) => descriptor.name === permissionName);
+    if (!attribute) return permissionName;
+    const group = groupOf(attribute);
+    return group === undefined ? labelOf(attribute) : `${readableGroupTitle(group)}: ${labelOf(attribute)}`;
 }
 
 /** Group code of the pane holding the signing profile attributes that have no connector group. */

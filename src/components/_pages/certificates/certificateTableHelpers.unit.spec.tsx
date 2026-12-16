@@ -6,6 +6,7 @@ import { setupReactActEnvironment } from '../test-utils/reactActEnvironment';
 import { AutoRenewalMode, CertificateState, CertificateType, CertificateValidationStatus, RenewalWindowSource } from 'types/openapi';
 import type { EnumItemModel } from 'types/enums';
 import type { CertificateDetailResponseModel } from 'types/certificate';
+import { dateFormatter } from 'utils/dateUtil';
 
 setupReactActEnvironment();
 
@@ -151,6 +152,51 @@ describe('buildCertificateCellRegistry', () => {
                 'property:TRUSTED_CA',
             ].sort(),
         );
+    });
+
+    describe('validity of a CVC', () => {
+        const cvc = { certificateType: CertificateType.Cvc, notBefore: '2025-03-01T00:00:00Z', notAfter: '2028-03-01T00:00:00Z' };
+        const x509 = { certificateType: CertificateType.X509, notBefore: '2025-03-01T00:00:00Z', notAfter: '2028-03-01T00:00:00Z' };
+
+        async function renderedCell(
+            identifier: 'NOT_BEFORE' | 'NOT_AFTER',
+            certificate: object,
+            formatDate: (d: Date) => string = opts.dateFormatter,
+        ) {
+            const { buildCertificateCellRegistry } = await import('./certificateTableHelpers');
+            const cell = buildCertificateCellRegistry({ ...opts, dateFormatter: formatDate })[`property:${identifier}`];
+            await act(async () => {
+                root.render(<>{cell(certificate as any)}</>);
+            });
+            return container.textContent;
+        }
+
+        const originalTimeZone = process.env.TZ;
+
+        afterEach(() => {
+            if (originalTimeZone === undefined) delete process.env.TZ;
+            else process.env.TZ = originalTimeZone;
+        });
+
+        it.each(['Europe/Prague', 'America/Los_Angeles'])(
+            'shows the effective and expiration dates of a CVC without time, in %s',
+            async (timeZone) => {
+                process.env.TZ = timeZone;
+
+                expect(await renderedCell('NOT_BEFORE', cvc)).toBe('2025-03-01');
+                expect(await renderedCell('NOT_AFTER', cvc)).toBe('2028-02-29');
+            },
+        );
+
+        it.each([
+            ['Europe/Prague', '2025-03-01 01:00:00', '2028-03-01 01:00:00'],
+            ['America/Los_Angeles', '2025-02-28 16:00:00', '2028-02-29 16:00:00'],
+        ])('keeps the local timestamps of an X.509 certificate, in %s', async (timeZone, notBefore, notAfter) => {
+            process.env.TZ = timeZone;
+
+            expect(await renderedCell('NOT_BEFORE', x509, dateFormatter)).toBe(notBefore);
+            expect(await renderedCell('NOT_AFTER', x509, dateFormatter)).toBe(notAfter);
+        });
     });
 
     it('renders the renewal window start as a date, and nothing without one', async () => {
@@ -533,6 +579,63 @@ describe('buildCertificateDetailBaseRows - certificate type', () => {
             const accessRights = rowsOf(noNamedRight).find((row) => row.id === 'accessRights');
 
             expect(accessRights?.columns[1]).toBe('30');
+        });
+
+        it('says the signature algorithm is unknown because the issuer was not found, when the issued CVC has none and no issuer is linked', () => {
+            const signature = rowsOf({
+                ...cvc,
+                certificateContent: 'MIIB',
+                signatureAlgorithm: undefined,
+                issuerCertificateUuid: undefined,
+            }).find((row) => row.id === 'signatureAlgorithm')?.columns[1] as React.ReactElement<{ children: string }>;
+
+            expect(signature.props.children).toContain('issuer of this certificate has not been found in the inventory');
+        });
+
+        it('adds no note to a CVC that has not been issued, as it has no content yet', () => {
+            const signature = rowsOf({
+                ...cvc,
+                certificateContent: undefined,
+                signatureAlgorithm: undefined,
+                issuerCertificateUuid: undefined,
+            }).find((row) => row.id === 'signatureAlgorithm')?.columns[1];
+
+            expect(signature).toBeUndefined();
+        });
+
+        it('shows the signature algorithm of a CVC as it is, with or without an issuer', () => {
+            const columnOf = (issuerCertificateUuid: string | undefined) =>
+                rowsOf({ ...cvc, certificateContent: 'MIIB', signatureAlgorithm: 'ECDSA-SHA256', issuerCertificateUuid }).find(
+                    (row) => row.id === 'signatureAlgorithm',
+                )?.columns[1];
+
+            expect(columnOf(undefined)).toBe('ECDSA-SHA256');
+            expect(columnOf('issuer-uuid')).toBe('ECDSA-SHA256');
+        });
+
+        it('adds no note when the issuer is linked but the CVC has no signature algorithm', () => {
+            const signature = rowsOf({
+                ...cvc,
+                certificateContent: 'MIIB',
+                signatureAlgorithm: undefined,
+                issuerCertificateUuid: 'issuer-uuid',
+            }).find((row) => row.id === 'signatureAlgorithm')?.columns[1];
+
+            expect(signature).toBeUndefined();
+        });
+
+        it.each([
+            ['an X.509 certificate', CertificateType.X509],
+            ['an SSH certificate', CertificateType.Ssh],
+        ])('adds no note to the signature algorithm of %s without an algorithm or an issuer', (_name, certificateType) => {
+            const signature = rowsOf({
+                certificateType,
+                certificateContent: 'MIIB',
+                signatureAlgorithm: undefined,
+                issuerCertificateUuid: undefined,
+            }).find((row) => row.id === 'signatureAlgorithm')?.columns[1];
+
+            expect(signature).toBeUndefined();
         });
 
         it('links the authority reference to the issuer in the inventory, and shows it as plain text without one', () => {

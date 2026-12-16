@@ -7,9 +7,11 @@ import {
     delegatedProfile,
     detailCore,
     ilmNativeProfile,
+    memberAllowingProfile,
     namedCertificateProfile,
     noCommonNameProfile,
     otherTypeCertificateProfile,
+    signedOnlyCore,
     signedProfile,
     timestampingProfile,
 } from './contentSigningDetailFixtures';
@@ -20,7 +22,7 @@ async function answers(page: Page): Promise<string[]> {
 }
 
 test.describe('Content-signing profile detail', () => {
-    test('shows the workflow under the connector’s own family and level names', async ({ mount, page }) => {
+    test('shows the family label and the level under the name Core gives it', async ({ mount, page }) => {
         await mount(<ContentSigningProfileDetailTestWrapper core={detailCore} />);
         await openTab(page, 'Content Signing Properties');
 
@@ -28,8 +30,8 @@ test.describe('Content-signing profile detail', () => {
             'href',
             '/connectors/detail/c-pades',
         );
-        await expect(row(page, 'Signature Family')).toContainText('PAdES');
-        await expect(row(page, 'Signature Level')).toContainText('PAdES-B-T');
+        await expect(row(page, 'Signature Family').getByRole('cell').nth(1)).toHaveText('PAdES');
+        await expect(row(page, 'Signature Level').getByRole('cell').nth(1)).toHaveText('PAdES-B-T');
         await expect(row(page, 'Timestamp Source').getByRole('link', { name: 'Durable TSA' })).toHaveAttribute(
             'href',
             '/signingprofiles/detail/tsa-1',
@@ -55,6 +57,14 @@ test.describe('Content-signing profile detail', () => {
         });
     });
 
+    test('names a signing request attribute allowed on its own after its group and its label', async ({ mount, page }) => {
+        await mount(<ContentSigningProfileDetailTestWrapper core={{ ...detailCore, profile: memberAllowingProfile }} />);
+        await openTab(page, 'Content Signing Properties');
+
+        const allowed = row(page, 'Allowed Signing Request Attributes');
+        await expect(allowed.getByText('Signature appearance: stamp-page', { exact: true })).toHaveAttribute('title', 'stamp-page');
+    });
+
     test('shows the saved signing request attribute names when the connector’s attributes cannot be read', async ({ mount, page }) => {
         await mount(
             <ContentSigningProfileDetailTestWrapper core={{ ...detailCore, signingRequestAttributes: { refusal: 'Connector is down' } }} />,
@@ -67,21 +77,58 @@ test.describe('Content-signing profile detail', () => {
         await expect(allowed.getByText('timestamp-policy', { exact: true })).toBeVisible();
     });
 
-    test('falls back to the family code and level when the declarations cannot be read', async ({ mount, page }) => {
+    test('falls back to the family code when the declarations cannot be read', async ({ mount, page }) => {
         await mount(<ContentSigningProfileDetailTestWrapper core={{ ...detailCore, declarations: { refusal: 'Connector is down' } }} />);
         await openTab(page, 'Content Signing Properties');
         await expect.poll(() => answers(page)).toContain('listSignatureFormattingConnectorDeclarationsFailure');
 
-        await expect(row(page, 'Signature Family')).toContainText('pades');
-        await expect(row(page, 'Signature Level')).toContainText('timestamped');
+        await expect(row(page, 'Signature Family').getByRole('cell').nth(1)).toHaveText('pades');
     });
 
-    test('names no timestamp source at the SIGNED level', async ({ mount, page }) => {
+    test('shows no timestamp source at the SIGNED level', async ({ mount, page }) => {
         await mount(<ContentSigningProfileDetailTestWrapper core={{ ...detailCore, profile: signedProfile }} />);
         await openTab(page, 'Content Signing Properties');
 
-        await expect(row(page, 'Timestamp Source')).toContainText('None');
+        await expect(row(page, 'Signature Family')).toBeVisible();
+        await expect(row(page, 'Timestamp Source')).toHaveCount(0);
         await expect(row(page, 'Allowed Signing Request Attributes')).toContainText('None');
+    });
+
+    test('shows the SIGNED level when the connector offers higher levels', async ({ mount, page }) => {
+        await mount(<ContentSigningProfileDetailTestWrapper core={{ ...detailCore, profile: signedProfile }} />);
+        await openTab(page, 'Content Signing Properties');
+        await expect.poll(() => answers(page)).toContain('listSignatureFormattingConnectorDeclarationsSuccess');
+
+        await expect(row(page, 'Signature Level').getByRole('cell').nth(1)).toHaveText('PAdES-B-B');
+    });
+
+    test('shows no level when the connector offers only SIGNED', async ({ mount, page }) => {
+        await mount(<ContentSigningProfileDetailTestWrapper core={signedOnlyCore} />);
+        await openTab(page, 'Content Signing Properties');
+        await expect.poll(() => answers(page)).toContain('listSignatureFormattingConnectorDeclarationsSuccess');
+
+        await expect(row(page, 'Signature Family').getByRole('cell').nth(1)).toHaveText('PAdES');
+        await expect(row(page, 'Signature Level')).toHaveCount(0);
+    });
+
+    test('shows the SIGNED level when the declarations cannot be read', async ({ mount, page }) => {
+        await mount(
+            <ContentSigningProfileDetailTestWrapper
+                core={{ ...detailCore, profile: signedProfile, declarations: { refusal: 'Connector is down' } }}
+            />,
+        );
+        await openTab(page, 'Content Signing Properties');
+        await expect.poll(() => answers(page)).toContain('listSignatureFormattingConnectorDeclarationsFailure');
+
+        await expect(row(page, 'Signature Level').getByRole('cell').nth(1)).toHaveText('signed');
+    });
+
+    test('shows a level above SIGNED when the declarations cannot be read', async ({ mount, page }) => {
+        await mount(<ContentSigningProfileDetailTestWrapper core={{ ...detailCore, declarations: { refusal: 'Connector is down' } }} />);
+        await openTab(page, 'Content Signing Properties');
+        await expect.poll(() => answers(page)).toContain('listSignatureFormattingConnectorDeclarationsFailure');
+
+        await expect(row(page, 'Signature Level').getByRole('cell').nth(1)).toHaveText('timestamped');
     });
 
     test('shows the certificate purpose on the Signing Scheme tab', async ({ mount, page }) => {

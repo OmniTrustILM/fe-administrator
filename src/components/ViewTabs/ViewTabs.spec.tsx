@@ -1174,7 +1174,7 @@ test.describe('ViewTabs', () => {
         await page.getByTestId('view-tabs-summary-save').click();
 
         // The table never showed the column, so the user was never offered the choice to drop it. Only
-        // the picker removes one, because it is the only place one is shown.
+        // the unresolved-columns notice removes one, because it is the only place one is shown.
         await expect.poll(() => dispatchedTypes(page)).toContain('listViews/updateView');
         const action = await lastDispatched(page, 'listViews/updateView');
         expect(action?.payload).toMatchObject({

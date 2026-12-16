@@ -1,13 +1,23 @@
+import type { Page } from '@playwright/test';
+import { EntityType } from 'ducks/filters';
 import {
     CertificateState,
     CertificateSubjectType,
     CertificateType,
+    FilterConditionOperator,
     ResourceAction,
     TrustedCertificatePlatformState,
     TrustedCertificatePurpose,
 } from 'types/openapi';
 import { expect, test } from '../../../../../playwright/ct-test';
 import { CertificateDetailsContentTestWrapper } from './CertificateDetailsContentTestWrapper';
+
+type RecordedAction = { type: string; payload?: Record<string, any> };
+
+const dispatched = async (page: Page): Promise<RecordedAction[]> =>
+    JSON.parse((await page.getByTestId('dispatched').textContent()) ?? '[]');
+
+const lastOfType = async (page: Page, type: string) => (await dispatched(page)).findLast((a) => a.type === type);
 
 test.describe('CertificateDetailsContent — operations by permission', () => {
     const readOnly = [ResourceAction.List, ResourceAction.Detail];
@@ -103,6 +113,24 @@ test.describe('CertificateDetailsContent — trust row', () => {
             'href',
             '/trustedcertificates',
         );
+    });
+
+    test('Manage opens the trusted certificate list filtered to this certificate', async ({ mount, page }) => {
+        await mount(
+            <CertificateDetailsContentTestWrapper
+                certificateOverrides={{ ...rootCa, ...trustedFor([TrustedCertificatePurpose.Validation]), fingerprint: 'ab12cd' }}
+                trustListing
+            />,
+        );
+
+        await page.getByTestId('trusted-certificates-trust-row').getByRole('link', { name: 'Manage' }).click();
+
+        await expect.poll(() => lastOfType(page, 'filters/setDrillDownFilters')).toBeTruthy();
+        expect((await lastOfType(page, 'filters/setDrillDownFilters'))?.payload).toMatchObject({
+            entity: EntityType.TRUSTED_CERTIFICATE,
+            path: '/trustedcertificates',
+            filters: [{ fieldIdentifier: 'TRUSTED_CERTIFICATE_FINGERPRINT', condition: FilterConditionOperator.Equals, value: 'ab12cd' }],
+        });
     });
 
     test('offers no Manage link to a user who may not list trusted certificates', async ({ mount, page }) => {

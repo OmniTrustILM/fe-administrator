@@ -1,12 +1,12 @@
 import Button from 'components/Button';
 import { TriangleAlert } from 'lucide-react';
-import type { PickerColumn } from 'types/tableColumns';
+import type { ResolvedColumn } from 'types/tableColumns';
 import { getColumnName } from 'utils/tableColumns';
 
 type Props = Readonly<{
-    returned: PickerColumn[];
+    returned: ResolvedColumn[];
     /** The returned columns whose stored filters are withheld as well. */
-    unfiltered?: PickerColumn[];
+    unfiltered?: ResolvedColumn[];
     onShow: () => void;
     onRemove?: () => void;
     /** Whether a view write is already out. A second one would be built from the first one's optimistic state. */

@@ -4,7 +4,7 @@ import type React from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { getInsertionSlot } from 'components/ColumnHeaderMenu/columnMoves';
-import { getDropIndex } from 'utils/columnPicker';
+import { getDropIndex } from 'utils/columnCatalogue';
 
 /** How far a pointer may travel before the press counts as picking the column up rather than a stray click. */
 const DRAG_THRESHOLD_PX = 5;

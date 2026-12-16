@@ -36,6 +36,9 @@ export type State = {
     /** Why the last listing of each failed, until the next one. */
     resourceCustomAttributesError?: string;
     secondaryResourceCustomAttributesError?: string;
+    /** The HTTP status Core refused each of those listings with, if it answered. */
+    resourceCustomAttributesErrorStatus?: number;
+    secondaryResourceCustomAttributesErrorStatus?: number;
     isCreating: boolean;
     createCustomAttributeSucceeded: boolean;
     isDeleting: boolean;
@@ -119,6 +122,7 @@ export const slice = createSlice({
             state.resourceCustomAttributes = [];
             state.isFetchingResourceCustomAttributes = true;
             state.resourceCustomAttributesError = undefined;
+            state.resourceCustomAttributesErrorStatus = undefined;
         },
 
         listResourceCustomAttributesSuccess: (state, action: PayloadAction<CustomAttributeModel[]>) => {
@@ -126,15 +130,17 @@ export const slice = createSlice({
             state.isFetchingResourceCustomAttributes = false;
         },
 
-        listResourceCustomAttributesFailure: (state, action: PayloadAction<{ error: string | undefined }>) => {
+        listResourceCustomAttributesFailure: (state, action: PayloadAction<{ error: string | undefined; status?: number }>) => {
             state.isFetchingResourceCustomAttributes = false;
             state.resourceCustomAttributesError = action.payload.error;
+            state.resourceCustomAttributesErrorStatus = action.payload.status;
         },
 
         listSecondaryResourceCustomAttributes: (state, action: PayloadAction<Resource>) => {
             state.secondaryResourceCustomAttributes = [];
             state.isFetchingResourceSecondaryCustomAttributes = true;
             state.secondaryResourceCustomAttributesError = undefined;
+            state.secondaryResourceCustomAttributesErrorStatus = undefined;
         },
 
         listSecondaryResourceCustomAttributesSuccess: (state, action: PayloadAction<CustomAttributeModel[]>) => {
@@ -142,9 +148,10 @@ export const slice = createSlice({
             state.isFetchingResourceSecondaryCustomAttributes = false;
         },
 
-        listSecondaryResourceCustomAttributesFailure: (state, action: PayloadAction<{ error: string | undefined }>) => {
+        listSecondaryResourceCustomAttributesFailure: (state, action: PayloadAction<{ error: string | undefined; status?: number }>) => {
             state.isFetchingResourceSecondaryCustomAttributes = false;
             state.secondaryResourceCustomAttributesError = action.payload.error;
+            state.secondaryResourceCustomAttributesErrorStatus = action.payload.status;
         },
 
         createCustomAttribute: (state, action: PayloadAction<CustomAttributeCreateRequestModel>) => {
@@ -462,6 +469,11 @@ const isFetchingResources = createSelector(state, (state: State) => state.isFetc
 const isFetchingResourceCustomAttributes = createSelector(state, (state: State) => state.isFetchingResourceCustomAttributes);
 const resourceCustomAttributesError = createSelector(state, (state: State) => state.resourceCustomAttributesError);
 const secondaryResourceCustomAttributesError = createSelector(state, (state: State) => state.secondaryResourceCustomAttributesError);
+const resourceCustomAttributesErrorStatus = createSelector(state, (state: State) => state.resourceCustomAttributesErrorStatus);
+const secondaryResourceCustomAttributesErrorStatus = createSelector(
+    state,
+    (state: State) => state.secondaryResourceCustomAttributesErrorStatus,
+);
 const isFetchingResourceSecondaryCustomAttributes = createSelector(
     state,
     (state: State) => state.isFetchingResourceSecondaryCustomAttributes,
@@ -500,6 +512,8 @@ export const selectors = {
     isFetchingResourceSecondaryCustomAttributes,
     resourceCustomAttributesError,
     secondaryResourceCustomAttributesError,
+    resourceCustomAttributesErrorStatus,
+    secondaryResourceCustomAttributesErrorStatus,
     isDeleting,
     isBulkDeleting,
     isBulkEnabling,

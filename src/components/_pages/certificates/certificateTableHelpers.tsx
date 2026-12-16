@@ -25,7 +25,7 @@ import MultiValueCell from 'components/CustomTable/columns/MultiValueCell';
 import type { ColumnDefinition } from 'types/tableColumns';
 import type { ListCellValue } from 'utils/attributes/listCellValues';
 import { isX509Certificate } from 'utils/certificate';
-import { getFormattedDate } from 'utils/dateUtil';
+import { cvcValidityDate, getFormattedDate } from 'utils/dateUtil';
 import { EnumValueDescription } from 'components/EnumDescription';
 import Tooltip from 'components/Tooltip';
 import CertificateStatus from './CertificateStatus';
@@ -215,9 +215,21 @@ export function buildCertificateCellRegistry(opts: BuildCertificateRowColumnsOpt
             ) : null,
         'property:COMMON_NAME': (certificate) => buildCommonNameCell(certificate, opts),
         'property:NOT_BEFORE': (certificate) =>
-            certificate.notBefore ? <span className="whitespace-nowrap">{dateFormatter(new Date(certificate.notBefore))}</span> : null,
+            certificate.notBefore ? (
+                <span className="whitespace-nowrap">
+                    {certificate.certificateType === CertificateType.Cvc
+                        ? cvcValidityDate(certificate.notBefore)
+                        : dateFormatter(new Date(certificate.notBefore))}
+                </span>
+            ) : null,
         'property:NOT_AFTER': (certificate) =>
-            certificate.notAfter ? <span className="whitespace-nowrap">{dateFormatter(new Date(certificate.notAfter))}</span> : null,
+            certificate.notAfter ? (
+                <span className="whitespace-nowrap">
+                    {certificate.certificateType === CertificateType.Cvc
+                        ? cvcValidityDate(certificate.notAfter, 1)
+                        : dateFormatter(new Date(certificate.notAfter))}
+                </span>
+            ) : null,
         'property:GROUP_NAME': (certificate) => {
             const groups = buildGroupsValues(certificate, isLinkDisabled);
             return groups.length > 0 ? <MultiValueCell values={groups} dataTestId="cell-groups" /> : null;
@@ -241,7 +253,7 @@ export function buildCertificateCellRegistry(opts: BuildCertificateRowColumnsOpt
         ),
         // Beyond the default set: catalogued fields the listing DTO carries, so each is a column a user
         // may pick. A catalogued field absent from here is one the listing cannot supply, and the
-        // registry is what decides whether the picker offers a property column at all.
+        // registry is what decides whether the add-column menu offers a property column at all.
         'property:SUBJECTDN': (certificate) => certificate.subjectDn,
         'property:ISSUERDN': (certificate) => certificate.issuerDn,
         'property:ISSUER_SERIAL_NUMBER': (certificate) => certificate.issuerSerialNumber,
@@ -403,6 +415,19 @@ function cvcAuthorityReferenceCell(cvc: CertificateDetailResponseModel): React.R
     return <Link to={`../certificates/detail/${cvc.issuerCertificateUuid}`}>{cvc.authorityReference}</Link>;
 }
 
+const SIGNATURE_ALGORITHM_NEEDS_ISSUER = 'Unknown: the issuer of this certificate has not been found in the inventory';
+
+/**
+ * A CVC names no algorithm of its own, so Core takes it from the key of the issuer; without the issuer there is none.
+ * A CVC that has not been issued has no content yet, so it has nothing to be missing an issuer for.
+ */
+function signatureAlgorithmCell(certificate: CertificateDetailResponseModel): React.ReactNode {
+    const isIssuedCvcWithoutIssuer =
+        certificate.certificateType === CertificateType.Cvc && !!certificate.certificateContent && !certificate.issuerCertificateUuid;
+    if (certificate.signatureAlgorithm || !isIssuedCvcWithoutIssuer) return certificate.signatureAlgorithm;
+    return <span className="text-content-muted">{SIGNATURE_ALGORITHM_NEEDS_ISSUER}</span>;
+}
+
 function buildValidityRows(certificate: CertificateDetailResponseModel, dateFormatter: (d: Date) => string): TableDataRow[] {
     const date = (value: string | undefined) =>
         value ? <span style={{ whiteSpace: 'nowrap' }}>{dateFormatter(new Date(value))}</span> : '';
@@ -520,7 +545,7 @@ export function buildCertificateDetailBaseRows(
             columns: ['Alternative Public Key Algorithm', certificate.altPublicKeyAlgorithm],
         });
     }
-    rows.push({ id: 'signatureAlgorithm', columns: ['Signature Algorithm', certificate.signatureAlgorithm] });
+    rows.push({ id: 'signatureAlgorithm', columns: ['Signature Algorithm', signatureAlgorithmCell(certificate)] });
     if (isHybridX509) {
         rows.push({
             id: 'altSignatureAlgorithm',

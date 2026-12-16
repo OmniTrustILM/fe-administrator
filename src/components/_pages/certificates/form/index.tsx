@@ -22,7 +22,8 @@ import { Controller, FormProvider, useForm, type UseFormReturn, useWatch } from 
 import { type AttributeDescriptorModel, isDataAttributeModel } from 'types/attributes';
 import { splitAttributeValidationErrors } from 'utils/raProfileValidation';
 import type { CertificateDetailResponseModel } from '../../../../types/certificate';
-import { CertificateType, PlatformEnum, Resource } from '../../../../types/openapi';
+import { CVC_REQUEST_ATTRIBUTE_DESCRIPTORS } from './cvcRequestAttributes';
+import { CertificateType, KeyAlgorithm, PlatformEnum, Resource } from '../../../../types/openapi';
 import { isBlankUploadContent, issueRequestFormatFor } from 'utils/certificate';
 import { requestAndKeyFields } from './requestAndKeyFields';
 import { selectors as enumSelectors, getEnumLabel } from 'ducks/enums';
@@ -180,22 +181,22 @@ function renderRegisterAttributesTabContent(params: {
     );
 }
 
+// A CVC request is signed with RSA or ECDSA only.
+const CVC_KEY_ALGORITHMS: readonly KeyAlgorithm[] = [KeyAlgorithm.Rsa, KeyAlgorithm.Ecdsa];
+
 function missingRequestMessage(requestMissing: boolean, isCvcRequest: boolean): string | undefined {
     if (!requestMissing) return undefined;
     return `A ${isCvcRequest ? 'CV request' : 'CSR'} is required`;
 }
 
-/** A CV request is built and signed outside the platform, so a CVC leaves the existing key chosen for another type. */
-function useExternalKeySourceForCvc(isCvcRequest: boolean, { getValues, setValue }: UseFormReturn<CertificateFormValues>) {
+/** A CV request has one key, so a CVC leaves the alternative key chosen for another type. */
+function useNoAlternativeKeyForCvc(isCvcRequest: boolean, { setValue }: UseFormReturn<CertificateFormValues>) {
     useEffect(() => {
-        if (!isCvcRequest || getValues('uploadCsrSource') !== 'existing') return;
-        setValue('uploadCsrSource', 'external', { shouldValidate: true });
-        setValue('tokenProfileUuid', undefined);
-        setValue('keyUuid', undefined);
+        if (!isCvcRequest) return;
         setValue('includeAltKey', false);
         setValue('altTokenProfileUuid', undefined);
         setValue('altKeyUuid', undefined);
-    }, [isCvcRequest, getValues, setValue]);
+    }, [isCvcRequest, setValue]);
 }
 
 function useDropRequestWithItsUpload(uploadShown: boolean, dropRequest: () => void) {
@@ -260,10 +261,12 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
     const isFetchingRegisterAttributes = useSelector(certificateSelectors.isFetchingRegisterAttributes);
     const resourceCustomAttributes = useSelector(customAttributesSelectors.resourceCustomAttributes);
     const isFetchingResourceCustomAttributes = useSelector(customAttributesSelectors.isFetchingResourceCustomAttributes);
-    const csrAttributeDescriptors = useSelector(certificateSelectors.csrAttributeDescriptors);
+    const requestedCsrAttributeDescriptors = useSelector(certificateSelectors.csrAttributeDescriptors);
     const isFetchingCsrAttributes = useSelector(certificateSelectors.isFetchingCsrAttributes);
     const signatureAttributeDescriptors = useSelector(cryptographyOperationSelectors.signatureAttributeDescriptors);
     const altSignatureAttributeDescriptors = useSelector(cryptographyOperationSelectors.altSignatureAttributeDescriptors);
+    const signatureAttributeFields = useSelector(cryptographyOperationSelectors.signatureAttributeFields);
+    const altSignatureAttributeFields = useSelector(cryptographyOperationSelectors.altSignatureAttributeFields);
 
     const isIssuing = useSelector(certificateSelectors.isIssuing);
     const isRegistering = useSelector(certificateSelectors.isRegistering);
@@ -299,6 +302,31 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
     });
 
     const { control, handleSubmit, getValues, setValue, setError, clearErrors, formState } = methods;
+
+    const selectedRaProfileUuid = useWatch({ control, name: 'raProfileUuid' });
+    const requestType = useWatch({ control, name: 'requestType' });
+    const chosenCertificateType = useWatch({ control, name: 'certificateType' });
+    const isRegister = requestType === 'register';
+    const raProfileCertificateTypes = selectedRaProfileUuid ? supportedCertificateTypes?.[selectedRaProfileUuid] : undefined;
+
+    // A registration describes an X.509 identity, but Core answers with the fixed set of a type when the RA profile issues
+    // only that type, so that set is not offered for a registration.
+    const registersForCvcOnly =
+        isRegister && raProfileCertificateTypes?.length === 1 && raProfileCertificateTypes[0] === CertificateType.Cvc;
+    // The attributes of a CVC are fixed, so an RA profile that issues other types as well, and so answers with those of
+    // X.509, does not decide them.
+    let csrAttributeDescriptors = requestedCsrAttributeDescriptors;
+    if (registersForCvcOnly) {
+        csrAttributeDescriptors = [];
+    } else if (chosenCertificateType === CertificateType.Cvc && !isRegister) {
+        csrAttributeDescriptors = CVC_REQUEST_ATTRIBUTE_DESCRIPTORS;
+    }
+
+    // A registration needs an X.509 identity, which an RA profile that issues only CVC has none to give.
+    useEffect(() => {
+        if (registersForCvcOnly) setValue('requestType', 'issue');
+    }, [registersForCvcOnly, setValue]);
+    const preRegisterUnavailable = raProfileCertificateTypes?.length === 1 && raProfileCertificateTypes[0] === CertificateType.Cvc;
 
     // Attribute-level backend errors (`Extension value of attribute <label>: ...`) are attributed by
     // label to the request-attribute field they belong to; only what cannot be matched stays in the
@@ -368,7 +396,6 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
         );
     }, [parsedCertificateRequest]);
 
-    const selectedRaProfileUuid = useWatch({ control, name: 'raProfileUuid' });
     const selectedRaProfile = useMemo(
         () => raProfiles.find((profile) => profile.uuid === selectedRaProfileUuid),
         [raProfiles, selectedRaProfileUuid],
@@ -377,19 +404,15 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
     const includeAltKey = useWatch({ control, name: 'includeAltKey' });
     const tokenProfileUuid = useWatch({ control, name: 'tokenProfileUuid' });
     const altTokenProfileUuid = useWatch({ control, name: 'altTokenProfileUuid' });
-    const requestType = useWatch({ control, name: 'requestType' });
-    const chosenCertificateType = useWatch({ control, name: 'certificateType' });
-    const isRegister = requestType === 'register';
     const authorizationSecret = useWatch({ control, name: 'authorizationSecret' });
     // Core decides with String.isBlank(), so an all-whitespace value creates no authorization row —
     // treat it as unchallenged here too, or the operator would see a challenge-gated form for a
     // pre-registration Core leaves open.
     const hasChallenge = !!authorizationSecret?.trim();
 
-    const raProfileCertificateTypes = selectedRaProfileUuid ? supportedCertificateTypes?.[selectedRaProfileUuid] : undefined;
-    // Until the types of the chosen RA profile are known, an issue request would name no type and be taken for X.509.
-    const isFetchingCertificateTypes =
-        !isRegister && !!selectedRaProfileUuid && !!fetchingSupportedCertificateTypes?.[selectedRaProfileUuid];
+    // Until the types of the chosen RA profile are known, an issue request would name no type and be taken for X.509, and a
+    // registration could be sent with the fixed set of a CVC-only profile.
+    const isFetchingCertificateTypes = !!selectedRaProfileUuid && !!fetchingSupportedCertificateTypes?.[selectedRaProfileUuid];
     // The preview parses a PKCS#10 request, the request of an X.509 certificate and of a request that names no type
     // because its RA profile reports none. While the types are loading, or are known and none is chosen yet, the
     // request may still turn out to be of another type, so nothing is previewed.
@@ -509,11 +532,11 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
         ],
     );
 
-    // Only a request made now names a certificate type, so the types are looked up for it alone; a lookup still
-    // pending when the profile or the mode changes is dropped with its outcome.
+    // The types are looked up for a request made now, which names one, and for a registration, which does not take the fixed
+    // set of a CVC-only RA profile; a lookup still pending when the profile changes is dropped with its outcome.
     const selectedAuthorityUuid = selectedRaProfile?.authorityInstanceUuid;
     useEffect(() => {
-        if (isRegister || !selectedRaProfileUuid || !selectedAuthorityUuid) return;
+        if (!selectedRaProfileUuid || !selectedAuthorityUuid) return;
         dispatch(
             certificateActions.listSupportedCertificateTypes({
                 raProfileUuid: selectedRaProfileUuid,
@@ -523,7 +546,7 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
         return () => {
             dispatch(certificateActions.cancelListSupportedCertificateTypes({ raProfileUuid: selectedRaProfileUuid }));
         };
-    }, [dispatch, isRegister, selectedRaProfileUuid, selectedAuthorityUuid]);
+    }, [dispatch, selectedRaProfileUuid, selectedAuthorityUuid]);
 
     const raProfileOptions = useMemo(
         () =>
@@ -547,14 +570,13 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
 
     const groupOptions = useMemo(() => certificateGroups.map((group) => ({ label: group.name, value: group.uuid })), [certificateGroups]);
 
-    // A CV request is built and signed outside the platform, so a CVC has no existing key to build it from
     const isCvcRequest = chosenCertificateType === CertificateType.Cvc;
-    const keySourceOptions = useMemo(
-        () => [{ label: 'External', value: 'external' }, ...(isCvcRequest ? [] : [{ label: 'Existing Key', value: 'existing' }])],
-        [isCvcRequest],
-    );
+    const keySourceOptions = [
+        { label: 'External', value: 'external' },
+        { label: 'Existing Key', value: 'existing' },
+    ];
 
-    useExternalKeySourceForCvc(isCvcRequest, methods);
+    useNoAlternativeKeyForCvc(isCvcRequest, methods);
 
     const isExternalSource = uploadCsrSource === 'external';
     const needsUploadedRequest = !isRegister && isExternalSource && !!selectedRaProfile;
@@ -664,13 +686,7 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
                 certificateType: formValues.certificateType,
                 attributes: issuanceAttributes,
                 csrAttributes: csrAttrs,
-                ...requestAndKeyFields(
-                    formValues,
-                    combinedValues,
-                    fileContent,
-                    signatureAttributeDescriptors,
-                    altSignatureAttributeDescriptors,
-                ),
+                ...requestAndKeyFields(formValues, combinedValues, fileContent, signatureAttributeFields, altSignatureAttributeFields),
                 keyUuid: formValues.keyUuid,
                 tokenProfileUuid: formValues.tokenProfileUuid,
                 customAttributes: customAttrs,
@@ -685,7 +701,7 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
             );
         },
         [
-            altSignatureAttributeDescriptors,
+            altSignatureAttributeFields,
             csrAttributeDescriptors,
             dispatch,
             fileContent,
@@ -695,7 +711,7 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
             registerAttributeDescriptors,
             registerAttributesCallbackAttributes,
             resourceCustomAttributes,
-            signatureAttributeDescriptors,
+            signatureAttributeFields,
         ],
     );
 
@@ -758,6 +774,7 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
                                             </RadioRow>
                                             <RadioRow
                                                 checked={field.value === 'register'}
+                                                disabled={preRegisterUnavailable}
                                                 onSelect={() => {
                                                     field.onChange('register');
                                                     // Stale validation/compliance errors from the other mode must not linger.
@@ -768,7 +785,9 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
                                                     Pre-register
                                                 </span>
                                                 <span className="text-content-subtle">
-                                                    Register a certificate to be issued later using a challenge secret.
+                                                    {preRegisterUnavailable
+                                                        ? 'Not available for an RA profile that issues only CVC certificates.'
+                                                        : 'Register a certificate to be issued later using a challenge secret.'}
                                                 </span>
                                             </RadioRow>
                                         </div>
@@ -889,9 +908,14 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
                             {!isRegister && isExistingKeySource && selectedRaProfile ? (
                                 <div className="space-y-4 mb-4">
                                     <RenderTokenProfile type="normal" name="tokenProfileUuid" />
-                                    <RenderRequestKey type="normal" name="keyUuid" tokenProfileField="tokenProfileUuid" />
+                                    <RenderRequestKey
+                                        type="normal"
+                                        name="keyUuid"
+                                        tokenProfileField="tokenProfileUuid"
+                                        allowedAlgorithms={isCvcRequest ? CVC_KEY_ALGORITHMS : undefined}
+                                    />
 
-                                    {tokenProfileUuid ? (
+                                    {tokenProfileUuid && !isCvcRequest ? (
                                         <Controller
                                             control={control}
                                             name="includeAltKey"

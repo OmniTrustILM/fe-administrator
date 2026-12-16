@@ -1,4 +1,5 @@
 import cn from 'classnames';
+import { useEffect, useRef } from 'react';
 import Label from 'components/Label';
 
 type Props = {
@@ -11,15 +12,26 @@ type Props = {
     dataTestId?: string;
     /** Id of an element describing the checkbox, such as why it is disabled — announced by screen readers. */
     ariaDescribedBy?: string;
+    /** Shows the mixed state, for a checkbox that stands for several values that differ. */
+    indeterminate?: boolean;
 };
 
 /** The input's own look, for a caller that needs the checkbox without this component's label. */
-export const CHECKBOX_INPUT_CLASS = 'border-outline rounded-sm not-checked:bg-surface-raised text-brand-solid focus:ring-brand';
+export const CHECKBOX_INPUT_CLASS =
+    'border-outline rounded-sm not-checked:not-indeterminate:bg-surface-raised text-brand-solid focus:ring-brand';
 
-function Checkbox({ checked, onChange, id, label, disabled = false, dataTestId, ariaDescribedBy }: Readonly<Props>) {
+function Checkbox({ checked, onChange, id, label, disabled = false, dataTestId, ariaDescribedBy, indeterminate = false }: Readonly<Props>) {
+    const inputRef = useRef<HTMLInputElement>(null);
+
+    // The mixed state is a property of the element, not an attribute React can render.
+    useEffect(() => {
+        if (inputRef.current) inputRef.current.indeterminate = indeterminate;
+    }, [indeterminate]);
+
     return (
         <div className="flex items-center h-5" data-testid={dataTestId ? `${dataTestId}-wrapper` : undefined}>
             <input
+                ref={inputRef}
                 id={id}
                 type="checkbox"
                 checked={checked}

@@ -224,3 +224,26 @@ test.describe('NotificationProfileForm - event data category payloads', () => {
             .toBe(false);
     });
 });
+
+test.describe('NotificationProfileForm - frequency', () => {
+    const fillFrequency = async (page: import('@playwright/test').Page, value: string) => {
+        await page.locator('#frequency').click();
+        await page.locator('#frequency').fill(value);
+        await page.locator('#frequency').blur();
+    };
+
+    for (const value of ['0h', '0d', '0d 0h']) {
+        test(`a zero frequency (${value}) is refused at the field`, async ({ mount, page }) => {
+            await mount(<NotificationProfileFormTestWrapper />);
+            await fillFrequency(page, value);
+            await expect(page.getByText('Frequency must be positive')).toBeVisible();
+        });
+    }
+
+    test('a frequency in hours or days is accepted', async ({ mount, page }) => {
+        await mount(<NotificationProfileFormTestWrapper />);
+        await fillFrequency(page, '0d 4h');
+        await expect(page.getByText('Frequency must be positive')).toHaveCount(0);
+        await expect(page.getByText('Enter duration in format: 0d 0h')).toBeVisible();
+    });
+});

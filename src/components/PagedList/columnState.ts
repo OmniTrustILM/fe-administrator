@@ -3,7 +3,7 @@ import type { SortDirection } from 'components/CustomTable/types';
 import type { SearchFieldListModel, SearchRequestModel } from 'types/certificate';
 import { FilterFieldSource } from 'types/openapi';
 import type { ColumnDefinition, SourcedCatalogueField } from 'types/tableColumns';
-import { toColumnDefinition } from 'utils/columnPicker';
+import { toColumnDefinition } from 'utils/columnCatalogue';
 import { toStoredSort } from 'utils/listViews';
 import {
     type ColumnSort,

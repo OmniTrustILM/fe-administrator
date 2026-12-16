@@ -164,6 +164,9 @@ models/CbomAssetSyncState.ts
 models/CbomContributedAssetDto.ts
 models/CbomDetailDto.ts
 models/CbomDto.ts
+models/CbomRevisionEvidenceDto.ts
+models/CbomRevisionEvidenceStatus.ts
+models/CbomScanCoverageDto.ts
 models/CbomSyncSkipDto.ts
 models/CbomSyncSkipState.ts
 models/CbomUploadRequestDto.ts
@@ -320,9 +323,11 @@ models/CryptographicAssetDetailDto.ts
 models/CryptographicAssetDto.ts
 models/CryptographicAssetEvidenceDto.ts
 models/CryptographicAssetNormalizedFieldsDto.ts
+models/CryptographicAssetObservationDto.ts
 models/CryptographicAssetOidDto.ts
 models/CryptographicAssetPqcExplanationDto.ts
 models/CryptographicAssetSourceDto.ts
+models/CryptographicAssetSourceMatchDto.ts
 models/CryptographicAssetStatisticsDto.ts
 models/CryptographicAssetSyncCompletenessDto.ts
 models/CryptographicAssetType.ts
@@ -572,7 +577,6 @@ models/PaginationResponseDtoTrustedCertificateListDto.ts
 models/PaginationResponseDtoTspProfileListDto.ts
 models/PaginationResponseDtoVaultInstanceDto.ts
 models/PaginationResponseDtoVaultProfileDto.ts
-models/PlatformBundleCertificateDto.ts
 models/PlatformEnum.ts
 models/PlatformSettingsDto.ts
 models/PlatformSettingsUpdateDto.ts

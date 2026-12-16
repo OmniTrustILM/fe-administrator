@@ -17,6 +17,7 @@ import { selectors as enumSelectors, getEnumLabel } from 'ducks/enums';
 import { actions as certificateGroupActions, selectors as groupSelectors } from 'ducks/certificateGroups';
 import { actions as userActions, selectors as userSelectors } from 'ducks/users';
 import { selectors as authSelectors } from 'ducks/auth';
+import { actions as filterActions, EntityType } from 'ducks/filters';
 import type { CertificateDetailResponseModel } from 'types/certificate';
 import {
     CertificateState as CertStatus,
@@ -28,6 +29,8 @@ import {
     ResourceAction,
 } from 'types/openapi';
 import { type ActionAvailability, useActionAvailability } from 'utils/useActionAvailability';
+import { onSameTabClick } from 'utils/link-click';
+import { fingerprintFilter } from 'utils/trusted-certificate';
 import PurposeChips from 'components/_pages/trusted-certificates/PurposeChips';
 import { registrationStateLabels } from './registrationStateLabels';
 import Button from 'components/Button';
@@ -201,7 +204,24 @@ export default function CertificateDetailsContent({ certificate, validationResul
                                 {trust.platformState && (
                                     <span className="text-content-subtle">· {getEnumLabel(platformStateEnum, trust.platformState)}</span>
                                 )}
-                                {mayListTrust && <Link to={trustedCertificatesPath}>Manage</Link>}
+                                {mayListTrust && (
+                                    <Link
+                                        to={trustedCertificatesPath}
+                                        // Opens the list on this certificate alone; the filter shows, so it can be cleared.
+                                        onClick={onSameTabClick(() => {
+                                            if (!certificate.fingerprint) return;
+                                            dispatch(
+                                                filterActions.setDrillDownFilters({
+                                                    entity: EntityType.TRUSTED_CERTIFICATE,
+                                                    filters: fingerprintFilter(certificate.fingerprint),
+                                                    path: trustedCertificatesPath,
+                                                }),
+                                            );
+                                        })}
+                                    >
+                                        Manage
+                                    </Link>
+                                )}
                             </>
                         ) : (
                             <>
@@ -227,6 +247,7 @@ export default function CertificateDetailsContent({ certificate, validationResul
         canTrust,
         mayListTrust,
         can,
+        dispatch,
     ]);
 
     const sanData: TableDataRow[] = useMemo(() => {

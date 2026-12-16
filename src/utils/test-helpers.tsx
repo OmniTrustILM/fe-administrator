@@ -72,9 +72,10 @@ export function overlaySliceReducer(
     slice: keyof ReturnType<typeof testReducers>,
     reducer: (state: never, action: UnknownAction) => unknown,
     actions: ReadonlyArray<{ match: (action: UnknownAction) => boolean }>,
+    base: typeof testReducers = testReducers,
 ): typeof testReducers {
     return ((state: ReturnType<typeof testReducers> | undefined, action: UnknownAction) => {
-        const next = testReducers(state, action);
+        const next = base(state, action);
         if (!actions.some((creator) => creator.match(action))) return next;
         return { ...next, [slice]: reducer(next[slice] as never, action) };
     }) as typeof testReducers;

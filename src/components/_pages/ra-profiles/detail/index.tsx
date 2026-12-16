@@ -9,7 +9,13 @@ import Widget from 'components/Widget';
 import WidgetButtons, { type WidgetButtonProps } from 'components/WidgetButtons';
 
 import { actions as approvalProfileActions } from 'ducks/approval-profiles';
-import { actions as raProfilesActions, selectors as raProfilesSelectors } from 'ducks/ra-profiles';
+import {
+    actions as raProfilesActions,
+    raProfileCertificateTypesPending,
+    raProfileIssuesOnlyCvc,
+    raProfileLacksX509,
+    selectors as raProfilesSelectors,
+} from 'ducks/ra-profiles';
 import { actions as settingsActions, selectors as settingsSelectors } from 'ducks/settings';
 import { actions as complianceProfileActions, selectors as complianceProfileSelectors } from 'ducks/compliance-profiles';
 
@@ -54,6 +60,8 @@ interface DeassociateApprovalProfileDialogState {
     associatedApprovalProfileUuid: string;
 }
 
+const PROTOCOL_NOT_SUPPORTED_BY_TYPE = 'The authority of this RA profile does not issue X.509 certificates, which the protocols issue';
+
 export default function RaProfileDetail() {
     const dispatch = useDispatch();
 
@@ -74,6 +82,8 @@ export default function RaProfileDetail() {
     const scepDetails = useSelector(raProfilesSelectors.scepDetails);
     const cmpDetails = useSelector(raProfilesSelectors.cmpDetails);
     const estDetails = useSelector(raProfilesSelectors.estDetails);
+    const certificateTypesByRaProfile = useSelector(raProfilesSelectors.certificateTypes);
+    const certificateTypesFailed = useSelector(raProfilesSelectors.certificateTypesFailed);
     const associatedComplianceProfiles = useSelector(complianceProfileSelectors.associatedComplianceProfiles);
     const associatedApprovalProfiles = useSelector(raProfilesSelectors.associatedApprovalProfiles);
     const isDissociatingApprovalProfile = useSelector(raProfilesSelectors.isDissociatingApprovalProfile);
@@ -232,6 +242,37 @@ export default function RaProfileDetail() {
         getFreshAvailableProtocols();
     }, [loadedRaProfileUuid, isLegacyAuthority, getFreshAvailableProtocols]);
 
+    // The protocols issue X.509 certificates only. The answer is read again after an edit and on Refresh, since the authority
+    // derives it from the attributes of the RA profile.
+    const loadedAuthorityUuid = raProfile?.authorityInstanceUuid;
+    const reloadCertificateTypes = useCallback(() => {
+        if (!loadedRaProfileUuid || !loadedAuthorityUuid || isLegacyAuthority) return;
+        dispatch(raProfilesActions.listCertificateTypes({ authorityUuid: loadedAuthorityUuid, uuid: loadedRaProfileUuid }));
+    }, [dispatch, loadedRaProfileUuid, loadedAuthorityUuid, isLegacyAuthority]);
+
+    useEffect(() => {
+        reloadCertificateTypes();
+        return () => {
+            dispatch(raProfilesActions.cancelListCertificateTypes());
+        };
+    }, [dispatch, reloadCertificateTypes]);
+
+    const protocolsNeedX509 = raProfileLacksX509(certificateTypesByRaProfile, loadedRaProfileUuid, loadedAuthorityUuid);
+    const requestAttributesFixed = raProfileIssuesOnlyCvc(certificateTypesByRaProfile, loadedRaProfileUuid, loadedAuthorityUuid);
+    const certificateTypesPending =
+        !isLegacyAuthority &&
+        raProfileCertificateTypesPending(certificateTypesByRaProfile, certificateTypesFailed, loadedRaProfileUuid, loadedAuthorityUuid);
+
+    const refreshProtocols = useCallback(() => {
+        getFreshAvailableProtocols();
+        reloadCertificateTypes();
+    }, [getFreshAvailableProtocols, reloadCertificateTypes]);
+
+    const refreshRequestAttributes = useCallback(() => {
+        getFreshRaProfileDetail();
+        reloadCertificateTypes();
+    }, [getFreshRaProfileDetail, reloadCertificateTypes]);
+
     useEffect(() => {
         if (platformSettings) return;
 
@@ -248,6 +289,7 @@ export default function RaProfileDetail() {
     useRunOnSuccessfulFinish(isUpdating, updateRaProfileSucceeded, () => {
         setIsEditModalOpen(false);
         getFreshRaProfileDetail();
+        reloadCertificateTypes();
     });
 
     // Closing mid-save would unmount the form between its request-attributes PATCH and the profile PUT.
@@ -823,7 +865,8 @@ export default function RaProfileDetail() {
                     <ProgressButton
                         key="action"
                         type="button"
-                        disabled={routeWithoutAuthority}
+                        disabled={routeWithoutAuthority || (protocolsNeedX509 && !acmeDetails?.acmeAvailable)}
+                        disabledTooltip={protocolsNeedX509 && !acmeDetails?.acmeAvailable ? PROTOCOL_NOT_SUPPORTED_BY_TYPE : undefined}
                         requires={can(ResourceAction.Update)}
                         title={acmeDetails?.acmeAvailable ? 'Deactivate' : 'Activate'}
                         inProgressTitle={acmeDetails?.acmeAvailable ? 'Deactivating...' : 'Activating...'}
@@ -853,7 +896,8 @@ export default function RaProfileDetail() {
                     <ProgressButton
                         key="action"
                         type="button"
-                        disabled={routeWithoutAuthority}
+                        disabled={routeWithoutAuthority || (protocolsNeedX509 && !scepDetails?.scepAvailable)}
+                        disabledTooltip={protocolsNeedX509 && !scepDetails?.scepAvailable ? PROTOCOL_NOT_SUPPORTED_BY_TYPE : undefined}
                         requires={can(ResourceAction.Update)}
                         title={scepDetails?.scepAvailable ? 'Deactivate' : 'Activate'}
                         inProgressTitle={scepDetails?.scepAvailable ? 'Deactivating...' : 'Activating...'}
@@ -882,7 +926,8 @@ export default function RaProfileDetail() {
                     <ProgressButton
                         key="action"
                         type="button"
-                        disabled={routeWithoutAuthority}
+                        disabled={routeWithoutAuthority || (protocolsNeedX509 && !cmpDetails?.cmpAvailable)}
+                        disabledTooltip={protocolsNeedX509 && !cmpDetails?.cmpAvailable ? PROTOCOL_NOT_SUPPORTED_BY_TYPE : undefined}
                         requires={can(ResourceAction.Update)}
                         title={cmpDetails?.cmpAvailable ? 'Deactivate' : 'Activate'}
                         inProgressTitle={cmpDetails?.cmpAvailable ? 'Deactivating...' : 'Activating...'}
@@ -912,7 +957,8 @@ export default function RaProfileDetail() {
                     <ProgressButton
                         key="action"
                         type="button"
-                        disabled={routeWithoutAuthority}
+                        disabled={routeWithoutAuthority || (protocolsNeedX509 && !estDetails?.estAvailable)}
+                        disabledTooltip={protocolsNeedX509 && !estDetails?.estAvailable ? PROTOCOL_NOT_SUPPORTED_BY_TYPE : undefined}
                         requires={can(ResourceAction.Update)}
                         title={estDetails?.estAvailable ? 'Deactivate' : 'Activate'}
                         inProgressTitle={estDetails?.estAvailable ? 'Deactivating...' : 'Activating...'}
@@ -958,6 +1004,7 @@ export default function RaProfileDetail() {
             openEstActivationDialog,
             can,
             routeWithoutAuthority,
+            protocolsNeedX509,
         ],
     );
 
@@ -1218,7 +1265,7 @@ export default function RaProfileDetail() {
                                             title="Available Protocols"
                                             busy={isBusy || isWorkingWithProtocol}
                                             titleSize="large"
-                                            refreshAction={getFreshAvailableProtocols}
+                                            refreshAction={refreshProtocols}
                                         >
                                             <CustomTable
                                                 hasDetails={true}
@@ -1260,7 +1307,7 @@ export default function RaProfileDetail() {
                                                 <Widget
                                                     title="Request Attributes"
                                                     titleSize="large"
-                                                    refreshAction={getFreshRaProfileDetail}
+                                                    refreshAction={refreshRequestAttributes}
                                                     lockSize="large"
                                                     className="w-full"
                                                     dataTestId="ra-profile-request-attributes-widget-card"
@@ -1270,6 +1317,8 @@ export default function RaProfileDetail() {
                                                         raProfileUuid={raProfile.uuid}
                                                         certificateRequestAttributes={raProfile.certificateRequestAttributes}
                                                         disabled={!can(ResourceAction.Update).available}
+                                                        issuesOnlyCvc={requestAttributesFixed}
+                                                        certificateTypesPending={certificateTypesPending}
                                                     />
                                                     {can(ResourceAction.Update).reason && (
                                                         <p className="mt-4 text-sm text-content-muted">
@@ -1426,6 +1475,7 @@ export default function RaProfileDetail() {
                     onClose: () => setActivateAcmeDialog(false),
                     raProfileUuid: raProfile?.uuid,
                     authorityInstanceUuid: raProfile?.authorityInstanceUuid,
+                    activationBlockedReason: protocolsNeedX509 ? PROTOCOL_NOT_SUPPORTED_BY_TYPE : undefined,
                 })}
                 toggle={() => setActivateAcmeDialog(false)}
                 buttons={[]}
@@ -1441,6 +1491,7 @@ export default function RaProfileDetail() {
                     onClose: () => setActivateCmpDialog(false),
                     raProfileUuid: raProfile?.uuid,
                     authorityInstanceUuid: raProfile?.authorityInstanceUuid,
+                    activationBlockedReason: protocolsNeedX509 ? PROTOCOL_NOT_SUPPORTED_BY_TYPE : undefined,
                 })}
                 toggle={() => setActivateCmpDialog(false)}
                 buttons={[]}
@@ -1456,6 +1507,7 @@ export default function RaProfileDetail() {
                     onClose: () => setActivateScepDialog(false),
                     raProfileUuid: raProfile?.uuid,
                     authorityInstanceUuid: raProfile?.authorityInstanceUuid,
+                    activationBlockedReason: protocolsNeedX509 ? PROTOCOL_NOT_SUPPORTED_BY_TYPE : undefined,
                 })}
                 toggle={() => setActivateScepDialog(false)}
                 buttons={[]}
@@ -1471,6 +1523,7 @@ export default function RaProfileDetail() {
                     onClose: () => setActivateEstDialog(false),
                     raProfileUuid: raProfile?.uuid,
                     authorityInstanceUuid: raProfile?.authorityInstanceUuid,
+                    activationBlockedReason: protocolsNeedX509 ? PROTOCOL_NOT_SUPPORTED_BY_TYPE : undefined,
                 })}
                 toggle={() => setActivateEstDialog(false)}
                 buttons={[]}

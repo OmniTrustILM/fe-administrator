@@ -1,12 +1,12 @@
 import Button from 'components/Button';
 import { TriangleAlert } from 'lucide-react';
-import type { PickerColumn } from 'types/tableColumns';
+import type { ResolvedColumn } from 'types/tableColumns';
 import { getColumnName } from 'utils/tableColumns';
 import DismissButton from './DismissButton';
 
 type Props = Readonly<{
     /** The stored columns this table cannot render, which may be none even when it fell back. */
-    unavailable: PickerColumn[];
+    unavailable: ResolvedColumn[];
     /** How many columns the view arrived with, so the notice can say how much of it opened. */
     storedCount: number;
     /** How many of the stored columns are held back by a notice of their own, so they are not counted as shown. */
@@ -22,7 +22,7 @@ type Props = Readonly<{
     dataTestId: string;
 }>;
 
-const list = (columns: PickerColumn[]): string => {
+const list = (columns: ResolvedColumn[]): string => {
     const names = columns.map(getColumnName);
     if (names.length === 1) return names[0];
     return `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;

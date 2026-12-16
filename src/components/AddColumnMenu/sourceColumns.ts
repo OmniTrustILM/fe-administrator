@@ -1,6 +1,6 @@
 import { FilterFieldSource } from 'types/openapi';
 import type { ColumnDefinition, SourcedCatalogueField } from 'types/tableColumns';
-import { groupCatalogueFields, matchesFieldSearch } from 'utils/columnPicker';
+import { groupCatalogueFields, matchesFieldSearch } from 'utils/columnCatalogue';
 import { getColumnName, getColumnKey } from 'utils/tableColumns';
 
 /** The order the menu lays the sources out in, left to right. */

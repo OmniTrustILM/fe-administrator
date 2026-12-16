@@ -1,4 +1,4 @@
-import { Resource, ResourceAction } from 'types/openapi';
+import { CertificateType, Resource, ResourceAction } from 'types/openapi';
 import { expect, test } from '../../../../../playwright/ct-test';
 import RaProfileDetailWithStore from './RaProfileDetailWithStore';
 
@@ -171,4 +171,84 @@ test.describe('RaProfileDetail actions by permission', () => {
         await expect(dialogSwitch).not.toBeChecked();
         await expect(page.getByTestId('renewal-settings-widget').locator('#autoRenewalEnabled')).toBeChecked();
     });
+});
+
+test.describe('RaProfileDetail protocol activation by certificate type', () => {
+    const protocols = [
+        { name: 'ACME', active: 'acme' },
+        { name: 'SCEP', active: 'scep' },
+        { name: 'CMP', active: 'cmp' },
+        { name: 'EST', active: 'est' },
+    ] as const;
+
+    test('disables every activation, naming the reason, when the authority issues no X.509', async ({ mount, page }) => {
+        await mount(<RaProfileDetailWithStore certificateTypes={[CertificateType.Cvc]} />);
+
+        await page.getByRole('tab', { name: 'Protocols' }).click();
+        const activate = page.getByRole('button', { name: 'Activate', exact: true });
+        await expect(activate).toHaveCount(protocols.length);
+        for (let index = 0; index < protocols.length; index++) {
+            await expect(activate.nth(index)).toBeDisabled();
+            await activate.nth(index).hover({ force: true });
+            await expect(page.getByRole('tooltip').first()).toContainText('does not issue X.509 certificates');
+            await page.mouse.move(0, 0);
+        }
+    });
+
+    test('offers activation when the authority issues X.509', async ({ mount, page }) => {
+        await mount(<RaProfileDetailWithStore certificateTypes={[CertificateType.X509, CertificateType.Cvc]} />);
+
+        await page.getByRole('tab', { name: 'Protocols' }).click();
+        await expect(page.getByRole('button', { name: 'Activate', exact: true }).first()).toBeEnabled();
+    });
+
+    test('disables the activations once the lookup answers CVC only', async ({ mount, page }) => {
+        await mount(<RaProfileDetailWithStore answeredCertificateTypes={[CertificateType.Cvc]} />);
+        await page.getByRole('tab', { name: 'Protocols' }).click();
+        await expect(page.getByRole('button', { name: 'Activate', exact: true }).first()).toBeEnabled();
+
+        await page.getByTestId('answer-certificate-types').dispatchEvent('click');
+
+        await expect(page.getByRole('button', { name: 'Activate', exact: true }).first()).toBeDisabled();
+    });
+
+    test('blocks the open activation dialog once the lookup answers CVC only', async ({ mount, page }) => {
+        await mount(
+            <RaProfileDetailWithStore
+                answeredCertificateTypes={[CertificateType.Cvc]}
+                answeredAcmeProfiles={[{ uuid: 'acme-1', name: 'Acme profile' }]}
+            />,
+        );
+        await page.getByRole('tab', { name: 'Protocols' }).click();
+        await page.getByRole('button', { name: 'Activate', exact: true }).first().click();
+        await page.getByTestId('answer-acme-profiles').dispatchEvent('click');
+        await page.getByRole('button', { name: 'Select ACME profile to be activated' }).click();
+        await page.getByRole('option', { name: 'Acme profile' }).click();
+        const dialogActivate = page.getByRole('dialog').getByRole('button', { name: 'Activate', exact: true });
+        await expect(dialogActivate).toBeEnabled();
+
+        await page.getByTestId('answer-certificate-types').dispatchEvent('click');
+
+        await expect(dialogActivate).toBeDisabled();
+    });
+
+    test('asks for the certificate types of the authority when the page opens', async ({ mount }) => {
+        const actions: { type: string; payload?: unknown }[] = [];
+        await mount(<RaProfileDetailWithStore onAction={(action) => actions.push(action)} />);
+
+        await expect
+            .poll(() => actions.filter((action) => action.type === 'raprofiles/listCertificateTypes').map((action) => action.payload))
+            .toEqual([{ authorityUuid: 'authority-1', uuid: 'ra-profile-1' }]);
+    });
+
+    for (const { name, active } of protocols) {
+        test(`keeps Deactivate of ${name} enabled when the authority issues no X.509`, async ({ mount, page }) => {
+            await mount(<RaProfileDetailWithStore certificateTypes={[CertificateType.Cvc]} activeProtocols={[active]} />);
+
+            await page.getByRole('tab', { name: 'Protocols' }).click();
+
+            await expect(page.getByRole('button', { name: 'Deactivate' })).toBeEnabled();
+            await expect(page.getByRole('button', { name: 'Activate', exact: true })).toHaveCount(protocols.length - 1);
+        });
+    }
 });
