@@ -1,6 +1,6 @@
 import type { AppEpic, EpicDependencies } from 'ducks';
 import type { UnknownAction } from '@reduxjs/toolkit';
-import { forkJoin, iif, type Observable, of, race, throwError } from 'rxjs';
+import { forkJoin, type Observable, of, race, throwError } from 'rxjs';
 import { AjaxError } from 'rxjs/ajax';
 import { catchError, filter, map, mergeMap, switchMap, take } from 'rxjs/operators';
 import { extractError } from 'utils/net';
@@ -306,23 +306,23 @@ const getDiscoveryMessages: AppEpic = (action$, state, deps) => {
     );
 };
 
-const createDiscovery: AppEpic = (action$, state$, deps) => {
+export const createDiscovery: AppEpic = (action$, state$, deps) => {
     return action$.pipe(
         filter(slice.actions.createDiscovery.match),
-        switchMap((action) => {
-            const url = action.payload.scheduled ? '../../jobs/detail/' : '../discoveries/detail/';
-            return iif(
-                () => action.payload.scheduled,
-                deps.apiClients.discoveries.scheduleDiscovery({
-                    scheduleDiscoveryDto: {
-                        jobName: action.payload.jobName,
-                        cronExpression: action.payload.cronExpression,
-                        oneTime: action.payload.oneTime,
-                        request: transformDiscoveryRequestModelToDto(action.payload.request),
-                    },
-                }),
-                deps.apiClients.discoveries.createDiscovery({ discoveryDto: transformDiscoveryRequestModelToDto(action.payload.request) }),
-            ).pipe(
+        switchMap(({ payload }) => {
+            const url = payload.scheduled ? '../../jobs/detail/' : '../discoveries/detail/';
+            const request = transformDiscoveryRequestModelToDto(payload.request);
+            const created$: Observable<UuidDto> = payload.scheduled
+                ? deps.apiClients.discoveries.scheduleDiscovery({
+                      scheduleDiscoveryDto: {
+                          jobName: payload.jobName,
+                          cronExpression: payload.cronExpression,
+                          oneTime: payload.oneTime,
+                          request,
+                      },
+                  })
+                : deps.apiClients.discoveries.createDiscovery({ discoveryDto: request });
+            return created$.pipe(
                 mergeMap((obj: UuidDto) =>
                     of(slice.actions.createDiscoverySuccess({ uuid: obj.uuid }), appRedirectActions.redirect({ url: `${url}${obj.uuid}` })),
                 ),

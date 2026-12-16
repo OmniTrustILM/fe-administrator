@@ -5,6 +5,7 @@ import { take, toArray } from 'rxjs/operators';
 
 import {
     cancelDiscovery,
+    createDiscovery,
     describeLifecycleRefusal,
     getDiscoveryDetail,
     getDiscoveryInterfaceAttributesDescriptors,
@@ -381,5 +382,40 @@ describe('connector-keyed relays', () => {
 
         expect(emitted[0].type).toBe(slice.actions.getDiscoveryProviderAttributesDescriptorsSuccess.type);
         expect(emitted[0].payload.connectorUuid).toBe('c-1');
+    });
+});
+
+describe('createDiscovery', () => {
+    const request = { name: 'nightly-scan', connectorUuid: 'c-1', kind: 'IP-HostName', attributes: [] } as any;
+
+    test('schedules a scheduled discovery with its cron and opens the job', async () => {
+        const scheduleDiscovery = vi.fn(() => of({ uuid: 'job-1' }));
+        const createDiscoveryCall = vi.fn();
+
+        const emitted = await runEpic(
+            createDiscovery,
+            slice.actions.createDiscovery({ scheduled: true, request, jobName: 'nightly', cronExpression: '0 0 2 * * ?', oneTime: false }),
+            { discoveries: { scheduleDiscovery, createDiscovery: createDiscoveryCall } },
+        );
+
+        expect(scheduleDiscovery).toHaveBeenCalledWith({
+            scheduleDiscoveryDto: expect.objectContaining({ jobName: 'nightly', cronExpression: '0 0 2 * * ?', oneTime: false }),
+        });
+        expect(createDiscoveryCall).not.toHaveBeenCalled();
+        expect(emitted).toContainEqual(slice.actions.createDiscoverySuccess({ uuid: 'job-1' }));
+        expect(emitted.at(-1).payload).toEqual({ url: '../../jobs/detail/job-1' });
+    });
+
+    test('runs a one-off discovery without asking the scheduler', async () => {
+        const scheduleDiscovery = vi.fn();
+        const createDiscoveryCall = vi.fn(() => of({ uuid: 'd-1' }));
+
+        const emitted = await runEpic(createDiscovery, slice.actions.createDiscovery({ scheduled: false, request }), {
+            discoveries: { scheduleDiscovery, createDiscovery: createDiscoveryCall },
+        });
+
+        expect(createDiscoveryCall).toHaveBeenCalledTimes(1);
+        expect(scheduleDiscovery).not.toHaveBeenCalled();
+        expect(emitted.at(-1).payload).toEqual({ url: '../discoveries/detail/d-1' });
     });
 });
