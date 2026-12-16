@@ -17,7 +17,8 @@ type Props = Readonly<{
  * every cell of every row would carry a tooltip repeating what is already on screen.
  *
  * The tooltip wrapper is forced to full width: inline-block would shrink to its content, narrowing
- * the element that was just measured and flipping the truncation back off.
+ * the element that was just measured and flipping the truncation back off. It must also shrink like
+ * the bare element does beside a sibling in a flex row, or the two measure differently and swap forever.
  */
 export default function TruncatedCell({ value, to, dataTestId }: Props) {
     const [ref, isTruncated] = useIsTruncated<HTMLElement>(value);
@@ -39,7 +40,11 @@ export default function TruncatedCell({ value, to, dataTestId }: Props) {
     // A value can be arbitrarily long, and an unclamped tooltip then grows past the viewport and
     // covers the row it was meant to explain, so only its first lines are revealed.
     return (
-        <Tooltip content={<span className="line-clamp-6">{value}</span>} className="w-full align-bottom" triggerClassName="block w-full">
+        <Tooltip
+            content={<span className="line-clamp-6">{value}</span>}
+            className="w-full min-w-0 align-bottom"
+            triggerClassName="block w-full"
+        >
             {text}
         </Tooltip>
     );
