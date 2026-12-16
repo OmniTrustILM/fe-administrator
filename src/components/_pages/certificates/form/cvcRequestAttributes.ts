@@ -1,7 +1,7 @@
 import type { AttributeDescriptorModel } from 'types/attributes';
 import { AttributeConstraintType, AttributeContentType, AttributeType, AttributeVersion } from 'types/openapi';
 
-const HOLDER_REFERENCE_PATTERN = '^[A-Z]{2}[\\u0020-\\u007E]{1,9}[0-9A-Z]{5}$';
+const HOLDER_REFERENCE_PATTERN = String.raw`^[A-Z]{2}[\u0020-\u007E]{1,9}[0-9A-Z]{5}$`;
 
 // The request attributes of a CVC are fixed, whatever the RA profile configures. Core answers with the same descriptor for
 // an RA profile that issues only CVC, and validates the request against it for every RA profile.
