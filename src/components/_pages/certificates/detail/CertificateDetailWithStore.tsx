@@ -67,7 +67,7 @@ const recorded = {
             'certificates/listCertificateLocations',
             'certificates/listCertificateApprovals',
             'resource/listObjectAllowedActions',
-            'locations/listLocations',
+            'locations/listAllLocations',
         ].includes((action as { type: string }).type),
 };
 

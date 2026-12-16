@@ -24,7 +24,7 @@ test.describe('CertificateDetail — permission-aware loading', () => {
 
         await expect(page.getByRole('tab', { name: 'Locations' })).toBeVisible();
         await expect(page.getByTestId('dispatched')).toContainText('certificates/listCertificateLocations');
-        await expect(page.getByTestId('dispatched')).toContainText('locations/listLocations');
+        await expect(page.getByTestId('dispatched')).toContainText('locations/listAllLocations');
     });
 
     test('hides the Locations tab and skips the locations request without locations list', async ({ mount, page }) => {
@@ -34,7 +34,7 @@ test.describe('CertificateDetail — permission-aware loading', () => {
         await expect(page.getByRole('tab', { name: 'Locations' })).toHaveCount(0);
         await expect(page.getByTestId('dispatched')).toContainText('certificates/getCertificateDetail');
         await expect(page.getByTestId('dispatched')).not.toContainText('certificates/listCertificateLocations');
-        await expect(page.getByTestId('dispatched')).not.toContainText('locations/listLocations');
+        await expect(page.getByTestId('dispatched')).not.toContainText('locations/listAllLocations');
     });
 
     test('shows the Approvals tab and requests the approvals for a user who may list approvals', async ({ mount, page }) => {
@@ -178,6 +178,27 @@ test.describe('CertificateDetail — permission to change each location', () => 
             .getByRole('checkbox')
             .check();
 
+    test('offers a location past the first ten in the push dialog', async ({ mount, page }) => {
+        const many = Array.from({ length: 12 }, (_, index) => location(`many-${index + 1}`, `Pushable ${String(index + 1).padStart(2, '0')}`));
+        await mount(
+            <CertificateDetailWithStore
+                allowedListings={listings}
+                allowedActions={[ResourceAction.Detail]}
+                certificateLocations={certificateLocations}
+                pushableLocations={many}
+                locationAnswers={Object.fromEntries(many.map(({ uuid }: { uuid: string }) => [uuid, [ResourceAction.Update]]))}
+            />,
+        );
+        await page.getByRole('tab', { name: 'Locations' }).click();
+        await page.getByTestId('plus-button').click();
+        const dialog = page.getByRole('dialog');
+        await expect(dialog.getByRole('row', { name: /Pushable 01/ })).toBeVisible();
+
+        await dialog.getByRole('button', { name: 'Next' }).click();
+
+        await expect(dialog.getByRole('row', { name: /Pushable 12/ })).toBeVisible();
+    });
+
     const removeCases = [
         { name: 'offers Remove when every checked location allows update', checked: ['First location'], enabled: true },
         { name: 'disables Remove when a checked location does not allow update', checked: ['Second location'], enabled: false },
@@ -302,7 +323,7 @@ test.describe('CertificateDetail — permission to change each location', () => 
         await page.getByRole('tab', { name: 'Locations' }).click();
         const locationListRequests = async () =>
             (JSON.parse((await page.getByTestId('dispatched').textContent()) ?? '[]') as string[]).filter(
-                (type) => type === 'locations/listLocations',
+                (type) => type === 'locations/listAllLocations',
             ).length;
         await expect.poll(locationListRequests).toBe(1);
 
@@ -387,7 +408,7 @@ test.describe('CertificateDetail — permission to change each location', () => 
         await page.getByRole('tab', { name: 'Locations' }).click();
         const locationListRequests = async () =>
             (JSON.parse((await page.getByTestId('dispatched').textContent()) ?? '[]') as string[]).filter(
-                (type) => type === 'locations/listLocations',
+                (type) => type === 'locations/listAllLocations',
             ).length;
         await page.getByTestId('plus-button').click();
         const dialog = page.getByRole('dialog');

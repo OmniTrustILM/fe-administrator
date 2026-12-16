@@ -1,6 +1,7 @@
+import { isAnyOf } from '@reduxjs/toolkit';
 import type { AppEpic } from 'ducks';
-import { from, iif, of } from 'rxjs';
-import { catchError, concatMap, exhaustMap, filter, map, mergeMap, switchMap, toArray } from 'rxjs/operators';
+import { EMPTY, from, iif, of } from 'rxjs';
+import { catchError, concatMap, exhaustMap, expand, filter, map, mergeMap, reduce, switchMap, toArray } from 'rxjs/operators';
 
 import { extractError } from 'utils/net';
 
@@ -11,6 +12,8 @@ import { slice as certsSlice } from './certificates';
 import { EntityType } from './filters';
 import { slice } from './locations';
 import { actions as pagingActions } from './paging';
+import type { LocationDto, SearchRequestDto } from 'types/openapi';
+import type { SearchRequestModel } from 'types/certificate';
 import { transformAttributeDescriptorDtoToModel } from './transform/attributes';
 import { transformSearchRequestModelToDto } from './transform/certificates';
 import {
@@ -21,20 +24,42 @@ import {
 } from './transform/locations';
 import { actions as userInterfaceActions } from './user-interface';
 
+// Core's largest page.
+export const ALL_LOCATIONS_PAGE_SIZE = 1000;
+
+// One epic serves both reads, since they fill the same list and only the newest request may answer it.
 const listLocations: AppEpic = (action$, state, deps) => {
+    const readPage = (searchRequestDto: SearchRequestDto) =>
+        deps.apiClients.locations.listLocations({ searchRequestDto }).pipe(map((response) => ({ searchRequestDto, response })));
+    // Every page is read, since a location left off the list could be neither offered nor picked for a push.
+    const readAllPages = () =>
+        readPage({ itemsPerPage: ALL_LOCATIONS_PAGE_SIZE, pageNumber: 1, filters: [] }).pipe(
+            expand(({ searchRequestDto, response }) =>
+                (searchRequestDto.pageNumber ?? 1) < response.totalPages
+                    ? readPage({ ...searchRequestDto, pageNumber: (searchRequestDto.pageNumber ?? 1) + 1 })
+                    : EMPTY,
+            ),
+            reduce((locations: LocationDto[], { response }) => [...locations, ...response.locations], []),
+            map((locations) => ({ locations, totalItems: locations.length })),
+        );
+    const readOnePage = (request: SearchRequestModel) =>
+        readPage(transformSearchRequestModelToDto(request)).pipe(
+            map(({ response }) => ({ locations: response.locations, totalItems: response.totalItems })),
+        );
+
     return action$.pipe(
-        filter(slice.actions.listLocations.match),
+        filter(isAnyOf(slice.actions.listLocations, slice.actions.listAllLocations)),
         switchMap((action) => {
             store.dispatch(pagingActions.list(EntityType.LOCATION));
-            return deps.apiClients.locations.listLocations({ searchRequestDto: transformSearchRequestModelToDto(action.payload) }).pipe(
-                mergeMap((locationResponse) =>
+            const read$ = slice.actions.listLocations.match(action) ? readOnePage(action.payload) : readAllPages();
+            return read$.pipe(
+                mergeMap(({ locations, totalItems }) =>
                     of(
-                        slice.actions.listLocationsSuccess(locationResponse.locations.map(transformLocationResponseDtoToModel)),
-                        pagingActions.listSuccess({ entity: EntityType.LOCATION, totalItems: locationResponse.totalItems }),
+                        slice.actions.listLocationsSuccess(locations.map(transformLocationResponseDtoToModel)),
+                        pagingActions.listSuccess({ entity: EntityType.LOCATION, totalItems }),
                         userInterfaceActions.removeWidgetLock(LockWidgetNameEnum.LocationsStore),
                     ),
                 ),
-
                 catchError((error) =>
                     of(
                         pagingActions.listFailure(EntityType.LOCATION),

@@ -81,6 +81,8 @@ export const slice = createSlice({
 
         listLocations: (state, action: PayloadAction<SearchRequestModel>) => {},
 
+        listAllLocations: (state, action: PayloadAction<void>) => {},
+
         listLocationsSuccess: (state, action: PayloadAction<LocationResponseModel[]>) => {
             state.locations = action.payload;
         },
