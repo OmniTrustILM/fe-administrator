@@ -624,18 +624,47 @@ describe('crypto asset detail sections', () => {
             expect(one('[data-testid="row-cbom-2"] [data-testid="crypto-asset-source-in-use"]')).toBeNull();
         });
 
-        test('says how many CBOMs claim the asset, and how many of them the reader cannot see', async () => {
+        test('shows only served revisions when a source is denied below the cap', async () => {
             await render(<CryptoAssetSources detail={detail({ sourceCbomCount: 3 })} />);
 
             expect(text('[data-testid="crypto-asset-claims"]')).toBe(
-                `Claimed by 3 CBOMs · ${(1321).toLocaleString()} occurrences · 1 document outside your access`,
+                `Showing 2 of 3 source CBOMs · ${(1321).toLocaleString()} occurrences`,
+            );
+            expect(all('a[href^="/cboms/detail/"]').map((link) => link.getAttribute('href'))).toEqual([
+                '/cboms/detail/cbom-1',
+                '/cboms/detail/cbom-2',
+            ]);
+        });
+
+        test.each([
+            { sourceCbomCount: 101, reason: 'the response cap' },
+            { sourceCbomCount: 103, reason: 'two denied sources and the response cap' },
+        ])('shows a neutral count for sources omitted by $reason', async ({ sourceCbomCount }) => {
+            const sources = Array.from({ length: 100 }, (_, index) =>
+                source({ cbomUuid: `cbom-${index + 1}`, occurrenceCount: 1, evidence: [] }),
+            );
+            await render(<CryptoAssetSources detail={detail({ sourceCbomCount, occurrenceCount: sourceCbomCount, sources })} />);
+
+            expect(text('[data-testid="crypto-asset-claims"]')).toBe(
+                `Showing 100 of ${sourceCbomCount} source CBOMs · ${sourceCbomCount} occurrences`,
+            );
+            expect(all('a[href^="/cboms/detail/"]').map((link) => link.getAttribute('href'))).toEqual(
+                sources.map(({ cbomUuid }) => `/cboms/detail/${cbomUuid}`),
             );
         });
 
-        test('with every claiming CBOM listed, the claim line names no hidden document', async () => {
+        test('reports the total when every claiming CBOM is listed', async () => {
             await render(<CryptoAssetSources detail={detail()} />);
 
             expect(text('[data-testid="crypto-asset-claims"]')).toBe(`Claimed by 2 CBOMs · ${(1321).toLocaleString()} occurrences`);
+        });
+
+        test('shows the returned source count when aggregate counts are missing', async () => {
+            await render(
+                <CryptoAssetSources detail={detail({ sourceCbomCount: undefined as never, occurrenceCount: undefined as never })} />,
+            );
+
+            expect(text('[data-testid="crypto-asset-claims"]')).toBe('Showing 2 source CBOMs');
         });
 
         test('an asset with a single source carries no mark, since it would always be true', async () => {
@@ -766,10 +795,11 @@ describe('crypto asset detail sections', () => {
             expect(text('[data-testid="crypto-asset-sources-empty"]')).toBe('No current source CBOMs.');
         });
 
-        test('an asset with no visible source says so', async () => {
-            await render(<CryptoAssetSources detail={detail({ sources: [] })} />);
+        test.each([2, undefined as never])('uses a neutral empty state with a source total of %s', async (sourceCbomCount) => {
+            await render(<CryptoAssetSources detail={detail({ sourceCbomCount, sources: [] })} />);
 
-            expect(text('[data-testid="crypto-asset-sources-empty"]')).toContain('No source CBOM you can see');
+            expect(text('[data-testid="crypto-asset-sources-empty"]')).toBe('No source CBOMs to display.');
+            expect(all('a[href^="/cboms/detail/"]')).toHaveLength(0);
         });
     });
 
