@@ -1,7 +1,14 @@
 import { describe, expect, test } from 'vitest';
 
 import { CertificateType } from 'types/openapi';
-import reducer, { actions, initialState, raProfileLacksX509, selectors } from './ra-profiles';
+import reducer, {
+    actions,
+    initialState,
+    raProfileIssuesOnlyCvc,
+    raProfileCertificateTypesPending,
+    raProfileLacksX509,
+    selectors,
+} from './ra-profiles';
 
 describe('raProfiles slice', () => {
     test('returns initial state for unknown action', () => {
@@ -890,5 +897,41 @@ describe('raProfiles certificate types', () => {
         expect(raProfileLacksX509(state.certificateTypes, 'ra-1', 'auth-1')).toBe(true);
         expect(raProfileLacksX509(state.certificateTypes, 'ra-1', 'auth-2')).toBe(false);
         expect(raProfileLacksX509(state.certificateTypes, 'ra-2', 'auth-1')).toBe(false);
+    });
+
+    test('says an RA profile issues only CVC when every type read under its current authority is CVC', () => {
+        let state = reducer(
+            undefined,
+            actions.listCertificateTypesSuccess({ authorityUuid: 'auth-1', uuid: 'ra-cvc', certificateTypes: [CertificateType.Cvc] }),
+        );
+        state = reducer(
+            state,
+            actions.listCertificateTypesSuccess({
+                authorityUuid: 'auth-1',
+                uuid: 'ra-mixed',
+                certificateTypes: [CertificateType.X509, CertificateType.Cvc],
+            }),
+        );
+        state = reducer(state, actions.listCertificateTypesSuccess({ authorityUuid: 'auth-1', uuid: 'ra-none', certificateTypes: [] }));
+
+        expect(raProfileIssuesOnlyCvc(state.certificateTypes, 'ra-cvc', 'auth-1')).toBe(true);
+        expect(raProfileIssuesOnlyCvc(state.certificateTypes, 'ra-cvc', 'auth-2')).toBe(false);
+        expect(raProfileIssuesOnlyCvc(state.certificateTypes, 'ra-mixed', 'auth-1')).toBe(false);
+        expect(raProfileIssuesOnlyCvc(state.certificateTypes, 'ra-none', 'auth-1')).toBe(false);
+        expect(raProfileIssuesOnlyCvc(state.certificateTypes, 'ra-unknown', 'auth-1')).toBe(false);
+    });
+
+    test('is pending until the lookup answers or fails, and never when there is no authority to ask', () => {
+        const initial = reducer(undefined, { type: 'init' });
+        const answered = reducer(
+            initial,
+            actions.listCertificateTypesSuccess({ authorityUuid: 'auth-1', uuid: 'ra-1', certificateTypes: [CertificateType.X509] }),
+        );
+        const failed = reducer(initial, actions.listCertificateTypesFailure({ error: 'down', uuid: 'ra-2' }));
+
+        expect(raProfileCertificateTypesPending(initial.certificateTypes, initial.certificateTypesFailed, 'ra-1', 'auth-1')).toBe(true);
+        expect(raProfileCertificateTypesPending(answered.certificateTypes, answered.certificateTypesFailed, 'ra-1', 'auth-1')).toBe(false);
+        expect(raProfileCertificateTypesPending(failed.certificateTypes, failed.certificateTypesFailed, 'ra-2', 'auth-1')).toBe(false);
+        expect(raProfileCertificateTypesPending(initial.certificateTypes, initial.certificateTypesFailed, 'ra-1', undefined)).toBe(false);
     });
 });

@@ -2,7 +2,7 @@ import { test, expect, type Page } from '../../../../../playwright/ct-test';
 import { completeFileRead, failFileRead, holdFileReads } from '../../../../../playwright/fileReads';
 import { testInitialState } from 'ducks/test-reducers';
 import type { AttributeDescriptorModel } from 'types/attributes';
-import { AttributeContentType, AttributeType, CertificateRequestFormat, CertificateType, KeyType } from 'types/openapi';
+import { AttributeContentType, AttributeType, CertificateRequestFormat, CertificateType, KeyAlgorithm, KeyType } from 'types/openapi';
 import { signatureAlgorithmAttributeUuid } from 'utils/attributes/signatureAlgorithm';
 import {
     csrAttributesState,
@@ -919,6 +919,20 @@ test.describe('CertificateForm — certificate type', () => {
         },
     });
 
+    const cvcSignableKey = {
+        uuid: 'key-uuid',
+        name: 'Test Key',
+        tokenProfileUuid: 'token-profile-uuid',
+        tokenInstanceUuid: 'token-instance-uuid',
+        items: [{ uuid: 'key-uuid-private', type: KeyType.Private, keyAlgorithm: KeyAlgorithm.Ecdsa }],
+    };
+
+    const withKeys = (types: CertificateType[], keys: (typeof cvcSignableKey)[]) => ({
+        ...withTypes(types),
+        ...existingKeyState,
+        cryptographicKeys: { ...existingKeyState.cryptographicKeys, cryptographicKeyPairs: keys, altCryptographicKeyPairs: keys },
+    });
+
     const selectRaProfile = async (page: Page) => {
         await page.getByTestId('select-raProfile-trigger').click();
         await page.getByRole('option', { name: 'RA One' }).click();
@@ -1029,14 +1043,14 @@ test.describe('CertificateForm — certificate type', () => {
         await expect.poll(parses).toBe(1);
     });
 
-    test('offers a CVC only the external key source and labels the upload as a CV request', async ({ mount, page }) => {
+    test('offers a CVC both key sources and labels the upload as a CV request', async ({ mount, page }) => {
         await mount(<CertificateFormTestWrapper preloadedState={withTypes([CertificateType.Cvc])} />);
         await selectRaProfile(page);
 
         await page.getByTestId('keySource-trigger').click();
 
         await expect(page.getByRole('option', { name: 'External', exact: true })).toBeVisible();
-        await expect(page.getByRole('option', { name: 'Existing Key' })).toHaveCount(0);
+        await expect(page.getByRole('option', { name: 'Existing Key' })).toBeVisible();
         await page.getByRole('option', { name: 'External', exact: true }).click();
         await expect(page.getByText(/CV request file/)).toBeVisible();
     });
@@ -1087,50 +1101,108 @@ test.describe('CertificateForm — certificate type', () => {
         expect(issued?.payload.signRequest).toMatchObject({ format: 'cvc', request: requestBase64 });
     });
 
-    test('drops the existing key chosen for X.509 when the type changes to CVC', async ({ mount, page }) => {
-        const dispatched: DispatchedAction[] = [];
-        await mount(
-            <CertificateFormTestWrapper
-                onAction={(action) => dispatched.push(action)}
-                preloadedState={{ ...withTypes([CertificateType.X509, CertificateType.Cvc]), ...existingKeyState }}
-            />,
-        );
+    test('offers the signature attributes of the key to a CVC built from an existing key', async ({ mount, page }) => {
+        const keys = [cvcSignableKey];
+        await mount(<CertificateFormTestWrapper preloadedState={withKeys([CertificateType.X509, CertificateType.Cvc], keys)} />);
         await selectRaProfile(page);
         await page.getByTestId('certificateType-trigger').click();
         await page.getByRole('option', { name: 'X.509' }).click();
         await selectExistingKey(page, 'keySource');
+        await page.getByTestId('certificateType-trigger').click();
+        await page.getByRole('option', { name: 'CVC' }).click();
+
+        await expect(page.getByRole('tab', { name: /Signature Attributes/ })).toBeVisible();
+    });
+
+    test('offers a CVC only the keys that can sign it, and drops a selected key the new type cannot use', async ({ mount, page }) => {
+        const keyWith = (uuid: string, name: string, keyAlgorithm: KeyAlgorithm) => ({
+            uuid,
+            name,
+            tokenProfileUuid: 'token-profile-uuid',
+            tokenInstanceUuid: 'token-instance-uuid',
+            items: [{ uuid: `${uuid}-private`, type: KeyType.Private, keyAlgorithm }],
+        });
+        const keys = [keyWith('ec-key', 'EC Key', KeyAlgorithm.Ecdsa), keyWith('ml-key', 'Test Key', KeyAlgorithm.MlDsa)];
+        await mount(<CertificateFormTestWrapper preloadedState={withKeys([CertificateType.X509, CertificateType.Cvc], keys)} />);
+        await selectRaProfile(page);
+        await page.getByTestId('certificateType-trigger').click();
+        await page.getByRole('option', { name: 'X.509' }).click();
+        await selectExistingKey(page, 'keySource');
+        await expect(page.getByTestId('select-keyUuid-trigger')).toContainText('Test Key');
 
         await page.getByTestId('certificateType-trigger').click();
         await page.getByRole('option', { name: 'CVC' }).click();
 
-        await expect(page.getByText(/CV request file/)).toBeVisible();
-        const requestBytes = Buffer.from([0x7f, 0x21, 0x05, 0x01, 0x02, 0x03, 0x04, 0x05]);
-        await page
-            .locator('input[type="file"]')
-            .setInputFiles({ name: 'request.cvreq', mimeType: 'application/octet-stream', buffer: requestBytes });
-        await page.getByRole('button', { name: 'Create' }).click();
-        await expect.poll(() => dispatched.filter((action) => action.type === 'certificates/issueCertificate').length).toBe(1);
-        const issued = dispatched.find((action) => action.type === 'certificates/issueCertificate');
-        expect(issued?.payload.signRequest).toMatchObject({ certificateType: 'CVC', request: requestBytes.toString('base64') });
-        expect(issued?.payload.signRequest.keyUuid).toBeUndefined();
-        expect(issued?.payload.signRequest.tokenProfileUuid).toBeUndefined();
+        await expect(page.getByTestId('select-keyUuid-trigger')).not.toContainText('Test Key');
+        await expect(page.getByTestId('select-keyUuid-input').locator('option')).toHaveText(['Choose', 'EC Key']);
     });
 
-    test('sends no alternative key of an X.509 request when the type changes to CVC', async ({ mount, page }) => {
+    test('disables Pre-register, with a note, for an RA profile that issues only CVC', async ({ mount, page }) => {
+        await mount(<CertificateFormTestWrapper preloadedState={withTypes([CertificateType.Cvc])} />);
+
+        await selectRaProfile(page);
+
+        await expect(page.getByTestId('requestType-register')).toBeVisible();
+        await expect(page.getByRole('radio', { name: /Pre-register/ })).toBeDisabled();
+        await expect(page.getByText('Not available for an RA profile that issues only CVC certificates.')).toBeVisible();
+    });
+
+    test('switches back to Request now when the types turn out to be CVC only while Pre-register is selected', async ({ mount, page }) => {
+        await mount(
+            <CertificateFormTestWrapper
+                preloadedState={withTypes()}
+                reloadedCertificateTypes={[CertificateType.Cvc]}
+                awaitsCertificateTypes
+            />,
+        );
+        await selectRaProfile(page);
+        await page.getByTestId('requestType-register').click();
+
+        await page.getByTestId('simulate-types-reload').click();
+
+        await expect(page.getByRole('radio', { name: /Request now/ })).toBeChecked();
+        await expect(page.getByRole('radio', { name: /Pre-register/ })).toBeDisabled();
+    });
+
+    test('sends the holder reference as a version 3 attribute with a CVC from an existing key', async ({ mount, page }) => {
         const dispatched: DispatchedAction[] = [];
-        const keys = [{ uuid: 'key-uuid', name: 'Test Key', tokenProfileUuid: 'token-profile-uuid', items: [] }];
+        const keys = [cvcSignableKey];
         await mount(
             <CertificateFormTestWrapper
                 onAction={(action) => dispatched.push(action)}
-                preloadedState={{
-                    ...withTypes([CertificateType.X509, CertificateType.Cvc]),
-                    ...existingKeyState,
-                    cryptographicKeys: {
-                        ...existingKeyState.cryptographicKeys,
-                        cryptographicKeyPairs: keys,
-                        altCryptographicKeyPairs: keys,
-                    },
-                }}
+                preloadedState={withKeys([CertificateType.Cvc], keys)}
+            />,
+        );
+        await selectRaProfile(page);
+        await selectExistingKey(page, 'keySource');
+        await page.getByRole('tab', { name: /Request Attributes/ }).click();
+        await page.getByTestId('text-input-__attributes__csrAttributes__.holderReference').click();
+        await page.getByTestId('text-input-__attributes__csrAttributes__.holderReference').fill('SEILMTERM00001');
+        await page.getByRole('button', { name: 'Create' }).click();
+
+        await expect.poll(() => dispatched.filter((action) => action.type === 'certificates/issueCertificate').length).toBe(1);
+        const issued = dispatched.find((action) => action.type === 'certificates/issueCertificate');
+        expect(issued?.payload.signRequest.csrAttributes).toMatchObject([{ name: 'holderReference', version: 'v3' }]);
+    });
+
+    test('keeps Create disabled while pre-registering until the types of the RA profile are known', async ({ mount, page }) => {
+        const raprofiles = { ...testInitialState.raprofiles, raProfiles: [selectableRaProfile] };
+        const certificates = { ...testInitialState.certificates, isFetchingSupportedCertificateTypes: { 'ra-1': true } };
+        await mount(<CertificateFormTestWrapper preloadedState={{ raprofiles, certificates }} />);
+        await page.getByTestId('requestType-register').click();
+
+        await selectRaProfile(page);
+
+        await expect(page.getByRole('button', { name: 'Create' })).toBeDisabled();
+    });
+
+    test('sends the key but no alternative key of an X.509 request when the type changes to CVC', async ({ mount, page }) => {
+        const dispatched: DispatchedAction[] = [];
+        const keys = [cvcSignableKey];
+        await mount(
+            <CertificateFormTestWrapper
+                onAction={(action) => dispatched.push(action)}
+                preloadedState={withKeys([CertificateType.X509, CertificateType.Cvc], keys)}
             />,
         );
         await selectRaProfile(page);
@@ -1145,14 +1217,32 @@ test.describe('CertificateForm — certificate type', () => {
 
         await page.getByTestId('certificateType-trigger').click();
         await page.getByRole('option', { name: 'CVC' }).click();
-        await page.getByLabel('File content').fill(btoa(String.fromCharCode(0x7f, 0x21, 0x01, 0x01)));
+        await page.getByRole('tab', { name: /Request Attributes/ }).click();
+        await page.getByTestId('text-input-__attributes__csrAttributes__.holderReference').click();
+        await page.getByTestId('text-input-__attributes__csrAttributes__.holderReference').fill('SEILMTERM00001');
+        await expect(page.getByText('Include Alternative Key')).toHaveCount(0);
         await page.getByRole('button', { name: 'Create' }).click();
 
         await expect.poll(() => dispatched.filter((action) => action.type === 'certificates/issueCertificate').length).toBe(1);
         const issued = dispatched.find((action) => action.type === 'certificates/issueCertificate');
+        expect(issued?.payload.signRequest).toMatchObject({ certificateType: 'CVC', keyUuid: 'key-uuid' });
         expect(issued?.payload.signRequest.altKeyUuid).toBeUndefined();
         expect(issued?.payload.signRequest.altTokenProfileUuid).toBeUndefined();
         expect(issued?.payload.signRequest.altSignatureAttributes).toBeUndefined();
+    });
+
+    test('offers the holder reference for a CVC on a profile that issues both types', async ({ mount, page }) => {
+        const keys = [cvcSignableKey];
+        await mount(<CertificateFormTestWrapper preloadedState={withKeys([CertificateType.X509, CertificateType.Cvc], keys)} />);
+        await selectRaProfile(page);
+        await page.getByTestId('certificateType-trigger').click();
+        await page.getByRole('option', { name: 'X.509' }).click();
+        await selectExistingKey(page, 'keySource');
+        await page.getByTestId('certificateType-trigger').click();
+        await page.getByRole('option', { name: 'CVC' }).click();
+        await page.getByRole('tab', { name: /Request Attributes/ }).click();
+
+        await expect(page.getByTestId('text-input-__attributes__csrAttributes__.holderReference')).toBeVisible();
     });
 
     test("sends each key's fixed signature algorithm with that key", async ({ mount, page }) => {
@@ -1187,15 +1277,7 @@ test.describe('CertificateForm — certificate type', () => {
             <CertificateFormTestWrapper
                 onAction={(action) => dispatched.push(action)}
                 signatureAttributesByKey={{ 'key-uuid': [fixing('ML-DSA-65')], 'alt-key-uuid': [fixing('ML-DSA-87')] }}
-                preloadedState={{
-                    ...withTypes([CertificateType.X509]),
-                    ...existingKeyState,
-                    cryptographicKeys: {
-                        ...existingKeyState.cryptographicKeys,
-                        cryptographicKeyPairs: keys,
-                        altCryptographicKeyPairs: keys,
-                    },
-                }}
+                preloadedState={withKeys([CertificateType.X509], keys)}
             />,
         );
         await selectRaProfile(page);
@@ -1255,6 +1337,8 @@ test.describe('CertificateForm — certificate type', () => {
         await selectExistingKey(page, 'keySource');
         await page.getByTestId('certificateType-trigger').click();
         await page.getByRole('option', { name: 'CVC' }).click();
+        await page.getByTestId('keySource-trigger').click();
+        await page.getByRole('option', { name: 'External', exact: true }).click();
         await expect(page.getByLabel('File content')).toHaveValue('');
         await page.getByRole('button', { name: 'Create' }).click();
 
@@ -1332,7 +1416,10 @@ test.describe('CertificateForm — certificate type', () => {
         });
     });
 
-    test('does not ask for the types of an RA profile when pre-registering', async ({ mount, page }) => {
+    test('asks for the types of an RA profile when pre-registering, to keep the fixed CVC set out of the registration', async ({
+        mount,
+        page,
+    }) => {
         const dispatched: DispatchedAction[] = [];
         await mount(<CertificateFormTestWrapper onAction={(action) => dispatched.push(action)} preloadedState={withTypes()} />);
         await page.getByTestId('requestType-register').click();
@@ -1340,7 +1427,7 @@ test.describe('CertificateForm — certificate type', () => {
         await selectRaProfile(page);
 
         await expect.poll(() => ofType(dispatched, 'certificates/getRegisterAttributes')).toHaveLength(1);
-        expect(ofType(dispatched, 'certificates/listSupportedCertificateTypes')).toHaveLength(0);
+        expect(ofType(dispatched, 'certificates/listSupportedCertificateTypes')).toHaveLength(1);
     });
 
     test('asks for the types of the selected RA profile when the mode becomes Request now', async ({ mount, page }) => {
@@ -1353,24 +1440,6 @@ test.describe('CertificateForm — certificate type', () => {
 
         await expect.poll(() => ofType(dispatched, 'certificates/listSupportedCertificateTypes')).toHaveLength(1);
         expect(ofType(dispatched, 'certificates/listSupportedCertificateTypes')[0].payload.raProfileUuid).toBe('ra-1');
-    });
-
-    test('drops a pending lookup of the types when the mode becomes Pre-register', async ({ mount, page }) => {
-        const dispatched: DispatchedAction[] = [];
-        await mount(
-            <CertificateFormTestWrapper
-                onAction={(action) => dispatched.push(action)}
-                preloadedState={withTypes()}
-                awaitsCertificateTypes
-            />,
-        );
-        await selectRaProfile(page);
-        await expect(page.getByRole('status').filter({ hasText: typesLoading })).toBeVisible();
-
-        await page.getByTestId('requestType-register').click();
-
-        await expect.poll(() => ofType(dispatched, 'certificates/cancelListSupportedCertificateTypes')).toHaveLength(1);
-        expect(ofType(dispatched, 'certificates/cancelListSupportedCertificateTypes')[0].payload).toEqual({ raProfileUuid: 'ra-1' });
     });
 
     for (const [name, answeredTypes, parsesAfterTheAnswer] of [
