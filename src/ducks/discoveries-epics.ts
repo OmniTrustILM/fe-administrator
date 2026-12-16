@@ -306,22 +306,28 @@ const getDiscoveryMessages: AppEpic = (action$, state, deps) => {
     );
 };
 
+/** Core refuses to schedule a discovery without a cron, so a scheduled request never leaves without one. */
+const MISSING_CRON_EXPRESSION = 'A scheduled discovery needs a cron expression.';
+
 export const createDiscovery: AppEpic = (action$, state$, deps) => {
     return action$.pipe(
         filter(slice.actions.createDiscovery.match),
         switchMap(({ payload }) => {
-            const url = payload.scheduled ? '../../jobs/detail/' : '../discoveries/detail/';
+            const { scheduled, cronExpression } = payload;
+            if (scheduled && !cronExpression) {
+                return of(
+                    slice.actions.createDiscoveryFailure({ error: MISSING_CRON_EXPRESSION }),
+                    alertActions.error(MISSING_CRON_EXPRESSION),
+                );
+            }
+            const url = scheduled ? '../../jobs/detail/' : '../discoveries/detail/';
             const request = transformDiscoveryRequestModelToDto(payload.request);
-            const created$: Observable<UuidDto> = payload.scheduled
-                ? deps.apiClients.discoveries.scheduleDiscovery({
-                      scheduleDiscoveryDto: {
-                          jobName: payload.jobName,
-                          cronExpression: payload.cronExpression,
-                          oneTime: payload.oneTime,
-                          request,
-                      },
-                  })
-                : deps.apiClients.discoveries.createDiscovery({ discoveryDto: request });
+            const created$: Observable<UuidDto> =
+                scheduled && cronExpression
+                    ? deps.apiClients.discoveries.scheduleDiscovery({
+                          scheduleDiscoveryDto: { jobName: payload.jobName, cronExpression, oneTime: payload.oneTime, request },
+                      })
+                    : deps.apiClients.discoveries.createDiscovery({ discoveryDto: request });
             return created$.pipe(
                 mergeMap((obj: UuidDto) =>
                     of(slice.actions.createDiscoverySuccess({ uuid: obj.uuid }), appRedirectActions.redirect({ url: `${url}${obj.uuid}` })),

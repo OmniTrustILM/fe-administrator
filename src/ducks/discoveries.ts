@@ -17,11 +17,6 @@ import type { AppState } from 'ducks';
 /** What a schema load records when the relay failed without saying why. */
 const DESCRIPTOR_LOAD_FAILED = 'The Discovery Provider did not answer for this schema.';
 
-// A scheduled discovery always carries its cron, which Core requires; a one-off run takes none.
-export type CreateDiscoveryPayload =
-    | { scheduled: false; request: DiscoveryRequestModel }
-    | { scheduled: true; jobName?: string; cronExpression: string; oneTime?: boolean; request: DiscoveryRequestModel };
-
 export type State = {
     discovery?: DiscoveryResponseDetailModel;
     discoveries: DiscoveryResponseModel[];
@@ -304,7 +299,16 @@ export const slice = createSlice({
             state.isPollingDetail = false;
         },
 
-        createDiscovery: (state, action: PayloadAction<CreateDiscoveryPayload>) => {
+        createDiscovery: (
+            state,
+            action: PayloadAction<{
+                scheduled: boolean;
+                jobName?: string;
+                cronExpression?: string;
+                oneTime?: boolean;
+                request: DiscoveryRequestModel;
+            }>,
+        ) => {
             state.isCreating = true;
             state.createDiscoverySucceeded = false;
         },

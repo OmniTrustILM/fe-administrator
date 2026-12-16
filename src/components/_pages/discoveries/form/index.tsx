@@ -27,7 +27,6 @@ import { Clock } from 'lucide-react';
 
 import type { AttributeDescriptorModel } from 'types/attributes';
 import type { ConnectorResponseModel } from 'types/connectors';
-import type { DiscoveryRequestModel } from 'types/discoveries';
 import { ConnectorInterface, DiscoveryWindowMode, FeatureFlag, FunctionGroupCode, PlatformEnum, Resource } from 'types/openapi';
 
 import { collectFormAttributes } from 'utils/attributes/attributes';
@@ -406,46 +405,43 @@ export default function DiscoveryForm({ onSuccess, onCancel }: DiscoveryFormProp
                                   : undefined,
                       }
                     : undefined;
-            const request: DiscoveryRequestModel = {
-                name: values.name,
-                triggers: showCertificateTriggers && selectedTriggers.length ? selectedTriggers : undefined,
-                connectorUuid: values.discoveryProvider!,
-                kind: isV2Provider ? undefined : values.storeKind,
-                interfaceUuid: isV2Provider ? values.interfaceUuid : undefined,
-                resources,
-                attributes: collectFormAttributes(
-                    'discovery',
-                    [...(discoveryProviderAttributeDescriptors ?? []), ...groupAttributesCallbackAttributes],
-                    values,
-                ),
-                resourceAttributes: resources
-                    ? Object.fromEntries(
-                          resources.map((resource) => [
-                              resource,
-                              collectFormAttributes(
-                                  resourceEditorId(resource),
-                                  [...(resourceAttributeDescriptors[resource] ?? []), ...(resourceGroupCallbackAttributes[resource] ?? [])],
-                                  values,
-                              ),
-                          ]),
-                      )
-                    : undefined,
-                customAttributes: collectFormAttributes('customDiscovery', resourceCustomAttributes, values),
-                window: discoveryWindow,
-            };
             dispatch(
-                discoveryActions.createDiscovery(
-                    values.scheduled
-                        ? {
-                              scheduled: true,
-                              request,
-                              jobName: values.jobName,
-                              // validateRequired() keeps a scheduled form from submitting without a cron
-                              cronExpression: values.cronExpression ?? '',
-                              oneTime: values.oneTime,
-                          }
-                        : { scheduled: false, request },
-                ),
+                discoveryActions.createDiscovery({
+                    request: {
+                        name: values.name,
+                        triggers: showCertificateTriggers && selectedTriggers.length ? selectedTriggers : undefined,
+                        connectorUuid: values.discoveryProvider!,
+                        kind: isV2Provider ? undefined : values.storeKind,
+                        interfaceUuid: isV2Provider ? values.interfaceUuid : undefined,
+                        resources,
+                        attributes: collectFormAttributes(
+                            'discovery',
+                            [...(discoveryProviderAttributeDescriptors ?? []), ...groupAttributesCallbackAttributes],
+                            values,
+                        ),
+                        resourceAttributes: resources
+                            ? Object.fromEntries(
+                                  resources.map((resource) => [
+                                      resource,
+                                      collectFormAttributes(
+                                          resourceEditorId(resource),
+                                          [
+                                              ...(resourceAttributeDescriptors[resource] ?? []),
+                                              ...(resourceGroupCallbackAttributes[resource] ?? []),
+                                          ],
+                                          values,
+                                      ),
+                                  ]),
+                              )
+                            : undefined,
+                        customAttributes: collectFormAttributes('customDiscovery', resourceCustomAttributes, values),
+                        window: discoveryWindow,
+                    },
+                    scheduled: values.scheduled,
+                    jobName: values.jobName,
+                    cronExpression: values.cronExpression,
+                    oneTime: values.oneTime,
+                }),
             );
         },
         [

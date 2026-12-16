@@ -406,6 +406,19 @@ describe('createDiscovery', () => {
         expect(emitted.at(-1).payload).toEqual({ url: '../../jobs/detail/job-1' });
     });
 
+    test('refuses a scheduled discovery without a cron before calling Core', async () => {
+        const scheduleDiscovery = vi.fn();
+        const createDiscoveryCall = vi.fn();
+
+        const emitted = await runEpic(createDiscovery, slice.actions.createDiscovery({ scheduled: true, request, cronExpression: '' }), {
+            discoveries: { scheduleDiscovery, createDiscovery: createDiscoveryCall },
+        });
+
+        expect(scheduleDiscovery).not.toHaveBeenCalled();
+        expect(createDiscoveryCall).not.toHaveBeenCalled();
+        expect(emitted[0]).toEqual(slice.actions.createDiscoveryFailure({ error: 'A scheduled discovery needs a cron expression.' }));
+    });
+
     test('runs a one-off discovery without asking the scheduler', async () => {
         const scheduleDiscovery = vi.fn();
         const createDiscoveryCall = vi.fn(() => of({ uuid: 'd-1' }));
