@@ -661,8 +661,8 @@ const getEstDetails: AppEpic = (action$, state$, deps) => {
     );
 };
 
-// The answer only gates the Activate buttons, since Core refuses the activation itself. A failed lookup drops the answer
-// the page had and reports nothing on the page.
+// The answer decides which protocol and request-attribute controls the RA profile pages offer. A failed lookup drops the
+// answer the page had, which the page treats as unknown types, and reports nothing on the page.
 const listCertificateTypes: AppEpic = (action$, state$, deps) => {
     return action$.pipe(
         filter(slice.actions.listCertificateTypes.match),

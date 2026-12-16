@@ -10,7 +10,9 @@ function Footer({ className }: Readonly<Props>) {
     return (
         <footer className={cn('py-4 pt-12', className)} data-testid="footer">
             <div className="text-sm font-semibold">
-                <span>© 2018-{new Date().getFullYear()} &nbsp;Identity Lifecycle Management </span>
+                <span className="touch-manipulation" data-christmas-trigger>
+                    © 2018-{new Date().getFullYear()} &nbsp;Identity Lifecycle Management{' '}
+                </span>
                 <span className="mx-2">·</span>
                 <a
                     href="https://docs.otilm.com"
