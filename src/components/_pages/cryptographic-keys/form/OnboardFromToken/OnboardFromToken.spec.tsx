@@ -833,6 +833,27 @@ test.describe('OnboardFromToken', () => {
             await expect.poll(errors).toEqual(['Failed to get Resource Custom Attributes list (403): Access Denied']);
         });
 
+        test('says once that Core refused the key custom attributes, whatever refusal the store still held', async ({
+            mount,
+            page: browser,
+        }) => {
+            const dispatched: UnknownAction[] = [];
+            await mount(
+                <OnboardFromTokenWithStore
+                    profiles={[profile]}
+                    page={page}
+                    keyCustomAttributesErrorStatus={403}
+                    earlierKeyCustomAttributesRefusal
+                    onAction={(action) => dispatched.push(action)}
+                />,
+            );
+
+            const errors = () => dispatched.filter(alertActions.error.match).length;
+            await expect.poll(errors).toBe(1);
+            await browser.waitForTimeout(200);
+            expect(errors()).toBe(1);
+        });
+
         test('sends the key custom attributes with the onboarding', async ({ mount, page: browser }) => {
             const dispatched: UnknownAction[] = [];
             await mount(

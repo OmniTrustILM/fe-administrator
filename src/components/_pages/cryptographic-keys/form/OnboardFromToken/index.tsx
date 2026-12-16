@@ -96,8 +96,10 @@ export default function OnboardFromToken({ onCancel, onDone }: Props) {
 
     const profilesListedThisVisit = profilesRequested && profilesListed;
 
+    const [keyCustomAttributesRequested, setKeyCustomAttributesRequested] = useState(false);
     const listKeyCustomAttributes = useCallback(() => {
         dispatch(customAttributesActions.listResourceCustomAttributes(Resource.Keys));
+        setKeyCustomAttributesRequested(true);
     }, [dispatch]);
 
     useEffect(() => {
@@ -109,9 +111,12 @@ export default function OnboardFromToken({ onCancel, onDone }: Props) {
     }, [listKeyCustomAttributes]);
 
     // The listing raises no toast for a 403, which leaves a user who may not onboard nothing to see until Review.
+    // Only a listing this wizard started counts: the store can still hold a refusal from an earlier one.
+    const keyCustomAttributesRefused =
+        keyCustomAttributesRequested && !isListingKeyCustomAttributes && keyCustomAttributesErrorStatus === 403 && keyCustomAttributesError;
     useEffect(() => {
-        if (keyCustomAttributesErrorStatus === 403 && keyCustomAttributesError) dispatch(alertActions.error(keyCustomAttributesError));
-    }, [dispatch, keyCustomAttributesErrorStatus, keyCustomAttributesError]);
+        if (keyCustomAttributesRefused) dispatch(alertActions.error(keyCustomAttributesRefused));
+    }, [dispatch, keyCustomAttributesRefused]);
 
     useEffect(
         () => () => {
