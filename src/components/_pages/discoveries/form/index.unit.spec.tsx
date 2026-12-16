@@ -61,8 +61,11 @@ vi.mock('components/Switch', async () => {
     return switchMockModule();
 });
 vi.mock('components/TextInput', () => ({
-    default: ({ id, value, onChange }: any) => (
-        <input data-testid={`input-${id}`} value={value ?? ''} onChange={(e) => onChange(e.target.value)} />
+    default: ({ id, value, onChange, buttonRight }: any) => (
+        <>
+            <input data-testid={`input-${id}`} value={value ?? ''} onChange={(e) => onChange(e.target.value)} />
+            {buttonRight}
+        </>
     ),
 }));
 vi.mock('components/Button', () => ({
@@ -661,6 +664,29 @@ describe('DiscoveryForm', () => {
             await typeInto('windowLookbackAmount', '3');
             await submit();
             expect(createdRequest()?.window).toEqual({ mode: DiscoveryWindowMode.Lookback, lookback: 'P3D' });
+        });
+    });
+
+    describe('schedule', () => {
+        const createButton = () => container.querySelector<HTMLButtonElement>('button[type="submit"]');
+
+        it('enablesCreate_whenCronIsPickedInTheBuilder', async () => {
+            await render(buildState({ discoveryProviders: [v1Provider], descriptors }));
+            await click('select-discoveryProviderSelect');
+            await click('select-storeKindSelect');
+            await typeName('nightly');
+            await click('switch-scheduled');
+            await typeInto('jobName', 'nightly-job');
+            expect(createButton()?.disabled).toBe(true);
+
+            await act(async () => {
+                container.querySelector<HTMLButtonElement>('button[aria-label="Open cron expression builder"]')?.click();
+            });
+            const builder = dispatched('userInterface/showGlobalModal').at(-1);
+            await act(async () => builder.payload.okButtonCallback());
+
+            expect(container.querySelector<HTMLInputElement>('[data-testid="input-cronExpression"]')?.value).not.toBe('');
+            expect(createButton()?.disabled).toBe(false);
         });
     });
 });
