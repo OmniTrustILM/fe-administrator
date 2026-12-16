@@ -3,7 +3,7 @@ import FooterWithStore from '../Footer/FooterWithStore';
 import HeaderWithStore from '../Header/HeaderWithStore';
 
 test.describe('Christmas mode', () => {
-    test('toggles with the complete word outside text fields', async ({ mount, page }) => {
+    test('toggles only while the header logo has keyboard focus', async ({ mount, page }) => {
         await mount(
             <>
                 <HeaderWithStore sidebarToggle={() => {}} />
@@ -21,14 +21,26 @@ test.describe('Christmas mode', () => {
         await expect(search).toHaveValue('snow');
         await expect(scene).toHaveCount(0);
 
-        await page.getByTestId('header-logo-link').focus();
+        const themeToggle = page.getByRole('button', { name: /Theme:/ });
+        await themeToggle.focus();
+        await page.keyboard.type('snow');
+        await expect(scene).toHaveCount(0);
+
+        const logo = page.getByTestId('header-logo-link');
+        await logo.focus();
+        await page.keyboard.type('sno');
+        await themeToggle.focus();
+        await logo.focus();
+        await page.keyboard.press('w');
+        await expect(scene).toHaveCount(0);
+
         await page.keyboard.type('sno');
         await expect(scene).toHaveCount(0);
         await page.keyboard.press('w');
         await expect(scene).toBeVisible();
         await expect(scene).toHaveAttribute('aria-hidden', 'true');
         await expect(snow).toHaveAttribute('aria-hidden', 'true');
-        await expect(page.getByTestId('header-logo-link')).toBeFocused();
+        await expect(logo).toBeFocused();
 
         await page.keyboard.type('snow');
         await expect(scene).toHaveCount(0);
@@ -39,6 +51,7 @@ test.describe('Christmas mode', () => {
         await page.clock.install();
         await mount(<HeaderWithStore sidebarToggle={() => {}} />);
 
+        await page.getByTestId('header-logo-link').focus();
         await page.keyboard.type('sno');
         await page.clock.fastForward(2_100);
         await page.keyboard.press('w');
@@ -64,6 +77,7 @@ test.describe('Christmas mode', () => {
         const menuBox = await menu.boundingBox();
         await expect(header).toHaveCSS('background-color', 'rgb(77, 42, 91)');
 
+        await logo.focus();
         await page.keyboard.type('snow');
         const scene = page.getByTestId('christmas-scene');
         const snow = page.getByTestId('christmas-snow');
@@ -143,6 +157,7 @@ test.describe('Christmas mode', () => {
         await page.emulateMedia({ reducedMotion: 'reduce' });
         await expect(snow).toBeHidden();
 
+        await page.getByTestId('header-logo-link').focus();
         await page.keyboard.type('snow');
         await expect(tableAction).toHaveCSS('cursor', 'pointer');
         await expect(workspace).toHaveCSS('cursor', 'auto');

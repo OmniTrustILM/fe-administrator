@@ -1,4 +1,4 @@
-import { type CSSProperties, useEffect, useState } from 'react';
+import { type CSSProperties, type RefObject, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import ChristmasSnow from './ChristmasSnow';
 
@@ -7,7 +7,6 @@ import './christmas-mode.css';
 
 const activationWord = 'snow';
 const activationWindowMs = 2_000;
-const editableSelector = 'input, textarea, select, [role="textbox"], [role="searchbox"], [role="combobox"], [role="spinbutton"]';
 
 const flakePositions = [
     [6, 74],
@@ -24,28 +23,29 @@ const flakePositions = [
     [95, 55],
 ];
 
-function ChristmasMode() {
+type Props = {
+    keyboardTrigger: RefObject<HTMLAnchorElement | null>;
+};
+
+function ChristmasMode({ keyboardTrigger }: Readonly<Props>) {
     const [active, setActive] = useState(false);
 
     useEffect(() => {
+        const keyboardTarget = keyboardTrigger.current;
         let typed = '';
         let firstKeyAt = 0;
         let tapCount = 0;
         let firstTapAt = 0;
 
-        function onKeyDown(event: KeyboardEvent) {
-            if (event.repeat) return;
+        function resetKeySequence() {
+            typed = '';
+        }
 
-            const [target] = event.composedPath();
-            if (
-                event.defaultPrevented ||
-                event.isComposing ||
-                event.ctrlKey ||
-                event.metaKey ||
-                event.altKey ||
-                (target instanceof HTMLElement && (target.isContentEditable || target.closest(editableSelector)))
-            ) {
-                typed = '';
+        function onKeyDown(event: KeyboardEvent) {
+            if (keyboardTarget !== document.activeElement || event.repeat) return;
+
+            if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) {
+                resetKeySequence();
                 return;
             }
 
@@ -86,13 +86,15 @@ function ChristmasMode() {
             }
         }
 
-        document.addEventListener('keydown', onKeyDown);
+        keyboardTarget?.addEventListener('keydown', onKeyDown);
+        keyboardTarget?.addEventListener('blur', resetKeySequence);
         document.addEventListener('pointerup', onPointerUp);
         return () => {
-            document.removeEventListener('keydown', onKeyDown);
+            keyboardTarget?.removeEventListener('keydown', onKeyDown);
+            keyboardTarget?.removeEventListener('blur', resetKeySequence);
             document.removeEventListener('pointerup', onPointerUp);
         };
-    }, []);
+    }, [keyboardTrigger]);
 
     if (!active) return null;
 
