@@ -1284,6 +1284,27 @@ test.describe('SigningProfileForm - save refusal', () => {
         ]);
     });
 
+    test('scrolls to a refused field once its folded group opens', async ({ mount, page }) => {
+        await page.setViewportSize({ width: 1280, height: 400 });
+        const withoutStampPage = {
+            ...savedProfile,
+            workflow: {
+                ...savedProfile.workflow,
+                signatureFormattingConnectorAttributes: savedProfile.workflow.signatureFormattingConnectorAttributes.filter(
+                    (attribute) => attribute.name !== 'stamp-page',
+                ),
+            },
+        } as SigningProfileDto;
+        const saveProblem = { detail: 'Refused.', causes: [{ name: 'stamp-page', reason: 'The stamp page is out of range.' }] };
+        await mount(<ContentSigningProfileFormTestWrapper core={{ ...core, editedProfile: withoutStampPage, saveProblem }} />);
+        await expect(page.getByTestId('attribute-group-toggle-signature_appearance')).toHaveAttribute('aria-expanded', 'false');
+        await editDescription(page);
+
+        await update(page);
+
+        await expect(page.getByLabel('stamp-page', { exact: true })).toBeInViewport();
+    });
+
     test("clears a refused field's reason once the operator edits it", async ({ mount, page }) => {
         const saveProblem = { detail: 'Refused.', causes: [{ name: 'reason', reason: 'The reason cannot be parsed.' }] };
         await mount(<ContentSigningProfileFormTestWrapper core={{ ...core, editedProfile: savedProfile, saveProblem }} />);
