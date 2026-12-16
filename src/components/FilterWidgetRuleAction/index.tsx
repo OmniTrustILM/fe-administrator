@@ -682,7 +682,9 @@ export default function FilterWidgetRuleAction({
             if (!thisCurrentField) return action;
 
             // Core returns a multi-value custom attribute holding a single value as a scalar.
-            const data = thisCurrentField.multiValue && typeof action.data === 'string' ? [action.data] : action.data;
+            const collapsedByCore =
+                action.fieldSource === FilterFieldSource.Custom && thisCurrentField.multiValue && typeof action.data === 'string';
+            const data = collapsedByCore ? [action.data] : action.data;
             if (typeof data !== 'object') return action;
 
             if (Array.isArray(data) && data.every((v) => typeof v === 'string')) {

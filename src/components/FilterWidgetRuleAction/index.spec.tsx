@@ -631,6 +631,21 @@ test.describe('FilterWidgetRuleAction', () => {
         await expect(page.getByRole('button', { name: 'Remove Option One from Custom Attr', exact: true })).toBeVisible();
     });
 
+    test('leaves a scalar on a multi-value property action as it is, since Core only collapses custom attributes', async ({
+        mount,
+        page,
+    }) => {
+        await mountWithExecution(mount, {
+            source: FilterFieldSource.Property,
+            fieldDef: groupsFieldDef,
+            fieldIdentifier: 'groups',
+            data: 'g1',
+        });
+
+        await expect(page.getByTestId('badge').filter({ hasText: 'Groups' })).toBeVisible();
+        await expect(page.getByTestId('filter-value-chip')).toHaveCount(0);
+    });
+
     test('emits the remaining references when a value is removed from a saved reference list', async ({ mount, page }) => {
         const updates: unknown[][] = [];
         await mountWithExecution(mount, {
