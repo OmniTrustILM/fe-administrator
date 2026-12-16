@@ -33,7 +33,6 @@ type Props = Readonly<{
     scenario?: string;
     /** Opens a profile that has no authority, under the route's `unknown` segment. */
     withoutAuthority?: boolean;
-    /** Opens a disabled profile. */
     disabledProfile?: boolean;
     /** The route's authority segment, when it should differ from the loaded profile's authority. */
     authoritySegment?: string;

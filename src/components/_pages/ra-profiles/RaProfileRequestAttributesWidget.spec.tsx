@@ -48,34 +48,32 @@ const mergedSet: RaProfileCertificateRequestAttributesDto = {
     valueSourceBindings: [{ attributeUuid: 'attr-1', attributeName: 'commonName', valueSourceType: ValueSourceType.None }],
 };
 
+const RESOLVED_SET_STATE = {
+    certificates: {
+        csrAttributeDescriptors: [
+            {
+                uuid: 'r1',
+                name: 'cn',
+                type: 'data',
+                contentType: 'string',
+                content: [],
+                properties: {
+                    label: 'Common Name',
+                    visible: true,
+                    required: true,
+                    readOnly: false,
+                    list: false,
+                    multiSelect: false,
+                },
+                fieldMapping: { objectType: 'x509Certificate', fields: [{ fieldType: 'keyUsage' }] },
+            },
+        ],
+    } as never,
+};
+
 test.describe('RaProfileRequestAttributesWidget', () => {
     test('with no authored set, the note links to platform settings and previews the resolved set', async ({ mount, page }) => {
-        await mount(
-            <RaProfileRequestAttributesWidgetTestWrapper
-                preloadedState={{
-                    certificates: {
-                        csrAttributeDescriptors: [
-                            {
-                                uuid: 'r1',
-                                name: 'cn',
-                                type: 'data',
-                                contentType: 'string',
-                                content: [],
-                                properties: {
-                                    label: 'Common Name',
-                                    visible: true,
-                                    required: true,
-                                    readOnly: false,
-                                    list: false,
-                                    multiSelect: false,
-                                },
-                                fieldMapping: { objectType: 'x509Certificate', fields: [{ fieldType: 'keyUsage' }] },
-                            },
-                        ],
-                    } as never,
-                }}
-            />,
-        );
+        await mount(<RaProfileRequestAttributesWidgetTestWrapper preloadedState={RESOLVED_SET_STATE} />);
 
         const note = page.getByTestId('request-attributes-platform-default-note');
         await expect(note).toBeVisible();
@@ -128,8 +126,9 @@ test.describe('RaProfileRequestAttributesWidget', () => {
     });
 
     test('with no authored set, a disabled profile requests nothing and says the set shows once it is enabled', async ({ mount, page }) => {
-        await mount(<RaProfileRequestAttributesWidgetTestWrapper raProfileEnabled={false} />);
+        await mount(<RaProfileRequestAttributesWidgetTestWrapper raProfileEnabled={false} preloadedState={RESOLVED_SET_STATE} />);
 
+        await expect(page.getByTestId('resolved-set-row')).toHaveCount(0);
         const note = page.getByTestId('request-attributes-platform-default-note');
         await expect(note).toBeVisible();
         await expect(note).not.toContainText('resolving to');
@@ -137,6 +136,17 @@ test.describe('RaProfileRequestAttributesWidget', () => {
             'The resolved set is shown once the RA profile is enabled.',
         );
         expect(await csrAttributeRequests(page)).toBe(0);
+    });
+
+    test('a profile enabled while the widget is open requests the resolved set once', async ({ mount, page }) => {
+        const component = await mount(<RaProfileRequestAttributesWidgetTestWrapper raProfileEnabled={false} />);
+        await expect(page.getByTestId('request-attributes-disabled-profile-note')).toBeVisible();
+        expect(await csrAttributeRequests(page)).toBe(0);
+
+        await component.update(<RaProfileRequestAttributesWidgetTestWrapper raProfileEnabled />);
+
+        await expect(page.getByTestId('request-attributes-platform-default-note')).toContainText('resolving to');
+        expect(await csrAttributeRequests(page)).toBe(1);
     });
 
     test('with an authored set, the platform-default note and preview stay hidden', async ({ mount, page }) => {
