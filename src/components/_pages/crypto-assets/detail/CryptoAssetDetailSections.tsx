@@ -525,14 +525,13 @@ export function CryptoAssetSources({ detail }: DetailProps) {
     if (sources.length === 0) {
         return (
             <p className="text-sm text-content-muted" data-testid="crypto-asset-sources-empty">
-                {detail.sourceCbomCount === 0
-                    ? 'No current source CBOMs.'
-                    : 'No source CBOM you can see. This asset is claimed only by documents outside your access.'}
+                {detail.sourceCbomCount === 0 ? 'No current source CBOMs.' : 'No source CBOMs to display.'}
             </p>
         );
     }
 
-    const hasSeveralSources = toFiniteNumber(detail.sourceCbomCount) > 1;
+    const claimedBy = toFiniteNumber(detail.sourceCbomCount);
+    const hasSeveralSources = claimedBy > 1;
     const rows: TableDataRow[] = sources.map((source) => {
         const shown = source.evidence?.length ?? 0;
         const hasObservations = (source.observations?.length ?? 0) > 0;
@@ -594,15 +593,18 @@ export function CryptoAssetSources({ detail }: DetailProps) {
     });
 
     const openSource = sources.find((source) => source.cbomUuid === openCbomUuid);
-    const claimedBy = toFiniteNumber(detail.sourceCbomCount);
-    const hidden = Math.max(0, claimedBy - sources.length);
+    let sourceSummary = `Showing ${pluralize(sources.length, 'source CBOM', 'source CBOMs')}`;
+    if (claimedBy > sources.length) {
+        sourceSummary = `Showing ${sources.length.toLocaleString()} of ${claimedBy.toLocaleString()} source CBOMs`;
+    } else if (claimedBy === sources.length) {
+        sourceSummary = `Claimed by ${pluralize(claimedBy, 'CBOM', 'CBOMs')}`;
+    }
 
     return (
         <div className="flex flex-col gap-4">
             <p className="text-sm text-content-subtle" data-testid="crypto-asset-claims">
-                Claimed by {pluralize(claimedBy, 'CBOM', 'CBOMs')} ·{' '}
-                {pluralize(toFiniteNumber(detail.occurrenceCount), 'occurrence', 'occurrences')}
-                {hidden > 0 && ` · ${pluralize(hidden, 'document', 'documents')} outside your access`}
+                {sourceSummary}
+                {detail.occurrenceCount != null && ` · ${pluralize(toFiniteNumber(detail.occurrenceCount), 'occurrence', 'occurrences')}`}
             </p>
             <CustomTable headers={SOURCE_HEADERS} data={rows} />
             {openSource && <EvidenceTable source={openSource} panelId={`crypto-asset-evidence-${openSource.cbomUuid}`} />}
