@@ -417,7 +417,7 @@ describe('customAttributes epics', () => {
 
         const emitted = await runEpic(EpicIndex.ListResourceCustomAttributes, slice.actions.listResourceCustomAttributes(Resource.Vaults), {
             depsOverrides: { customAttributes: { getResourceCustomAttributes: () => throwError(() => refusal) } as any },
-            takeCount: 2,
+            takeCount: 10,
         });
 
         expect(emitted.map((action) => action.type)).toEqual([
