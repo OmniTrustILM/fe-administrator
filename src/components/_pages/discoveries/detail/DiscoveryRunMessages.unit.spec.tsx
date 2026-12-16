@@ -115,21 +115,29 @@ describe('DiscoveryRunMessages', () => {
         expect(row?.textContent).toContain('12');
     });
 
-    it('shows incomplete coverage as its own warning in the run log', async () => {
-        await render(
-            buildState([
-                message({
-                    code: 'coverageIncomplete',
-                    message: 'The Discovery Provider could not confirm complete coverage.',
-                    occurrences: 1,
-                }),
-            ]),
-        );
+    it('shows unreadable targets and incomplete coverage as separate warnings', async () => {
+        const failedTargets = message({
+            code: 'targetsFailed',
+            message: 'A target the Discovery Provider was asked to examine could not be read.',
+            occurrences: 1,
+        });
+        const incompleteCoverage = message({
+            code: 'coverageIncomplete',
+            message: 'The Discovery Provider could not confirm complete coverage.',
+            occurrences: 1,
+        });
+        await render(buildState([failedTargets, incompleteCoverage]));
 
-        const row = container.querySelector('[data-row]');
-        expect(row?.querySelector('[data-testid="severity-warning"]')?.textContent).toBe('Warning');
-        expect(row?.textContent).toContain('The Discovery Provider could not confirm complete coverage.');
-        expect(row?.textContent).not.toContain('could not be read');
+        const rows = container.querySelectorAll('[data-row]');
+        expect(rows).toHaveLength(2);
+        for (const [row, warning] of [
+            [rows[0], failedTargets],
+            [rows[1], incompleteCoverage],
+        ] as const) {
+            expect(row.querySelector('[data-testid="severity-warning"]')?.textContent).toBe('Warning');
+            expect(row.querySelector('code')?.textContent).toBe(warning.code);
+            expect(row.textContent).toContain(warning.message);
+        }
     });
 
     it('keeps two entries apart when they share a code, since aggregation is by code together with text', async () => {
