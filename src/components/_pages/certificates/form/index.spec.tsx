@@ -1165,6 +1165,52 @@ test.describe('CertificateForm — certificate type', () => {
         await expect(page.getByText('Not available for an RA profile that issues only CVC certificates.')).toBeVisible();
     });
 
+    test('switches back to Request now when the types turn out to be CVC only while Pre-register is selected', async ({ mount, page }) => {
+        await mount(
+            <CertificateFormTestWrapper
+                preloadedState={withTypes()}
+                reloadedCertificateTypes={[CertificateType.Cvc]}
+                awaitsCertificateTypes
+            />,
+        );
+        await selectRaProfile(page);
+        await page.getByTestId('requestType-register').click();
+
+        await page.getByTestId('simulate-types-reload').click();
+
+        await expect(page.getByRole('radio', { name: /Request now/ })).toBeChecked();
+        await expect(page.getByRole('radio', { name: /Pre-register/ })).toBeDisabled();
+    });
+
+    test('sends the holder reference as a version 3 attribute with a CVC from an existing key', async ({ mount, page }) => {
+        const dispatched: DispatchedAction[] = [];
+        const keys = [cvcSignableKey];
+        await mount(
+            <CertificateFormTestWrapper
+                onAction={(action) => dispatched.push(action)}
+                preloadedState={{
+                    ...withTypes([CertificateType.Cvc]),
+                    ...existingKeyState,
+                    cryptographicKeys: {
+                        ...existingKeyState.cryptographicKeys,
+                        cryptographicKeyPairs: keys,
+                        altCryptographicKeyPairs: keys,
+                    },
+                }}
+            />,
+        );
+        await selectRaProfile(page);
+        await selectExistingKey(page, 'keySource');
+        await page.getByRole('tab', { name: /Request Attributes/ }).click();
+        await page.getByTestId('text-input-__attributes__csrAttributes__.holderReference').click();
+        await page.getByTestId('text-input-__attributes__csrAttributes__.holderReference').fill('SEILMTERM00001');
+        await page.getByRole('button', { name: 'Create' }).click();
+
+        await expect.poll(() => dispatched.filter((action) => action.type === 'certificates/issueCertificate').length).toBe(1);
+        const issued = dispatched.find((action) => action.type === 'certificates/issueCertificate');
+        expect(issued?.payload.signRequest.csrAttributes).toMatchObject([{ name: 'holderReference', version: 'v3' }]);
+    });
+
     test('keeps Create disabled while pre-registering until the types of the RA profile are known', async ({ mount, page }) => {
         const raprofiles = { ...testInitialState.raprofiles, raProfiles: [selectableRaProfile] };
         const certificates = { ...testInitialState.certificates, isFetchingSupportedCertificateTypes: { 'ra-1': true } };
