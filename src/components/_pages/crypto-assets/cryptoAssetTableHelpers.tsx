@@ -2,8 +2,9 @@ import Badge from 'components/Badge';
 import { type CellRegistry, TruncatedCell } from 'components/CustomTable/columns';
 import PqcVerdictBadge from 'components/PqcVerdictBadge';
 import { TriangleAlert } from 'lucide-react';
+import { Link } from 'react-router';
 import type { PlatformEnumMap } from 'types/enums';
-import { type CryptographicAssetDto, FilterFieldSource, FilterFieldType } from 'types/openapi';
+import { type CryptographicAssetDto, type CryptographicAssetSourceMatchDto, FilterFieldSource, FilterFieldType } from 'types/openapi';
 import type { ColumnDefinition } from 'types/tableColumns';
 import { toFiniteNumber } from 'utils/common-utils';
 import { cryptoAssetDetailPath } from 'utils/crypto-assets';
@@ -62,6 +63,38 @@ function countCell(count: number | undefined) {
     return <span className="tabular-nums">{toFiniteNumber(count).toLocaleString()}</span>;
 }
 
+function MatchingSource({ match }: Readonly<{ match: CryptographicAssetSourceMatchDto }>) {
+    const { observation } = match;
+    const facts = [
+        match.application && `Application ${match.application}`,
+        observation?.producerHost && `Producer host ${observation.producerHost}`,
+        observation?.service && `Observed service ${observation.service}`,
+        observation?.port !== undefined && `Observed port ${observation.port}`,
+    ]
+        .filter(Boolean)
+        .join(' · ');
+
+    return (
+        <span className="flex flex-col items-start gap-0.5 whitespace-normal break-words text-xs text-content-muted">
+            <Link
+                className="text-brand hover:underline"
+                to={`/cboms/detail/${match.cbomUuid}`}
+                aria-label={`Open matching CBOM ${match.serialNumber}, revision ${match.version}`}
+            >
+                CBOM v{match.version}
+            </Link>
+            {facts && <span>{facts}</span>}
+            {observation?.location && <span className="font-mono">{observation.location}</span>}
+            {observation && (
+                <span>
+                    Occurrence {observation.occurrenceIndex + 1}
+                    {observation.componentRef && ` in ${observation.componentRef}`}
+                </span>
+            )}
+        </span>
+    );
+}
+
 export function buildCryptoAssetCellRegistry({
     typeEnum,
     pqcVerdictEnum,
@@ -70,16 +103,23 @@ export function buildCryptoAssetCellRegistry({
 }: BuildCryptoAssetCellsOpts): CellRegistry<CryptographicAssetDto> {
     return {
         'property:CBOM_ASSET_NAME': (asset) => (
-            <span className="flex min-w-0 items-center gap-2">
-                <span className="min-w-0">
-                    <TruncatedCell value={asset.name ?? asset.uuid} to={cryptoAssetDetailPath(asset.uuid)} dataTestId="crypto-asset-name" />
+            <span className="flex min-w-0 flex-col gap-1">
+                <span className="flex min-w-0 items-center gap-2">
+                    <span className="min-w-0">
+                        <TruncatedCell
+                            value={asset.name ?? asset.uuid}
+                            to={cryptoAssetDetailPath(asset.uuid)}
+                            dataTestId="crypto-asset-name"
+                        />
+                    </span>
+                    {asset.quarantined && (
+                        <Badge className="shrink-0" color="warning" title={QUARANTINE_TOOLTIP} dataTestId="crypto-asset-quarantined-badge">
+                            <TriangleAlert size={12} strokeWidth={2.2} aria-hidden="true" />
+                            Quarantined
+                        </Badge>
+                    )}
                 </span>
-                {asset.quarantined && (
-                    <Badge className="shrink-0" color="warning" title={QUARANTINE_TOOLTIP} dataTestId="crypto-asset-quarantined-badge">
-                        <TriangleAlert size={12} strokeWidth={2.2} aria-hidden="true" />
-                        Quarantined
-                    </Badge>
-                )}
+                {asset.matchingSource && <MatchingSource match={asset.matchingSource} />}
             </span>
         ),
         'property:CBOM_ASSET_TYPE': (asset) => (

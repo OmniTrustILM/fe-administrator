@@ -9,7 +9,16 @@ import { actions as customAttributeActions } from 'ducks/customAttributes';
 import { actions as cbomActions } from 'ducks/cbom';
 import { reducers } from 'ducks/reducers';
 import type { AttributeResponseModel, CustomAttributeModel } from 'types/attributes';
-import { AttributeContentType, AttributeType, AttributeVersion, Resource } from 'types/openapi';
+import {
+    AttributeContentType,
+    AttributeType,
+    AttributeVersion,
+    type CbomDetailDto,
+    CbomRevisionEvidenceStatus,
+    CbomScanCoverageDtoKindEnum,
+    CbomScanCoverageDtoOutcomeEnum,
+    Resource,
+} from 'types/openapi';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { setupReactActEnvironment } from '../../test-utils/reactActEnvironment';
 import CbomDetail, { buildComponentRows } from './index';
@@ -161,14 +170,14 @@ describe('CBOM detail attributes', () => {
         container.remove();
     });
 
-    const render = async (customAttributes: AttributeResponseModel[]) => {
+    const render = async (customAttributes: AttributeResponseModel[], tab = 'attributes', detail: Partial<CbomDetailDto> = {}) => {
         const store = configureStore({ reducer: reducers });
         const dispatch = vi.spyOn(store, 'dispatch');
         await act(async () => {
             root.render(
                 <Provider store={store}>
                     <ThemeProvider>
-                        <MemoryRouter initialEntries={['/cboms/detail/cbom-v2?tab=attributes']}>
+                        <MemoryRouter initialEntries={[`/cboms/detail/cbom-v2?tab=${tab}`]}>
                             <Routes>
                                 <Route path="/cboms/detail/:id" element={<CbomDetail />} />
                             </Routes>
@@ -195,6 +204,7 @@ describe('CBOM detail attributes', () => {
                         totalAssets: 0,
                         content: { components: [] },
                         customAttributes,
+                        ...detail,
                     },
                 }),
             );
@@ -212,6 +222,70 @@ describe('CBOM detail attributes', () => {
         await act(async () => (tab as HTMLElement).click());
         await act(async () => new Promise((resolve) => setTimeout(resolve, 50)));
     };
+
+    test('the overview shows failed coverage and prior listener observations by revision and assessment', async () => {
+        await render([], 'overview', {
+            scanCoverage: [
+                {
+                    kind: CbomScanCoverageDtoKindEnum.Network,
+                    scope: 'loopback',
+                    outcome: CbomScanCoverageDtoOutcomeEnum.Failed,
+                    reasons: ['cancelled'],
+                },
+                {
+                    kind: CbomScanCoverageDtoKindEnum.Location,
+                    scope: 'tcp://192.0.2.1:8443',
+                    outcome: CbomScanCoverageDtoOutcomeEnum.Complete,
+                    reasons: [],
+                },
+                { kind: CbomScanCoverageDtoKindEnum.Filesystem, scope: null, outcome: CbomScanCoverageDtoOutcomeEnum.Unknown, reasons: [] },
+            ],
+            revisionEvidence: [
+                {
+                    assetUuid: 'certificate-a',
+                    assetName: 'certificate',
+                    observedCbomUuid: 'cbom-original',
+                    observedVersion: 1,
+                    assessedCbomUuid: 'cbom-v2',
+                    assessedVersion: 2,
+                    status: CbomRevisionEvidenceStatus.Unverified,
+                    evidence: { location: 'tcp://127.0.0.1:443' },
+                },
+                {
+                    assetUuid: 'certificate-b',
+                    assetName: 'certificate',
+                    observedCbomUuid: 'cbom-replacement',
+                    observedVersion: 2,
+                    assessedCbomUuid: 'cbom-v3',
+                    assessedVersion: 3,
+                    status: CbomRevisionEvidenceStatus.ConfirmedRemoved,
+                    evidence: { location: 'tcp://192.0.2.1:8443' },
+                },
+            ],
+            revisionEvidenceTruncated: true,
+        });
+
+        const coverage = container.querySelector('[data-testid="cbom-scan-coverage"]');
+        expect(coverage?.textContent).toContain('Loopback');
+        expect(coverage?.textContent).toContain('Failed');
+        expect(coverage?.textContent).toContain('Cancelled');
+        expect(coverage?.textContent).toContain('tcp://192.0.2.1:8443');
+        expect(coverage?.textContent).toContain('Complete');
+        expect(coverage?.textContent).toContain('Unknown');
+
+        const evidence = container.querySelector('[data-testid="cbom-revision-evidence"]');
+        const rows = [...(evidence?.querySelectorAll('tbody tr') ?? [])];
+        const unverified = rows.find((row) => row.textContent?.includes('tcp://127.0.0.1:443'));
+        expect(unverified?.textContent).toContain('Unverified');
+        expect(unverified?.querySelector('a')?.getAttribute('href')).toBe('/cboms/detail/cbom-original');
+        const confirmed = rows.find((row) => row.textContent?.includes('tcp://192.0.2.1:8443'));
+        expect(confirmed?.textContent).toContain('Confirmed removal');
+        expect([...(confirmed?.querySelectorAll('a') ?? [])].map((link) => link.getAttribute('href'))).toEqual([
+            '/cboms/detail/cbom-replacement',
+            '/cboms/detail/cbom-v3',
+        ]);
+        expect(evidence?.textContent).toContain('More revision evidence exists');
+    });
 
     test('the attributes tab shows saved content and loads the editor for this CBOM version', async () => {
         const customAttributes = [ownerAttribute];

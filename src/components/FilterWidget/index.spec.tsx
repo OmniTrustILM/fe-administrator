@@ -1,5 +1,6 @@
 import { test, expect } from '../../../playwright/ct-test';
 import FilterWidgetTestWrapper from './FilterWidgetTestWrapper';
+import { EntityType } from 'ducks/filters';
 import { FilterConditionOperator, FilterFieldSource, FilterFieldType } from 'types/openapi';
 import type { SearchFieldListModel, SearchFilterModel } from 'types/certificate';
 
@@ -528,6 +529,82 @@ test.describe('FilterWidget', () => {
 
         await expect(page.getByRole('option', { name: 'Serial Number', exact: true })).toBeVisible();
         await expect(page.getByRole('option', { name: 'Last Attempt', exact: true })).toHaveCount(0);
+    });
+
+    test('applies the crypto asset observation catalogue with text fallback and a numeric port', async ({ mount, page }) => {
+        const equals = FilterConditionOperator.Equals;
+        let updated: SearchFilterModel[] = [];
+        await mount(
+            <FilterWidgetTestWrapper
+                entity={EntityType.CRYPTO_ASSET}
+                availableFilters={[
+                    {
+                        filterFieldSource: FilterFieldSource.Property,
+                        searchFieldData: [
+                            {
+                                fieldIdentifier: 'CBOM_ASSET_APPLICATION',
+                                fieldLabel: 'Application',
+                                type: FilterFieldType.List,
+                                conditions: [equals],
+                                multiValue: true,
+                                value: ['payments-app'],
+                            },
+                            {
+                                fieldIdentifier: 'CBOM_ASSET_PRODUCER_HOST',
+                                fieldLabel: 'Producer Host',
+                                type: FilterFieldType.String,
+                                conditions: [equals],
+                                multiValue: false,
+                            },
+                            {
+                                fieldIdentifier: 'CBOM_ASSET_SERVICE',
+                                fieldLabel: 'Observed Service',
+                                type: FilterFieldType.List,
+                                conditions: [equals],
+                                multiValue: true,
+                                value: ['payments-tls'],
+                            },
+                            {
+                                fieldIdentifier: 'CBOM_ASSET_PORT',
+                                fieldLabel: 'Observed Port',
+                                type: FilterFieldType.Number,
+                                conditions: [equals],
+                                multiValue: false,
+                            },
+                        ],
+                    },
+                ]}
+                onFilterUpdate={(filters) => {
+                    updated = filters;
+                }}
+            />,
+        );
+
+        for (const [label, value, suggested] of [
+            ['Application', 'payments-app', true],
+            ['Producer Host', 'scanner.test', false],
+            ['Observed Service', 'payments-tls', true],
+            ['Observed Port', '8443', false],
+        ] as const) {
+            await chooseSelectOption(page, 'select-group-trigger', 'Property');
+            await chooseSelectOption(page, 'select-field-trigger', label);
+            await chooseSelectOption(page, 'select-conditions-trigger', 'Equals');
+            if (suggested) {
+                await chooseSelectOption(page, 'select-valueSelect-trigger', value);
+            } else {
+                await fillEditableInput(page, 'Enter filter value', value);
+            }
+            await page.getByRole('button', { name: 'Apply', exact: true }).click();
+        }
+
+        expect(updated).toEqual(
+            [
+                { fieldIdentifier: 'CBOM_ASSET_APPLICATION', value: ['payments-app'] },
+                { fieldIdentifier: 'CBOM_ASSET_PRODUCER_HOST', value: 'scanner.test' },
+                { fieldIdentifier: 'CBOM_ASSET_SERVICE', value: ['payments-tls'] },
+                { fieldIdentifier: 'CBOM_ASSET_PORT', value: 8443 },
+            ].map((filter) => ({ fieldSource: FilterFieldSource.Property, condition: equals, ...filter })),
+        );
     });
 
     test.describe('list field offered as typed input', () => {

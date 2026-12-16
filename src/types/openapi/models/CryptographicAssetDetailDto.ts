@@ -12,6 +12,7 @@
 
 import type {
     BaseAttributeContentDtoV3,
+    CbomRevisionEvidenceDto,
     CryptographicAssetNormalizedFieldsDto,
     CryptographicAssetOidDto,
     CryptographicAssetSourceDto,
@@ -104,6 +105,18 @@ export interface CryptographicAssetDetailDto {
      * @memberof CryptographicAssetDetailDto
      */
     sources: Array<CryptographicAssetSourceDto>;
+    /**
+     * Prior observations attributed to their original CBOM revisions
+     * @type {Array<CbomRevisionEvidenceDto>}
+     * @memberof CryptographicAssetDetailDto
+     */
+    revisionEvidence: Array<CbomRevisionEvidenceDto>;
+    /**
+     * Whether more accessible revision evidence exists
+     * @type {boolean}
+     * @memberof CryptographicAssetDetailDto
+     */
+    revisionEvidenceTruncated: boolean;
     /**
      * Object identifiers producers attached to this asset; may be empty
      * @type {Array<CryptographicAssetOidDto>}

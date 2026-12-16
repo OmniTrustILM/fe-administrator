@@ -9,7 +9,7 @@ import type {
     PqcExplanationStepDto,
     PqcReferencedAssetDto,
 } from 'types/openapi';
-import { CryptographicAssetType, PqcExplanationStepOutcome, PqcVerdict } from 'types/openapi';
+import { CbomRevisionEvidenceStatus, CryptographicAssetType, PqcExplanationStepOutcome, PqcVerdict } from 'types/openapi';
 import { dateFormatter } from 'utils/dateUtil';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { setupReactActEnvironment } from '../../test-utils/reactActEnvironment';
@@ -113,6 +113,8 @@ const detail = (overrides: Partial<CryptographicAssetDetailDto> = {}): Cryptogra
     normalizedFields: { algorithmFamily: 'RSA', primitive: 'signature', parameterSet: '2048' },
     electedPayload,
     sources: [source(), disagreeingSource],
+    revisionEvidence: [],
+    revisionEvidenceTruncated: false,
     oids: [
         { oid: '1.2.840.113549.1.1.11', refuted: false },
         { oid: '2.16.840.1.101.3.4.2.1', refuted: true },
@@ -659,6 +661,42 @@ describe('crypto asset detail sections', () => {
             expect(one('[data-testid="crypto-asset-evidence"]')).toBeNull();
         });
 
+        test('shows the source application and only the observations served for the opened revision', async () => {
+            const first = {
+                ...source({ evidence: [] }),
+                application: 'payments-app',
+                observations: [
+                    {
+                        componentRef: 'certificate-ref',
+                        occurrenceIndex: 53,
+                        location: 'tcp://endpoint.test:8443',
+                        producerHost: 'scanner.test',
+                        service: 'payments-tls',
+                        port: 8443,
+                    },
+                    { occurrenceIndex: 0, port: 9443 },
+                ],
+            };
+            const second = { ...disagreeingSource, observations: [{ occurrenceIndex: 0, service: 'unrelated-service' }] };
+            await render(<CryptoAssetSources detail={detail({ sources: [first, second] })} />);
+
+            expect(one('[data-testid="row-cbom-1"]')?.textContent).toContain('payments-app');
+            await clickButton('Show');
+
+            expect(text('[data-testid="crypto-asset-evidence"] p')).toBe('Locations in urn:uuid:7c1e · v3');
+            expect(one('[data-testid="crypto-asset-evidence-capped-note"]')).toBeNull();
+
+            const observations = one('[data-testid="crypto-asset-source-observations"]');
+            expect(observations?.textContent).toContain('certificate-ref');
+            expect(observations?.textContent).toContain('54');
+            expect(observations?.textContent).toContain('tcp://endpoint.test:8443');
+            expect(observations?.textContent).toContain('scanner.test');
+            expect(observations?.textContent).toContain('payments-tls');
+            expect(observations?.textContent).toContain('8443');
+            expect(observations?.textContent).toContain('9443');
+            expect(observations?.textContent).not.toContain('unrelated-service');
+        });
+
         // Every row's button says the same word, so the name has to carry the source, and the panel state has to
         // be announced rather than left to sighted reading of the table.
         test('the toggle names the source it opens and reports the panel it controls', async () => {
@@ -699,6 +737,33 @@ describe('crypto asset detail sections', () => {
             await render(<CryptoAssetSources detail={detail({ sources: [countless] })} />);
 
             expect(text(`[data-testid="row-cbom-4"] ${locations}`)).toBe('none recorded');
+        });
+
+        test('retained observations do not inflate current source or occurrence counts', async () => {
+            await render(
+                <CryptoAssetSources
+                    detail={detail({
+                        revisionEvidence: [
+                            {
+                                assetUuid: 'asset-1',
+                                observedCbomUuid: 'prior-revision',
+                                observedVersion: 1,
+                                status: CbomRevisionEvidenceStatus.Unverified,
+                                evidence: { location: 'tcp://127.0.0.1:443' },
+                            },
+                        ],
+                    })}
+                />,
+            );
+
+            expect(text('[data-testid="crypto-asset-claims"]')).toBe(`Claimed by 2 CBOMs · ${(1321).toLocaleString()} occurrences`);
+            expect(one('a[href="/cboms/detail/prior-revision"]')).toBeNull();
+        });
+
+        test('an asset with retained evidence and no current sources does not imply inaccessible sources', async () => {
+            await render(<CryptoAssetSources detail={detail({ sourceCbomCount: 0, occurrenceCount: 0, sources: [] })} />);
+
+            expect(text('[data-testid="crypto-asset-sources-empty"]')).toBe('No current source CBOMs.');
         });
 
         test('an asset with no visible source says so', async () => {
