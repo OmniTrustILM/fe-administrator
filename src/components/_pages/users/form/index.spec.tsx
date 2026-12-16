@@ -108,6 +108,24 @@ test.describe('UserForm', () => {
         expect(update?.payload.roles).toEqual(['role-auditor', 'role-operator']);
     });
 
+    test('saves an empty group list when the last group is removed, so the user leaves every group', async ({ mount, page }) => {
+        const group = { uuid: 'group-ops', name: 'Operations' };
+        await mount(<UserFormWithStore roles={ROLES} groups={[group]} user={{ ...USER, groups: [group] }} />);
+
+        const trigger = page.getByTestId('select-selectedGroupsSelect-trigger');
+        await trigger.getByRole('button', { name: 'Remove Operations' }).click();
+        await expect(trigger.locator('[data-tag-value]')).toHaveCount(0);
+        await page.getByRole('button', { name: 'Save' }).click();
+
+        await expect(page.getByTestId('user-actions')).toContainText('users/update');
+        const dispatched = JSON.parse((await page.getByTestId('user-actions').textContent()) ?? '[]') as Array<{
+            type: string;
+            payload: { updateUserRequest?: { groupUuids?: string[] } };
+        }>;
+        const update = dispatched.find(({ type }) => type === 'users/update');
+        expect(update?.payload.updateUserRequest?.groupUuids).toEqual([]);
+    });
+
     test('keeps a selected required list value after a failed create, so the form can be resubmitted as is', async ({ mount, page }) => {
         await mount(<UserFormWithStore roles={ROLES} customAttributes={[STAGE_ATTRIBUTE]} withCreateFailure />);
 

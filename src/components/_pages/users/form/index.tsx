@@ -485,7 +485,7 @@ function UserForm({ userId, onCancel, onSuccess }: UserFormProps) {
                                                 isMulti
                                                 value={field.value || []}
                                                 onChange={(value) => {
-                                                    field.onChange(value);
+                                                    field.onChange(value ?? []);
                                                 }}
                                                 options={optionsForGroup}
                                                 placeholder="Select Groups"
