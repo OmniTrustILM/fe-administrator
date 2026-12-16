@@ -115,6 +115,23 @@ describe('DiscoveryRunMessages', () => {
         expect(row?.textContent).toContain('12');
     });
 
+    it('shows incomplete coverage as its own warning in the run log', async () => {
+        await render(
+            buildState([
+                message({
+                    code: 'coverageIncomplete',
+                    message: 'The Discovery Provider could not confirm complete coverage.',
+                    occurrences: 1,
+                }),
+            ]),
+        );
+
+        const row = container.querySelector('[data-row]');
+        expect(row?.querySelector('[data-testid="severity-warning"]')?.textContent).toBe('Warning');
+        expect(row?.textContent).toContain('The Discovery Provider could not confirm complete coverage.');
+        expect(row?.textContent).not.toContain('could not be read');
+    });
+
     it('keeps two entries apart when they share a code, since aggregation is by code together with text', async () => {
         await render(
             buildState([
