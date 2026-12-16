@@ -122,7 +122,7 @@ describe('locations epics', () => {
     });
 });
 
-describe('listAllLocations', () => {
+describe('listLocations epic', () => {
     const listLocationsEpic = epics[0] as any;
     const locationDto = (uuid: string) => ({
         uuid,

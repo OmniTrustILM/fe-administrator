@@ -466,10 +466,6 @@ export default function CertificateDetail() {
         getFreshCertificateDetail();
     }, [getFreshCertificateDetail, id]);
 
-    useEffect(() => {
-        if (id && mayListLocations) dispatch(locationActions.listAllLocations());
-    }, [dispatch, id, mayListLocations]);
-
     // The hook asks for the allowed actions once on mount; a later refetch has to ask again or the answer goes stale.
     const refreshCertificateDetail = useCallback(() => {
         getFreshCertificateDetail();
@@ -1432,6 +1428,9 @@ export default function CertificateDetail() {
                         {
                             title: 'Locations',
                             hidden: !mayListLocations,
+                            onClick: () => {
+                                if (id && mayListLocations) dispatch(locationActions.listAllLocations());
+                            },
                             content: (
                                 <Widget
                                     title="Certificate Locations"

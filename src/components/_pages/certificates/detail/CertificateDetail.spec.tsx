@@ -19,11 +19,15 @@ test.describe('CertificateDetail — permission-aware loading', () => {
         await expect(page.getByTestId('dispatched')).toContainText('resource/listObjectAllowedActions');
     });
 
-    test('shows the Locations tab and requests the locations for a user who may list locations', async ({ mount, page }) => {
+    test('shows the Locations tab and lists the locations to push to once the tab opens', async ({ mount, page }) => {
         await mount(<CertificateDetailWithStore allowedListings={[Resource.Certificates, Resource.Locations]} />);
 
         await expect(page.getByRole('tab', { name: 'Locations' })).toBeVisible();
         await expect(page.getByTestId('dispatched')).toContainText('certificates/listCertificateLocations');
+        await expect(page.getByTestId('dispatched')).not.toContainText('locations/listAllLocations');
+
+        await page.getByRole('tab', { name: 'Locations' }).click();
+
         await expect(page.getByTestId('dispatched')).toContainText('locations/listAllLocations');
     });
 
@@ -310,6 +314,27 @@ test.describe('CertificateDetail — permission to change each location', () => 
         await page.getByRole('tab', { name: 'Locations' }).click();
 
         await expect(page.getByTestId('plus-button')).toBeEnabled();
+    });
+
+    test('lists the locations to push to again when the locations widget is refreshed', async ({ mount, page }) => {
+        await mount(
+            <CertificateDetailWithStore
+                allowedListings={listings}
+                allowedActions={[ResourceAction.Detail]}
+                certificateLocations={certificateLocations}
+                locationAnswers={answers}
+            />,
+        );
+        await page.getByRole('tab', { name: 'Locations' }).click();
+        const locationListRequests = async () =>
+            (JSON.parse((await page.getByTestId('dispatched').textContent()) ?? '[]') as string[]).filter(
+                (type) => type === 'locations/listAllLocations',
+            ).length;
+        await expect.poll(locationListRequests).toBe(1);
+
+        await page.getByRole('button', { name: 'Refresh' }).click();
+
+        await expect.poll(locationListRequests).toBe(2);
     });
 
     test('lists the locations again when the push dialog opens after the list failed', async ({ mount, page }) => {
