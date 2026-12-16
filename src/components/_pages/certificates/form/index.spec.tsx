@@ -927,6 +927,12 @@ test.describe('CertificateForm — certificate type', () => {
         items: [{ uuid: 'key-uuid-private', type: KeyType.Private, keyAlgorithm: KeyAlgorithm.Ecdsa }],
     };
 
+    const withKeys = (types: CertificateType[], keys: (typeof cvcSignableKey)[]) => ({
+        ...withTypes(types),
+        ...existingKeyState,
+        cryptographicKeys: { ...existingKeyState.cryptographicKeys, cryptographicKeyPairs: keys, altCryptographicKeyPairs: keys },
+    });
+
     const selectRaProfile = async (page: Page) => {
         await page.getByTestId('select-raProfile-trigger').click();
         await page.getByRole('option', { name: 'RA One' }).click();
@@ -1097,19 +1103,7 @@ test.describe('CertificateForm — certificate type', () => {
 
     test('offers the signature attributes of the key to a CVC built from an existing key', async ({ mount, page }) => {
         const keys = [cvcSignableKey];
-        await mount(
-            <CertificateFormTestWrapper
-                preloadedState={{
-                    ...withTypes([CertificateType.X509, CertificateType.Cvc]),
-                    ...existingKeyState,
-                    cryptographicKeys: {
-                        ...existingKeyState.cryptographicKeys,
-                        cryptographicKeyPairs: keys,
-                        altCryptographicKeyPairs: keys,
-                    },
-                }}
-            />,
-        );
+        await mount(<CertificateFormTestWrapper preloadedState={withKeys([CertificateType.X509, CertificateType.Cvc], keys)} />);
         await selectRaProfile(page);
         await page.getByTestId('certificateType-trigger').click();
         await page.getByRole('option', { name: 'X.509' }).click();
@@ -1129,19 +1123,7 @@ test.describe('CertificateForm — certificate type', () => {
             items: [{ uuid: `${uuid}-private`, type: KeyType.Private, keyAlgorithm }],
         });
         const keys = [keyWith('ec-key', 'EC Key', KeyAlgorithm.Ecdsa), keyWith('ml-key', 'Test Key', KeyAlgorithm.MlDsa)];
-        await mount(
-            <CertificateFormTestWrapper
-                preloadedState={{
-                    ...withTypes([CertificateType.X509, CertificateType.Cvc]),
-                    ...existingKeyState,
-                    cryptographicKeys: {
-                        ...existingKeyState.cryptographicKeys,
-                        cryptographicKeyPairs: keys,
-                        altCryptographicKeyPairs: keys,
-                    },
-                }}
-            />,
-        );
+        await mount(<CertificateFormTestWrapper preloadedState={withKeys([CertificateType.X509, CertificateType.Cvc], keys)} />);
         await selectRaProfile(page);
         await page.getByTestId('certificateType-trigger').click();
         await page.getByRole('option', { name: 'X.509' }).click();
@@ -1188,15 +1170,7 @@ test.describe('CertificateForm — certificate type', () => {
         await mount(
             <CertificateFormTestWrapper
                 onAction={(action) => dispatched.push(action)}
-                preloadedState={{
-                    ...withTypes([CertificateType.Cvc]),
-                    ...existingKeyState,
-                    cryptographicKeys: {
-                        ...existingKeyState.cryptographicKeys,
-                        cryptographicKeyPairs: keys,
-                        altCryptographicKeyPairs: keys,
-                    },
-                }}
+                preloadedState={withKeys([CertificateType.Cvc], keys)}
             />,
         );
         await selectRaProfile(page);
@@ -1228,15 +1202,7 @@ test.describe('CertificateForm — certificate type', () => {
         await mount(
             <CertificateFormTestWrapper
                 onAction={(action) => dispatched.push(action)}
-                preloadedState={{
-                    ...withTypes([CertificateType.X509, CertificateType.Cvc]),
-                    ...existingKeyState,
-                    cryptographicKeys: {
-                        ...existingKeyState.cryptographicKeys,
-                        cryptographicKeyPairs: keys,
-                        altCryptographicKeyPairs: keys,
-                    },
-                }}
+                preloadedState={withKeys([CertificateType.X509, CertificateType.Cvc], keys)}
             />,
         );
         await selectRaProfile(page);
@@ -1267,19 +1233,7 @@ test.describe('CertificateForm — certificate type', () => {
 
     test('offers the holder reference for a CVC on a profile that issues both types', async ({ mount, page }) => {
         const keys = [cvcSignableKey];
-        await mount(
-            <CertificateFormTestWrapper
-                preloadedState={{
-                    ...withTypes([CertificateType.X509, CertificateType.Cvc]),
-                    ...existingKeyState,
-                    cryptographicKeys: {
-                        ...existingKeyState.cryptographicKeys,
-                        cryptographicKeyPairs: keys,
-                        altCryptographicKeyPairs: keys,
-                    },
-                }}
-            />,
-        );
+        await mount(<CertificateFormTestWrapper preloadedState={withKeys([CertificateType.X509, CertificateType.Cvc], keys)} />);
         await selectRaProfile(page);
         await page.getByTestId('certificateType-trigger').click();
         await page.getByRole('option', { name: 'X.509' }).click();
@@ -1323,15 +1277,7 @@ test.describe('CertificateForm — certificate type', () => {
             <CertificateFormTestWrapper
                 onAction={(action) => dispatched.push(action)}
                 signatureAttributesByKey={{ 'key-uuid': [fixing('ML-DSA-65')], 'alt-key-uuid': [fixing('ML-DSA-87')] }}
-                preloadedState={{
-                    ...withTypes([CertificateType.X509]),
-                    ...existingKeyState,
-                    cryptographicKeys: {
-                        ...existingKeyState.cryptographicKeys,
-                        cryptographicKeyPairs: keys,
-                        altCryptographicKeyPairs: keys,
-                    },
-                }}
+                preloadedState={withKeys([CertificateType.X509], keys)}
             />,
         );
         await selectRaProfile(page);
