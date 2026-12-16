@@ -179,7 +179,9 @@ test.describe('CertificateDetail — permission to change each location', () => 
             .check();
 
     test('offers a location past the first ten in the push dialog', async ({ mount, page }) => {
-        const many = Array.from({ length: 12 }, (_, index) => location(`many-${index + 1}`, `Pushable ${String(index + 1).padStart(2, '0')}`));
+        const many = Array.from({ length: 12 }, (_, index) =>
+            location(`many-${index + 1}`, `Pushable ${String(index + 1).padStart(2, '0')}`),
+        );
         await mount(
             <CertificateDetailWithStore
                 allowedListings={listings}
