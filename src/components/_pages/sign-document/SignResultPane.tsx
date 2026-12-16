@@ -36,7 +36,7 @@ export default function SignResultPane({ outcome, inputName, view, recordsSignin
             return (
                 <Callout severity="danger" role="alert" dataTestId="sign-failed">
                     <p className="font-medium">Signing was refused ({outcome.status}).</p>
-                    <RefusalCauses detail={outcome.refusal?.detail} causes={listedCauses} />
+                    <RefusalCauses detail={outcome.refusal.detail} causes={listedCauses} />
                 </Callout>
             );
         case 'unknown':

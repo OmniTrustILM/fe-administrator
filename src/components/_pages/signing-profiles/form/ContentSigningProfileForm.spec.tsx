@@ -1425,6 +1425,34 @@ test.describe('SigningProfileForm - save refusal', () => {
         await expect(page.getByRole('tab', { name: TAB_CONTENT_SIGNING })).toHaveAttribute('aria-selected', 'true');
     });
 
+    test("keeps a fixed field's reason gone after the fields reload", async ({ mount, page }) => {
+        const saveProblem = { detail: 'Refused.', causes: [{ name: 'department', reason: 'Department is not a cost centre.' }] };
+        await mount(
+            <ContentSigningProfileFormTestWrapper
+                core={{
+                    ...core,
+                    editedProfile: withCustomValue('department', 'Sales'),
+                    customAttributes: [departmentAttribute],
+                    saveProblem,
+                }}
+            />,
+        );
+        await editDescription(page);
+        await update(page);
+        const department = page.getByLabel('Department', { exact: true });
+        await department.focus();
+        await department.fill('Finance');
+        await expect(page.getByText('Department is not a cost centre.')).toHaveCount(0);
+        await page.getByRole('tab', { name: TAB_CONTENT_SIGNING }).click();
+
+        await choose(page, 'signatureLevel', 'PAdES-B-B');
+
+        await expect(page.locator(`#${allowedSwitch('timestamp-policy')}`)).toHaveCount(0);
+        await page.getByRole('tab', { name: TAB_CUSTOM_ATTRIBUTES }).click();
+        await expect(page.getByText('Department is not a cost centre.')).toHaveCount(0);
+        await expect(page.getByRole('button', { name: 'Update', exact: true })).toBeEnabled();
+    });
+
     test('shows the refusal of an abandoned save on neither profile, even once the operator returns', async ({ mount, page }) => {
         const saveProblem = { detail: 'Refused.', causes: [{ name: 'reason', reason: 'The reason cannot be parsed.' }] };
         await mount(

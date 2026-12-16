@@ -222,7 +222,7 @@ test.describe('SigningProfileForm - raw signing workflow', () => {
             .toEqual({ workflowType: SigningWorkflowType.RawSigning, requireNonRepudiation: false, requiredExtendedKeyUsageOids: [] });
     });
 
-    test("keeps the operator's values when Core refuses the save", async ({ mount, page }) => {
+    test("keeps the operator's values when the save fails", async ({ mount, page }) => {
         await mount(<ContentSigningProfileFormTestWrapper core={{ ...core, saveFails: true }} />);
         await fillRawSigningProfile(page);
 

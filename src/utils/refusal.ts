@@ -29,7 +29,7 @@ function causeOf(value: unknown): RefusalCause | undefined {
 const isProblemDocument = (body: Record<string, unknown>) => 'detail' in body || 'causes' in body;
 
 /**
- * The refusal a 422 body gives: a problem document, a list of messages, or an object's message when no problem member says anything.
+ * The refusal an error body gives: a problem document, a list of messages, or an object's message when no problem member says anything.
  * Members the problem document gains in later versions are ignored, and so is a cause without a reason.
  */
 export function refusalOf(body: unknown): Refusal | undefined {
@@ -49,7 +49,14 @@ function problemRefusalOf(body: Record<string, unknown>): Refusal | undefined {
     const itemIdentifier = textOf(body.itemIdentifier);
     const causes = Array.isArray(body.causes) ? body.causes.map(causeOf).filter((cause) => cause !== undefined) : [];
     if (detail === undefined && causes.length === 0) return undefined;
-    return { ...(detail && { detail }), ...(itemIdentifier && { itemIdentifier }), causes };
+    const ownCauses = causes.filter((cause) => !repeatsTheDetail(cause, detail, itemIdentifier));
+    return { ...(detail && { detail }), ...(itemIdentifier && { itemIdentifier }), causes: ownCauses };
+}
+
+/** Core gives a refusal without causes its detail as the only cause, which would show the same sentence twice. */
+function repeatsTheDetail(cause: RefusalCause, detail: string | undefined, itemIdentifier: string | undefined): boolean {
+    if (cause.name !== undefined || detail === undefined) return false;
+    return cause.reason === detail || (itemIdentifier !== undefined && `Item '${itemIdentifier}': ${cause.reason}` === detail);
 }
 
 function messageRefusalOf(body: Record<string, unknown>): Refusal | undefined {

@@ -131,13 +131,15 @@ export default function SigningProfileForm() {
     );
     useRefusedFieldErrors(methods, ownRefusal, refusal.byField);
 
-    // The first field a refusal marks may sit on a tab the operator is not looking at. A later reload of the fields leaves the tab alone.
+    // The first field a refusal marks may sit on a tab the operator is not looking at. The tab opens once per refusal, when the form first
+    // shows a refused field, so a later reload of the fields leaves the tab alone.
     const refusalShownOnTab = useRef<Refusal>(undefined);
     useEffect(() => {
         if (!ownRefusal || refusalShownOnTab.current === ownRefusal) return;
-        refusalShownOnTab.current = ownRefusal;
         const refusedTab = ownRefusal.causes.map((cause) => cause.name && refusableFields.get(cause.name)?.tabKey).find(Boolean);
-        if (refusedTab) setActiveTabKey(refusedTab);
+        if (!refusedTab) return;
+        refusalShownOnTab.current = ownRefusal;
+        setActiveTabKey(refusedTab);
     }, [ownRefusal, refusableFields]);
 
     useEffect(

@@ -22,6 +22,23 @@ describe('refusalOf', () => {
         });
     });
 
+    test("drops the cause Core repeats from an item's detail when the refusal has no causes of its own", () => {
+        const reason = 'Document cannot be parsed as the declared format';
+        const detail = `Item 'contract.pdf': ${reason}`;
+
+        expect(refusalOf({ detail, itemIdentifier: 'contract.pdf', causes: [{ reason }] })).toEqual({
+            detail,
+            itemIdentifier: 'contract.pdf',
+            causes: [],
+        });
+    });
+
+    test('drops a cause without a name that repeats the detail', () => {
+        const detail = 'Parameter is not supported';
+
+        expect(refusalOf({ detail, causes: [{ reason: detail }] })).toEqual({ detail, causes: [] });
+    });
+
     test('keeps a cause without a name, which concerns the request as a whole', () => {
         expect(
             refusalOf({ detail: "Signing Profile 'PAdES' cannot sign.", causes: [{ reason: "Signing Profile 'PAdES' is disabled" }] }),
