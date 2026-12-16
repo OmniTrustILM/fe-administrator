@@ -112,6 +112,33 @@ test.describe('RaProfileRequestAttributesWidget', () => {
         expect(actions.some((a) => a.type === 'certificates/getCsrAttributes')).toBe(false);
     });
 
+    const csrAttributeRequests = (page: Page) =>
+        page.evaluate(
+            () =>
+                ((globalThis as unknown as { __raProfileWidgetActions__: CapturedAction[] }).__raProfileWidgetActions__ ?? []).filter(
+                    (a) => a.type === 'certificates/getCsrAttributes',
+                ).length,
+        );
+
+    test('with no authored set, an enabled profile requests the resolved set', async ({ mount, page }) => {
+        await mount(<RaProfileRequestAttributesWidgetTestWrapper />);
+
+        await expect(page.getByTestId('request-attributes-platform-default-note')).toBeVisible();
+        expect(await csrAttributeRequests(page)).toBe(1);
+    });
+
+    test('with no authored set, a disabled profile requests nothing and says the set shows once it is enabled', async ({ mount, page }) => {
+        await mount(<RaProfileRequestAttributesWidgetTestWrapper raProfileEnabled={false} />);
+
+        const note = page.getByTestId('request-attributes-platform-default-note');
+        await expect(note).toBeVisible();
+        await expect(note).not.toContainText('resolving to');
+        await expect(page.getByTestId('request-attributes-disabled-profile-note')).toHaveText(
+            'The resolved set is shown once the RA profile is enabled.',
+        );
+        expect(await csrAttributeRequests(page)).toBe(0);
+    });
+
     test('with an authored set, the platform-default note and preview stay hidden', async ({ mount, page }) => {
         await mount(<RaProfileRequestAttributesWidgetTestWrapper certificateRequestAttributes={authoredSet} />);
 
