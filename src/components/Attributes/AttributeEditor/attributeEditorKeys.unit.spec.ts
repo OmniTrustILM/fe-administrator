@@ -6,6 +6,7 @@ import {
     getAttributeEditorAttributesKey,
     getAttributeEditorDeletedAttributesKey,
     getAttributeEditorErrorKey,
+    isShownByEditor,
 } from './attributeEditorKeys';
 
 const descriptor = (contentType: AttributeContentType, visible = true, list = false) =>
@@ -67,5 +68,15 @@ describe('AttributeEditor form keys', () => {
 
         // then
         expect(codeBlockKey).toBeUndefined();
+    });
+
+    test('counts a visible attribute as shown, even a code block whose error the editor leaves off', () => {
+        // when
+        const codeBlockShown = isShownByEditor(descriptor(AttributeContentType.Codeblock));
+        const hiddenShown = isShownByEditor(descriptor(AttributeContentType.String, false));
+
+        // then
+        expect(codeBlockShown).toBe(true);
+        expect(hiddenShown).toBe(false);
     });
 });

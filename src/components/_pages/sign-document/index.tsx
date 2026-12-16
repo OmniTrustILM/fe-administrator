@@ -3,7 +3,7 @@ import Button from 'components/Button';
 import Container from 'components/Container';
 import Select from 'components/Select';
 import Widget from 'components/Widget';
-import { getAttributeEditorErrorKey } from 'components/Attributes/AttributeEditor/attributeEditorKeys';
+import { getAttributeEditorErrorKey, isShownByEditor } from 'components/Attributes/AttributeEditor/attributeEditorKeys';
 import {
     allowedSigningRequestAttributeDescriptorsOf,
     labelOf,
@@ -100,7 +100,9 @@ function placeRefusal(
     const fieldKeysByName = new Map(
         outcome.kind === 'failed' ? shownFields.map(({ descriptor, fieldKey }) => [descriptor.name, fieldKey] as const) : [],
     );
-    const fillableNames = new Set(shownFields.flatMap(({ descriptor }) => permissionNamesFor(descriptor as BaseAttributeDto)));
+    const fillableNames = new Set(
+        fieldDescriptors.filter(isShownByEditor).flatMap((descriptor) => permissionNamesFor(descriptor as BaseAttributeDto)),
+    );
     const { signingProfileAttributes, signingRequestAttributes } = listedDescriptors;
     const descriptorsByName = new Map(
         [...signingProfileAttributes, ...signingRequestAttributes].map((descriptor) => [descriptor.name, descriptor]),

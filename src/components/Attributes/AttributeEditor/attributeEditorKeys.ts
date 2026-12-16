@@ -17,11 +17,16 @@ export const getAttributeEditorDeletedAttributesKey = <TId extends string>(id: T
  * for a code block outside a select, whose editor shows no error.
  */
 export function getAttributeEditorErrorKey(id: string, descriptor: AttributeDescriptorModel): string | undefined {
-    if ('properties' in descriptor && descriptor.properties?.visible === false) return undefined;
+    if (!isShownByEditor(descriptor)) return undefined;
     const key = getAttributeEditorAttributeKey(id, descriptor.name);
     if (!('contentType' in descriptor) || rendersSelect(descriptor)) return key;
     if (descriptor.contentType === AttributeContentType.Codeblock) return undefined;
     return descriptor.contentType === AttributeContentType.File ? `${key}.content` : key;
+}
+
+/** Whether the editor puts the attribute on the page; it keeps a hidden one off. */
+export function isShownByEditor(descriptor: AttributeDescriptorModel): boolean {
+    return !('properties' in descriptor && descriptor.properties?.visible === false);
 }
 
 function rendersSelect(descriptor: AttributeDescriptorModel): boolean {
