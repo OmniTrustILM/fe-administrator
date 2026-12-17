@@ -35,7 +35,7 @@ export interface CbomScanCoverageDto {
      */
     outcome: CbomScanCoverageDtoOutcomeEnum;
     /**
-     * Recognized producer reason codes, such as cancelled or timeout. May be empty
+     * Recognized producer reason codes, such as cancelled, timeout or read_error. May be empty
      * @type {Array<string>}
      * @memberof CbomScanCoverageDto
      */

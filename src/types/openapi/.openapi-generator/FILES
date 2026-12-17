@@ -167,6 +167,9 @@ models/CbomDto.ts
 models/CbomRevisionEvidenceDto.ts
 models/CbomRevisionEvidenceStatus.ts
 models/CbomScanCoverageDto.ts
+models/CbomScanCoverageGroupDto.ts
+models/CbomScanCoverageGroupScope.ts
+models/CbomScanCoverageOccurrenceLinkDto.ts
 models/CbomSyncSkipDto.ts
 models/CbomSyncSkipState.ts
 models/CbomUploadRequestDto.ts

@@ -6,7 +6,7 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import ThemeProvider from 'components/ThemeProvider';
 import type { ComponentAssetLink } from 'utils/cbom-asset-links';
 import { actions as customAttributeActions } from 'ducks/customAttributes';
-import { actions as cbomActions } from 'ducks/cbom';
+import { actions as cbomActions, selectors as cbomSelectors } from 'ducks/cbom';
 import { reducers } from 'ducks/reducers';
 import type { AttributeResponseModel, CustomAttributeModel } from 'types/attributes';
 import {
@@ -285,6 +285,188 @@ describe('CBOM detail attributes', () => {
             '/cboms/detail/cbom-v3',
         ]);
         expect(evidence?.textContent).toContain('More revision evidence exists');
+    });
+
+    test.each([
+        {
+            specVersion: '1.6',
+            direct: 'urn:uuid:1d353e75-e5a5-5a2f-b71e-d1c6617701ef',
+            interrupted: 'urn:uuid:2eb00fa2-7d11-4e92-b9b4-dce26c48b38a',
+            appliance: 'urn:uuid:5c9aa2e5-8bf6-4665-82eb-2847a63423c0',
+            directTimestamp: '2026-12-14T19:29:36Z',
+        },
+        {
+            specVersion: '1.7',
+            direct: 'urn:uuid:e20d3cba-fbd2-55fb-9435-097c383b5e4f',
+            interrupted: 'urn:uuid:40623242-d897-4ba8-9c2d-67c8a02855b3',
+            appliance: 'urn:uuid:a4663f08-443d-4051-8223-49d92290732a',
+            directTimestamp: '2026-12-14T19:29:49Z',
+        },
+    ])(
+        'shows both incoming scan groups in CycloneDX $specVersion',
+        async ({ specVersion, direct, interrupted, appliance, directTimestamp }) => {
+            const network = {
+                kind: CbomScanCoverageDtoKindEnum.Network,
+                scope: 'loopback',
+                outcome: CbomScanCoverageDtoOutcomeEnum.Unknown,
+                reasons: [],
+            };
+            const filesystem = {
+                kind: CbomScanCoverageDtoKindEnum.Filesystem,
+                scope: 'filesystem_root',
+                outcome: CbomScanCoverageDtoOutcomeEnum.Complete,
+                reasons: [],
+            };
+            const detail = {
+                specVersion,
+                serialNumber: direct,
+                version: 3,
+                scanCoverage: [network, filesystem],
+                scanCoverageGroups: [
+                    {
+                        direct: true,
+                        serialNumber: direct,
+                        version: 3,
+                        timestamp: directTimestamp,
+                        sourceId: 'journey-host.test',
+                        scopes: [
+                            { localSourceId: 'source-1', coverage: network },
+                            { localSourceId: 'source-2', coverage: filesystem },
+                        ],
+                    },
+                    {
+                        direct: false,
+                        serialNumber: interrupted,
+                        version: 1,
+                        timestamp: '2026-12-14T19:30:40Z',
+                        sourceId: 'journey-host.test',
+                        scopes: [
+                            {
+                                localSourceId: 'source-1',
+                                coverage: { ...network, outcome: CbomScanCoverageDtoOutcomeEnum.Failed, reasons: ['cancelled'] },
+                            },
+                            { localSourceId: 'source-2', coverage: filesystem },
+                        ],
+                    },
+                    {
+                        direct: false,
+                        serialNumber: appliance,
+                        version: 1,
+                        timestamp: '2026-12-15T21:10:36Z',
+                        sourceId: 'phase-d-f5',
+                        scopes: [],
+                    },
+                ],
+                scanCoverageOccurrenceLinks: [],
+                scanCoverageOccurrenceLinksTruncated: false,
+            };
+            const { store } = await render([], 'overview', detail);
+
+            const expectCoverage = () => {
+                const coverage = container.querySelector('[data-testid="cbom-scan-coverage"]');
+                const groups = [...(coverage?.querySelectorAll('[data-testid="cbom-scan-group"]') ?? [])];
+                expect(groups).toHaveLength(3);
+                expect(groups[0].textContent).toContain('Direct scan');
+                expect(groups[0].querySelector('time')?.dateTime).toBe(directTimestamp);
+                expect(groups[0].querySelectorAll('tbody tr')).toHaveLength(2);
+                expect(groups[1].textContent).toContain(interrupted);
+                expect(groups[1].textContent).toContain('Revision1');
+                expect(groups[1].querySelector('time')?.dateTime).toBe('2026-12-14T19:30:40Z');
+                expect(groups[1].textContent).toMatch(/cancelled/i);
+                expect(groups[2].textContent).toContain(appliance);
+                expect(groups[2].textContent).toContain('phase-d-f5');
+                expect(groups[2].textContent).toContain('No scopes declared.');
+                expect(groups[2].querySelector('table')).toBeNull();
+                expect(coverage?.textContent?.split(direct)).toHaveLength(2);
+                expect(coverage?.querySelectorAll('details')).toHaveLength(0);
+            };
+            expectCoverage();
+
+            const loaded = cbomSelectors.selectCbomDetail(store.getState());
+            expect(loaded).toBeDefined();
+            if (!loaded) throw new Error('Expected the current revision');
+            await act(async () => {
+                store.dispatch(cbomActions.getCbomDetailSuccess({ detail: structuredClone(loaded) }));
+            });
+            expectCoverage();
+        },
+    );
+
+    test('omits the coverage section when no declarations are available', async () => {
+        await render([], 'overview', { scanCoverage: [], scanCoverageGroups: [] });
+        expect(container.querySelector('[data-testid="cbom-scan-coverage"]')).toBeNull();
+    });
+
+    test('keeps partial read-error coverage on a single direct scan', async () => {
+        const partial = {
+            kind: CbomScanCoverageDtoKindEnum.Filesystem,
+            scope: 'filesystem_root',
+            outcome: CbomScanCoverageDtoOutcomeEnum.Partial,
+            reasons: ['read_error'],
+        };
+        await render([], 'overview', {
+            scanCoverage: [partial],
+            scanCoverageGroups: [{ direct: true, scopes: [{ coverage: partial }] }],
+        });
+        const coverage = container.querySelector('[data-testid="cbom-scan-coverage"]');
+        expect(coverage?.querySelectorAll('[data-testid="cbom-scan-group"]')).toHaveLength(1);
+        expect(coverage?.querySelectorAll('tbody tr')).toHaveLength(1);
+        expect(coverage?.textContent).toContain('Partial');
+        expect(coverage?.textContent).toContain('Read error');
+    });
+
+    test('uses the exact occurrence and scope indices despite colliding local IDs', async () => {
+        const scope = {
+            localSourceId: 'source-1',
+            coverage: {
+                kind: CbomScanCoverageDtoKindEnum.Filesystem,
+                scope: 'filesystem_root',
+                outcome: CbomScanCoverageDtoOutcomeEnum.Complete,
+                reasons: [],
+            },
+        };
+        const target = { componentRef: 'unique', groupIndex: 1, scopeIndex: 1, occurrenceIndex: 1 };
+        await render([], 'overview', {
+            content: {
+                metadata: { component: { 'bom-ref': 'unique', evidence: { occurrences: [{ location: '/metadata' }] } } },
+                components: [
+                    {
+                        components: [
+                            { 'bom-ref': 'unique', evidence: { occurrences: [{ location: '/direct' }, { location: '/incoming' }] } },
+                            { 'bom-ref': 'duplicate', evidence: { occurrences: [{ location: '/ambiguous-1' }] } },
+                        ],
+                    },
+                    { 'bom-ref': 'duplicate', evidence: { occurrences: [{ location: '/ambiguous-2' }] } },
+                ],
+            },
+            scanCoverageGroups: [
+                { direct: true, scopes: [scope] },
+                { direct: false, scopes: [{ ...scope, localSourceId: 'source-2' }, scope] },
+            ],
+            scanCoverageOccurrenceLinks: [
+                { ...target, groupIndex: 0, scopeIndex: 0, occurrenceIndex: 0 },
+                target,
+                { ...target, componentRef: 'duplicate', occurrenceIndex: 0 },
+                { ...target, componentRef: 'missing' },
+                { ...target, occurrenceIndex: 2 },
+                { ...target, scopeIndex: 2 },
+            ],
+            scanCoverageOccurrenceLinksTruncated: true,
+        });
+
+        const coverage = container.querySelector('[data-testid="cbom-scan-coverage"]');
+        const groups = [...(coverage?.querySelectorAll('[data-testid="cbom-scan-group"]') ?? [])];
+        const directLinks = groups[0].querySelector('details');
+        const incomingRows = groups[1].querySelectorAll('tbody tr');
+        expect(directLinks?.textContent).toContain('/direct');
+        expect(directLinks?.textContent).not.toContain('/incoming');
+        expect(incomingRows[0].querySelector('details')).toBeNull();
+        expect(incomingRows[0].lastElementChild?.textContent).toBe('Not shown');
+        expect(incomingRows[1].querySelector('details')?.textContent).toContain('/incoming');
+        expect(incomingRows[1].querySelector('details')?.textContent).toContain('Occurrence 2');
+        expect(coverage?.querySelectorAll('details li')).toHaveLength(2);
+        expect(coverage?.textContent).toContain('More occurrence links exist');
+        expect(coverage?.textContent).toContain('Some occurrence links could not be resolved');
     });
 
     test('the attributes tab shows saved content and loads the editor for this CBOM version', async () => {

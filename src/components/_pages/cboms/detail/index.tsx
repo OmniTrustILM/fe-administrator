@@ -748,7 +748,7 @@ export default function CbomDetail() {
                                         <CustomTable headers={keyValueHeaders} data={metadataSummaryRows} />
                                     </Widget>
                                 </div>
-                                <CbomScanCoverage coverage={detail?.scanCoverage} />
+                                <CbomScanCoverage detail={detail} />
                                 <CbomRevisionEvidence evidence={detail?.revisionEvidence} truncated={detail?.revisionEvidenceTruncated} />
                                 <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4 md:gap-8">
                                     {Object.keys(assetsByCategoryChartData).length > 0 && (
