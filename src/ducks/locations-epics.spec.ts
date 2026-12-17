@@ -148,10 +148,17 @@ describe('listLocations epic', () => {
     test('reads every page at the largest page size and stores the locations of all of them', async () => {
         const pages: Record<number, string[]> = { 1: ['l-3', 'l-2'], 2: ['l-1'] };
         const requests: any[] = [];
+        const coreTotalItems = 4;
         const emitted = await run((request) => {
             requests.push(request.searchRequestDto);
             const pageNumber = request.searchRequestDto.pageNumber;
-            return of({ locations: pages[pageNumber].map(locationDto), totalPages: 2, totalItems: 4, pageNumber, itemsPerPage: 1000 });
+            return of({
+                locations: pages[pageNumber].map(locationDto),
+                totalPages: 2,
+                totalItems: coreTotalItems,
+                pageNumber,
+                itemsPerPage: 1000,
+            });
         });
 
         expect(requests).toEqual([
@@ -190,7 +197,7 @@ describe('listLocations epic', () => {
         ]);
     });
 
-    const overlapping = async (first: any, second: any, failing: 'none' | 'older' | 'newer') => {
+    const overlapping = (first: any, second: any, failing: 'none' | 'older' | 'newer') => {
         const older = new Subject<any>();
         const newer = new Subject<any>();
         const actions = new Subject<any>();
@@ -221,22 +228,22 @@ describe('listLocations epic', () => {
     test.each([
         ['a page of the list', slice.actions.listAllLocations(), slice.actions.listLocations({})],
         ['every location', slice.actions.listLocations({}), slice.actions.listAllLocations()],
-    ])('keeps only the answer of a newer request for %s when the older answers last', async (_, first, second) => {
-        const emitted = await overlapping(first, second, 'none');
+    ])('keeps only the answer of a newer request for %s when the older answers last', (_, first, second) => {
+        const emitted = overlapping(first, second, 'none');
 
         const stored = emitted.filter((action) => slice.actions.listLocationsSuccess.match(action));
         expect(stored.map((action) => action.payload.map((location: { uuid: string }) => location.uuid))).toEqual([['newer']]);
     });
 
-    test('keeps the newer answer when the older request fails last', async () => {
-        const emitted = await overlapping(slice.actions.listLocations({}), slice.actions.listAllLocations(), 'older');
+    test('keeps the newer answer when the older request fails last', () => {
+        const emitted = overlapping(slice.actions.listLocations({}), slice.actions.listAllLocations(), 'older');
 
         expect(emitted.map((action) => action.type)).not.toContain(userInterfaceActions.insertWidgetLock.type);
         expect(emitted.filter((action) => slice.actions.listLocationsSuccess.match(action))).toHaveLength(1);
     });
 
-    test('reports the failure of the newer request even when the older answers last', async () => {
-        const emitted = await overlapping(slice.actions.listAllLocations(), slice.actions.listLocations({}), 'newer');
+    test('reports the failure of the newer request even when the older answers last', () => {
+        const emitted = overlapping(slice.actions.listAllLocations(), slice.actions.listLocations({}), 'newer');
 
         expect(emitted.filter((action) => slice.actions.listLocationsSuccess.match(action))).toHaveLength(0);
         expect(emitted.map((action) => action.type)).toContain(userInterfaceActions.insertWidgetLock.type);

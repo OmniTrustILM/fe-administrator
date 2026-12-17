@@ -136,6 +136,7 @@ function LocationPushForm({
                 <div className="mb-4">
                     <CustomTable
                         hasPagination={true}
+                        canSearch={true}
                         headers={selectLocationsHeaders}
                         data={selectLocationsData}
                         hasCheckboxes={true}
@@ -231,8 +232,10 @@ export default function CertificateDetail() {
     const canOnPushableLocations = useActionAvailability(Resource.Locations, pushCandidateUuids);
     const pushableLocationUuids = useMemo(
         () =>
-            pushCandidateUuids.filter(
-                (uuid) => canOnPushableLocations(ResourceAction.Update, { onObjects: true, objects: [uuid] }).available,
+            new Set(
+                pushCandidateUuids.filter(
+                    (uuid) => canOnPushableLocations(ResourceAction.Update, { onObjects: true, objects: [uuid] }).available,
+                ),
             ),
         [pushCandidateUuids, canOnPushableLocations],
     );
@@ -1166,7 +1169,7 @@ export default function CertificateDetail() {
             locations
                 ? (locations
                       .map((location) => {
-                          if (!pushableLocationUuids.includes(location.uuid)) return undefined;
+                          if (!pushableLocationUuids.has(location.uuid)) return undefined;
 
                           return {
                               id: location.uuid,
@@ -1429,7 +1432,7 @@ export default function CertificateDetail() {
                             title: 'Locations',
                             hidden: !mayListLocations,
                             onClick: () => {
-                                if (id && mayListLocations) dispatch(locationActions.listAllLocations());
+                                if (id && mayListLocations && !isFetchingLocationList) dispatch(locationActions.listAllLocations());
                             },
                             content: (
                                 <Widget

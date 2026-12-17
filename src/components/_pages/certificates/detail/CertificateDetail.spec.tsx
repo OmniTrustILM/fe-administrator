@@ -31,6 +31,15 @@ test.describe('CertificateDetail — permission-aware loading', () => {
         await expect(page.getByTestId('dispatched')).toContainText('locations/listAllLocations');
     });
 
+    test('skips listing the locations again when the Locations tab opens while a list is still running', async ({ mount, page }) => {
+        await mount(<CertificateDetailWithStore allowedListings={[Resource.Certificates, Resource.Locations]} locationListPending />);
+
+        await page.getByRole('tab', { name: 'Locations' }).click();
+
+        await expect(page.getByRole('tab', { name: 'Locations' })).toHaveAttribute('aria-selected', 'true');
+        await expect(page.getByTestId('dispatched')).not.toContainText('locations/listAllLocations');
+    });
+
     test('hides the Locations tab and skips the locations request without locations list', async ({ mount, page }) => {
         await mount(<CertificateDetailWithStore allowedListings={[Resource.Certificates]} />);
 
@@ -203,6 +212,29 @@ test.describe('CertificateDetail — permission to change each location', () => 
         await dialog.getByRole('button', { name: 'Next' }).click();
 
         await expect(dialog.getByRole('row', { name: /Pushable 12/ })).toBeVisible();
+    });
+
+    test('finds a location on a later page of the push dialog by searching', async ({ mount, page }) => {
+        const many = Array.from({ length: 12 }, (_, index) =>
+            location(`many-${index + 1}`, `Pushable ${String(index + 1).padStart(2, '0')}`),
+        );
+        await mount(
+            <CertificateDetailWithStore
+                allowedListings={listings}
+                allowedActions={[ResourceAction.Detail]}
+                certificateLocations={certificateLocations}
+                pushableLocations={many}
+                locationAnswers={Object.fromEntries(many.map(({ uuid }: { uuid: string }) => [uuid, [ResourceAction.Update]]))}
+            />,
+        );
+        await page.getByRole('tab', { name: 'Locations' }).click();
+        await page.getByTestId('plus-button').click();
+        const dialog = page.getByRole('dialog');
+
+        await dialog.getByRole('textbox', { name: 'Search' }).fill('Pushable 12');
+
+        await expect(dialog.getByRole('row', { name: /Pushable 12/ })).toBeVisible();
+        await expect(dialog.getByRole('row', { name: /Pushable 01/ })).toHaveCount(0);
     });
 
     const removeCases = [
