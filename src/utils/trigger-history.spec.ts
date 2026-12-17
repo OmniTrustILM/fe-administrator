@@ -86,51 +86,38 @@ describe('notificationsSentSummary', () => {
 });
 
 describe('actionsOutcome', () => {
-    it('is performed when every action ran', () => {
-        expect(actionsOutcome(true, { notificationsDelivered: 3, notificationsTotal: 3 })).toBe('performed');
-    });
-
-    it('is partial when some notifications were delivered', () => {
-        expect(actionsOutcome(false, { notificationsDelivered: 2, notificationsTotal: 3 })).toBe('partial');
-    });
-
-    it('is failed when no notification was delivered', () => {
-        expect(actionsOutcome(false, { notificationsDelivered: 0, notificationsTotal: 3 })).toBe('failed');
-    });
-
-    it('is failed for a run recorded without counts', () => {
-        expect(actionsOutcome(false, {})).toBe('failed');
+    it.each([
+        ['performed when every action ran', true, { notificationsDelivered: 3, notificationsTotal: 3 }, 'performed'],
+        ['partial when some notifications were delivered', false, { notificationsDelivered: 2, notificationsTotal: 3 }, 'partial'],
+        ['failed when no notification was delivered', false, { notificationsDelivered: 0, notificationsTotal: 3 }, 'failed'],
+        ['failed for a run recorded without counts', false, {}, 'failed'],
+    ])('is %s', (_case, actionsPerformed, counts, outcome) => {
+        expect(actionsOutcome(actionsPerformed, counts)).toBe(outcome);
     });
 });
 
 describe('failedExecutionResultLabel', () => {
-    const notifications: TriggerHistoryNotificationDto[] = [
-        { execution: { uuid: 'e-1', name: 'notify owners' }, status: NotificationDeliveryStatus.Delivered },
-        { execution: { uuid: 'e-1', name: 'notify owners' }, status: NotificationDeliveryStatus.Failed },
-        { execution: { uuid: 'e-2', name: 'notify admins' }, status: NotificationDeliveryStatus.Failed },
-        { execution: { uuid: 'e-3', name: 'notify groups' }, status: NotificationDeliveryStatus.Delivered },
-        { execution: { uuid: 'e-3', name: 'notify groups' }, status: NotificationDeliveryStatus.Suppressed },
-        { execution: { uuid: 'e-4', name: 'notify auditors' }, status: NotificationDeliveryStatus.Delivered },
-        { execution: { uuid: 'e-4', name: 'notify auditors' }, status: NotificationDeliveryStatus.Pending },
+    const outcomesOf = (executionUuid: string, ...statuses: NotificationDeliveryStatus[]): TriggerHistoryNotificationDto[] =>
+        statuses.map((status) => ({ execution: { uuid: executionUuid, name: executionUuid }, status }));
+
+    const notifications = [
+        ...outcomesOf('some-failed', NotificationDeliveryStatus.Delivered, NotificationDeliveryStatus.Failed),
+        ...outcomesOf('all-failed', NotificationDeliveryStatus.Failed),
+        ...outcomesOf('one-suppressed', NotificationDeliveryStatus.Delivered, NotificationDeliveryStatus.Suppressed),
+        ...outcomesOf('one-pending', NotificationDeliveryStatus.Delivered, NotificationDeliveryStatus.Pending),
     ];
 
-    it('is Partially failed for an execution that delivered some of its notifications', () => {
-        expect(failedExecutionResultLabel(notifications, 'e-1')).toBe('Partially failed');
-    });
-
-    it('is Failed for an execution that delivered nothing', () => {
-        expect(failedExecutionResultLabel(notifications, 'e-2')).toBe('Failed');
-    });
-
-    it('is Failed for an execution without recorded notifications', () => {
-        expect(failedExecutionResultLabel(notifications, 'e-9')).toBe('Failed');
-    });
-
-    it('is Delivered with warnings for an execution that delivered every notification it attempted', () => {
-        expect(failedExecutionResultLabel(notifications, 'e-3')).toBe('Delivered with warnings');
-    });
-
-    it('is Partially failed while a notification of the execution is still pending', () => {
-        expect(failedExecutionResultLabel(notifications, 'e-4')).toBe('Partially failed');
+    it.each([
+        ['Partially failed for an execution that delivered some of its notifications', 'some-failed', 'Partially failed'],
+        ['Failed for an execution that delivered nothing', 'all-failed', 'Failed'],
+        ['Failed for an execution without recorded notifications', 'not-recorded', 'Failed'],
+        [
+            'Delivered with warnings for an execution that delivered every notification it attempted',
+            'one-suppressed',
+            'Delivered with warnings',
+        ],
+        ['Partially failed while a notification of the execution is still pending', 'one-pending', 'Partially failed'],
+    ])('is %s', (_case, executionUuid, label) => {
+        expect(failedExecutionResultLabel(notifications, executionUuid)).toBe(label);
     });
 });

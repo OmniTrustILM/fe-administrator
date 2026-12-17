@@ -514,6 +514,7 @@ models/MultipleCertificateObjectUpdateDto.ts
 models/NameAndIdDto.ts
 models/NameAndUuidDto.ts
 models/NotificationDataCategory.ts
+models/NotificationDeliveryStatus.ts
 models/NotificationDto.ts
 models/NotificationInstanceDto.ts
 models/NotificationInstanceRequestDto.ts
@@ -777,6 +778,7 @@ models/TriggerDetailDto.ts
 models/TriggerDto.ts
 models/TriggerEventAssociationRequestDto.ts
 models/TriggerHistoryDto.ts
+models/TriggerHistoryNotificationDto.ts
 models/TriggerHistoryObjectSummaryDto.ts
 models/TriggerHistoryObjectTriggerSummaryDto.ts
 models/TriggerHistoryRecordDto.ts
