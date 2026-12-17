@@ -17,6 +17,7 @@ import {
     type SigningWorkflowType,
     type TspActivationDetailDto,
 } from 'types/openapi';
+import type { Refusal } from 'utils/refusal';
 import type { BulkActionMessageDto } from 'types/openapi/models/BulkActionMessageDto';
 import type { SearchRequestModel } from 'types/certificate';
 import type { ConnectorResponseModel } from 'types/connectors';
@@ -58,6 +59,17 @@ export interface SigningCertificatesQuery {
     requiredExtendedKeyUsageOids?: string[];
 }
 
+/** A failed profile create or update, with Core's refusal when Core answered with one. */
+export type SaveFailure = { requestId: string; refusal?: Refusal };
+
+/** Core's refusal of a profile create or update, tied to the request that sent it so only the form that saved shows it. */
+export interface SaveRefusal {
+    requestId: string;
+    refusal: Refusal;
+}
+
+const saveRefusalOf = ({ requestId, refusal }: SaveFailure): SaveRefusal | undefined => (refusal ? { requestId, refusal } : undefined);
+
 export type State = {
     deleteErrorMessage: string;
     bulkDeleteErrorMessages: BulkActionMessageDto[];
@@ -89,6 +101,8 @@ export type State = {
     failedTimestampSourceCandidatesFetch?: { reason?: string };
 
     searchableFields?: SearchFieldDataByGroupDto[];
+    /** Core's refusal of the last profile create or update, which the form shows beside the fields it names. */
+    saveRefusal?: SaveRefusal;
 
     isFetchingList: boolean;
     isFetchingDetail: boolean;
@@ -221,21 +235,27 @@ export const slice = createSlice({
         },
 
         // Create
-        createSigningProfile: (state, action: PayloadAction<{ signingProfileRequestDto: SigningProfileRequestDto }>) => {
+        createSigningProfile: (state, action: PayloadAction<{ signingProfileRequestDto: SigningProfileRequestDto; requestId: string }>) => {
             state.isCreating = true;
+            state.saveRefusal = undefined;
         },
 
         createSigningProfileSuccess: (state, action: PayloadAction<{ signingProfile: SigningProfileDto }>) => {
             state.isCreating = false;
         },
 
-        createSigningProfileFailure: (state, action: PayloadAction<{ error: string | undefined }>) => {
+        createSigningProfileFailure: (state, action: PayloadAction<SaveFailure>) => {
             state.isCreating = false;
+            state.saveRefusal = saveRefusalOf(action.payload);
         },
 
         // Update
-        updateSigningProfile: (state, action: PayloadAction<{ uuid: string; signingProfileRequestDto: SigningProfileRequestDto }>) => {
+        updateSigningProfile: (
+            state,
+            action: PayloadAction<{ uuid: string; signingProfileRequestDto: SigningProfileRequestDto; requestId: string }>,
+        ) => {
             state.isUpdating = true;
+            state.saveRefusal = undefined;
         },
 
         updateSigningProfileSuccess: (state, action: PayloadAction<{ signingProfile: SigningProfileDto }>) => {
@@ -243,8 +263,13 @@ export const slice = createSlice({
             state.signingProfile = action.payload.signingProfile;
         },
 
-        updateSigningProfileFailure: (state, action: PayloadAction<{ error: string | undefined }>) => {
+        updateSigningProfileFailure: (state, action: PayloadAction<SaveFailure>) => {
             state.isUpdating = false;
+            state.saveRefusal = saveRefusalOf(action.payload);
+        },
+
+        clearSaveRefusal: (state) => {
+            state.saveRefusal = undefined;
         },
 
         // Delete
@@ -695,6 +720,7 @@ const ineligibleTimestampSourceCandidates = createSelector(state, (state) => sta
 const unreadableTimestampSourceCandidates = createSelector(state, (state) => state.unreadableTimestampSourceCandidates);
 const failedTimestampSourceCandidatesFetch = createSelector(state, (state) => state.failedTimestampSourceCandidatesFetch);
 const searchableFields = createSelector(state, (state) => state.searchableFields);
+const saveRefusal = createSelector(state, (state) => state.saveRefusal);
 const deleteErrorMessage = createSelector(state, (state) => state.deleteErrorMessage);
 const bulkDeleteErrorMessages = createSelector(state, (state) => state.bulkDeleteErrorMessages);
 
@@ -756,6 +782,7 @@ const signatureFormattingConnectorListFor = (workflowType: SigningWorkflowType) 
 
 export const selectors = {
     state,
+    saveRefusal,
     deleteErrorMessage,
     bulkDeleteErrorMessages,
     signingProfile,
@@ -774,6 +801,7 @@ export const selectors = {
     signatureFormattingConnectorDeclarations,
     failedSignatureFormattingConnectorDeclarationsFetch,
     signingRecords,
+    contentSigningProfileAttributeDescriptors,
     contentSigningRequestAttributeDescriptors,
     contentSigningProfileAndSigningRequestAttributeModels,
     contentSigningAttributesListedFor,

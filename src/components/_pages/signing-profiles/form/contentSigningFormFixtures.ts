@@ -152,6 +152,17 @@ export const coreWithStampHeight: CoreAnswers = {
     signingProfileAttributesByLevel: { [SignatureLevel.Signed]: [stampHeight], [SignatureLevel.Timestamped]: [stampHeight] },
 };
 
+const visibleSignature = {
+    ...formattingAttribute('attr-visible-signature', 'visibleSignature', undefined, false, 'Visible Signature'),
+    contentType: AttributeContentType.Boolean,
+} as BaseAttributeDto;
+
+/** Core lists a boolean signing profile attribute beside the signing reason. */
+export const coreWithVisibleSignature: CoreAnswers = {
+    ...core,
+    signingProfileAttributesByLevel: { [SignatureLevel.Timestamped]: [signingReason, visibleSignature] },
+};
+
 const signingPin = {
     ...formattingAttribute('attr-signing-pin', 'signing-pin'),
     contentType: AttributeContentType.Secret,

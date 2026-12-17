@@ -3,7 +3,7 @@ import reducer, { actions, initialState } from './native-signing';
 
 describe('clearSignDocumentOutcome', () => {
     test('clears the outcome of a finished signing', () => {
-        const finished = { ...initialState, signDocumentOutcome: { kind: 'failed' as const, status: 422, reasons: [] } };
+        const finished = { ...initialState, signDocumentOutcome: { kind: 'failed' as const, status: 422, refusal: { causes: [] } } };
         expect(reducer(finished, actions.clearSignDocumentOutcome()).signDocumentOutcome).toBeUndefined();
     });
 

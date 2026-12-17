@@ -1,5 +1,5 @@
 import { type ReactElement, useEffect, useMemo, useRef, useState } from 'react';
-import { type FieldValues, useController, useFormContext, useWatch } from 'react-hook-form';
+import { type FieldValues, useController, useFormContext, useFormState, useWatch } from 'react-hook-form';
 import { useDispatch, useSelector } from 'react-redux';
 import AttributeEditor from 'components/Attributes/AttributeEditor';
 import Widget from 'components/Widget';
@@ -44,7 +44,7 @@ import {
 import TimestampSourceField from './TimestampSourceField';
 
 /** Id of the formatting-attribute editor. It prefixes the form values the editor writes. */
-const contentSigningAttributesEditorId = 'contentSigningProfileAttrs';
+export const contentSigningAttributesEditorId = 'contentSigningProfileAttrs';
 
 /** The formatting editor's values, leaving out a field that was visited but left empty, such as a file never chosen. */
 export function collectContentSigningAttributes(
@@ -177,6 +177,8 @@ export default function ContentSigningWorkflowFields({ signingProfileUuid, saved
     const listedFor = useSelector(signingProfileSelectors.contentSigningAttributesListedFor);
     const { control, trigger, getValues, setValue } = useFormContext<ContentSigningFormValues>();
     const allowedNames = useWatch({ control, name: 'allowedSigningRequestAttributes' });
+    const allowedNamesRefusal = useFormState({ control, name: 'allowedSigningRequestAttributes' }).errors.allowedSigningRequestAttributes
+        ?.message;
     const individuallyAllowedLabelsIn = (connectorGroup: string | undefined) =>
         signingRequestAttributeDescriptors
             .filter((descriptor) => groupOf(descriptor) === connectorGroup && allowedNames.includes(descriptor.name))
@@ -340,6 +342,7 @@ export default function ContentSigningWorkflowFields({ signingProfileUuid, saved
                                     Signing requests under this profile can set no signing request attribute.
                                 </p>
                             )}
+                            {allowedNamesRefusal && <p className="text-xs text-danger">{allowedNamesRefusal}</p>}
                         </output>
                     )}
                     {!isFetchingFormattingAttributes && !failedFormattingAttributesFetch && formattingAttributeModels.length === 0 && (

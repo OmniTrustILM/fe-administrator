@@ -4,6 +4,8 @@ import { catchError, exhaustMap, expand, filter, map, mergeMap, switchMap, takeU
 import { AjaxError } from 'rxjs/ajax';
 import { FilterConditionOperator, FilterFieldSource, SigningWorkflowType } from 'types/openapi';
 import { extractErrorReason } from 'utils/net';
+import { joinSentences, refusalOf } from 'utils/refusal';
+import { actions as alertActions } from './alerts';
 import { expiredSessionActions } from './app-redirect';
 import { isEnabledWithIlmNative, isRefusal, type SignDocumentOutcome, slice } from './native-signing';
 
@@ -13,30 +15,23 @@ const noResponse = 0;
 
 const payloadTooLarge = 413;
 
-/** The reasons an error body gives: a list of messages, or an object with a message. */
-function reasonsIn(response: unknown): string[] | undefined {
-    if (Array.isArray(response)) {
-        const reasons = response.filter((reason): reason is string => typeof reason === 'string');
-        return reasons.length > 0 ? reasons : undefined;
-    }
-    if (typeof response === 'object' && response !== null && 'message' in response && typeof response.message === 'string') {
-        return [response.message];
-    }
-    return undefined;
-}
-
 /**
  * The outcome of a failed signing request, known only for a refusal. After a server error or without an answer, Core may have signed,
  * because a gateway in front of it can report an error of its own.
  */
 export function failedSignDocumentOutcomeOf(error: unknown): Exclude<SignDocumentOutcome, { kind: 'signed' }> {
     if (!(error instanceof AjaxError) || error.status === noResponse) return { kind: 'unknown' };
-    const reasons = reasonsIn(error.response);
-    if (!isRefusal(error.status)) return { kind: 'unknown', reasons };
-    if (reasons) return { kind: 'failed', status: error.status, reasons };
+    const refusal = refusalOf(error.response);
+    if (!isRefusal(error.status)) return refusal ? { kind: 'unknown', refusal } : { kind: 'unknown' };
+    if (refusal) return { kind: 'failed', status: error.status, refusal };
     if (error.status === payloadTooLarge)
-        return { kind: 'failed', status: error.status, reasons: ['The document is larger than the server accepts.'] };
-    return { kind: 'failed', status: error.status, reasons: [extractErrorReason(error)].filter((reason): reason is string => !!reason) };
+        return {
+            kind: 'failed',
+            status: error.status,
+            refusal: { causes: [{ reason: 'The document is larger than the server accepts.' }] },
+        };
+    const reason = extractErrorReason(error);
+    return { kind: 'failed', status: error.status, refusal: { causes: reason ? [{ reason }] : [] } };
 }
 
 const listSignableProfiles: AppEpic = (action$, _state$, deps) => {
@@ -74,6 +69,14 @@ const listSignableProfiles: AppEpic = (action$, _state$, deps) => {
     );
 };
 
+const unauthorized = 401;
+
+/** A refusal raises Core's summary as an alert; the page shows each cause beside the field it names. An expired session alerts nothing. */
+function refusalAlertActions(outcome: SignDocumentOutcome) {
+    if (outcome.kind !== 'failed' || outcome.status === unauthorized) return [];
+    return [alertActions.error(joinSentences(`Signing was refused (${outcome.status})`, outcome.refusal.detail))];
+}
+
 /** Signs one document at a time, because a second request would be a second signing. */
 const signDocument: AppEpic = (action$, _state$, deps) => {
     return action$.pipe(
@@ -83,12 +86,14 @@ const signDocument: AppEpic = (action$, _state$, deps) => {
                 .signDocument({ signingProfileUuid: action.payload.signingProfileUuid, signDocumentRequestBody: action.payload.request })
                 .pipe(
                     map((response) => slice.actions.signDocumentSuccess({ result: response.results[0] })),
-                    catchError((error) =>
-                        of(
-                            slice.actions.signDocumentFailure({ outcome: failedSignDocumentOutcomeOf(error) }),
+                    catchError((error) => {
+                        const outcome = failedSignDocumentOutcomeOf(error);
+                        return of(
+                            slice.actions.signDocumentFailure({ outcome }),
+                            ...refusalAlertActions(outcome),
                             ...expiredSessionActions(error),
-                        ),
-                    ),
+                        );
+                    }),
                     takeUntil(action$.pipe(filter(slice.actions.clearSignDocumentOutcome.match))),
                 ),
         ),

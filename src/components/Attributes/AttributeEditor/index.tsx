@@ -159,7 +159,7 @@ function AttributeEditorInner({
         return firstOfEachName.length === injectedDescriptors.length ? injectedDescriptors : firstOfEachName;
     }, [attributeDescriptors, injectedDescriptors]);
 
-    const { setValue, watch } = useFormContext();
+    const { setValue, watch, clearErrors } = useFormContext();
     const formValues = watch();
 
     // Fetched once per editor, not per field: every extension-mapped AttributeFieldInput reads the
@@ -224,7 +224,8 @@ function AttributeEditorInner({
             setValue(deletedAttributesKey, [...currentDeleted, attributeName], { shouldDirty: true });
 
             // Remove from form values
-            setValue(getAttributeEditorAttributeKey(id, attributeName), undefined, { shouldDirty: true });
+            clearErrors(getAttributeEditorAttributeKey(id, attributeName));
+            setValue(getAttributeEditorAttributeKey(id, attributeName), undefined, { shouldDirty: true, shouldValidate: true });
 
             // Remove from options
             const newOptions = { ...options };
@@ -243,7 +244,7 @@ function AttributeEditorInner({
             // Custom attributes will still be available for re-adding through notYetShownCustomAttributeDescriptors
             setDeletedAttributes((prev) => [...prev, attributeName]);
         },
-        [setValue, formValues, id, options, groupAttributesCallbackAttributes, setGroupAttributesCallbackAttributes],
+        [setValue, clearErrors, formValues, id, options, groupAttributesCallbackAttributes, setGroupAttributesCallbackAttributes],
     );
     /* c8 ignore stop */
 

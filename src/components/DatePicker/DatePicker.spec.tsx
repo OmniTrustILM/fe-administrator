@@ -364,6 +364,7 @@ test.describe('DatePicker', () => {
 
         const input = component.locator('input[type="text"]');
         await expect(input).toHaveClass(/border-danger/);
+        await expect(input).not.toHaveClass(/border-outline/);
     });
 
     test('should support time picker when timePicker is true', async ({ mount }) => {

@@ -1,14 +1,17 @@
 import type { AppEpic } from 'ducks';
 import { EMPTY, of } from 'rxjs';
 import { catchError, expand, filter, map, mergeMap, switchMap, toArray } from 'rxjs/operators';
+import type { UnknownAction } from '@reduxjs/toolkit';
+import { AjaxError } from 'rxjs/ajax';
 import { extractError, extractErrorReason } from 'utils/net';
+import { joinSentences, refusalOf } from 'utils/refusal';
 
 import { LockWidgetNameEnum } from 'types/user-interface';
 import { actions as alertActions } from './alerts';
 import { actions as appRedirectActions } from './app-redirect';
 import { EntityType } from './filters';
 import { actions as pagingActions, selectors as pagingSelectors, entityListParams, listParamsAfterDelete } from './paging';
-import { slice } from './signing-profiles';
+import { type SaveFailure, slice } from './signing-profiles';
 import { isEligibleTimestampSource } from 'utils/timestamp-source';
 import { transformSearchRequestModelToDto } from './transform/certificates';
 import { transformConnectorDtoV2ToModel } from './transform/connectors';
@@ -95,6 +98,15 @@ const listSigningProfileSearchableFields: AppEpic = (action$, state$, deps) => {
     );
 };
 
+const unprocessable = 422;
+
+/** A refusal of a save raises Core's summary as an alert, and the form shows each cause beside the field it names. */
+function saveFailureActions(error: Error, requestId: string, headline: string, failure: (payload: SaveFailure) => UnknownAction) {
+    const refusal = error instanceof AjaxError && error.status === unprocessable ? refusalOf(error.response) : undefined;
+    if (refusal) return of(failure({ requestId, refusal }), alertActions.error(joinSentences(headline, refusal.detail)));
+    return of(failure({ requestId }), appRedirectActions.fetchError({ error, message: headline }));
+}
+
 const createSigningProfile: AppEpic = (action$, state$, deps) => {
     return action$.pipe(
         filter(slice.actions.createSigningProfile.match),
@@ -109,9 +121,11 @@ const createSigningProfile: AppEpic = (action$, state$, deps) => {
                         ),
                     ),
                     catchError((error) =>
-                        of(
-                            slice.actions.createSigningProfileFailure({ error: extractError(error, 'Failed to create Signing Profile') }),
-                            appRedirectActions.fetchError({ error, message: 'Failed to create Signing Profile' }),
+                        saveFailureActions(
+                            error,
+                            action.payload.requestId,
+                            'Failed to create Signing Profile',
+                            slice.actions.createSigningProfileFailure,
                         ),
                     ),
                 ),
@@ -136,9 +150,11 @@ const updateSigningProfile: AppEpic = (action$, state$, deps) => {
                         ),
                     ),
                     catchError((error) =>
-                        of(
-                            slice.actions.updateSigningProfileFailure({ error: extractError(error, 'Failed to update Signing Profile') }),
-                            appRedirectActions.fetchError({ error, message: 'Failed to update Signing Profile' }),
+                        saveFailureActions(
+                            error,
+                            action.payload.requestId,
+                            'Failed to update Signing Profile',
+                            slice.actions.updateSigningProfileFailure,
                         ),
                     ),
                 ),
