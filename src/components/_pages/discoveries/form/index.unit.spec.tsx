@@ -61,9 +61,14 @@ vi.mock('components/Switch', async () => {
     return switchMockModule();
 });
 vi.mock('components/TextInput', () => ({
-    default: ({ id, value, onChange, buttonRight }: any) => (
+    default: ({ id, value, onChange, buttonRight, invalid }: any) => (
         <>
-            <input data-testid={`input-${id}`} value={value ?? ''} onChange={(e) => onChange(e.target.value)} />
+            <input
+                data-testid={`input-${id}`}
+                value={value ?? ''}
+                aria-invalid={invalid || undefined}
+                onChange={(e) => onChange(e.target.value)}
+            />
             {buttonRight}
         </>
     ),
@@ -669,24 +674,46 @@ describe('DiscoveryForm', () => {
 
     describe('schedule', () => {
         const createButton = () => container.querySelector<HTMLButtonElement>('button[type="submit"]');
+        const cronInput = () => container.querySelector<HTMLInputElement>('[data-testid="input-cronExpression"]');
 
-        it('enablesCreate_whenCronIsPickedInTheBuilder', async () => {
+        const fillScheduledFormWithoutCron = async () => {
             await render(buildState({ discoveryProviders: [v1Provider], descriptors }));
             await click('select-discoveryProviderSelect');
             await click('select-storeKindSelect');
             await typeName('nightly');
             await click('switch-scheduled');
             await typeInto('jobName', 'nightly-job');
-            expect(createButton()?.disabled).toBe(true);
+        };
 
+        // Opens the builder, lets it report the given expression and confirms it with OK.
+        const pickCronInBuilder = async (cron: string) => {
             await act(async () => {
                 container.querySelector<HTMLButtonElement>('button[aria-label="Open cron expression builder"]')?.click();
             });
             const builder = dispatched('userInterface/showGlobalModal').at(-1);
+            await act(async () => builder.payload.content.props.onChange(cron));
             await act(async () => builder.payload.okButtonCallback());
+        };
 
-            expect(container.querySelector<HTMLInputElement>('[data-testid="input-cronExpression"]')?.value).not.toBe('');
+        it('enablesCreate_whenCronIsPickedInTheBuilder', async () => {
+            await fillScheduledFormWithoutCron();
+            expect(createButton()?.disabled).toBe(true);
+
+            await pickCronInBuilder('0 30 4 ? * MON *');
+
+            expect(cronInput()?.value).toBe('0 30 4 ? * MON *');
+            expect(cronInput()?.getAttribute('aria-invalid')).toBeNull();
             expect(createButton()?.disabled).toBe(false);
+        });
+
+        it('reportsInvalidCron_whenBuilderCronIsMalformed', async () => {
+            await fillScheduledFormWithoutCron();
+
+            await pickCronInBuilder('not a cron');
+
+            expect(cronInput()?.value).toBe('not a cron');
+            expect(cronInput()?.getAttribute('aria-invalid')).toBe('true');
+            expect(createButton()?.disabled).toBe(true);
         });
     });
 });

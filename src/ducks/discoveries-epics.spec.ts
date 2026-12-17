@@ -406,17 +406,23 @@ describe('createDiscovery', () => {
         expect(emitted.at(-1).payload).toEqual({ url: '../../jobs/detail/job-1' });
     });
 
-    test('refuses a scheduled discovery without a cron before calling Core', async () => {
+    test.each([
+        ['omitted', {}],
+        ['empty', { cronExpression: '' }],
+    ])('refuses a scheduled discovery whose cron is %s before calling Core', async (_case, cron) => {
         const scheduleDiscovery = vi.fn();
         const createDiscoveryCall = vi.fn();
 
-        const emitted = await runEpic(createDiscovery, slice.actions.createDiscovery({ scheduled: true, request, cronExpression: '' }), {
+        const emitted = await runEpic(createDiscovery, slice.actions.createDiscovery({ scheduled: true, request, ...cron }), {
             discoveries: { scheduleDiscovery, createDiscovery: createDiscoveryCall },
         });
 
         expect(scheduleDiscovery).not.toHaveBeenCalled();
         expect(createDiscoveryCall).not.toHaveBeenCalled();
-        expect(emitted[0]).toEqual(slice.actions.createDiscoveryFailure({ error: 'A scheduled discovery needs a cron expression.' }));
+        expect(emitted).toEqual([
+            slice.actions.createDiscoveryFailure({ error: 'A scheduled discovery needs a cron expression.' }),
+            alertsSlice.actions.error('A scheduled discovery needs a cron expression.'),
+        ]);
     });
 
     test('runs a one-off discovery without asking the scheduler', async () => {
@@ -430,5 +436,20 @@ describe('createDiscovery', () => {
         expect(createDiscoveryCall).toHaveBeenCalledTimes(1);
         expect(scheduleDiscovery).not.toHaveBeenCalled();
         expect(emitted.at(-1).payload).toEqual({ url: '../discoveries/detail/d-1' });
+    });
+
+    test('runs a one-off discovery without the scheduler even when a cron is left in the form', async () => {
+        const scheduleDiscovery = vi.fn();
+        const createDiscoveryCall = vi.fn(() => of({ uuid: 'd-2' }));
+
+        const emitted = await runEpic(
+            createDiscovery,
+            slice.actions.createDiscovery({ scheduled: false, request, jobName: 'nightly', cronExpression: '0 0 2 * * ?' }),
+            { discoveries: { scheduleDiscovery, createDiscovery: createDiscoveryCall } },
+        );
+
+        expect(createDiscoveryCall).toHaveBeenCalledTimes(1);
+        expect(scheduleDiscovery).not.toHaveBeenCalled();
+        expect(emitted.at(-1).payload).toEqual({ url: '../discoveries/detail/d-2' });
     });
 });
