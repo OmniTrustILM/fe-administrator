@@ -169,10 +169,11 @@ export default function AcmeProfileForm({ acmeProfileId, onCancel, onSuccess }: 
     }, [dispatch]);
 
     useEffect(() => {
+        // Descriptors left from another RA profile must not stand in for these while they load, after they fail, or when
+        // this RA profile has no authority to list them from.
+        dispatch(raProfileActions.clearIssuanceAttributesDescriptors());
+        dispatch(raProfileActions.clearRevocationAttributesDescriptors());
         if (raProfile?.authorityInstanceUuid) {
-            // Descriptors left from another RA profile must not stand in for these while they load or after they fail.
-            dispatch(raProfileActions.clearIssuanceAttributesDescriptors());
-            dispatch(raProfileActions.clearRevocationAttributesDescriptors());
             dispatch(
                 raProfileActions.listIssuanceAttributeDescriptors({ authorityUuid: raProfile.authorityInstanceUuid, uuid: raProfile.uuid }),
             );

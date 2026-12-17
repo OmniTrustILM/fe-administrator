@@ -29,6 +29,7 @@ import DetailPageSkeleton from 'components/DetailPageSkeleton';
 import EabSecretsWidget from 'components/_pages/acme-profiles/eab/EabSecretsWidget';
 import GenerateEabKeyDialog from 'components/_pages/acme-profiles/eab/GenerateEabKeyDialog';
 import PreauthorizedIdentifiersWidget from 'components/_pages/acme-profiles/identifiers/PreauthorizedIdentifiersWidget';
+import { raProfileDetailPath } from 'utils/ra-profile-route';
 
 export default function AdministratorDetail() {
     const dispatch = useDispatch();
@@ -230,11 +231,7 @@ export default function AdministratorDetail() {
                           columns: [
                               'Name',
                               acmeProfile.raProfile?.uuid ? (
-                                  <Link
-                                      to={`../../raprofiles/detail/${acmeProfile.raProfile.authorityInstanceUuid}/${acmeProfile.raProfile.uuid}`}
-                                  >
-                                      {acmeProfile.raProfile.name}
-                                  </Link>
+                                  <Link to={`../../${raProfileDetailPath(acmeProfile.raProfile)}`}>{acmeProfile.raProfile.name}</Link>
                               ) : (
                                   ''
                               ),

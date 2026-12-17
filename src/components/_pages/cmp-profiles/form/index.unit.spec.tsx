@@ -9,6 +9,7 @@ import { reducers } from 'ducks/reducers';
 import { actions as groupsActions } from 'ducks/certificateGroups';
 import { actions as cmpActions } from 'ducks/cmp-profiles';
 import { actions as customAttrActions } from 'ducks/customAttributes';
+import { actions as raActions, selectors as raSelectors } from 'ducks/ra-profiles';
 import { actions as userActions } from 'ducks/users';
 import { CmpProfileDetailDtoVariantEnum, ProtectionMethod, Resource } from 'types/openapi';
 
@@ -316,5 +317,18 @@ describe('CmpProfileForm challenge source', () => {
         expect(secretInput).toBeTruthy();
         expect(secretInput.placeholder).toBe('Shared Secret');
         expect(await submitAndCaptureUpdate(store, dispatched)).toBeUndefined();
+    });
+
+    it('drops attribute descriptors left from another RA profile when its own has no authority', async () => {
+        const store = createStore();
+        const leftover = [{ uuid: 'attr-1', name: 'leftover' }] as any;
+        store.dispatch(raActions.listIssuanceAttributesDescriptorsSuccess({ uuid: 'ra-other', attributesDescriptors: leftover }));
+        store.dispatch(raActions.listRevocationAttributeDescriptorsSuccess({ uuid: 'ra-other', attributesDescriptors: leftover }));
+        const raProfileWithoutAuthority = { uuid: 'ra-1', name: 'ra-one', enabled: true };
+
+        await renderForm(store, { ...profile, raProfile: raProfileWithoutAuthority });
+
+        expect(raSelectors.issuanceAttributes(store.getState())).toBeUndefined();
+        expect(raSelectors.revocationAttributes(store.getState())).toBeUndefined();
     });
 });

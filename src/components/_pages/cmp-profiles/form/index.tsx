@@ -465,6 +465,10 @@ export default function CmpProfileForm({ cmpProfileId, onCancel, onSuccess }: Cm
     );
 
     useEffect(() => {
+        // Descriptors left from another RA profile must not stand in for these, least of all when this RA profile has no
+        // authority to list them from.
+        dispatch(raProfileActions.clearIssuanceAttributesDescriptors());
+        dispatch(raProfileActions.clearRevocationAttributesDescriptors());
         if (cmpProfile?.raProfile?.authorityInstanceUuid) {
             dispatch(
                 raProfileActions.listIssuanceAttributeDescriptors({
@@ -503,6 +507,8 @@ export default function CmpProfileForm({ cmpProfileId, onCancel, onSuccess }: Cm
             }
             const selectedRaProfile = raProfilesOptions.find((raProfile) => raProfile.value.uuid === value);
 
+            dispatch(raProfileActions.clearIssuanceAttributesDescriptors());
+            dispatch(raProfileActions.clearRevocationAttributesDescriptors());
             if (selectedRaProfile?.value?.authorityInstanceUuid) {
                 dispatch(
                     raProfileActions.listIssuanceAttributeDescriptors({

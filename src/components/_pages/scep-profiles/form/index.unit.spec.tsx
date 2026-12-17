@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { reducers } from 'ducks/reducers';
 import { actions as customAttrActions } from 'ducks/customAttributes';
-import { actions as raActions } from 'ducks/ra-profiles';
+import { actions as raActions, selectors as raSelectors } from 'ducks/ra-profiles';
 import { actions as scepActions } from 'ducks/scep-profiles';
 import { AttributeContentType, AttributeType, Resource } from 'types/openapi';
 
@@ -284,5 +284,16 @@ describe('ScepProfileForm (edit mode)', () => {
         await pickChallengeSource('protocolDefault');
         expect(intuneSwitch().checked).toBe(true);
         expect(intuneSwitch().disabled).toBe(false);
+    });
+
+    it('drops issue attribute descriptors left from another RA profile when its own has no authority', async () => {
+        const store = createStore();
+        store.dispatch(
+            raActions.listIssuanceAttributesDescriptorsSuccess({ uuid: 'ra-other', attributesDescriptors: [descriptor] as any }),
+        );
+
+        await renderForm(store, { ...profile, raProfile });
+
+        expect(raSelectors.issuanceAttributes(store.getState())).toBeUndefined();
     });
 });

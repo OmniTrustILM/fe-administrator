@@ -18,6 +18,7 @@ import { LockWidgetNameEnum } from 'types/user-interface';
 import { Resource, ResourceAction } from 'types/openapi';
 import { useActionAvailability } from 'utils/useActionAvailability';
 import { profileListButtons } from 'components/_pages/profileListButtons';
+import { raProfileDetailPath } from 'utils/ra-profile-route';
 
 export default function AdministratorsList() {
     const dispatch = useDispatch();
@@ -175,10 +176,7 @@ export default function AdministratorsList() {
                     </span>,
 
                     acmeProfile.raProfile ? (
-                        <Link
-                            key="raprofile"
-                            to={`../raprofiles/detail/${acmeProfile?.raProfile.authorityInstanceUuid}/${acmeProfile?.raProfile.uuid}`}
-                        >
+                        <Link key="raprofile" to={`../${raProfileDetailPath(acmeProfile.raProfile)}`}>
                             {acmeProfile.raProfile.name ?? 'Unassigned'}
                         </Link>
                     ) : (

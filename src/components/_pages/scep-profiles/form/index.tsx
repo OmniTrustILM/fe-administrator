@@ -136,6 +136,9 @@ export default function ScepProfileForm({ scepProfileId, onCancel, onSuccess }: 
     }, [dispatch, intune]);
 
     useEffect(() => {
+        // Descriptors left from another RA profile must not stand in for these, least of all when this RA profile has no
+        // authority to list them from.
+        dispatch(raProfileActions.clearIssuanceAttributesDescriptors());
         if (raProfile?.authorityInstanceUuid) {
             dispatch(
                 raProfileActions.listIssuanceAttributeDescriptors({ authorityUuid: raProfile.authorityInstanceUuid, uuid: raProfile.uuid }),

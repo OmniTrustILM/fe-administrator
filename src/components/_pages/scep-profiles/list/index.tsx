@@ -18,6 +18,7 @@ import { LockWidgetNameEnum } from 'types/user-interface';
 import { Resource, ResourceAction } from 'types/openapi';
 import { useActionAvailability } from 'utils/useActionAvailability';
 import { profileListButtons } from 'components/_pages/profileListButtons';
+import { raProfileDetailPath } from 'utils/ra-profile-route';
 
 export default function ScepProfiles() {
     const dispatch = useDispatch();
@@ -186,10 +187,7 @@ export default function ScepProfiles() {
                     </span>,
 
                     scepProfile.raProfile ? (
-                        <Link
-                            key="raprofile"
-                            to={`../raprofiles/detail/${scepProfile?.raProfile.authorityInstanceUuid}/${scepProfile?.raProfile.uuid}`}
-                        >
+                        <Link key="raprofile" to={`../${raProfileDetailPath(scepProfile.raProfile)}`}>
                             {scepProfile.raProfile.name ?? 'Unassigned'}
                         </Link>
                     ) : (
