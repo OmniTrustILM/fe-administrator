@@ -204,6 +204,23 @@ test.describe('EvaluationDetailsDialog', () => {
         await expect(page.getByText('template variable is missing')).toBeVisible();
     });
 
+    test('names suppressed notifications next to the delivered count', async ({ mount, page }) => {
+        const trigger: TriggerHistoryObjectTriggerSummaryDto = {
+            ...baseTrigger,
+            records: [],
+            notificationsSent: true,
+            notificationsDelivered: 2,
+            notificationsTotal: 2,
+            notifications: [
+                { notificationProfile: { uuid: 'p-1', name: 'working_email' }, status: NotificationDeliveryStatus.Delivered },
+                { notificationProfile: { uuid: 'p-2', name: 'working_webhook' }, status: NotificationDeliveryStatus.Delivered },
+                { notificationProfile: { uuid: 'p-3', name: 'weekly_reminder' }, status: NotificationDeliveryStatus.Suppressed },
+            ],
+        };
+        await mount(withProviders(<EvaluationDetailsDialog isOpen={true} onClose={() => {}} objectLabel="yahoo.com" trigger={trigger} />));
+        await expect(page.getByText('2 of 2 (1 suppressed)', { exact: true })).toBeVisible();
+    });
+
     test('falls back to Yes or No for a run recorded without counts', async ({ mount, page }) => {
         await mount(
             withProviders(

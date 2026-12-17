@@ -50,7 +50,7 @@ export default function EvaluationDetailsDialog({ isOpen, onClose, objectLabel, 
             { label: 'Object', value: objectLabel },
             { label: 'Trigger', value: trigger.triggerName },
         ];
-        const sentSummary = notificationsSentSummary(trigger);
+        const sentSummary = notificationsSentSummary(trigger, trigger.notifications);
         if (sentSummary !== undefined) {
             headerRows.push({ label: 'Notification sent', value: sentSummary });
         } else if (trigger.notificationsSent !== undefined) {

@@ -36,11 +36,16 @@ type NotificationCounts = { notificationsDelivered?: number; notificationsTotal?
 
 export type ActionsOutcome = 'performed' | 'partial' | 'failed';
 
-// Runs recorded before Core counted deliveries carry no counts.
-export const notificationsSentSummary = ({ notificationsDelivered, notificationsTotal }: NotificationCounts): string | undefined =>
-    notificationsDelivered === undefined || notificationsTotal === undefined
-        ? undefined
-        : `${notificationsDelivered} of ${notificationsTotal}`;
+// Runs recorded before Core counted deliveries carry no counts. Suppressed notifications are not part of the total.
+export const notificationsSentSummary = (
+    { notificationsDelivered, notificationsTotal }: NotificationCounts,
+    notifications: TriggerHistoryNotificationDto[] = [],
+): string | undefined => {
+    if (notificationsDelivered === undefined || notificationsTotal === undefined) return undefined;
+    const suppressed = notifications.filter((notification) => notification.status === NotificationDeliveryStatus.Suppressed).length;
+    const summary = `${notificationsDelivered} of ${notificationsTotal}`;
+    return suppressed > 0 ? `${summary} (${suppressed} suppressed)` : summary;
+};
 
 export const actionsOutcome = (actionsPerformed: boolean, { notificationsDelivered }: NotificationCounts): ActionsOutcome => {
     if (actionsPerformed) return 'performed';

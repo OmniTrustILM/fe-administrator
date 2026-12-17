@@ -71,6 +71,15 @@ describe('notificationsSentSummary', () => {
         expect(notificationsSentSummary({ notificationsDelivered: 2, notificationsTotal: 3 })).toBe('2 of 3');
     });
 
+    it('names the suppressed notifications the total leaves out', () => {
+        const notifications: TriggerHistoryNotificationDto[] = [
+            { status: NotificationDeliveryStatus.Delivered },
+            { status: NotificationDeliveryStatus.Delivered },
+            { status: NotificationDeliveryStatus.Suppressed },
+        ];
+        expect(notificationsSentSummary({ notificationsDelivered: 2, notificationsTotal: 2 }, notifications)).toBe('2 of 2 (1 suppressed)');
+    });
+
     it('is absent for a run recorded without counts', () => {
         expect(notificationsSentSummary({})).toBeUndefined();
     });
