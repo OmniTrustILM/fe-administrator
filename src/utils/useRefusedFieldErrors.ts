@@ -65,14 +65,10 @@ export function useRefusedFieldErrors(
     const fieldToScrollTo = useRef<string>(undefined);
     useEffect(() => {
         applied.current = applyRefusal({ setError, clearErrors, getFieldState }, applied.current, refusal, reasonsByField);
-        if (!refusal) {
-            fieldToScrollTo.current = undefined;
-            return;
-        }
-        const [firstField] = applied.current.fields;
-        if (scrolledFor.current === refusal || firstField === undefined) return;
-        scrolledFor.current = refusal;
+        if (scrolledFor.current === refusal) return;
+        const [firstField] = refusal ? applied.current.fields : [];
         fieldToScrollTo.current = firstField;
+        if (firstField !== undefined) scrolledFor.current = refusal;
     }, [setError, clearErrors, getFieldState, refusal, reasonsByField]);
     useEffect(() => {
         const element = fieldToScrollTo.current ? fieldElement(fieldToScrollTo.current) : null;

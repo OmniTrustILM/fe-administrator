@@ -1462,6 +1462,29 @@ test.describe('SigningProfileForm - save refusal', () => {
         await expect(page.getByRole('tab', { name: TAB_CONTENT_SIGNING })).toHaveAttribute('aria-selected', 'true');
     });
 
+    test('saves again once the operator deletes a refused custom attribute', async ({ mount, page }) => {
+        const saveProblem = { detail: 'Refused.', causes: [{ name: 'department', reason: 'Department is not a cost centre.' }] };
+        await mount(
+            <ContentSigningProfileFormTestWrapper
+                core={{
+                    ...core,
+                    editedProfile: withCustomValue('department', 'Sales'),
+                    customAttributes: [departmentAttribute],
+                    saveProblem,
+                }}
+            />,
+        );
+        await editDescription(page);
+        await update(page);
+        await expect(page.getByText('Department is not a cost centre.')).toBeVisible();
+
+        await page.getByRole('button', { name: 'Delete department' }).click();
+
+        await expect(page.getByRole('button', { name: 'Update', exact: true })).toBeEnabled();
+        await update(page);
+        await expect.poll(async () => (await requests(page, 'updateSigningProfile')).length).toBe(2);
+    });
+
     test("keeps a fixed field's reason gone after the fields reload", async ({ mount, page }) => {
         const saveProblem = { detail: 'Refused.', causes: [{ name: 'department', reason: 'Department is not a cost centre.' }] };
         await mount(

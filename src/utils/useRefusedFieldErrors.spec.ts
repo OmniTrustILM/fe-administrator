@@ -1,7 +1,10 @@
+import { act, createElement } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
 import { createFormControl } from 'react-hook-form';
-import { describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { setupReactActEnvironment } from 'components/_pages/test-utils/reactActEnvironment';
 import type { Refusal } from './refusal';
-import { applyRefusal, markRefusedFields } from './useRefusedFieldErrors';
+import { applyRefusal, markRefusedFields, useRefusedFieldErrors } from './useRefusedFieldErrors';
 
 describe('markRefusedFields', () => {
     test("shows each field's reason as its error", () => {
@@ -55,5 +58,57 @@ describe('applyRefusal', () => {
         applyRefusal(form, applied, refusal, new Map(reasonsByField));
 
         expect(form.getFieldState('reason').error).toBeUndefined();
+    });
+});
+
+type ProbeProps = Readonly<{ form: ReturnType<typeof createFormControl>; refusal: Refusal; reasonsByField: Map<string, string> }>;
+
+function Probe({ form, refusal, reasonsByField }: ProbeProps) {
+    useRefusedFieldErrors(form, refusal, reasonsByField);
+    return null;
+}
+
+describe('useRefusedFieldErrors', () => {
+    setupReactActEnvironment();
+    const field = document.createElement('input');
+    field.id = 'department';
+    let shown = false;
+    field.getClientRects = () => (shown ? [new DOMRect(0, 0, 10, 10)] : []) as unknown as DOMRectList;
+    let root: Root;
+    const form = createFormControl();
+    const renderWith = (refusal: Refusal, reasonsByField = new Map<string, string>()) =>
+        act(async () => root.render(createElement(Probe, { form, refusal, reasonsByField })));
+
+    beforeEach(() => {
+        root = createRoot(document.createElement('div'));
+        vi.stubGlobal(
+            'ResizeObserver',
+            class {
+                observe() {}
+                disconnect() {}
+            },
+        );
+        document.body.appendChild(field);
+        field.scrollIntoView = vi.fn();
+    });
+
+    afterEach(() => {
+        act(() => root.unmount());
+        field.remove();
+        vi.unstubAllGlobals();
+    });
+
+    test('scrolls to no field once a refusal that marks none replaces one whose field was hidden', async () => {
+        const fieldless: Refusal = { causes: [{ reason: 'The profile is not enabled.' }] };
+        await renderWith(
+            { causes: [{ name: 'department', reason: 'Not a cost centre.' }] },
+            new Map([['department', 'Not a cost centre.']]),
+        );
+        await renderWith(fieldless);
+
+        shown = true;
+        await renderWith(fieldless);
+
+        expect(field.scrollIntoView).not.toHaveBeenCalled();
     });
 });
