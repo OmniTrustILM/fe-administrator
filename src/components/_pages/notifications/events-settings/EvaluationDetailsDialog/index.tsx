@@ -126,7 +126,7 @@ export default function EvaluationDetailsDialog({ isOpen, onClose, objectLabel, 
                             {section.rows.map((row) => (
                                 <Fragment key={row.label}>
                                     <div className="text-content-muted">{row.label}</div>
-                                    <div className="text-content">{row.value}</div>
+                                    <div className="text-content whitespace-pre-line">{row.value}</div>
                                 </Fragment>
                             ))}
                         </div>

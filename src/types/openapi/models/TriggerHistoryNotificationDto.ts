@@ -30,12 +30,13 @@ export interface TriggerHistoryNotificationDto {
      */
     execution?: NameAndUuidDto;
     /**
+     * Outcome of sending the notification.
      * @type {NotificationDeliveryStatus}
      * @memberof TriggerHistoryNotificationDto
      */
     status: NotificationDeliveryStatus;
     /**
-     * Reason the notification was not sent, or what went wrong while it was being sent.
+     * Reason a notification failed, or what went wrong while a delivered one was being sent. Missing when nothing went wrong, and for a pending or suppressed notification.
      * @type {string}
      * @memberof TriggerHistoryNotificationDto
      */

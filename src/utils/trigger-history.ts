@@ -50,13 +50,21 @@ export const notificationsSentSummary = (
 export const countPendingNotifications = (notifications: TriggerHistoryNotificationDto[] = []): number =>
     notifications.filter((notification) => notification.status === NotificationDeliveryStatus.Pending).length;
 
+// A step other than a notification failed when a failure record names an execution that sent no notification.
+const hasFailureOutsideNotifications = (records: TriggerHistoryRecordDto[], notifications: TriggerHistoryNotificationDto[]): boolean =>
+    records.some(
+        (record) => !record.condition && !notifications.some((notification) => notification.execution?.uuid === record.execution?.uuid),
+    );
+
 // Core reports the actions as performed while notifications it dispatched are still waiting for their outcome.
 export const actionsOutcome = (
     actionsPerformed: boolean,
     { notificationsDelivered }: NotificationCounts,
     notifications: TriggerHistoryNotificationDto[] = [],
+    records: TriggerHistoryRecordDto[] = [],
 ): ActionsOutcome => {
     if (actionsPerformed) return countPendingNotifications(notifications) > 0 ? 'pending' : 'performed';
+    if (hasFailureOutsideNotifications(records, notifications)) return 'failed';
     return (notificationsDelivered ?? 0) > 0 ? 'partial' : 'failed';
 };
 

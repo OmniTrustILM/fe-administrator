@@ -73,6 +73,7 @@ export default function ObjectEventHistoryWidget({ resource, uuid }: Readonly<Pr
                         notificationsDelivered={entry.notificationsDelivered}
                         notificationsTotal={entry.notificationsTotal}
                         notifications={entry.notifications}
+                        records={entry.records}
                     />,
                     dateFormatter(entry.triggeredAt),
                     entry.message ?? '',

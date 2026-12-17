@@ -1,5 +1,5 @@
 import { Check, Clock, TriangleAlert, X } from 'lucide-react';
-import type { TriggerHistoryNotificationDto } from 'types/openapi';
+import type { TriggerHistoryNotificationDto, TriggerHistoryRecordDto } from 'types/openapi';
 import { actionsOutcome, countPendingNotifications, notificationsSentSummary } from 'utils/trigger-history';
 
 type Props = {
@@ -7,6 +7,7 @@ type Props = {
     notificationsDelivered?: number;
     notificationsTotal?: number;
     notifications?: TriggerHistoryNotificationDto[];
+    records?: TriggerHistoryRecordDto[];
 };
 
 export default function ActionsOutcomeIcon({
@@ -14,9 +15,10 @@ export default function ActionsOutcomeIcon({
     notificationsDelivered,
     notificationsTotal,
     notifications,
+    records,
 }: Readonly<Props>) {
     const counts = { notificationsDelivered, notificationsTotal };
-    const outcome = actionsOutcome(actionsPerformed, counts, notifications);
+    const outcome = actionsOutcome(actionsPerformed, counts, notifications, records);
     if (outcome === 'performed') return <Check size={16} className="text-success" />;
     if (outcome === 'failed') return <X size={16} className="text-danger" />;
     const sent = `${notificationsSentSummary(counts)} notifications sent`;

@@ -103,6 +103,24 @@ describe('actionsOutcome', () => {
         expect(actionsOutcome(true, { notificationsDelivered: 1, notificationsTotal: 2 }, notifications)).toBe('pending');
     });
 
+    it('is failed when a step other than a notification failed, even though notifications were delivered', () => {
+        const notifications: TriggerHistoryNotificationDto[] = [
+            { execution: { uuid: 'send-notification', name: 'send-notification' }, status: NotificationDeliveryStatus.Delivered },
+        ];
+        const records = [{ message: 'Renewal failed', execution: { uuid: 'renew', name: 'renew' } }] as TriggerHistoryRecordDto[];
+        expect(actionsOutcome(false, { notificationsDelivered: 1, notificationsTotal: 1 }, notifications, records)).toBe('failed');
+    });
+
+    it('is partial when the only failure record belongs to an execution that sent notifications', () => {
+        const execution = { uuid: 'send-notification', name: 'send-notification' };
+        const notifications: TriggerHistoryNotificationDto[] = [
+            { execution, status: NotificationDeliveryStatus.Delivered },
+            { execution, status: NotificationDeliveryStatus.Failed },
+        ];
+        const records = [{ message: 'Connector did not answer', execution }] as TriggerHistoryRecordDto[];
+        expect(actionsOutcome(false, { notificationsDelivered: 1, notificationsTotal: 2 }, notifications, records)).toBe('partial');
+    });
+
     it('is partial, not pending, when the actions did not all run', () => {
         const notifications: TriggerHistoryNotificationDto[] = [
             { status: NotificationDeliveryStatus.Delivered },
