@@ -24,7 +24,4 @@ import type {
  * @export
  */
 export type BaseAttributeConstraint =
-    | DateTimeAttributeConstraint
-    | JsonSchemaAttributeConstraint
-    | RangeAttributeConstraint
-    | RegexpAttributeConstraint;
+    DateTimeAttributeConstraint | JsonSchemaAttributeConstraint | RangeAttributeConstraint | RegexpAttributeConstraint;

@@ -53,11 +53,7 @@ export interface ExtendedKeyUsageMappedFieldModel extends MappedFieldCommon {
 }
 
 export type MappedFieldModel =
-    | RdnMappedFieldModel
-    | SanMappedFieldModel
-    | ExtensionMappedFieldModel
-    | KeyUsageMappedFieldModel
-    | ExtendedKeyUsageMappedFieldModel;
+    RdnMappedFieldModel | SanMappedFieldModel | ExtensionMappedFieldModel | KeyUsageMappedFieldModel | ExtendedKeyUsageMappedFieldModel;
 
 export interface FieldMappingModel {
     objectType: ObjectType;
