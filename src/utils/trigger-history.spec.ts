@@ -94,6 +94,22 @@ describe('actionsOutcome', () => {
     ])('is %s', (_case, actionsPerformed, counts, outcome) => {
         expect(actionsOutcome(actionsPerformed, counts)).toBe(outcome);
     });
+
+    it('is pending when the actions ran and a notification still waits for its outcome', () => {
+        const notifications: TriggerHistoryNotificationDto[] = [
+            { status: NotificationDeliveryStatus.Delivered },
+            { status: NotificationDeliveryStatus.Pending },
+        ];
+        expect(actionsOutcome(true, { notificationsDelivered: 1, notificationsTotal: 2 }, notifications)).toBe('pending');
+    });
+
+    it('is partial, not pending, when the actions did not all run', () => {
+        const notifications: TriggerHistoryNotificationDto[] = [
+            { status: NotificationDeliveryStatus.Delivered },
+            { status: NotificationDeliveryStatus.Pending },
+        ];
+        expect(actionsOutcome(false, { notificationsDelivered: 1, notificationsTotal: 2 }, notifications)).toBe('partial');
+    });
 });
 
 describe('failedExecutionResultLabel', () => {

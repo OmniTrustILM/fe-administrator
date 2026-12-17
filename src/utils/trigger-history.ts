@@ -34,7 +34,7 @@ export const findUnmetConditionItem = (
 
 type NotificationCounts = { notificationsDelivered?: number; notificationsTotal?: number };
 
-export type ActionsOutcome = 'performed' | 'partial' | 'failed';
+export type ActionsOutcome = 'performed' | 'pending' | 'partial' | 'failed';
 
 // Runs recorded before Core counted deliveries carry no counts. Suppressed notifications are not part of the total.
 export const notificationsSentSummary = (
@@ -47,8 +47,16 @@ export const notificationsSentSummary = (
     return suppressed > 0 ? `${summary} (${suppressed} suppressed)` : summary;
 };
 
-export const actionsOutcome = (actionsPerformed: boolean, { notificationsDelivered }: NotificationCounts): ActionsOutcome => {
-    if (actionsPerformed) return 'performed';
+export const countPendingNotifications = (notifications: TriggerHistoryNotificationDto[] = []): number =>
+    notifications.filter((notification) => notification.status === NotificationDeliveryStatus.Pending).length;
+
+// Core reports the actions as performed while notifications it dispatched are still waiting for their outcome.
+export const actionsOutcome = (
+    actionsPerformed: boolean,
+    { notificationsDelivered }: NotificationCounts,
+    notifications: TriggerHistoryNotificationDto[] = [],
+): ActionsOutcome => {
+    if (actionsPerformed) return countPendingNotifications(notifications) > 0 ? 'pending' : 'performed';
     return (notificationsDelivered ?? 0) > 0 ? 'partial' : 'failed';
 };
 

@@ -99,6 +99,7 @@ export default function EventFiringDetailsDialog({ isOpen, onClose, entry }: Rea
                         actionsPerformed={allActionsPerformed(trigger)}
                         notificationsDelivered={trigger.notificationsDelivered}
                         notificationsTotal={trigger.notificationsTotal}
+                        notifications={trigger.notifications}
                     />,
                     dateFormatter(trigger.triggeredAt),
                     trigger.message ?? '',
