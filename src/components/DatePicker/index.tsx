@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import cn from 'classnames';
 import { joinAriaIds } from 'utils/aria';
 import { CalendarRange } from 'lucide-react';
-import { inputBaseClassName } from 'components/TextInput/inputStyles';
+import { inputClassNameFor } from 'components/TextInput/inputStyles';
 import Button from 'components/Button';
 import Container from 'components/Container';
 
@@ -338,17 +338,10 @@ function DatePicker({
                     aria-label={ariaLabel}
                     onClick={() => !disabled && setIsOpen(!isOpen)}
                     placeholder={timePicker ? 'dd.mm.yyyy 00:00:00' : 'dd.mm.yyyy'}
-                    className={cn(
-                        inputBaseClassName,
-                        'pl-10 cursor-pointer',
-                        {
-                            'border-danger focus:border-danger focus:ring-danger': invalid,
-                        },
-                        {
-                            'bg-surface': disabled,
-                            'bg-surface-raised': !disabled,
-                        },
-                    )}
+                    className={cn(inputClassNameFor(!!invalid), 'pl-10 cursor-pointer', {
+                        'bg-surface': disabled,
+                        'bg-surface-raised': !disabled,
+                    })}
                 />
             </div>
             {isOpen &&

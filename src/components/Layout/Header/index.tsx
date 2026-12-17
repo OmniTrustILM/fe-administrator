@@ -1,8 +1,10 @@
+import { useRef } from 'react';
 import { useSelector } from 'react-redux';
 import { Link, useNavigate } from 'react-router';
 import { Menu } from 'lucide-react';
 import BrandLogo from 'components/BrandLogo';
 import Dropdown from 'components/Dropdown';
+import ChristmasMode from 'components/Layout/ChristmasMode';
 import ThemeToggle from 'components/ThemeToggle';
 import NotificationsOverview from 'components/_pages/notifications/overview';
 
@@ -19,15 +21,17 @@ type Props = {
 function Header({ sidebarToggle }: Readonly<Props>) {
     const profile = useSelector(selectors.profile);
     const navigate = useNavigate();
+    const logoLink = useRef<HTMLAnchorElement>(null);
 
     return (
         <header
             className="flex items-center justify-between sticky top-0 left-0 w-full z-50 bg-surface-header px-4 py-2 h-[var(--header-height)]"
             data-testid="header"
         >
-            <Link to="/dashboard" data-testid="header-logo-link">
+            <Link ref={logoLink} to="/dashboard" data-testid="header-logo-link">
                 <BrandLogo defaultLight={reversedLogo} defaultDark={reversedLogo} alt="Logo" className="h-9" dataTestId="header-logo" />
             </Link>
+            <ChristmasMode keyboardTrigger={logoLink} />
             <div className="flex items-center gap-2">
                 {!!profile && (
                     <Dropdown

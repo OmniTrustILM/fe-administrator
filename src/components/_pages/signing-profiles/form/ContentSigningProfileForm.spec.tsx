@@ -1,9 +1,11 @@
 import { test, expect } from 'playwright/ct-test';
 import type { Page } from '@playwright/test';
+import type { CustomAttributeModel } from 'types/attributes';
 import {
     AttributeContentType,
     AttributeVersion,
     SignatureLevel,
+    type SigningProfileDto,
     type SigningProfileRequestDto,
     SigningWorkflowType,
     TimestampSourceType,
@@ -20,7 +22,9 @@ import {
     coreWithSigningPin,
     coreWithStampHeight,
     coreWithStampImage,
+    coreWithVisibleSignature,
     DOCUMENT_SIGNING_EKU,
+    formattingAttribute,
     invoiceSigningProfile,
     packagingAttribute,
     profileWithSavedPackaging,
@@ -32,6 +36,7 @@ import {
     SAVED_SIGNING_REQUEST_ATTRIBUTES,
     savedProfile,
 } from './contentSigningFormFixtures';
+import { tspTimestampingProfile } from './rawSigningFormFixtures';
 import {
     addExtendedKeyUsage,
     choose,
@@ -40,6 +45,7 @@ import {
     lastWorkflow,
     requests,
     TAB_CONTENT_SIGNING,
+    TAB_GENERAL,
     TAB_RECORD_POLICY,
     TAB_SIGNING_SCHEME,
     toggleSwitch,
@@ -1232,5 +1238,331 @@ test.describe('SigningProfileForm - content signing workflow', () => {
 
         await expect(page.getByText('Edit Signing Profile').first()).toBeVisible();
         await expect(page.getByText('RawSigning')).toHaveCount(0);
+    });
+});
+
+test.describe('SigningProfileForm - save refusal', () => {
+    const update = (page: Page) => page.getByRole('button', { name: 'Update', exact: true }).click();
+    const TAB_CUSTOM_ATTRIBUTES = '5 · Custom Attributes';
+    const departmentAttribute = {
+        uuid: 'department-uuid',
+        name: 'department',
+        type: 'custom',
+        contentType: 'string',
+        properties: { label: 'Department', visible: true, required: false, readOnly: false, list: false, multiSelect: false },
+    } as unknown as CustomAttributeModel;
+    const withCustomValue = (name: string, data: string) =>
+        ({
+            ...savedProfile,
+            customAttributes: [{ uuid: `${name}-uuid`, name, contentType: 'string', content: [{ data }] }],
+        }) as SigningProfileDto;
+
+    test('marks each field the refusal names and lists the other causes in the alert', async ({ mount, page }) => {
+        const saveProblem = {
+            detail: "The formatting connector refuses 4 attributes of Signing Profile 'DocumentSigning'.",
+            causes: [
+                { name: 'reason', reason: 'The reason cannot be parsed.' },
+                { name: 'stamp-page', reason: 'No stamp page is set', fillableBy: 'signature_appearance' },
+                { name: 'signatureReason', reason: 'The signature formatting connector does not define signatureReason' },
+                { reason: 'The connector no longer serves the family.' },
+            ],
+        };
+        await mount(<ContentSigningProfileFormTestWrapper core={{ ...core, editedProfile: savedProfile, saveProblem }} />);
+        await editDescription(page);
+
+        await update(page);
+
+        await expect(page.getByRole('tab', { name: TAB_CONTENT_SIGNING })).toHaveAttribute('aria-selected', 'true');
+        await expect(page.getByText('The reason cannot be parsed.')).toBeVisible();
+        await expect(
+            page.getByText('No stamp page is set. Set a value in Signature appearance, or allow requests to set it.'),
+        ).toBeVisible();
+        const alert = page.getByTestId('save-refused');
+        await expect(alert.getByRole('listitem')).toHaveText([
+            'signatureReason — The signature formatting connector does not define signatureReason',
+            'The connector no longer serves the family.',
+        ]);
+    });
+
+    test('scrolls to a refused field once its folded group opens', async ({ mount, page }) => {
+        await page.setViewportSize({ width: 1280, height: 400 });
+        const withoutStampPage = {
+            ...savedProfile,
+            workflow: {
+                ...savedProfile.workflow,
+                signatureFormattingConnectorAttributes: savedProfile.workflow.signatureFormattingConnectorAttributes.filter(
+                    (attribute) => attribute.name !== 'stamp-page',
+                ),
+            },
+        } as SigningProfileDto;
+        const saveProblem = { detail: 'Refused.', causes: [{ name: 'stamp-page', reason: 'The stamp page is out of range.' }] };
+        await mount(<ContentSigningProfileFormTestWrapper core={{ ...core, editedProfile: withoutStampPage, saveProblem }} />);
+        await expect(page.getByTestId('attribute-group-toggle-signature_appearance')).toHaveAttribute('aria-expanded', 'false');
+        await editDescription(page);
+
+        await update(page);
+
+        await expect(page.getByLabel('stamp-page', { exact: true })).toBeInViewport();
+    });
+
+    test("clears a refused field's reason once the operator edits it", async ({ mount, page }) => {
+        const saveProblem = { detail: 'Refused.', causes: [{ name: 'reason', reason: 'The reason cannot be parsed.' }] };
+        await mount(<ContentSigningProfileFormTestWrapper core={{ ...core, editedProfile: savedProfile, saveProblem }} />);
+        await editDescription(page);
+        await update(page);
+        await expect(page.getByText('The reason cannot be parsed.')).toBeVisible();
+
+        const reason = page.getByLabel('Signing Reason');
+        await reason.click();
+        await reason.fill('Approved');
+
+        await expect(page.getByText('The reason cannot be parsed.')).toHaveCount(0);
+        await expect(page.getByRole('button', { name: 'Update', exact: true })).toBeEnabled();
+    });
+
+    test('drops the refusal and shows no error once another connector is chosen', async ({ mount, page }) => {
+        const saveProblem = {
+            detail: 'Refused.',
+            causes: [{ name: 'reason', reason: 'The reason cannot be parsed.' }, { reason: 'The connector no longer serves the family.' }],
+        };
+        await mount(<ContentSigningProfileFormTestWrapper core={{ ...core, editedProfile: savedProfile, saveProblem }} />);
+        await editDescription(page);
+        await update(page);
+        await expect(page.getByTestId('save-refused')).toBeVisible();
+
+        await page.getByTestId('select-contentSigningFormattingConnector-clear').click();
+        await choose(page, 'contentSigningFormattingConnector', 'CAdES Connector');
+
+        await expect(page.getByTestId('save-refused')).toHaveCount(0);
+        await expect(page.getByText('The reason cannot be parsed.')).toHaveCount(0);
+        await expect(page.locator('[aria-invalid="true"]')).toHaveCount(0);
+    });
+
+    test('shows the reason beside a refused switch', async ({ mount, page }) => {
+        const saveProblem = { detail: 'Refused.', causes: [{ name: 'visibleSignature', reason: 'No placement mode is set.' }] };
+        await mount(
+            <ContentSigningProfileFormTestWrapper core={{ ...coreWithVisibleSignature, editedProfile: savedProfile, saveProblem }} />,
+        );
+        await editDescription(page);
+
+        await update(page);
+
+        await expect(page.getByText('No placement mode is set.')).toBeVisible();
+        const visibleSignature = page.getByRole('checkbox', { name: 'Visible Signature' });
+        await expect(visibleSignature).toHaveAttribute('aria-invalid', 'true');
+        await expect(visibleSignature).toHaveAccessibleDescription('No placement mode is set.');
+    });
+
+    test('shows the reason beside a refused file and saves again once the file is replaced', async ({ mount, page }) => {
+        const saveProblem = { detail: 'Refused.', causes: [{ name: 'stamp-image', reason: 'The stamp image cannot be read.' }] };
+        await mount(<ContentSigningProfileFormTestWrapper core={{ ...coreWithStampImage, editedProfile: savedProfile, saveProblem }} />);
+        await editDescription(page);
+
+        await update(page);
+
+        const stampImageContent = page.locator('input[id$="stamp-image-content"]');
+        await expect(stampImageContent).toHaveAttribute('aria-invalid', 'true');
+        await expect(stampImageContent).toHaveAccessibleDescription('The stamp image cannot be read.');
+
+        await page
+            .locator('input[type="file"][id$="stamp-image"]')
+            .setInputFiles({ name: 'stamp.png', mimeType: 'image/png', buffer: Buffer.from('stamp') });
+        await expect(page.getByText('The stamp image cannot be read.')).toHaveCount(0);
+        await update(page);
+
+        await expect.poll(async () => (await requests(page, 'updateSigningProfile')).length).toBe(2);
+    });
+
+    test('marks a refused attribute of the timestamping connector on its tab', async ({ mount, page }) => {
+        const tsaPolicy = formattingAttribute('attr-tsa-policy', 'tsaPolicy', undefined, false, 'TSA Policy');
+        const saveProblem = { detail: 'Refused.', causes: [{ name: 'tsaPolicy', reason: 'The policy is not an OID.' }] };
+        await mount(
+            <ContentSigningProfileFormTestWrapper
+                core={{ ...core, editedProfile: tspTimestampingProfile, timestampingAttributes: [tsaPolicy], saveProblem }}
+            />,
+        );
+        await editDescription(page, 'Timestamping');
+
+        await update(page);
+
+        await expect(page.getByRole('tab', { name: '2 · Timestamping Properties' })).toHaveAttribute('aria-selected', 'true');
+        await expect(page.getByLabel('TSA Policy', { exact: true })).toHaveAttribute('aria-invalid', 'true');
+        await expect(page.getByText('The policy is not an OID.')).toBeVisible();
+    });
+
+    test('marks a refused custom attribute on its tab', async ({ mount, page }) => {
+        const saveProblem = { detail: 'Refused.', causes: [{ name: 'department', reason: 'Department is not a cost centre.' }] };
+        await mount(
+            <ContentSigningProfileFormTestWrapper
+                core={{
+                    ...core,
+                    editedProfile: withCustomValue('department', 'Sales'),
+                    customAttributes: [departmentAttribute],
+                    saveProblem,
+                }}
+            />,
+        );
+        await editDescription(page);
+
+        await update(page);
+
+        await expect(page.getByRole('tab', { name: TAB_CUSTOM_ATTRIBUTES })).toHaveAttribute('aria-selected', 'true');
+        await expect(page.getByLabel('Department', { exact: true })).toHaveAttribute('aria-invalid', 'true');
+        await expect(page.getByText('Department is not a cost centre.')).toBeVisible();
+    });
+
+    test('lists the cause of a name a workflow attribute and a custom attribute share, and marks neither', async ({ mount, page }) => {
+        const customReason = {
+            ...departmentAttribute,
+            uuid: 'reason-uuid',
+            name: 'reason',
+            properties: { ...departmentAttribute.properties, label: 'Custom Reason' },
+        };
+        const saveProblem = { detail: 'Refused.', causes: [{ name: 'reason', reason: 'The reason cannot be parsed.' }] };
+        await mount(
+            <ContentSigningProfileFormTestWrapper
+                core={{ ...core, editedProfile: withCustomValue('reason', 'Audit'), customAttributes: [customReason], saveProblem }}
+            />,
+        );
+        await editDescription(page);
+
+        await update(page);
+
+        await expect(page.getByTestId('save-refused').getByRole('listitem')).toHaveText(['reason — The reason cannot be parsed.']);
+        await expect(page.getByRole('tab', { name: TAB_GENERAL })).toHaveAttribute('aria-selected', 'true');
+        await expect(page.getByLabel('Signing Reason')).not.toHaveAttribute('aria-invalid', 'true');
+        await page.getByRole('tab', { name: TAB_CUSTOM_ATTRIBUTES }).click();
+        await expect(page.getByLabel('Custom Reason')).not.toHaveAttribute('aria-invalid', 'true');
+    });
+
+    test('switches to the tab of a refused field once, and stays on the tab the operator chose after the fields reload', async ({
+        mount,
+        page,
+    }) => {
+        const saveProblem = { detail: 'Refused.', causes: [{ name: 'department', reason: 'Department is not a cost centre.' }] };
+        await mount(
+            <ContentSigningProfileFormTestWrapper
+                core={{
+                    ...core,
+                    editedProfile: withCustomValue('department', 'Sales'),
+                    customAttributes: [departmentAttribute],
+                    saveProblem,
+                }}
+            />,
+        );
+        await editDescription(page);
+        await update(page);
+        await expect(page.getByRole('tab', { name: TAB_CUSTOM_ATTRIBUTES })).toHaveAttribute('aria-selected', 'true');
+        await page.getByRole('tab', { name: TAB_CONTENT_SIGNING }).click();
+        await expect(page.locator(`#${allowedSwitch('timestamp-policy')}`)).toHaveCount(1);
+
+        await choose(page, 'signatureLevel', 'PAdES-B-B');
+
+        await expect(page.locator(`#${allowedSwitch('timestamp-policy')}`)).toHaveCount(0);
+        await expect(page.getByRole('tab', { name: TAB_CONTENT_SIGNING })).toHaveAttribute('aria-selected', 'true');
+    });
+
+    test('saves again once the operator deletes a refused custom attribute', async ({ mount, page }) => {
+        const saveProblem = { detail: 'Refused.', causes: [{ name: 'department', reason: 'Department is not a cost centre.' }] };
+        await mount(
+            <ContentSigningProfileFormTestWrapper
+                core={{
+                    ...core,
+                    editedProfile: withCustomValue('department', 'Sales'),
+                    customAttributes: [departmentAttribute],
+                    saveProblem,
+                }}
+            />,
+        );
+        await editDescription(page);
+        await update(page);
+        await expect(page.getByText('Department is not a cost centre.')).toBeVisible();
+
+        await page.getByRole('button', { name: 'Delete department' }).click();
+
+        await expect(page.getByRole('button', { name: 'Update', exact: true })).toBeEnabled();
+        await update(page);
+        await expect.poll(async () => (await requests(page, 'updateSigningProfile')).length).toBe(2);
+    });
+
+    test("keeps a fixed field's reason gone after the fields reload", async ({ mount, page }) => {
+        const saveProblem = { detail: 'Refused.', causes: [{ name: 'department', reason: 'Department is not a cost centre.' }] };
+        await mount(
+            <ContentSigningProfileFormTestWrapper
+                core={{
+                    ...core,
+                    editedProfile: withCustomValue('department', 'Sales'),
+                    customAttributes: [departmentAttribute],
+                    saveProblem,
+                }}
+            />,
+        );
+        await editDescription(page);
+        await update(page);
+        const department = page.getByLabel('Department', { exact: true });
+        await department.focus();
+        await department.fill('Finance');
+        await expect(page.getByText('Department is not a cost centre.')).toHaveCount(0);
+        await page.getByRole('tab', { name: TAB_CONTENT_SIGNING }).click();
+
+        await choose(page, 'signatureLevel', 'PAdES-B-B');
+
+        await expect(page.locator(`#${allowedSwitch('timestamp-policy')}`)).toHaveCount(0);
+        await page.getByRole('tab', { name: TAB_CUSTOM_ATTRIBUTES }).click();
+        await expect(page.getByText('Department is not a cost centre.')).toHaveCount(0);
+        await expect(page.getByRole('button', { name: 'Update', exact: true })).toBeEnabled();
+    });
+
+    test('shows the refusal of an abandoned save on neither profile, even once the operator returns', async ({ mount, page }) => {
+        const saveProblem = { detail: 'Refused.', causes: [{ name: 'reason', reason: 'The reason cannot be parsed.' }] };
+        await mount(
+            <ContentSigningProfileFormTestWrapper
+                core={{ ...core, editedProfile: savedProfile, linkedProfile: invoiceSigningProfile, saveProblem, holdsSaveAnswers: true }}
+            />,
+        );
+        await editDescription(page);
+        await update(page);
+        await expect.poll(async () => (await requests(page, 'updateSigningProfile')).length).toBe(1);
+        await page.getByRole('link', { name: 'Edit InvoiceSigning' }).click();
+        await expect(page.locator('#signingProfileName')).toHaveValue('InvoiceSigning');
+
+        await page.getByRole('button', { name: 'Answer held saves' }).click();
+
+        await expect(page.getByRole('button', { name: 'Update', exact: true })).toBeVisible();
+        await expect(page.getByTestId('save-refused')).toHaveCount(0);
+        await expect(page.getByText('The reason cannot be parsed.')).toHaveCount(0);
+
+        await page.getByRole('link', { name: 'Edit DocumentSigning' }).click();
+
+        await expect(page.locator('#signingProfileName')).toHaveValue('DocumentSigning');
+        await expect(page.getByTestId('save-refused')).toHaveCount(0);
+        await expect(page.getByText('The reason cannot be parsed.')).toHaveCount(0);
+    });
+
+    test('marks the allowed signing request attributes a refusal names', async ({ mount, page }) => {
+        const reason = 'visible_signature_frame names neither a declared group nor an ungrouped request attribute';
+        const saveProblem = { detail: 'Refused.', causes: [{ name: 'workflow.allowedSigningRequestAttributes', reason }] };
+        await mount(<ContentSigningProfileFormTestWrapper core={{ ...core, editedProfile: savedProfile, saveProblem }} />);
+        await editDescription(page);
+
+        await update(page);
+
+        await expect(page.getByTestId('allowed-signing-request-attributes-status')).toContainText(reason);
+        await expect(page.getByTestId('save-refused').getByRole('listitem')).toHaveCount(0);
+
+        await toggleSwitch(page, allowedSwitch('timestamp-policy'), false);
+
+        await expect(page.getByText(reason)).toHaveCount(0);
+    });
+
+    test('lists every cause of an older refusal in the alert', async ({ mount, page }) => {
+        const saveProblem = { causes: [{ reason: 'Name is already taken' }] };
+        await mount(<ContentSigningProfileFormTestWrapper core={{ ...core, editedProfile: savedProfile, saveProblem }} />);
+        await editDescription(page);
+
+        await update(page);
+
+        await expect(page.getByTestId('save-refused').getByRole('listitem')).toHaveText(['Name is already taken']);
+        await expect(page.getByRole('button', { name: 'Update', exact: true })).toBeEnabled();
     });
 });

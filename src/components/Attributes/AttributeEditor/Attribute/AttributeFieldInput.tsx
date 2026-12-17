@@ -4,7 +4,7 @@ import { useDispatch } from 'react-redux';
 import { actions as oidActions } from 'ducks/oids';
 import RetryCallout from 'components/RetryCallout';
 import Label from 'components/Label';
-import TextInput, { inputBaseClassName } from 'components/TextInput';
+import TextInput, { inputClassNameFor } from 'components/TextInput';
 import DatePicker from 'components/DatePicker';
 import Switch from 'components/Switch';
 import Editor from 'components/Input/CodeEditor/CodeEditor';
@@ -25,6 +25,8 @@ import {
     isAttributeErrorVisible,
     type FieldValidator,
 } from './attributeHelpers';
+
+const errorIdOf = (name: string) => `${name}-error`;
 
 interface FieldStateError {
     isTouched: boolean;
@@ -64,10 +66,7 @@ function StandardInputControl({
     const transformed = transformInputValueForDescriptor(field.value, descriptor);
     const textValue = transformed === undefined || transformed === null ? '' : String(transformed);
     const errorVisible = isAttributeErrorVisible(fieldState, submitCount);
-    const inputClassName = cn(inputBaseClassName, {
-        'border-danger focus:border-danger focus:ring-danger': errorVisible,
-        '!bg-surface': descriptor.properties.readOnly,
-    });
+    const inputClassName = cn(inputClassNameFor(errorVisible), { '!bg-surface': descriptor.properties.readOnly });
 
     if (descriptor.contentType === AttributeContentType.Boolean) {
         return (
@@ -78,6 +77,8 @@ function StandardInputControl({
                     onChange={(checked) => field.onChange(checked)}
                     disabled={descriptor.properties.readOnly || busy}
                     secondaryLabel={descriptor.properties.label}
+                    ariaInvalid={errorVisible}
+                    ariaDescribedBy={errorVisible ? errorIdOf(name) : undefined}
                 />
                 {deleteButton}
             </div>
@@ -300,8 +301,8 @@ export function AttributeFieldInput({ name, descriptor, busy, deleteButton }: Re
                                         {liveJerError}
                                     </div>
                                 )}
-                                {descriptor.contentType !== AttributeContentType.Boolean && fieldErrorVisible && (
-                                    <div className="mt-1 text-sm text-danger">
+                                {fieldErrorVisible && (
+                                    <div id={errorIdOf(name)} className="mt-1 text-sm text-danger">
                                         {typeof fieldState.error === 'string' ? fieldState.error : fieldState.error?.message}
                                         {(regexpConstraint?.description || regexpConstraint?.data) && (
                                             <div className="mt-1 text-xs text-content-muted">
