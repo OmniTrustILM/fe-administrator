@@ -217,6 +217,34 @@ test.describe('EvaluationDetailsDialog', () => {
         await expect(page.getByText('Delivered with warnings', { exact: true })).toBeVisible();
     });
 
+    test('names the action of each outcome when two actions send by the same notification profile', async ({ mount, page }) => {
+        const profile = { uuid: 'p-1', name: 'working_email' };
+        const trigger: TriggerHistoryObjectTriggerSummaryDto = {
+            ...baseTrigger,
+            records: [],
+            notificationsSent: false,
+            notificationsDelivered: 1,
+            notificationsTotal: 3,
+            notifications: [
+                {
+                    notificationProfile: profile,
+                    execution: { uuid: 'e-1', name: 'notify owners' },
+                    status: NotificationDeliveryStatus.Delivered,
+                },
+                {
+                    notificationProfile: profile,
+                    execution: { uuid: 'e-2', name: 'notify admins' },
+                    status: NotificationDeliveryStatus.Failed,
+                },
+                { notificationProfile: profile, status: NotificationDeliveryStatus.Failed },
+            ],
+        };
+        await mount(withProviders(<EvaluationDetailsDialog isOpen={true} onClose={() => {}} objectLabel="yahoo.com" trigger={trigger} />));
+        await expect(page.getByText('notify owners', { exact: true })).toBeVisible();
+        await expect(page.getByText('notify admins', { exact: true })).toBeVisible();
+        await expect(page.getByText('Deleted action', { exact: true })).toBeVisible();
+    });
+
     test('names suppressed notifications next to the delivered count', async ({ mount, page }) => {
         const trigger: TriggerHistoryObjectTriggerSummaryDto = {
             ...baseTrigger,

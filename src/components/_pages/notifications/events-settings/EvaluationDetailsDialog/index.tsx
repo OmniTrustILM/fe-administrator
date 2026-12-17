@@ -104,6 +104,7 @@ export default function EvaluationDetailsDialog({ isOpen, onClose, objectLabel, 
             id: `notification-${index}`,
             rows: [
                 { label: 'Notification profile', value: notification.notificationProfile?.name ?? 'Deleted notification profile' },
+                { label: 'Action', value: notification.execution?.name ?? 'Deleted action' },
                 { label: 'Result', value: notificationStatusLabels[notification.status] },
                 ...(notification.message ? [{ label: 'Reason', value: notification.message }] : []),
             ],
