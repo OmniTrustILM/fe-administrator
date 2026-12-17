@@ -331,4 +331,26 @@ describe('CmpProfileForm challenge source', () => {
         expect(raSelectors.issuanceAttributes(store.getState())).toBeUndefined();
         expect(raSelectors.revocationAttributes(store.getState())).toBeUndefined();
     });
+
+    it('drops the descriptors of the previous RA profile when one without an authority is picked', async () => {
+        const { store, dispatched } = trackedStore();
+        const raProfileOnAuthority = { uuid: 'ra-1', name: 'ra-on-authority', enabled: true, authorityInstanceUuid: 'authority-1' };
+        const raProfileWithoutAuthority = { uuid: 'ra-2', name: 'ra-without-authority', enabled: true };
+        const loaded = [{ uuid: 'attr-1', name: 'loaded' }] as any;
+        await renderForm(store, { ...profile, raProfile: raProfileOnAuthority });
+        await act(async () => {
+            store.dispatch(raActions.listRaProfilesSuccess({ raProfiles: [raProfileOnAuthority, raProfileWithoutAuthority] as any }));
+            store.dispatch(raActions.listIssuanceAttributesDescriptorsSuccess({ uuid: 'ra-1', attributesDescriptors: loaded }));
+            store.dispatch(raActions.listRevocationAttributeDescriptorsSuccess({ uuid: 'ra-1', attributesDescriptors: loaded }));
+        });
+
+        await pickSelectOption('select-selectedRaProfileSelect-trigger', 'ra-without-authority');
+
+        expect(raSelectors.issuanceAttributes(store.getState())).toBeUndefined();
+        expect(raSelectors.revocationAttributes(store.getState())).toBeUndefined();
+        const update = await submitAndCaptureUpdate(store, dispatched);
+        expect(update.payload.updateCmpRequest.raProfileUuid).toBe('ra-2');
+        expect(update.payload.updateCmpRequest.issueCertificateAttributes).toEqual([]);
+        expect(update.payload.updateCmpRequest.revokeCertificateAttributes).toEqual([]);
+    });
 });
