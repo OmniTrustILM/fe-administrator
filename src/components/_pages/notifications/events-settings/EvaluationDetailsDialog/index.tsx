@@ -5,7 +5,12 @@ import { Fragment, type ReactNode, useEffect, useMemo } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { PlatformEnum, type TriggerHistoryObjectTriggerSummaryDto } from 'types/openapi';
 import { findConditionField, renderConditionItems } from 'utils/condition-badges';
-import { findUnmetConditionItem, isPartiallyDelivered, notificationStatusLabels, notificationsSentSummary } from 'utils/trigger-history';
+import {
+    failedExecutionResultLabel,
+    findUnmetConditionItem,
+    notificationStatusLabels,
+    notificationsSentSummary,
+} from 'utils/trigger-history';
 
 type Props = {
     isOpen: boolean;
@@ -70,7 +75,7 @@ export default function EvaluationDetailsDialog({ isOpen, onClose, objectLabel, 
                       { label: 'Action', value: record.execution.name },
                       {
                           label: 'Result',
-                          value: isPartiallyDelivered(trigger.notifications ?? [], record.execution.uuid) ? 'Partially failed' : 'Failed',
+                          value: failedExecutionResultLabel(trigger.notifications ?? [], record.execution.uuid),
                       },
                   ]
                 : [];

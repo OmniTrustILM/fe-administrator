@@ -7,7 +7,7 @@ import {
     type TriggerHistoryNotificationDto,
     type TriggerHistoryRecordDto,
 } from 'types/openapi';
-import { actionsOutcome, findUnmetConditionItem, isPartiallyDelivered, notificationsSentSummary } from './trigger-history';
+import { actionsOutcome, failedExecutionResultLabel, findUnmetConditionItem, notificationsSentSummary } from './trigger-history';
 
 const fieldSourceEnum = { [FilterFieldSource.Property]: { code: FilterFieldSource.Property, label: 'Property' } };
 const operatorEnum = {
@@ -103,18 +103,34 @@ describe('actionsOutcome', () => {
     });
 });
 
-describe('isPartiallyDelivered', () => {
+describe('failedExecutionResultLabel', () => {
     const notifications: TriggerHistoryNotificationDto[] = [
         { execution: { uuid: 'e-1', name: 'notify owners' }, status: NotificationDeliveryStatus.Delivered },
         { execution: { uuid: 'e-1', name: 'notify owners' }, status: NotificationDeliveryStatus.Failed },
         { execution: { uuid: 'e-2', name: 'notify admins' }, status: NotificationDeliveryStatus.Failed },
+        { execution: { uuid: 'e-3', name: 'notify groups' }, status: NotificationDeliveryStatus.Delivered },
+        { execution: { uuid: 'e-3', name: 'notify groups' }, status: NotificationDeliveryStatus.Suppressed },
+        { execution: { uuid: 'e-4', name: 'notify auditors' }, status: NotificationDeliveryStatus.Delivered },
+        { execution: { uuid: 'e-4', name: 'notify auditors' }, status: NotificationDeliveryStatus.Pending },
     ];
 
-    it('holds for an execution with a delivered notification', () => {
-        expect(isPartiallyDelivered(notifications, 'e-1')).toBe(true);
+    it('is Partially failed for an execution that delivered some of its notifications', () => {
+        expect(failedExecutionResultLabel(notifications, 'e-1')).toBe('Partially failed');
     });
 
-    it('does not hold for an execution that delivered nothing', () => {
-        expect(isPartiallyDelivered(notifications, 'e-2')).toBe(false);
+    it('is Failed for an execution that delivered nothing', () => {
+        expect(failedExecutionResultLabel(notifications, 'e-2')).toBe('Failed');
+    });
+
+    it('is Failed for an execution without recorded notifications', () => {
+        expect(failedExecutionResultLabel(notifications, 'e-9')).toBe('Failed');
+    });
+
+    it('is Delivered with warnings for an execution that delivered every notification it attempted', () => {
+        expect(failedExecutionResultLabel(notifications, 'e-3')).toBe('Delivered with warnings');
+    });
+
+    it('is Partially failed while a notification of the execution is still pending', () => {
+        expect(failedExecutionResultLabel(notifications, 'e-4')).toBe('Partially failed');
     });
 });

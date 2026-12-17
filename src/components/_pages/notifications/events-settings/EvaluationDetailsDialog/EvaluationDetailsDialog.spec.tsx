@@ -204,6 +204,19 @@ test.describe('EvaluationDetailsDialog', () => {
         await expect(page.getByText('template variable is missing')).toBeVisible();
     });
 
+    test('shows Delivered with warnings when every notification went out but one reported a problem', async ({ mount, page }) => {
+        const trigger: TriggerHistoryObjectTriggerSummaryDto = {
+            ...partiallyDeliveredTrigger,
+            notificationsDelivered: 3,
+            notifications: partiallyDeliveredTrigger.notifications.map((notification) => ({
+                ...notification,
+                status: NotificationDeliveryStatus.Delivered,
+            })),
+        };
+        await mount(withProviders(<EvaluationDetailsDialog isOpen={true} onClose={() => {}} objectLabel="yahoo.com" trigger={trigger} />));
+        await expect(page.getByText('Delivered with warnings', { exact: true })).toBeVisible();
+    });
+
     test('names suppressed notifications next to the delivered count', async ({ mount, page }) => {
         const trigger: TriggerHistoryObjectTriggerSummaryDto = {
             ...baseTrigger,

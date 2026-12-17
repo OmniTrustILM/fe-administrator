@@ -52,10 +52,15 @@ export const actionsOutcome = (actionsPerformed: boolean, { notificationsDeliver
     return (notificationsDelivered ?? 0) > 0 ? 'partial' : 'failed';
 };
 
-export const isPartiallyDelivered = (notifications: TriggerHistoryNotificationDto[], executionUuid: string): boolean =>
-    notifications.some(
-        (notification) => notification.execution?.uuid === executionUuid && notification.status === NotificationDeliveryStatus.Delivered,
+// A failure record of an execution whose notifications all went out reports a problem short of a failed delivery.
+export const failedExecutionResultLabel = (notifications: TriggerHistoryNotificationDto[], executionUuid: string): string => {
+    const attempted = notifications.filter(
+        (notification) => notification.execution?.uuid === executionUuid && notification.status !== NotificationDeliveryStatus.Suppressed,
     );
+    const delivered = attempted.filter((notification) => notification.status === NotificationDeliveryStatus.Delivered).length;
+    if (delivered === 0) return 'Failed';
+    return delivered === attempted.length ? 'Delivered with warnings' : 'Partially failed';
+};
 
 export const notificationStatusLabels: Record<NotificationDeliveryStatus, string> = {
     [NotificationDeliveryStatus.Pending]: 'Pending',
