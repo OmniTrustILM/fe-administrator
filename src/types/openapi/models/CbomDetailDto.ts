@@ -10,7 +10,15 @@
  * Do not edit the class manually.
  */
 
-import type { BaseAttributeContentDtoV3, CbomAssetSyncState, CbomRevisionEvidenceDto, CbomScanCoverageDto, ResponseAttribute } from './';
+import type {
+    BaseAttributeContentDtoV3,
+    CbomAssetSyncState,
+    CbomRevisionEvidenceDto,
+    CbomScanCoverageDto,
+    CbomScanCoverageGroupDto,
+    CbomScanCoverageOccurrenceLinkDto,
+    ResponseAttribute,
+} from './';
 
 /**
  * @export
@@ -125,6 +133,24 @@ export interface CbomDetailDto {
      * @memberof CbomDetailDto
      */
     scanCoverage: Array<CbomScanCoverageDto>;
+    /**
+     * Separate coverage groups for the containing CBOM and its incoming scans
+     * @type {Array<CbomScanCoverageGroupDto>}
+     * @memberof CbomDetailDto
+     */
+    scanCoverageGroups: Array<CbomScanCoverageGroupDto>;
+    /**
+     * Occurrences with an unambiguous match to a coverage scope in this revision
+     * @type {Array<CbomScanCoverageOccurrenceLinkDto>}
+     * @memberof CbomDetailDto
+     */
+    scanCoverageOccurrenceLinks: Array<CbomScanCoverageOccurrenceLinkDto>;
+    /**
+     * Whether additional unambiguous occurrence links exceeded the response limit
+     * @type {boolean}
+     * @memberof CbomDetailDto
+     */
+    scanCoverageOccurrenceLinksTruncated: boolean;
     /**
      * Prior observations and their status for this revision
      * @type {Array<CbomRevisionEvidenceDto>}
