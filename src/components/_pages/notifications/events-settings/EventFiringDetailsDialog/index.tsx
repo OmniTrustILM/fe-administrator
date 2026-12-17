@@ -1,6 +1,7 @@
 import Button from 'components/Button';
 import CustomTable, { type TableDataRow, type TableHeader } from 'components/CustomTable';
 import Dialog from 'components/Dialog';
+import ActionsOutcomeIcon from 'components/_pages/notifications/events-settings/ActionsOutcomeIcon';
 import EvaluationDetailsDialog from 'components/_pages/notifications/events-settings/EvaluationDetailsDialog';
 import { Check, Info, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -93,7 +94,12 @@ export default function EventFiringDetailsDialog({ isOpen, onClose, entry }: Rea
                         {trigger.triggerName}
                     </Link>,
                     booleanIcon(allConditionsMatched(trigger)),
-                    booleanIcon(allActionsPerformed(trigger)),
+                    <ActionsOutcomeIcon
+                        key="actions"
+                        actionsPerformed={allActionsPerformed(trigger)}
+                        notificationsDelivered={trigger.notificationsDelivered}
+                        notificationsTotal={trigger.notificationsTotal}
+                    />,
                     dateFormatter(trigger.triggeredAt),
                     trigger.message ?? '',
                     <Button

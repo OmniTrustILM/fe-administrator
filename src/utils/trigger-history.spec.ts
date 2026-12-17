@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { type ConditionItemDto, FilterConditionOperator, FilterFieldSource, type TriggerHistoryRecordDto } from 'types/openapi';
-import { findUnmetConditionItem } from './trigger-history';
+import {
+    type ConditionItemDto,
+    FilterConditionOperator,
+    FilterFieldSource,
+    NotificationDeliveryStatus,
+    type TriggerHistoryNotificationDto,
+    type TriggerHistoryRecordDto,
+} from 'types/openapi';
+import { actionsOutcome, findUnmetConditionItem, isPartiallyDelivered, notificationsSentSummary } from './trigger-history';
 
 const fieldSourceEnum = { [FilterFieldSource.Property]: { code: FilterFieldSource.Property, label: 'Property' } };
 const operatorEnum = {
@@ -56,5 +63,49 @@ describe('findUnmetConditionItem', () => {
                 operatorEnum,
             ),
         ).toBeUndefined();
+    });
+});
+
+describe('notificationsSentSummary', () => {
+    it('reads as delivered of total when one of three notifications failed', () => {
+        expect(notificationsSentSummary({ notificationsDelivered: 2, notificationsTotal: 3 })).toBe('2 of 3');
+    });
+
+    it('is absent for a run recorded without counts', () => {
+        expect(notificationsSentSummary({})).toBeUndefined();
+    });
+});
+
+describe('actionsOutcome', () => {
+    it('is performed when every action ran', () => {
+        expect(actionsOutcome(true, { notificationsDelivered: 3, notificationsTotal: 3 })).toBe('performed');
+    });
+
+    it('is partial when some notifications were delivered', () => {
+        expect(actionsOutcome(false, { notificationsDelivered: 2, notificationsTotal: 3 })).toBe('partial');
+    });
+
+    it('is failed when no notification was delivered', () => {
+        expect(actionsOutcome(false, { notificationsDelivered: 0, notificationsTotal: 3 })).toBe('failed');
+    });
+
+    it('is failed for a run recorded without counts', () => {
+        expect(actionsOutcome(false, {})).toBe('failed');
+    });
+});
+
+describe('isPartiallyDelivered', () => {
+    const notifications: TriggerHistoryNotificationDto[] = [
+        { execution: { uuid: 'e-1', name: 'notify owners' }, status: NotificationDeliveryStatus.Delivered },
+        { execution: { uuid: 'e-1', name: 'notify owners' }, status: NotificationDeliveryStatus.Failed },
+        { execution: { uuid: 'e-2', name: 'notify admins' }, status: NotificationDeliveryStatus.Failed },
+    ];
+
+    it('holds for an execution with a delivered notification', () => {
+        expect(isPartiallyDelivered(notifications, 'e-1')).toBe(true);
+    });
+
+    it('does not hold for an execution that delivered nothing', () => {
+        expect(isPartiallyDelivered(notifications, 'e-2')).toBe(false);
     });
 });

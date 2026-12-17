@@ -10,7 +10,7 @@
  * Do not edit the class manually.
  */
 
-import type { NameAndUuidDto, ResourceEvent, ResourceObjectDto, TriggerHistoryRecordDto } from './';
+import type { NameAndUuidDto, ResourceEvent, ResourceObjectDto, TriggerHistoryNotificationDto, TriggerHistoryRecordDto } from './';
 
 /**
  * @export
@@ -60,11 +60,30 @@ export interface ObjectEventHistoryDto {
      */
     message?: string;
     /**
-     * If trigger was sending notifications, confirmation whether notification has been sent successfully or not.
+     * If trigger was sending notifications, confirmation whether all of them have been sent successfully or not.
      * @type {boolean}
      * @memberof ObjectEventHistoryDto
+     * @deprecated
      */
     notificationsSent?: boolean;
+    /**
+     * Number of notifications of the trigger that were delivered. Missing when the trigger sent no notifications or their outcomes were not recorded.
+     * @type {number}
+     * @memberof ObjectEventHistoryDto
+     */
+    notificationsDelivered?: number;
+    /**
+     * Number of notifications the trigger attempted or is still to attempt, not counting suppressed ones. Missing when the trigger sent no notifications or their outcomes were not recorded.
+     * @type {number}
+     * @memberof ObjectEventHistoryDto
+     */
+    notificationsTotal?: number;
+    /**
+     * Outcome of each notification of the trigger, one per notification profile.
+     * @type {Array<TriggerHistoryNotificationDto>}
+     * @memberof ObjectEventHistoryDto
+     */
+    notifications: Array<TriggerHistoryNotificationDto>;
     /**
      * List of records for each condition that has not been matched and each action that has not been performed.
      * @type {Array<TriggerHistoryRecordDto>}

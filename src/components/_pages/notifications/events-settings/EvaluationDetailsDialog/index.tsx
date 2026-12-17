@@ -5,7 +5,7 @@ import { Fragment, type ReactNode, useEffect, useMemo } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { PlatformEnum, type TriggerHistoryObjectTriggerSummaryDto } from 'types/openapi';
 import { findConditionField, renderConditionItems } from 'utils/condition-badges';
-import { findUnmetConditionItem } from 'utils/trigger-history';
+import { findUnmetConditionItem, isPartiallyDelivered, notificationStatusLabels, notificationsSentSummary } from 'utils/trigger-history';
 
 type Props = {
     isOpen: boolean;
@@ -50,7 +50,10 @@ export default function EvaluationDetailsDialog({ isOpen, onClose, objectLabel, 
             { label: 'Object', value: objectLabel },
             { label: 'Trigger', value: trigger.triggerName },
         ];
-        if (trigger.notificationsSent !== undefined) {
+        const sentSummary = notificationsSentSummary(trigger);
+        if (sentSummary !== undefined) {
+            headerRows.push({ label: 'Notification sent', value: sentSummary });
+        } else if (trigger.notificationsSent !== undefined) {
             headerRows.push({ label: 'Notification sent', value: trigger.notificationsSent ? 'Yes' : 'No' });
         }
         const header: Section = { id: 'header', rows: headerRows };
@@ -65,7 +68,10 @@ export default function EvaluationDetailsDialog({ isOpen, onClose, objectLabel, 
             const executionRows: Row[] = record.execution
                 ? [
                       { label: 'Action', value: record.execution.name },
-                      { label: 'Result', value: 'Failed' },
+                      {
+                          label: 'Result',
+                          value: isPartiallyDelivered(trigger.notifications ?? [], record.execution.uuid) ? 'Partially failed' : 'Failed',
+                      },
                   ]
                 : [];
             const unmetItem = findUnmetConditionItem(record, fieldSourceEnum, operatorEnum);
@@ -89,7 +95,16 @@ export default function EvaluationDetailsDialog({ isOpen, onClose, objectLabel, 
             };
         });
 
-        return [header, ...recordSections];
+        const notificationSections: Section[] = (trigger.notifications ?? []).map((notification, index) => ({
+            id: `notification-${index}`,
+            rows: [
+                { label: 'Notification profile', value: notification.notificationProfile?.name ?? 'Deleted notification profile' },
+                { label: 'Result', value: notificationStatusLabels[notification.status] },
+                ...(notification.message ? [{ label: 'Reason', value: notification.message }] : []),
+            ],
+        }));
+
+        return [header, ...recordSections, ...notificationSections];
     }, [trigger, objectLabel, fieldSourceEnum, operatorEnum, platformEnums, availableFilters, filtersResource]);
 
     return (
