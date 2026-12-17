@@ -20,6 +20,8 @@ export interface SignCore {
     signableProfiles: SigningProfileListDto[];
     profiles: SigningProfileDto[];
     signingRequestAttributes: BaseAttributeDto[];
+    /** The signing profile attributes the listing returns besides the signing request attributes; none when left out. */
+    signingProfileAttributes?: BaseAttributeDto[];
     /** How Core answers the signing request; left out, the request stays pending. */
     signAnswer?: SignDocumentOutcome;
     /** What the caller may do with each profile; Sign when left out. */
@@ -39,7 +41,7 @@ function answer(core: SignCore, action: UnknownAction): UnknownAction | undefine
     if (signingProfileActions.listContentSigningProfileAttributes.match(action)) {
         if (core.unansweredLevels?.includes(action.payload.level)) return undefined;
         return signingProfileActions.listContentSigningProfileAttributesSuccess({
-            signingProfileAttributes: [],
+            signingProfileAttributes: core.signingProfileAttributes ?? [],
             signingRequestAttributes: core.signingRequestAttributes,
         });
     }

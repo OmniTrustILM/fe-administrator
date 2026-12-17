@@ -90,7 +90,7 @@ describe('signingProfiles slice', () => {
     });
 
     test('createSigningProfile sets isCreating', () => {
-        const next = reducer(initialState, actions.createSigningProfile({ signingProfileRequestDto: {} as any }));
+        const next = reducer(initialState, actions.createSigningProfile({ signingProfileRequestDto: {} as any, requestId: 'r-1' }));
         expect(next.isCreating).toBe(true);
     });
 
@@ -103,12 +103,15 @@ describe('signingProfiles slice', () => {
     });
 
     test('createSigningProfileFailure clears isCreating', () => {
-        const next = reducer({ ...initialState, isCreating: true }, actions.createSigningProfileFailure({ error: 'err' }));
+        const next = reducer({ ...initialState, isCreating: true }, actions.createSigningProfileFailure({ requestId: 'r-1' }));
         expect(next.isCreating).toBe(false);
     });
 
     test('updateSigningProfile sets isUpdating', () => {
-        const next = reducer(initialState, actions.updateSigningProfile({ uuid: 'p-1', signingProfileRequestDto: {} as any }));
+        const next = reducer(
+            initialState,
+            actions.updateSigningProfile({ uuid: 'p-1', signingProfileRequestDto: {} as any, requestId: 'r-1' }),
+        );
         expect(next.isUpdating).toBe(true);
     });
 
@@ -120,8 +123,34 @@ describe('signingProfiles slice', () => {
     });
 
     test('updateSigningProfileFailure clears isUpdating', () => {
-        const next = reducer({ ...initialState, isUpdating: true }, actions.updateSigningProfileFailure({ error: 'err' }));
+        const next = reducer({ ...initialState, isUpdating: true }, actions.updateSigningProfileFailure({ requestId: 'r-1' }));
         expect(next.isUpdating).toBe(false);
+    });
+
+    test.each([
+        ['createSigningProfileFailure', actions.createSigningProfileFailure],
+        ['updateSigningProfileFailure', actions.updateSigningProfileFailure],
+    ])('%s keeps the refusal of the save with the request that sent it', (_, failure) => {
+        const refusal = { detail: 'Refused.', causes: [{ name: 'font', reason: 'The font attribute cannot be parsed.' }] };
+        const next = reducer(initialState, failure({ requestId: 'r-1', refusal }));
+        expect(selectors.saveRefusal({ signingProfiles: next } as any)).toEqual({ requestId: 'r-1', refusal });
+    });
+
+    test.each([
+        ['createSigningProfile', actions.createSigningProfile({ signingProfileRequestDto: {} as any, requestId: 'r-1' })],
+        ['updateSigningProfile', actions.updateSigningProfile({ uuid: 'p-1', signingProfileRequestDto: {} as any, requestId: 'r-1' })],
+        ['clearSaveRefusal', actions.clearSaveRefusal()],
+    ])('%s drops the refusal of an earlier save', (_, action) => {
+        const next = reducer({ ...initialState, saveRefusal: { requestId: 'r-0', refusal: { detail: 'Refused.', causes: [] } } }, action);
+        expect(next.saveRefusal).toBeUndefined();
+    });
+
+    test('a save that fails without a refusal keeps none', () => {
+        const next = reducer(
+            { ...initialState, saveRefusal: { requestId: 'r-0', refusal: { detail: 'Refused.', causes: [] } } },
+            actions.createSigningProfileFailure({ requestId: 'r-1' }),
+        );
+        expect(next.saveRefusal).toBeUndefined();
     });
 
     test('deleteSigningProfile sets isDeleting and clears deleteErrorMessage', () => {

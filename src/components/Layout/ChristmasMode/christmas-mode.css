@@ -1,0 +1,220 @@
+.christmas-scene {
+    --winter-ice: #e5f7ff;
+    --winter-gold: #f4c888;
+    --winter-ruby: #b64558;
+    --winter-fir: #246a55;
+    --winter-sky: color-mix(in srgb, #193e43 70%, var(--surface-header));
+
+    position: relative;
+    flex: 1;
+    min-inline-size: 0;
+    align-self: stretch;
+    margin-block: -0.5rem;
+    overflow: clip;
+    pointer-events: none;
+    container-type: inline-size;
+}
+
+header:has(> .christmas-scene)::after {
+    position: absolute;
+    inset: auto 0 0;
+    block-size: 2px;
+    content: "";
+    pointer-events: none;
+    background:
+        radial-gradient(ellipse at center, #f4c888, transparent 70%),
+        repeating-linear-gradient(110deg, #e5f7ff99 0 3px, transparent 3px 8px, #b6455899 8px 11px, transparent 11px 16px);
+}
+
+.christmas-scene__sky {
+    position: absolute;
+    inset: 0;
+    max-inline-size: 32rem;
+    margin-inline: auto;
+    overflow: clip;
+    background:
+        radial-gradient(ellipse at 50% 108%, color-mix(in srgb, var(--winter-ice) 56%, var(--winter-sky)), transparent 54%),
+        radial-gradient(ellipse at center bottom, var(--winter-sky) 30%, transparent 76%);
+    mask-image: linear-gradient(90deg, transparent, black 14% 86%, transparent);
+}
+
+.christmas-scene__village {
+    position: absolute;
+    inset: 0;
+    inline-size: 8rem;
+    margin-inline: auto;
+}
+
+.christmas-scene__tree,
+.christmas-scene__star,
+.christmas-scene__gift,
+.christmas-scene__flake {
+    position: absolute;
+}
+
+.christmas-scene__tree {
+    inset-block-end: 4px;
+    inline-size: 2.9rem;
+    block-size: 3rem;
+    clip-path: polygon(
+        50% 0,
+        72% 33%,
+        63% 31%,
+        82% 55%,
+        71% 53%,
+        94% 80%,
+        77% 76%,
+        100% 95%,
+        58% 91%,
+        57% 100%,
+        43% 100%,
+        42% 91%,
+        0 95%,
+        23% 76%,
+        6% 80%,
+        29% 53%,
+        18% 55%,
+        37% 31%,
+        28% 33%
+    );
+    background:
+        repeating-linear-gradient(164deg, #e5f7ffb0 0 2px, transparent 3px 9px),
+        linear-gradient(110deg, #448a72, var(--winter-fir) 54%, #163f3a);
+}
+
+.christmas-scene__tree--left {
+    inset-inline-start: 0.6rem;
+    transform: scale(0.65);
+    transform-origin: bottom;
+    opacity: 0.85;
+}
+
+.christmas-scene__tree--right {
+    inset-inline-end: 0.45rem;
+    transform: scale(0.77);
+    transform-origin: bottom;
+    opacity: 0.85;
+}
+
+.christmas-scene__tree--center {
+    inset-inline-start: calc(50% - 1.45rem);
+    background:
+        radial-gradient(circle at 54% 26%, var(--winter-gold) 0 1px, transparent 2px),
+        radial-gradient(circle at 44% 48%, var(--winter-ruby) 0 1.5px, transparent 2.3px),
+        radial-gradient(circle at 70% 62%, var(--winter-gold) 0 1.5px, transparent 2.3px),
+        radial-gradient(circle at 28% 79%, var(--winter-gold) 0 1.5px, transparent 2.3px),
+        radial-gradient(circle at 61% 83%, var(--winter-ruby) 0 1.5px, transparent 2.3px),
+        repeating-linear-gradient(166deg, #e5f7ffb0 0 2px, transparent 3px 11px),
+        linear-gradient(95deg, #438b73, var(--winter-fir) 55%, #163f3a);
+}
+
+.christmas-scene__star {
+    inset: auto auto 50px calc(50% - 6px);
+    inline-size: 12px;
+    block-size: 12px;
+    clip-path: polygon(50% 0, 63% 37%, 100% 50%, 63% 63%, 50% 100%, 37% 63%, 0 50%, 37% 37%);
+    background: radial-gradient(circle, var(--winter-ice), var(--winter-gold) 60%);
+}
+
+.christmas-scene__gift {
+    inset-block-end: 3px;
+    inline-size: 13px;
+    block-size: 10px;
+    border-radius: 2px;
+    background:
+        linear-gradient(90deg, transparent 41%, var(--winter-ribbon) 41% 61%, transparent 61%),
+        linear-gradient(#ffffff55 25%, transparent 25%) var(--winter-wrap);
+    box-shadow: 0 1px 3px #102e36a0;
+}
+
+.christmas-scene__gift--red {
+    --winter-wrap: var(--winter-ruby);
+    --winter-ribbon: var(--winter-gold);
+    inset-inline-start: 29%;
+    rotate: -9deg;
+}
+
+.christmas-scene__gift--gold {
+    --winter-wrap: var(--winter-gold);
+    --winter-ribbon: var(--winter-fir);
+    inset-inline-start: 61%;
+    inline-size: 10px;
+    block-size: 8px;
+    rotate: 8deg;
+}
+
+.christmas-scene__flake {
+    inline-size: var(--flake-size);
+    block-size: var(--flake-size);
+    border-radius: 50%;
+    background: var(--winter-ice);
+    box-shadow: 0 0 4px #e5f7ff80;
+    opacity: 0.72;
+}
+
+@container (max-width: 8rem) {
+    .christmas-scene__village {
+        inset-inline-start: 50%;
+        margin-inline: 0;
+        translate: -50%;
+        scale: 0.76;
+        transform-origin: bottom;
+    }
+}
+
+@media (width < 48rem) {
+    :root:has(header > .christmas-scene) {
+        --christmas-strip-height: 32px;
+        --header-height: calc(68px + var(--christmas-strip-height));
+    }
+
+    header:has(> .christmas-scene) {
+        padding-block-end: calc(0.5rem + var(--christmas-strip-height));
+    }
+
+    .christmas-scene {
+        position: absolute;
+        inset: auto 0 0;
+        block-size: var(--christmas-strip-height);
+        margin-block: 0;
+    }
+
+    .christmas-scene__village {
+        scale: 0.5;
+        transform-origin: bottom;
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .christmas-scene__village {
+        animation: christmas-reveal 600ms ease-out both;
+    }
+
+    .christmas-scene__flake {
+        --winter-drift: -18px;
+
+        animation: christmas-snowfall 3.8s var(--flake-delay) ease-out both;
+    }
+
+    .christmas-scene__flake:nth-child(even) {
+        --winter-drift: 15px;
+    }
+
+    @keyframes christmas-reveal {
+        from {
+            opacity: 0;
+            transform: translateY(8px);
+        }
+    }
+
+    @keyframes christmas-snowfall {
+        from {
+            opacity: 0;
+            transform: translate(var(--winter-drift), -60px);
+        }
+
+        55% {
+            opacity: 1;
+        }
+    }
+}

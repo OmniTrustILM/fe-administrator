@@ -110,6 +110,7 @@ test.describe('TextInput', () => {
 
         const input = component.getByRole('textbox');
         await expect(input).toHaveClass(/border-danger/);
+        await expect(input).not.toHaveClass(/border-outline/);
     });
 
     test('should support id prop', async ({ mount }) => {

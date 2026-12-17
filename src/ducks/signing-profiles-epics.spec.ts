@@ -2,6 +2,7 @@ import { describe, expect, test, vi } from 'vitest';
 import type { UnknownAction } from '@reduxjs/toolkit';
 import { BehaviorSubject, firstValueFrom, of, Subject, throwError } from 'rxjs';
 import { delay, take, toArray } from 'rxjs/operators';
+import { AjaxError } from 'rxjs/ajax';
 
 import { actions as signingProfileActions } from './signing-profiles';
 import { actions as appRedirectActions } from './app-redirect';
@@ -236,7 +237,7 @@ describe('signingProfiles epics', () => {
     test('createSigningProfile success emits createSuccess and redirect', async () => {
         const emitted = await runEpic(
             SigningProfilesEpicIndex.Create,
-            signingProfileActions.createSigningProfile({ signingProfileRequestDto: {} as any }),
+            signingProfileActions.createSigningProfile({ signingProfileRequestDto: {} as any, requestId: 'r-1' }),
             {},
             2,
         );
@@ -249,7 +250,7 @@ describe('signingProfiles epics', () => {
         const err = new Error('create failed');
         const emitted = await runEpic(
             SigningProfilesEpicIndex.Create,
-            signingProfileActions.createSigningProfile({ signingProfileRequestDto: {} as any }),
+            signingProfileActions.createSigningProfile({ signingProfileRequestDto: {} as any, requestId: 'r-1' }),
             {
                 signingProfiles: {
                     createSigningProfile: () => throwError(() => err),
@@ -265,7 +266,7 @@ describe('signingProfiles epics', () => {
     test('updateSigningProfile success emits updateSuccess and redirect', async () => {
         const emitted = await runEpic(
             SigningProfilesEpicIndex.Update,
-            signingProfileActions.updateSigningProfile({ uuid: 'p-1', signingProfileRequestDto: {} as any }),
+            signingProfileActions.updateSigningProfile({ uuid: 'p-1', signingProfileRequestDto: {} as any, requestId: 'r-1' }),
             {},
             2,
         );
@@ -278,7 +279,7 @@ describe('signingProfiles epics', () => {
         const err = new Error('update failed');
         const emitted = await runEpic(
             SigningProfilesEpicIndex.Update,
-            signingProfileActions.updateSigningProfile({ uuid: 'p-1', signingProfileRequestDto: {} as any }),
+            signingProfileActions.updateSigningProfile({ uuid: 'p-1', signingProfileRequestDto: {} as any, requestId: 'r-1' }),
             {
                 signingProfiles: {
                     updateSigningProfile: () => throwError(() => err),
@@ -289,6 +290,95 @@ describe('signingProfiles epics', () => {
 
         expect(emitted[0].type).toBe(signingProfileActions.updateSigningProfileFailure.type);
         expect(emitted[1].type).toBe(appRedirectActions.fetchError.type);
+    });
+
+    const problem = {
+        detail: "The formatting connector refuses 2 attributes of Signing Profile 'PAdES invoices'.",
+        errorCode: 'ATTRIBUTES_REJECTED',
+        causes: [
+            { name: 'visibleSignature', reason: 'No placement mode is set.', fillableBy: 'visible_signature_placement' },
+            { name: 'font', reason: 'The font attribute cannot be parsed.' },
+        ],
+    };
+    const refusal = {
+        detail: "The formatting connector refuses 2 attributes of Signing Profile 'PAdES invoices'.",
+        causes: [
+            { name: 'visibleSignature', reason: 'No placement mode is set.', fillableBy: 'visible_signature_placement' },
+            { name: 'font', reason: 'The font attribute cannot be parsed.' },
+        ],
+    };
+    const unprocessable = (response: unknown) => new AjaxError('ajax error 422', { status: 422, response } as never, {} as never);
+
+    test.each([
+        [
+            'createSigningProfile',
+            signingProfileActions.createSigningProfile({ signingProfileRequestDto: {} as any, requestId: 'r-1' }),
+            SigningProfilesEpicIndex.Create,
+            signingProfileActions.createSigningProfileFailure({ requestId: 'r-1', refusal }),
+            'Failed to create Signing Profile',
+        ],
+        [
+            'updateSigningProfile',
+            signingProfileActions.updateSigningProfile({ uuid: 'p-1', signingProfileRequestDto: {} as any, requestId: 'r-1' }),
+            SigningProfilesEpicIndex.Update,
+            signingProfileActions.updateSigningProfileFailure({ requestId: 'r-1', refusal }),
+            'Failed to update Signing Profile',
+        ],
+    ])('%s keeps the refusal of a 422 for the form and alerts with its summary', async (method, action, epicIndex, failure, headline) => {
+        const emitted = await runEpic(
+            epicIndex,
+            action,
+            { signingProfiles: { [method]: () => throwError(() => unprocessable(problem)) } },
+            5,
+        );
+
+        expect(emitted).toEqual([failure, alertActions.error(`${headline}. ${refusal.detail}`)]);
+    });
+
+    test('createSigningProfile reads the messages of an older 422 as causes without a name', async () => {
+        const emitted = await runEpic(
+            SigningProfilesEpicIndex.Create,
+            signingProfileActions.createSigningProfile({ signingProfileRequestDto: {} as any, requestId: 'r-1' }),
+            { signingProfiles: { createSigningProfile: () => throwError(() => unprocessable(['Name is already taken'])) } },
+            5,
+        );
+
+        expect(emitted).toEqual([
+            signingProfileActions.createSigningProfileFailure({
+                requestId: 'r-1',
+                refusal: { causes: [{ reason: 'Name is already taken' }] },
+            }),
+            alertActions.error('Failed to create Signing Profile'),
+        ]);
+    });
+
+    test('updateSigningProfile alerts about a server error whose body names causes and keeps no refusal for the form', async () => {
+        const serverError = new AjaxError('ajax error 500', { status: 500, response: problem } as never, {} as never);
+        const emitted = await runEpic(
+            SigningProfilesEpicIndex.Update,
+            signingProfileActions.updateSigningProfile({ uuid: 'p-1', signingProfileRequestDto: {} as any, requestId: 'r-1' }),
+            { signingProfiles: { updateSigningProfile: () => throwError(() => serverError) } },
+            5,
+        );
+
+        expect(emitted).toEqual([
+            signingProfileActions.updateSigningProfileFailure({ requestId: 'r-1' }),
+            appRedirectActions.fetchError({ error: serverError, message: 'Failed to update Signing Profile' }),
+        ]);
+    });
+
+    test('createSigningProfile alerts about a 422 whose body it cannot read', async () => {
+        const emitted = await runEpic(
+            SigningProfilesEpicIndex.Create,
+            signingProfileActions.createSigningProfile({ signingProfileRequestDto: {} as any, requestId: 'r-1' }),
+            { signingProfiles: { createSigningProfile: () => throwError(() => unprocessable(null)) } },
+            5,
+        );
+
+        expect(emitted.map((emittedAction: UnknownAction) => emittedAction.type)).toEqual([
+            signingProfileActions.createSigningProfileFailure.type,
+            appRedirectActions.fetchError.type,
+        ]);
     });
 
     test('deleteSigningProfile success emits deleteSuccess and redirect', async () => {

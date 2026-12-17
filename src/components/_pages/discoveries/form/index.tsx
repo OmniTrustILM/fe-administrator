@@ -513,7 +513,7 @@ export default function DiscoveryForm({ onSuccess, onCancel }: DiscoveryFormProp
                 showOkButton: true,
                 showCancelButton: true,
                 okButtonCallback: () => {
-                    setValue('cronExpression', cronBuilderValueRef.current);
+                    setValue('cronExpression', cronBuilderValueRef.current, { shouldValidate: true, shouldDirty: true, shouldTouch: true });
                     dispatch(userInterfaceActions.hideGlobalModal());
                 },
                 cancelButtonCallback: () => {
