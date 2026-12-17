@@ -52,7 +52,6 @@ function indexCoverageComponents(content: CoverageDetail['content'] | undefined)
     // Duplicate document refs cannot identify an occurrence. Coverage source IDs are local to a scan.
     const components = new Map<string, CoverageComponent | null>();
     const pending: unknown[] = Array.isArray(content?.components) ? [...content.components] : [];
-    pending.push(content?.metadata?.component);
     while (pending.length) {
         const node = pending.pop();
         if (!node || typeof node !== 'object') continue;

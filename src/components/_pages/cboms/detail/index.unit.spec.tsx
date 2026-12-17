@@ -428,6 +428,7 @@ describe('CBOM detail attributes', () => {
         const target = { componentRef: 'unique', groupIndex: 1, scopeIndex: 1, occurrenceIndex: 1 };
         await render([], 'overview', {
             content: {
+                metadata: { component: { 'bom-ref': 'unique', evidence: { occurrences: [{ location: '/metadata' }] } } },
                 components: [
                     {
                         components: [
