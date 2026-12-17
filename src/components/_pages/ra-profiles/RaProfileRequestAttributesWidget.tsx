@@ -25,6 +25,7 @@ type Props = Readonly<{
     issuesOnlyCvc?: boolean;
     /** The certificate types of the RA profile are being read, so whether it takes request attributes is not known yet. */
     certificateTypesPending?: boolean;
+    raProfileEnabled: boolean;
 }>;
 
 export default function RaProfileRequestAttributesWidget({
@@ -34,6 +35,7 @@ export default function RaProfileRequestAttributesWidget({
     disabled = false,
     issuesOnlyCvc = false,
     certificateTypesPending = false,
+    raProfileEnabled,
 }: Props) {
     const dispatch = useDispatch();
 
@@ -73,11 +75,12 @@ export default function RaProfileRequestAttributesWidget({
     // Under strict validation any unmapped extension is rejected, so before deciding whether to
     // author a per-profile set the operator needs to see what the fallback actually resolves to.
     // `GET /v1/certificates/csr/attributes?raProfileUuid=` returns exactly that resolved set.
+    // Core resolves the set only for an enabled profile and answers a disabled one as not found.
     useEffect(() => {
-        if (showPlatformDefaultNote && raProfileUuid && !issuesOnlyCvc && !certificateTypesPending) {
+        if (showPlatformDefaultNote && raProfileUuid && raProfileEnabled && !issuesOnlyCvc && !certificateTypesPending) {
             dispatch(certificatesActions.getCsrAttributes({ raProfileUuid }));
         }
-    }, [dispatch, showPlatformDefaultNote, raProfileUuid, issuesOnlyCvc, certificateTypesPending]);
+    }, [dispatch, showPlatformDefaultNote, raProfileUuid, raProfileEnabled, issuesOnlyCvc, certificateTypesPending]);
 
     const onChange = useCallback(
         (next: RequestAttributeAuthoringFormValues) => {
@@ -137,13 +140,19 @@ export default function RaProfileRequestAttributesWidget({
                         <Link className="text-brand hover:text-brand-hover underline" to="/settings?tab=request-attributes">
                             platform settings
                         </Link>{' '}
-                        will be used instead, resolving to:
+                        will be used instead{raProfileEnabled ? ', resolving to:' : '.'}
                     </p>
-                    <ResolvedRequestAttributesPreview
-                        descriptors={resolvedSet}
-                        isFetching={isFetchingResolvedSet}
-                        fetchFailed={!!resolvedSetError}
-                    />
+                    {raProfileEnabled ? (
+                        <ResolvedRequestAttributesPreview
+                            descriptors={resolvedSet}
+                            isFetching={isFetchingResolvedSet}
+                            fetchFailed={!!resolvedSetError}
+                        />
+                    ) : (
+                        <p className="text-sm text-content-subtle" data-testid="request-attributes-disabled-profile-note">
+                            The resolved set is shown once the RA profile is enabled.
+                        </p>
+                    )}
                 </div>
             )}
             <RequestAttributeAuthoringEditor

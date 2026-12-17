@@ -232,6 +232,27 @@ test.describe('RaProfileDetail protocol activation by certificate type', () => {
         await expect(dialogActivate).toBeDisabled();
     });
 
+    for (const { name, disabledProfile, requests } of [
+        { name: 'an enabled', disabledProfile: false, requests: 1 },
+        { name: 'a disabled', disabledProfile: true, requests: 0 },
+    ]) {
+        test(`asks for the resolved request attributes of ${name} profile only when it is enabled`, async ({ mount, page }) => {
+            const actions: { type: string }[] = [];
+            await mount(
+                <RaProfileDetailWithStore
+                    disabledProfile={disabledProfile}
+                    certificateTypes={[CertificateType.X509]}
+                    onAction={(action) => actions.push(action)}
+                />,
+            );
+
+            await page.getByRole('tab', { name: 'Attributes' }).click();
+            await expect(page.getByTestId('request-attributes-platform-default-note')).toBeVisible();
+
+            await expect.poll(() => actions.filter((action) => action.type === 'certificates/getCsrAttributes').length).toBe(requests);
+        });
+    }
+
     test('asks for the certificate types of the authority when the page opens', async ({ mount }) => {
         const actions: { type: string; payload?: unknown }[] = [];
         await mount(<RaProfileDetailWithStore onAction={(action) => actions.push(action)} />);
