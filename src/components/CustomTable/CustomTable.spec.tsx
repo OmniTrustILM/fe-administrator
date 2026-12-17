@@ -37,6 +37,31 @@ test.describe('CustomTable', () => {
         await expect(table).toBeVisible();
     });
 
+    test('keeps Enter in the search field from submitting the surrounding form', async ({ mount, page }) => {
+        const component = await mount(
+            withProviders(
+                <form>
+                    <CustomTable headers={mockHeaders} data={mockData} canSearch={true} />
+                    <button type="submit">Save</button>
+                </form>,
+            ),
+        );
+        await page.evaluate(() => {
+            (window as unknown as { submitted: boolean }).submitted = false;
+            document.addEventListener('submit', (event) => {
+                event.preventDefault();
+                (window as unknown as { submitted: boolean }).submitted = true;
+            });
+        });
+
+        await component.getByRole('textbox', { name: 'Search' }).fill('John');
+        await component.getByRole('textbox', { name: 'Search' }).press('Enter');
+
+        expect(await page.evaluate(() => (window as unknown as { submitted: boolean }).submitted)).toBe(false);
+        await component.getByRole('button', { name: 'Save' }).click();
+        expect(await page.evaluate(() => (window as unknown as { submitted: boolean }).submitted)).toBe(true);
+    });
+
     test('should render search input when canSearch is true', async ({ mount }) => {
         const component = await mount(withProviders(<CustomTable headers={mockHeaders} data={mockData} canSearch={true} />));
 

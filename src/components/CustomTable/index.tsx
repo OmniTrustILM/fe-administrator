@@ -912,6 +912,9 @@ function CustomTable({
                                     placeholder="Search"
                                     value={searchKey}
                                     onChange={(event) => setSearchKey(event.target.value)}
+                                    onKeyDown={(event) => {
+                                        if (event.key === 'Enter') event.preventDefault();
+                                    }}
                                     type="text"
                                     disabled={disableSearchControls}
                                     className="peer py-2.5 sm:py-3 ps-10 pe-4 block w-full border-outline rounded-lg sm:text-sm focus:border-brand focus:ring-brand disabled:opacity-50 disabled:pointer-events-none bg-surface-raised text-content placeholder-content-hint"

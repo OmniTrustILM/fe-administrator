@@ -192,6 +192,7 @@ describe('listLocations epic', () => {
         );
 
         expect(emitted).toEqual([
+            slice.actions.listLocationsFailure(),
             pagingActions.listFailure(EntityType.LOCATION),
             userInterfaceActions.insertWidgetLock(err, LockWidgetNameEnum.LocationsStore),
         ]);

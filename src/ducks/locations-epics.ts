@@ -62,6 +62,7 @@ const listLocations: AppEpic = (action$, state, deps) => {
                 ),
                 catchError((error) =>
                     of(
+                        slice.actions.listLocationsFailure(),
                         pagingActions.listFailure(EntityType.LOCATION),
                         userInterfaceActions.insertWidgetLock(error, LockWidgetNameEnum.LocationsStore),
                     ),

@@ -31,13 +31,27 @@ test.describe('CertificateDetail — permission-aware loading', () => {
         await expect(page.getByTestId('dispatched')).toContainText('locations/listAllLocations');
     });
 
-    test('skips listing the locations again when the Locations tab opens while a list is still running', async ({ mount, page }) => {
-        await mount(<CertificateDetailWithStore allowedListings={[Resource.Certificates, Resource.Locations]} locationListPending />);
+    test('skips listing every location again when the Locations tab opens while that list is still running', async ({ mount, page }) => {
+        await mount(
+            <CertificateDetailWithStore
+                allowedListings={[Resource.Certificates, Resource.Locations]}
+                locationListPending
+                allLocationsPending
+            />,
+        );
 
         await page.getByRole('tab', { name: 'Locations' }).click();
 
         await expect(page.getByRole('tab', { name: 'Locations' })).toHaveAttribute('aria-selected', 'true');
         await expect(page.getByTestId('dispatched')).not.toContainText('locations/listAllLocations');
+    });
+
+    test('lists every location when the Locations tab opens while a single page is still being listed', async ({ mount, page }) => {
+        await mount(<CertificateDetailWithStore allowedListings={[Resource.Certificates, Resource.Locations]} locationListPending />);
+
+        await page.getByRole('tab', { name: 'Locations' }).click();
+
+        await expect(page.getByTestId('dispatched')).toContainText('locations/listAllLocations');
     });
 
     test('hides the Locations tab and skips the locations request without locations list', async ({ mount, page }) => {
@@ -191,7 +205,7 @@ test.describe('CertificateDetail — permission to change each location', () => 
             .getByRole('checkbox')
             .check();
 
-    test('offers a location past the first ten in the push dialog', async ({ mount, page }) => {
+    const openPushDialogWithTwelveLocations = async (mount: (component: React.JSX.Element) => Promise<unknown>, page: Page) => {
         const many = Array.from({ length: 12 }, (_, index) =>
             location(`many-${index + 1}`, `Pushable ${String(index + 1).padStart(2, '0')}`),
         );
@@ -206,7 +220,11 @@ test.describe('CertificateDetail — permission to change each location', () => 
         );
         await page.getByRole('tab', { name: 'Locations' }).click();
         await page.getByTestId('plus-button').click();
-        const dialog = page.getByRole('dialog');
+        return page.getByRole('dialog');
+    };
+
+    test('offers a location past the first ten in the push dialog', async ({ mount, page }) => {
+        const dialog = await openPushDialogWithTwelveLocations(mount, page);
         await expect(dialog.getByRole('row', { name: /Pushable 01/ })).toBeVisible();
 
         await dialog.getByRole('button', { name: 'Next' }).click();
@@ -215,21 +233,7 @@ test.describe('CertificateDetail — permission to change each location', () => 
     });
 
     test('finds a location on a later page of the push dialog by searching', async ({ mount, page }) => {
-        const many = Array.from({ length: 12 }, (_, index) =>
-            location(`many-${index + 1}`, `Pushable ${String(index + 1).padStart(2, '0')}`),
-        );
-        await mount(
-            <CertificateDetailWithStore
-                allowedListings={listings}
-                allowedActions={[ResourceAction.Detail]}
-                certificateLocations={certificateLocations}
-                pushableLocations={many}
-                locationAnswers={Object.fromEntries(many.map(({ uuid }: { uuid: string }) => [uuid, [ResourceAction.Update]]))}
-            />,
-        );
-        await page.getByRole('tab', { name: 'Locations' }).click();
-        await page.getByTestId('plus-button').click();
-        const dialog = page.getByRole('dialog');
+        const dialog = await openPushDialogWithTwelveLocations(mount, page);
 
         await dialog.getByRole('textbox', { name: 'Search' }).fill('Pushable 12');
 

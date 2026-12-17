@@ -219,6 +219,7 @@ export default function CertificateDetail() {
     const locations = useSelector(locationSelectors.locations);
     const isFetchingLocationList = useSelector(pagingSelectors.isFetchingList(EntityType.LOCATION));
     const isFetchingLocations = useSelector(selectors.isFetchingLocations);
+    const isFetchingAllLocations = useSelector(locationSelectors.isFetchingAllLocations);
     const locationListFailed = useSelector((state: AppState) =>
         userInterfaceSelectors.selectWidgetLocks(state).some((lock) => lock.widgetName === LockWidgetNameEnum.LocationsStore),
     );
@@ -1432,7 +1433,7 @@ export default function CertificateDetail() {
                             title: 'Locations',
                             hidden: !mayListLocations,
                             onClick: () => {
-                                if (id && mayListLocations && !isFetchingLocationList) dispatch(locationActions.listAllLocations());
+                                if (id && mayListLocations && !isFetchingAllLocations) dispatch(locationActions.listAllLocations());
                             },
                             content: (
                                 <Widget

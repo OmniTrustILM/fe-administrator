@@ -41,8 +41,10 @@ type Props = Readonly<{
     chainRequestPending?: boolean;
     /** The request for the locations to push to failed, which leaves the lock its epic inserts. */
     locationListFailed?: boolean;
-    /** The request for the locations to push to is still in flight. */
+    /** A location list request is still in flight. */
     locationListPending?: boolean;
+    /** The request for every location is still in flight. */
+    allLocationsPending?: boolean;
     /** The certificate's own locations are being requested again. */
     certificateLocationsPending?: boolean;
 }>;
@@ -105,6 +107,7 @@ export default function CertificateDetailWithStore({
     chainRequestPending,
     locationListFailed = false,
     locationListPending = false,
+    allLocationsPending = false,
     certificateLocationsPending = false,
 }: Props) {
     const preloadedState = useMemo(
@@ -123,7 +126,7 @@ export default function CertificateDetailWithStore({
                 ...(certificateLocationsPending && { isFetchingLocations: true }),
                 ...(successorCertificates && { certificateRelations: { predecessorCertificates: [], successorCertificates } }),
             },
-            locations: { ...locationsInitialState, locations: pushableLocations ?? [] },
+            locations: { ...locationsInitialState, locations: pushableLocations ?? [], isFetchingAllLocations: allLocationsPending },
             pagings: {
                 pagings: locationListPending ? [{ entity: EntityType.LOCATION, paging: { isFetchingList: true } }] : [],
             },
@@ -160,6 +163,7 @@ export default function CertificateDetailWithStore({
             chainRequestPending,
             locationListFailed,
             locationListPending,
+            allLocationsPending,
             certificateLocationsPending,
         ],
     );
