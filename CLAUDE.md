@@ -42,8 +42,9 @@ npx playwright test -c playwright-ct.config.ts src/components/MyComponent.spec.t
 **Writing component tests:**
 
 - CT runs no epics, and a store built in the Node test body never reaches the browser. Preload
-  through a `*WithStore.tsx` wrapper that creates the store once:
-  `useState(() => createMockStore(preloadedState))`.
+  through a `*WithStore.tsx` wrapper that creates the store once
+  (`useState(() => createMockStore(preloadedState))`): a store rebuilt on every render drops state the
+  test has dispatched into it.
 - Most reducers in `ducks/test-reducers.ts` are stubs. For a slice's real reducer, build one with
   `overlaySliceReducer` (`utils/test-helpers.tsx`) at module scope and pass it to `useRecordingStore`
   with a stable preload. The store rebuilds on any identity change, and the preload merges only at
