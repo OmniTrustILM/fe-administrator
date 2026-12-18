@@ -75,7 +75,7 @@ function platformBanner(platform: TrustedCertificatePlatformModel | undefined, r
         const since = sync.lastSuccessfulCheckAt
             ? ` since ${dateFormatter(sync.lastSuccessfulCheckAt)} (${sinceNow(sync.lastSuccessfulCheckAt)})`
             : '';
-        return `Platform unreachable${since}. Changes are stored and applied once the platform answers.`;
+        return `Platform unreachable${since}. Platform states show Unknown until it answers; then send what it missed with the Re-apply and Retry links on the rows.`;
     }
     if (rows.some((row) => row.platformState === TrustedCertificatePlatformState.Unknown)) {
         return 'The platform does not report the state of trusted certificates yet.';

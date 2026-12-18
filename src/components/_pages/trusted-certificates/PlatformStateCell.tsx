@@ -11,7 +11,12 @@ type Props = {
     canUpdate: boolean;
 };
 
-const REAPPLY_STATES = new Set([TrustedCertificatePlatformState.Failed, TrustedCertificatePlatformState.Missing]);
+// The states Core re-applies, apart from Removal Failed, which offers Retry instead.
+const REAPPLY_STATES = new Set([
+    TrustedCertificatePlatformState.Pending,
+    TrustedCertificatePlatformState.Failed,
+    TrustedCertificatePlatformState.Missing,
+]);
 // A failure's reason is shown on the row, so it reads on touch. An unknown state is no failure: the page banner explains
 // it, and its message stays on hover.
 const PROBLEM_STATES = new Set([

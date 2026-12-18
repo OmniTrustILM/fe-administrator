@@ -141,7 +141,13 @@ test.describe('TrustedCertificatesList', () => {
         };
         await mount(<TrustedCertificateListWithStore platform={unreachable} rows={[]} trustActions={ALL} />);
 
-        await expect(page.getByTestId('trusted-certificates-platform-banner')).toContainText('Platform unreachable since');
+        const banner = page.getByTestId('trusted-certificates-platform-banner');
+        await expect(banner).toContainText('Platform unreachable since');
+        // Core marks platform rows Unknown while it cannot reach the platform and resends nothing on its own afterwards.
+        await expect(banner).toContainText(
+            'Platform states show Unknown until it answers; then send what it missed with the Re-apply and Retry links on the rows.',
+        );
+        await expect(banner).not.toContainText('applied once the platform answers');
     });
 
     test('shows Retry on a removal-failed row without purposes', async ({ mount, page }) => {
@@ -177,6 +183,21 @@ test.describe('TrustedCertificatesList', () => {
         );
         await expect(page.getByTestId('trusted-certificates-expiry-tc-2')).toHaveCount(0);
         await expect(page.getByTestId('trusted-certificates-reapply-tc-2')).toBeVisible();
+        await page.getByTestId('trusted-certificates-reapply-tc-1').click();
+
+        expect(await dispatchedOf(page, 'applyTrustedCertificates')).toEqual([{ request: { uuids: ['tc-1'] } }]);
+    });
+
+    test('shows Re-apply on a pending row, which Core re-applies too', async ({ mount, page }) => {
+        const pending = row('tc-1', {
+            purposes: [TrustedCertificatePurpose.Platform],
+            platformState: TrustedCertificatePlatformState.Pending,
+            platformStateMessage: 'Stored, not yet applied by the platform',
+        });
+        await mount(<TrustedCertificateListWithStore platform={saas} rows={[pending]} trustActions={[ResourceAction.Update]} />);
+
+        await expect(page.getByTestId('trusted-certificates-platform-state-tc-1')).toHaveText('Pending');
+        await expect(page.getByTestId('trusted-certificates-platform-reason-tc-1')).toHaveCount(0);
         await page.getByTestId('trusted-certificates-reapply-tc-1').click();
 
         expect(await dispatchedOf(page, 'applyTrustedCertificates')).toEqual([{ request: { uuids: ['tc-1'] } }]);
@@ -700,7 +721,7 @@ test.describe('TrustedCertificatesList', () => {
             await expect(page.getByRole('columnheader', { name: 'Platform state' })).toHaveCount(0);
             await expect(
                 page.getByText(
-                    'Platform trust comes from the deployment configuration and cannot be changed here. Change it in your Helm values or the Platform resource; it applies at the next start.',
+                    'Platform trust comes from the deployment configuration and cannot be changed here. Change it in your Helm values, the Platform resource or the appliance menu; it applies at the next start.',
                 ),
             ).toBeVisible();
             await expect(page.getByTestId('trusted-certificates-deployment-sync-banner')).toHaveCount(0);
@@ -740,7 +761,7 @@ test.describe('TrustedCertificatesList', () => {
             await expect(platformBox).toBeChecked();
             await expect(platformBox).toBeDisabled();
             await expect(dialog.getByTestId('trusted-certificates-purpose-platform-deployment-hint')).toContainText(
-                'Change it in your Helm values or the Platform resource',
+                'Change it in your Helm values, the Platform resource or the appliance menu',
             );
             await expect(dialog.locator('#trusted-certificates-purpose-platform-consequence')).not.toContainText('one deployment');
             await expect(dialog).toContainText('Sets Validation on every selected certificate.');
@@ -832,7 +853,7 @@ test.describe('TrustedCertificatesList', () => {
             await expect(remove).toBeDisabled();
             await remove.hover();
             await expect(page.getByRole('tooltip')).toHaveText(
-                'Platform trust is set in the deployment configuration. Change it in your Helm values or the Platform resource; it applies at the next start.',
+                'Platform trust is set in the deployment configuration. Change it in your Helm values, the Platform resource or the appliance menu; it applies at the next start.',
             );
 
             await tick(page, 'tc-3');
