@@ -1,14 +1,12 @@
-import { configureStore } from '@reduxjs/toolkit';
 import { act } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
 import { Provider } from 'react-redux';
 import { MemoryRouter } from 'react-router';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { actions as acmeActions } from 'ducks/acme-profiles';
 import { actions as raActions, selectors as raSelectors } from 'ducks/ra-profiles';
-import { reducers } from 'ducks/reducers';
 
+import { createReducerStore, mountRootForEachTest } from 'components/_pages/formSpecHarness';
 import AcmeProfileForm from './index';
 
 // @ts-expect-error test env flag
@@ -25,31 +23,12 @@ const profile = {
     customAttributes: [],
 };
 
-function createStore() {
-    return configureStore({
-        reducer: reducers,
-        middleware: (getDefaultMiddleware) => getDefaultMiddleware({ serializableCheck: false, immutableCheck: false }),
-    });
-}
-
 describe('AcmeProfileForm (edit mode)', () => {
-    let root: Root;
-    let container: HTMLDivElement;
+    const mounted = mountRootForEachTest();
 
-    beforeEach(() => {
-        container = document.createElement('div');
-        document.body.appendChild(container);
-        root = createRoot(container);
-    });
-
-    afterEach(() => {
-        act(() => root.unmount());
-        container.remove();
-    });
-
-    async function renderForm(store: ReturnType<typeof createStore>, beforeDetail: () => void = () => {}) {
+    async function renderForm(store: ReturnType<typeof createReducerStore>, beforeDetail: () => void = () => {}) {
         await act(async () => {
-            root.render(
+            mounted.root.render(
                 <Provider store={store}>
                     <MemoryRouter initialEntries={['/']}>
                         <AcmeProfileForm acmeProfileId="acme-1" />
@@ -65,7 +44,7 @@ describe('AcmeProfileForm (edit mode)', () => {
     }
 
     it('drops attribute descriptors left from another RA profile when its own has no authority', async () => {
-        const store = createStore();
+        const store = createReducerStore();
         const leftover = [{ uuid: 'attr-1', name: 'leftover' }] as any;
 
         // Seeded once the form is up, so clearing on mount alone would not remove them.
