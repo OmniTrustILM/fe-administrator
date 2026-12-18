@@ -6,10 +6,12 @@ type Props = Readonly<{
     filterLabel?: string;
     onRemoveValue?: (index: number) => void;
     /**
-     * The chip whose remove button takes focus, clamped to the last one. Held by the host rather than here, because a
-     * busy host unmounts its chips mid-save and they must place focus when they mount again.
+     * The chip whose remove button takes focus, clamped to the last one, unless focus has since moved to another control.
+     * Held by the host rather than here, because a busy host unmounts its chips mid-save and they must place focus when
+     * they mount again.
      */
     focusIndex?: number;
+    /** Called once the focusIndex request is consumed, whether or not focus moved to the chip. */
     onFocusPlaced?: () => void;
 }>;
 
@@ -32,7 +34,12 @@ function FilterValueChips({ values, filterLabel, onRemoveValue, focusIndex, onFo
         if (focusIndex === undefined) return;
         const buttons = containerRef.current?.querySelectorAll('button');
         if (!buttons?.length) return;
-        buttons[Math.min(focusIndex, buttons.length - 1)].focus();
+        const active = document.activeElement;
+        // A slow save brings the chips back after the user may have moved on, so focus moves only if it was lost or is
+        // still on a chip. The request is consumed either way.
+        if (!active || active === document.body || containerRef.current?.contains(active)) {
+            buttons[Math.min(focusIndex, buttons.length - 1)].focus();
+        }
         onFocusPlaced?.();
     }, [focusIndex, values, onFocusPlaced]);
 
