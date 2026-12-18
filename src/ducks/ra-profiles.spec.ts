@@ -46,16 +46,18 @@ describe('raProfiles slice', () => {
 
     test('clearIssuanceAttributesDescriptors and clearRevocationAttributesDescriptors', () => {
         let next = reducer(
-            { ...initialState, issuanceAttributesDescriptors: [{ uuid: 'd-1' } as any] },
+            { ...initialState, issuanceAttributesDescriptors: [{ uuid: 'd-1' } as any], isFetchingIssuanceAttributes: true },
             actions.clearIssuanceAttributesDescriptors(),
         );
         expect(next.issuanceAttributesDescriptors).toBeUndefined();
+        expect(next.isFetchingIssuanceAttributes).toBe(false);
 
         next = reducer(
-            { ...initialState, revocationAttributesDescriptors: [{ uuid: 'd-1' } as any] },
+            { ...initialState, revocationAttributesDescriptors: [{ uuid: 'd-1' } as any], isFetchingRevocationAttributes: true },
             actions.clearRevocationAttributesDescriptors(),
         );
         expect(next.revocationAttributesDescriptors).toBeUndefined();
+        expect(next.isFetchingRevocationAttributes).toBe(false);
     });
 
     test('listRaProfiles / success / failure', () => {

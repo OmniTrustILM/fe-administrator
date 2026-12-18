@@ -398,3 +398,33 @@ describe('ra-profiles certificate types epic', () => {
         expect(emitted).toEqual([]);
     });
 });
+
+describe('attribute descriptor lookups', () => {
+    test.each([
+        {
+            epic: 'listIssuanceAttributeDescriptors',
+            client: 'listRaProfileIssueCertificateAttributes',
+            lookup: raProfilesActions.listIssuanceAttributeDescriptors({ authorityUuid: 'auth-1', uuid: 'ra-1' }),
+            clear: raProfilesActions.clearIssuanceAttributesDescriptors(),
+        },
+        {
+            epic: 'listRevocationAttributeDescriptors',
+            client: 'listRaProfileRevokeCertificateAttributes',
+            lookup: raProfilesActions.listRevocationAttributeDescriptors({ authorityUuid: 'auth-1', uuid: 'ra-1' }),
+            clear: raProfilesActions.clearRevocationAttributesDescriptors(),
+        },
+    ])('$epic drops an answer that arrives after its descriptors were cleared', ({ epic, client, lookup, clear }) => {
+        const action$ = new Subject<UnknownAction>();
+        const answer$ = new Subject<any>();
+        const emitted: UnknownAction[] = [];
+        selectEpic(epic)(action$, of({}) as any, { apiClients: { raProfiles: { [client]: () => answer$ } } } as any).subscribe((action) =>
+            emitted.push(action),
+        );
+        action$.next(lookup);
+
+        action$.next(clear);
+        answer$.next([]);
+
+        expect(emitted).toEqual([]);
+    });
+});

@@ -13,6 +13,7 @@ import type { WidgetButtonProps } from 'components/WidgetButtons';
 import { LockWidgetNameEnum } from 'types/user-interface';
 import { acmeAccountStatus } from '../acmeAccountStatus';
 import Badge from 'components/Badge';
+import { raProfileDetailPath } from 'utils/ra-profile-route';
 
 export default function AcmeAccountList() {
     const dispatch = useDispatch();
@@ -159,10 +160,7 @@ export default function AcmeAccountList() {
                         ),
 
                         acmeAccount.raProfile ? (
-                            <Link
-                                key="raprofile"
-                                to={`../raprofiles/detail/${acmeAccount?.raProfile.authorityInstanceUuid}/${acmeAccount?.raProfile.uuid}`}
-                            >
+                            <Link key="raprofile" to={`../${raProfileDetailPath(acmeAccount.raProfile)}`}>
                                 {acmeAccount.raProfile.name ?? 'Unassigned'}
                             </Link>
                         ) : (

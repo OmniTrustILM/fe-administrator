@@ -164,10 +164,12 @@ export const slice = createSlice({
 
         clearIssuanceAttributesDescriptors: (state, action: PayloadAction<void>) => {
             state.issuanceAttributesDescriptors = undefined;
+            state.isFetchingIssuanceAttributes = false;
         },
 
         clearRevocationAttributesDescriptors: (state, action: PayloadAction<void>) => {
             state.revocationAttributesDescriptors = undefined;
+            state.isFetchingRevocationAttributes = false;
         },
 
         listRaProfiles: (state, action: PayloadAction<void>) => {
