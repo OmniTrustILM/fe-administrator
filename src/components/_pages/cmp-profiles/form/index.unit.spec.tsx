@@ -56,7 +56,7 @@ describe('CmpProfileForm challenge source', () => {
         vi.clearAllMocks();
     });
 
-    async function renderForm(store: ReturnType<typeof createStore>, cmpProfile: any = profile) {
+    async function renderForm(store: ReturnType<typeof createStore>, cmpProfile: any = profile, beforeDetail: () => void = () => {}) {
         await act(async () => {
             root.render(
                 <Provider store={store}>
@@ -66,6 +66,7 @@ describe('CmpProfileForm challenge source', () => {
                 </Provider>,
             );
         });
+        await act(async () => beforeDetail());
         await act(async () => {
             store.dispatch(cmpActions.getCmpProfileSuccess({ cmpProfile }));
             store.dispatch(userActions.listSuccess({ users: [user] as any }));
@@ -322,11 +323,13 @@ describe('CmpProfileForm challenge source', () => {
     it('drops attribute descriptors left from another RA profile when its own has no authority', async () => {
         const store = createStore();
         const leftover = [{ uuid: 'attr-1', name: 'leftover' }] as any;
-        store.dispatch(raActions.listIssuanceAttributesDescriptorsSuccess({ uuid: 'ra-other', attributesDescriptors: leftover }));
-        store.dispatch(raActions.listRevocationAttributeDescriptorsSuccess({ uuid: 'ra-other', attributesDescriptors: leftover }));
         const raProfileWithoutAuthority = { uuid: 'ra-1', name: 'ra-one', enabled: true };
 
-        await renderForm(store, { ...profile, raProfile: raProfileWithoutAuthority });
+        // Seeded once the form is up, so clearing on mount alone would not remove them.
+        await renderForm(store, { ...profile, raProfile: raProfileWithoutAuthority }, () => {
+            store.dispatch(raActions.listIssuanceAttributesDescriptorsSuccess({ uuid: 'ra-other', attributesDescriptors: leftover }));
+            store.dispatch(raActions.listRevocationAttributeDescriptorsSuccess({ uuid: 'ra-other', attributesDescriptors: leftover }));
+        });
 
         expect(raSelectors.issuanceAttributes(store.getState())).toBeUndefined();
         expect(raSelectors.revocationAttributes(store.getState())).toBeUndefined();
@@ -352,5 +355,50 @@ describe('CmpProfileForm challenge source', () => {
         expect(update.payload.updateCmpRequest.raProfileUuid).toBe('ra-2');
         expect(update.payload.updateCmpRequest.issueCertificateAttributes).toEqual([]);
         expect(update.payload.updateCmpRequest.revokeCertificateAttributes).toEqual([]);
+    });
+
+    const updateButton = () => container.querySelector('button[type="submit"]') as HTMLButtonElement;
+
+    async function changeDescription(value: string) {
+        const input = container.querySelector('#description') as HTMLInputElement | HTMLTextAreaElement;
+        const prototype = input instanceof HTMLTextAreaElement ? window.HTMLTextAreaElement.prototype : window.HTMLInputElement.prototype;
+        const setValue = Object.getOwnPropertyDescriptor(prototype, 'value')!.set!;
+        await act(async () => {
+            setValue.call(input, value);
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+        await act(async () => {});
+    }
+
+    it('keeps Update disabled until both attribute descriptor lists of its RA profile arrive', async () => {
+        const store = createStore();
+        const raProfileOnAuthority = { uuid: 'ra-1', name: 'ra-on-authority', enabled: true, authorityInstanceUuid: 'authority-1' };
+        await renderForm(store, { ...profile, raProfile: raProfileOnAuthority });
+        await changeDescription('changed');
+
+        expect(updateButton().disabled).toBe(true);
+        await act(async () => {
+            store.dispatch(raActions.listIssuanceAttributesDescriptorsSuccess({ uuid: 'ra-1', attributesDescriptors: [] }));
+        });
+        expect(updateButton().disabled).toBe(true);
+        await act(async () => {
+            store.dispatch(raActions.listRevocationAttributeDescriptorsSuccess({ uuid: 'ra-1', attributesDescriptors: [] }));
+        });
+
+        expect(updateButton().disabled).toBe(false);
+    });
+
+    it('keeps Update disabled when an attribute descriptor list of its RA profile fails to load', async () => {
+        const store = createStore();
+        const raProfileOnAuthority = { uuid: 'ra-1', name: 'ra-on-authority', enabled: true, authorityInstanceUuid: 'authority-1' };
+        await renderForm(store, { ...profile, raProfile: raProfileOnAuthority });
+        await changeDescription('changed');
+
+        await act(async () => {
+            store.dispatch(raActions.listIssuanceAttributesDescriptorsSuccess({ uuid: 'ra-1', attributesDescriptors: [] }));
+            store.dispatch(raActions.listRevocationAttributeDescriptorsFailure({ error: 'boom' }));
+        });
+
+        expect(updateButton().disabled).toBe(true);
     });
 });

@@ -73,7 +73,12 @@ describe('ScepProfileForm (edit mode)', () => {
         vi.clearAllMocks();
     });
 
-    async function renderForm(store: ReturnType<typeof createStore>, scepProfile: any = profile, caCertificates: any[] = [caCert]) {
+    async function renderForm(
+        store: ReturnType<typeof createStore>,
+        scepProfile: any = profile,
+        caCertificates: any[] = [caCert],
+        beforeDetail: () => void = () => {},
+    ) {
         await act(async () => {
             root.render(
                 <Provider store={store}>
@@ -83,6 +88,7 @@ describe('ScepProfileForm (edit mode)', () => {
                 </Provider>,
             );
         });
+        await act(async () => beforeDetail());
         await act(async () => {
             store.dispatch(scepActions.getScepProfileSuccess({ scepProfile }));
             store.dispatch(raActions.listRaProfilesSuccess({ raProfiles: [raProfile] as any }));
@@ -288,12 +294,59 @@ describe('ScepProfileForm (edit mode)', () => {
 
     it('drops issue attribute descriptors left from another RA profile when its own has no authority', async () => {
         const store = createStore();
-        store.dispatch(
-            raActions.listIssuanceAttributesDescriptorsSuccess({ uuid: 'ra-other', attributesDescriptors: [descriptor] as any }),
-        );
 
-        await renderForm(store, { ...profile, raProfile });
+        // Seeded once the form is up, so clearing on mount alone would not remove them.
+        await renderForm(store, { ...profile, raProfile }, [caCert], () => {
+            store.dispatch(
+                raActions.listIssuanceAttributesDescriptorsSuccess({ uuid: 'ra-other', attributesDescriptors: [descriptor] as any }),
+            );
+        });
 
         expect(raSelectors.issuanceAttributes(store.getState())).toBeUndefined();
+    });
+
+    it('keeps Update disabled until the issue attribute descriptors of its RA profile arrive', async () => {
+        const store = createStore();
+        await renderForm(store, { ...profile, raProfile: { ...raProfile, authorityInstanceUuid: 'authority-1' } });
+        await changeCustomAttribute('changed-value');
+
+        expect(submitButton().disabled).toBe(true);
+        await act(async () => {
+            store.dispatch(raActions.listIssuanceAttributesDescriptorsSuccess({ uuid: 'ra-1', attributesDescriptors: [] }));
+        });
+
+        expect(submitButton().disabled).toBe(false);
+    });
+
+    it('keeps Update disabled when the issue attribute descriptors of its RA profile fail to load', async () => {
+        const store = createStore();
+        await renderForm(store, { ...profile, raProfile: { ...raProfile, authorityInstanceUuid: 'authority-1' } });
+        await changeCustomAttribute('changed-value');
+
+        await act(async () => {
+            store.dispatch(raActions.listIssuanceAttributesFailure({ error: 'boom' }));
+        });
+
+        expect(submitButton().disabled).toBe(true);
+    });
+
+    it('keeps the default RA profile on Update when the RA profile list does not contain it', async () => {
+        const store = createStore();
+        const dispatched: unknown[] = [];
+        const originalDispatch = store.dispatch;
+        (store as any).dispatch = (action: any) => {
+            dispatched.push(action);
+            return originalDispatch(action);
+        };
+        await renderForm(store, { ...profile, raProfile: { uuid: 'ra-unlisted', name: 'ra-unlisted', enabled: true } });
+        await changeCustomAttribute('changed-value');
+
+        await act(async () => {
+            submitButton().click();
+        });
+        await act(async () => {});
+
+        const update = dispatched.find((a: any) => a.type === scepActions.updateScepProfile.type) as any;
+        expect(update.payload.updateScepRequest.raProfileUuid).toBe('ra-unlisted');
     });
 });

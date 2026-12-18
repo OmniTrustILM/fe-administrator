@@ -47,7 +47,7 @@ describe('AcmeProfileForm (edit mode)', () => {
         container.remove();
     });
 
-    async function renderForm(store: ReturnType<typeof createStore>) {
+    async function renderForm(store: ReturnType<typeof createStore>, beforeDetail: () => void = () => {}) {
         await act(async () => {
             root.render(
                 <Provider store={store}>
@@ -57,6 +57,7 @@ describe('AcmeProfileForm (edit mode)', () => {
                 </Provider>,
             );
         });
+        await act(async () => beforeDetail());
         await act(async () => {
             store.dispatch(acmeActions.getAcmeProfileSuccess({ acmeProfile: profile as any }));
         });
@@ -66,10 +67,12 @@ describe('AcmeProfileForm (edit mode)', () => {
     it('drops attribute descriptors left from another RA profile when its own has no authority', async () => {
         const store = createStore();
         const leftover = [{ uuid: 'attr-1', name: 'leftover' }] as any;
-        store.dispatch(raActions.listIssuanceAttributesDescriptorsSuccess({ uuid: 'ra-other', attributesDescriptors: leftover }));
-        store.dispatch(raActions.listRevocationAttributeDescriptorsSuccess({ uuid: 'ra-other', attributesDescriptors: leftover }));
 
-        await renderForm(store);
+        // Seeded once the form is up, so clearing on mount alone would not remove them.
+        await renderForm(store, () => {
+            store.dispatch(raActions.listIssuanceAttributesDescriptorsSuccess({ uuid: 'ra-other', attributesDescriptors: leftover }));
+            store.dispatch(raActions.listRevocationAttributeDescriptorsSuccess({ uuid: 'ra-other', attributesDescriptors: leftover }));
+        });
 
         expect(raSelectors.issuanceAttributes(store.getState())).toBeUndefined();
         expect(raSelectors.revocationAttributes(store.getState())).toBeUndefined();

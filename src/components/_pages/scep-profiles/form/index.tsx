@@ -146,14 +146,18 @@ export default function ScepProfileForm({ scepProfileId, onCancel, onSuccess }: 
         }
     }, [dispatch, raProfile]);
 
-    const optionsForRaProfiles = useMemo(
-        () =>
-            raProfiles.map((raProfile) => ({
-                value: raProfile.uuid,
-                label: raProfile.name,
-            })),
-        [raProfiles],
-    );
+    // The profile's own RA profile stays an option while the list is loading, has failed or does not contain it.
+    const optionsForRaProfiles = useMemo(() => {
+        const options = raProfiles.map((raProfile) => ({
+            value: raProfile.uuid,
+            label: raProfile.name,
+        }));
+        const stored = editMode ? scepProfileSelector?.raProfile : undefined;
+        if (stored && !options.some((option) => option.value === stored.uuid)) {
+            options.push({ value: stored.uuid, label: stored.name });
+        }
+        return options;
+    }, [raProfiles, editMode, scepProfileSelector?.raProfile]);
 
     const defaultValues = useMemo(() => {
         const initialAssociatedAttributes = mapProfileAttribute(
@@ -187,9 +191,7 @@ export default function ScepProfileForm({ scepProfileId, onCancel, onSuccess }: 
             intuneApplicationId: editMode ? (scepProfileSelector?.intuneApplicationId ?? '') : '',
             intuneApplicationKey: '',
             challengePassword: '',
-            raProfile: editMode
-                ? (optionsForRaProfiles.find((raProfile) => raProfile.value === scepProfileSelector?.raProfile?.uuid)?.value ?? '')
-                : '',
+            raProfile: editMode ? (scepProfileSelector?.raProfile?.uuid ?? '') : '',
             certificate: editMode && scepProfileSelector?.caCertificate ? scepProfileSelector.caCertificate.uuid : '',
             owner: editMode ? buildOwner(userOptions, scepProfileSelector?.certificateAssociations?.ownerUuid)?.value || '' : '',
             groups: editMode ? buildGroups(groupOptions, scepProfileSelector?.certificateAssociations?.groupUuids) : [],
@@ -197,7 +199,7 @@ export default function ScepProfileForm({ scepProfileId, onCancel, onSuccess }: 
             ...transformedInitialAssociatedAttributes,
             ...transformedInitialCustomAttributes,
         };
-    }, [editMode, scepProfileSelector, optionsForRaProfiles, userOptions, groupOptions, multipleResourceCustomAttributes, scepProfile]);
+    }, [editMode, scepProfileSelector, userOptions, groupOptions, multipleResourceCustomAttributes, scepProfile]);
 
     const methods = useForm<FormValues>({
         defaultValues,
@@ -328,7 +330,8 @@ export default function ScepProfileForm({ scepProfileId, onCancel, onSuccess }: 
                 return;
             }
 
-            setRaProfile(raProfiles.find((p) => p.uuid === value));
+            const stored = scepProfileSelector?.raProfile;
+            setRaProfile(raProfiles.find((p) => p.uuid === value) ?? (stored?.uuid === value ? stored : undefined));
 
             if (scepProfile) {
                 setScepProfile({
@@ -337,7 +340,7 @@ export default function ScepProfileForm({ scepProfileId, onCancel, onSuccess }: 
                 });
             }
         },
-        [dispatch, raProfiles, scepProfile, getValues, setValue],
+        [dispatch, raProfiles, scepProfile, scepProfileSelector?.raProfile, getValues, setValue],
     );
 
     const renderCertificateAssociatedAttributesEditor = useAttributeEditor({
@@ -354,7 +357,7 @@ export default function ScepProfileForm({ scepProfileId, onCancel, onSuccess }: 
 
     // Reset form values when scepProfile is loaded in edit mode
     useEffect(() => {
-        if (editMode && id && scepProfileSelector?.uuid === id && !isFetchingDetail && optionsForRaProfiles.length > 0) {
+        if (editMode && id && scepProfileSelector?.uuid === id && !isFetchingDetail) {
             // Only reset if the profile ID changed or we haven't reset yet
             if (lastResetProfileIdRef.current !== id || lastResetEditModeRef.current !== editMode) {
                 const initialAssociatedAttributes = mapProfileAttribute(
@@ -388,8 +391,7 @@ export default function ScepProfileForm({ scepProfileId, onCancel, onSuccess }: 
                     intuneApplicationId: scepProfileSelector.intuneApplicationId ?? '',
                     intuneApplicationKey: '',
                     challengePassword: '',
-                    raProfile:
-                        optionsForRaProfiles.find((raProfile) => raProfile.value === scepProfileSelector.raProfile?.uuid)?.value || '',
+                    raProfile: scepProfileSelector.raProfile?.uuid ?? '',
                     certificate: scepProfileSelector.caCertificate ? scepProfileSelector.caCertificate.uuid : '',
                     owner: buildOwner(userOptions, scepProfileSelector.certificateAssociations?.ownerUuid)?.value || '',
                     groups: buildGroups(groupOptions, scepProfileSelector.certificateAssociations?.groupUuids) || [],
@@ -427,17 +429,7 @@ export default function ScepProfileForm({ scepProfileId, onCancel, onSuccess }: 
                 lastResetEditModeRef.current = editMode;
             }
         }
-    }, [
-        editMode,
-        scepProfileSelector,
-        id,
-        reset,
-        isFetchingDetail,
-        optionsForRaProfiles,
-        multipleResourceCustomAttributes,
-        userOptions,
-        groupOptions,
-    ]);
+    }, [editMode, scepProfileSelector, id, reset, isFetchingDetail, multipleResourceCustomAttributes, userOptions, groupOptions]);
 
     useRunOnSuccessfulFinish(isCreating, createScepProfileSucceeded, onSuccess);
     useRunOnSuccessfulFinish(isUpdating, updateScepProfileSucceeded, onSuccess);
@@ -446,6 +438,10 @@ export default function ScepProfileForm({ scepProfileId, onCancel, onSuccess }: 
     const isEqual = useMemo(() => deepEqual(defaultValues, allFormValues), [defaultValues, allFormValues]);
 
     const isSaving = isSubmitting || isCreating || isUpdating;
+    // An edit sends the issue attributes in full and the API clears an empty list, so it waits for their descriptors;
+    // a failed lookup leaves them unset and must not pass for loaded.
+    const raAttributeDescriptorsLoaded =
+        !raProfile?.authorityInstanceUuid || (!isFetchingIssuanceAttributes && raProfileIssuanceAttrDescs !== undefined);
 
     return (
         <FormProvider {...methods}>
@@ -733,7 +729,7 @@ export default function ScepProfileForm({ scepProfileId, onCancel, onSuccess }: 
                                 title={editMode ? 'Update' : 'Create'}
                                 inProgressTitle={editMode ? 'Updating...' : 'Creating...'}
                                 inProgress={isSaving}
-                                disabled={isEqual || isSaving || !isValid}
+                                disabled={isEqual || isSaving || !isValid || (editMode && !raAttributeDescriptorsLoaded)}
                                 type="submit"
                             />
                         </Container>

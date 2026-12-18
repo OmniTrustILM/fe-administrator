@@ -575,6 +575,17 @@ export default function CmpProfileForm({ cmpProfileId, onCancel, onSuccess }: Cm
     const isSaving = isSubmitting || isCreating || isUpdating;
 
     const selectedRaProfile = raProfilesOptions.find((raProfile) => raProfile.value.uuid === allFormValues?.raProfileUuid);
+    // The profile's own RA profile counts while the list is loading, has failed or does not contain it.
+    const storedRaProfile = cmpProfile?.raProfile?.uuid === allFormValues?.raProfileUuid ? cmpProfile?.raProfile : undefined;
+    const raProfileHasAuthority = !!(selectedRaProfile?.value ?? storedRaProfile)?.authorityInstanceUuid;
+    // An edit sends both attribute lists in full and the API clears an empty one, so it waits for their descriptors;
+    // a failed lookup leaves them unset and must not pass for loaded.
+    const raAttributeDescriptorsLoaded =
+        !raProfileHasAuthority ||
+        (!isFetchingIssuanceAttributes &&
+            !isFetchingRevocationAttributes &&
+            raProfileIssuanceAttrDescs !== undefined &&
+            raProfileRevocationAttrDescs !== undefined);
 
     return (
         <>
@@ -913,6 +924,7 @@ export default function CmpProfileForm({ cmpProfileId, onCancel, onSuccess }: Cm
                                         isSaving ||
                                         !isValid ||
                                         isBusy ||
+                                        (editMode && !raAttributeDescriptorsLoaded) ||
                                         (!isRegistrationChallengeSource && !formValues.requestProtectionMethod) ||
                                         !formValues.responseProtectionMethod ||
                                         areDefaultValuesSame(formValues)
