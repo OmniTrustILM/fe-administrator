@@ -10,7 +10,7 @@ const EVENTS = [{ event: ResourceEvent.CertificateDiscovered, producedResource: 
 const RULES = [{ uuid: 'rule-1', name: 'Expiring soon', resource: Resource.Certificates }];
 const ACTIONS = [{ uuid: 'action-1', name: 'Notify owner', resource: Resource.Certificates }];
 
-/** Mounts the trigger form with one event, rule and action for certificates, and records the rules actions it dispatches. */
+/** Mounts the trigger form with one event, rule and action for certificates, and records the createTrigger actions it dispatches. */
 export default function TriggerFormWithStore() {
     const state = useMemo(
         () => ({
