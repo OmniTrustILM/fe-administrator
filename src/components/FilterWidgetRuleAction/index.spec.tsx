@@ -645,6 +645,27 @@ test.describe('FilterWidgetRuleAction', () => {
         await expect(page.getByText('[object Object]')).toHaveCount(0);
     });
 
+    test('names a saved custom value by its identifier in the editor when its option has an empty name', async ({ mount, page }) => {
+        await mountWithExecution(mount, {
+            source: FilterFieldSource.Custom,
+            fieldDef: {
+                ...customAttrFieldDef,
+                multiValue: true,
+                value: [
+                    { reference: 'r1', name: '' },
+                    { reference: 'r2', data: 'Option Two' },
+                ],
+            },
+            fieldIdentifier: 'customAttr',
+            data: 'r1',
+        });
+
+        await clickBadgeAndExpectUpdate(page, 'Custom Attr');
+
+        await expect(page.getByRole('button', { name: 'Remove r1', exact: true })).toBeVisible();
+        await expect(page.getByText('[object Object]')).toHaveCount(0);
+    });
+
     test('names both values of a saved two-value custom action in the editor', async ({ mount, page }) => {
         await mountWithExecution(mount, {
             source: FilterFieldSource.Custom,
