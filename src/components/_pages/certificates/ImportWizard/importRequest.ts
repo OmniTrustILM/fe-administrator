@@ -83,7 +83,7 @@ export function defaultKeyName(entry: InspectedEntryDto): string {
 }
 
 export function entryTitle(entry: InspectedEntryDto): string {
-    return defaultKeyName(entry) || kindLabel(entry.kind);
+    return defaultKeyName(entry) || entry.holder || kindLabel(entry.kind);
 }
 
 export function importableCodes(entries: InspectedEntryDto[]): string[] {

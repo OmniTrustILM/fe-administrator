@@ -10,6 +10,7 @@ import type { CustomAttributeModel } from 'types/attributes';
 import {
     AttributeContentType,
     AttributeType,
+    CertificateType,
     ImportOutcome,
     InspectedEntryKind,
     KeyAlgorithm,
@@ -225,6 +226,31 @@ test.describe('ImportWizard', () => {
         expect(request.customAttributes).toEqual([
             expect.objectContaining({ name: 'department', content: [expect.objectContaining({ data: 'Platform' })] }),
         ]);
+    });
+
+    test('names a CVC entry by its holder before and after the import', async ({ mount, page }) => {
+        const cvc: InspectedEntryDto = {
+            entryReference: '0c5f1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f',
+            kind: InspectedEntryKind.Certificate,
+            certificateType: CertificateType.Cvc,
+            holder: 'SEILMCVCA00001',
+            issuerReference: 'SEILMCVCA00001',
+        };
+        await mount(
+            <ImportWizardWithStore
+                inspectAnswers={[{ inspection: inspection([cvc]) }]}
+                importAnswers={[{ results: [{ ...importedCertificate, entryReference: cvc.entryReference }] }]}
+            />,
+        );
+
+        await chooseFile(page);
+
+        await expect(page.getByText('Certificate · SEILMCVCA00001')).toBeVisible();
+        await expect(page.getByRole('checkbox', { name: 'SEILMCVCA00001' })).toBeChecked();
+
+        await page.getByRole('button', { name: 'Import 1 entry' }).click();
+
+        await expect(resultBadge(page, 'SEILMCVCA00001')).toHaveText('Imported');
     });
 
     test('exposes stable test ids for the import flow', async ({ mount, page }) => {
