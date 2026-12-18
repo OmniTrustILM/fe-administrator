@@ -145,9 +145,26 @@ test.describe('TrustedCertificatesList', () => {
         await expect(banner).toContainText('Platform unreachable since');
         // Core marks platform rows Unknown while it cannot reach the platform and resends nothing on its own afterwards.
         await expect(banner).toContainText(
-            "Platform states show Unknown until Core's next successful check, which runs every hour; then send what it missed with the Re-apply and Retry links on the rows.",
+            "Most rows show Unknown until Core's next successful check, which runs every hour and before each Re-apply or Retry. Nothing is resent on its own; once the platform answers, use Re-apply or Retry where a row offers it.",
         );
         await expect(banner).not.toContainText('applied once the platform answers');
+    });
+
+    test('leaves the recovery step out of the unreachable banner for a user who may not update', async ({ mount, page }) => {
+        const unreachable = {
+            ...saas,
+            sync: {
+                initialImportDone: true,
+                lastSuccessfulCheckAt: new Date(Date.now() - 2 * 3600_000).toISOString(),
+                lastError: 'timeout',
+            },
+        };
+        await mount(<TrustedCertificateListWithStore platform={unreachable} rows={[]} trustActions={[ResourceAction.List]} />);
+
+        const banner = page.getByTestId('trusted-certificates-platform-banner');
+        await expect(banner).toContainText("Most rows show Unknown until Core's next successful check, which runs every hour.");
+        await expect(banner).not.toContainText('Re-apply');
+        await expect(banner).not.toContainText('Retry');
     });
 
     test('shows Retry on a removal-failed row without purposes', async ({ mount, page }) => {
