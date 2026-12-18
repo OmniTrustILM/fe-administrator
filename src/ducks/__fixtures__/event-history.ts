@@ -33,6 +33,7 @@ export const sampleObjectEventHistory: PaginationResponseDtoObjectEventHistoryDt
             actionsPerformed: true,
             triggeredAt: '2026-05-14T10:24:13Z',
             message: 'OK',
+            notifications: [],
             records: [],
         },
     ],
