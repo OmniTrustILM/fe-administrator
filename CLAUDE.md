@@ -77,8 +77,8 @@ in three tiers in `src/tailwindcss.css`:
 
 Use `bg-surface-raised text-content border-divider`. Never write `bg-white`, `text-gray-700` or a
 `dark:` colour utility; a `dark:` on a non-colour property (`border-divider dark:border`) is fine.
-Hand-written CSS uses `var(--surface-raised)`, never `var(--color-surface-raised)`: `--color-*`
-properties are not emitted, so that name silently resolves to nothing.
+Hand-written CSS uses `var(--surface-raised)`, never `var(--color-surface-raised)`: `@theme inline`
+does not emit the semantic `--color-*` names, so that name silently resolves to nothing.
 
 | Group | Tokens |
 |---|---|
@@ -213,9 +213,10 @@ reports and raw V8 coverage, merged per browser; chromium coverage is merged by
 chromium only; main adds firefox and webkit. `test (chromium)` is a required check: never rename it.
 
 Sonar never runs tests or PR code. For a PR, `dispatch-sonar.yml` (`workflow_run` on `Tests`) takes
-only the PR number from that run's `pr-context.json`, verifies it through the API and dispatches
-`sonar.yml` on the default branch. `sonar.yml` holds the secrets, downloads coverage outside the
-workspace, checks out the PR head and scans. Main is analysed by the `sonar-main` job in `tests.yml`.
+only the PR number from that run's `pr-context.json`, binds the PR to the run through the API and
+dispatches `sonar.yml` on the default branch with the API's values. `sonar.yml` holds the secrets, so
+it re-verifies the run and the PR through the API and uses only the verified values; it then
+downloads coverage outside the workspace, checks out the PR head and scans. Main is analysed by the `sonar-main` job in `tests.yml`.
 
 Neither Sonar job installs dependencies, so the `Vitest` job uploads its declaration files as
 `node-types` and both jobs place them in `<workspace>/../node_modules`. Without them Sonar's
