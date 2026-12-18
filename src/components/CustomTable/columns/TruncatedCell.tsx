@@ -17,8 +17,9 @@ type Props = Readonly<{
  * every cell of every row would carry a tooltip repeating what is already on screen.
  *
  * The tooltip wrapper is forced to full width: inline-block would shrink to its content, narrowing
- * the element that was just measured and flipping the truncation back off. It must also shrink like
- * the bare element does beside a sibling in a flex row, or the two measure differently and swap forever.
+ * the element that was just measured and flipping the truncation back off. Beside a sibling that does
+ * not shrink, such as the `+N` pill, it must also shrink like the bare element does, or the two
+ * measure differently and swap forever. Beside a sibling that shrinks too, they still settle apart.
  */
 export default function TruncatedCell({ value, to, dataTestId }: Props) {
     const [ref, isTruncated] = useIsTruncated<HTMLElement>(value);
