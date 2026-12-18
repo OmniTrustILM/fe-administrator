@@ -6,9 +6,11 @@ import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { reducers } from 'ducks/reducers';
+import { actions as groupActions } from 'ducks/certificateGroups';
 import { actions as customAttrActions } from 'ducks/customAttributes';
 import { actions as raActions, selectors as raSelectors } from 'ducks/ra-profiles';
 import { actions as scepActions } from 'ducks/scep-profiles';
+import { actions as userActions } from 'ducks/users';
 import { AttributeContentType, AttributeType, Resource } from 'types/openapi';
 
 import ScepProfileForm from './index';
@@ -150,6 +152,37 @@ describe('ScepProfileForm (edit mode)', () => {
         const update = dispatched.find((a: any) => a.type === scepActions.updateScepProfile.type) as any;
         expect(update).toBeTruthy();
         expect(update.payload.updateScepRequest.caCertificateUuid).toBe('cert-1');
+    });
+
+    it('keeps the stored owner and groups on Update when users and groups arrive after the profile', async () => {
+        const store = createStore();
+        const dispatched: unknown[] = [];
+        const originalDispatch = store.dispatch;
+        (store as any).dispatch = (action: any) => {
+            dispatched.push(action);
+            return originalDispatch(action);
+        };
+        await renderForm(store, {
+            ...profile,
+            certificateAssociations: { ownerUuid: 'user-1', groupUuids: ['group-1'], customAttributes: [] },
+        });
+        await act(async () => {
+            store.dispatch(userActions.listSuccess({ users: [{ uuid: 'user-1', username: 'owner-one' }] as any }));
+            store.dispatch(groupActions.listGroupsSuccess({ groups: [{ uuid: 'group-1', name: 'group-one' }] as any }));
+        });
+        await act(async () => {});
+
+        await changeCustomAttribute('changed-value');
+        const form = container.querySelector('form') as HTMLFormElement;
+        await act(async () => {
+            form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+        });
+        await act(async () => {});
+
+        const update = dispatched.find((a: any) => a.type === scepActions.updateScepProfile.type) as any;
+        expect(update).toBeTruthy();
+        expect(update.payload.updateScepRequest.certificateAssociations.ownerUuid).toBe('user-1');
+        expect(update.payload.updateScepRequest.certificateAssociations.groupUuids).toEqual(['group-1']);
     });
 
     it('drops the saved certificate when Intune is toggled, forcing a re-pick from the refreshed list', async () => {

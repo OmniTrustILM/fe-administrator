@@ -29,7 +29,7 @@ import { buildValidationRules, getFieldErrorMessage } from 'utils/validators-hel
 import { PlatformEnum, ProtocolChallengeSource, Resource } from 'types/openapi';
 import { selectors as enumSelectors, getEnumAsSelectOptions, getEnumLabel } from 'ducks/enums';
 import CertificateField from '../CertificateField';
-import useAttributeEditor, { buildGroups, buildOwner } from 'utils/widget';
+import useAttributeEditor, { buildGroups, withStoredOptions } from 'utils/widget';
 import CertificateAssociationsFormWidget from 'components/CertificateAssociationsFormWidget/CertificateAssociationsFormWidget';
 import { deepEqual } from 'utils/deep-equal';
 import TextInput from 'components/TextInput';
@@ -90,6 +90,14 @@ export default function ScepProfileForm({ scepProfileId, onCancel, onSuccess }: 
     const challengeSourceEnum = useSelector(enumSelectors.platformEnum(PlatformEnum.ProtocolChallengeSource));
     const [userOptions, setUserOptions] = useState<{ value: string; label: string }[]>([]);
     const [groupOptions, setGroupOptions] = useState<{ value: string; label: string }[]>([]);
+    const storedAssociations = editMode ? scepProfileSelector?.certificateAssociations : undefined;
+    const storedOwnerUuid = storedAssociations?.ownerUuid;
+    const storedGroupUuids = storedAssociations?.groupUuids;
+    const ownerOptions = useMemo(
+        () => withStoredOptions(userOptions, storedOwnerUuid ? [storedOwnerUuid] : []),
+        [userOptions, storedOwnerUuid],
+    );
+    const groupSelectOptions = useMemo(() => withStoredOptions(groupOptions, storedGroupUuids ?? []), [groupOptions, storedGroupUuids]);
     const [issueGroupAttributesCallbackAttributes, setIssueGroupAttributesCallbackAttributes] = useState<AttributeDescriptorModel[]>([]);
 
     const [scepProfile, setScepProfile] = useState<ScepProfileResponseModel>();
@@ -193,13 +201,21 @@ export default function ScepProfileForm({ scepProfileId, onCancel, onSuccess }: 
             challengePassword: '',
             raProfile: editMode ? (scepProfileSelector?.raProfile?.uuid ?? '') : '',
             certificate: editMode && scepProfileSelector?.caCertificate ? scepProfileSelector.caCertificate.uuid : '',
-            owner: editMode ? buildOwner(userOptions, scepProfileSelector?.certificateAssociations?.ownerUuid)?.value || '' : '',
-            groups: editMode ? buildGroups(groupOptions, scepProfileSelector?.certificateAssociations?.groupUuids) : [],
+            owner: storedOwnerUuid ?? '',
+            groups: buildGroups(groupSelectOptions, storedGroupUuids),
             deletedAttributes: [] as string[],
             ...transformedInitialAssociatedAttributes,
             ...transformedInitialCustomAttributes,
         };
-    }, [editMode, scepProfileSelector, userOptions, groupOptions, multipleResourceCustomAttributes, scepProfile]);
+    }, [
+        editMode,
+        scepProfileSelector,
+        storedOwnerUuid,
+        storedGroupUuids,
+        groupSelectOptions,
+        multipleResourceCustomAttributes,
+        scepProfile,
+    ]);
 
     const methods = useForm<FormValues>({
         defaultValues,
@@ -393,8 +409,8 @@ export default function ScepProfileForm({ scepProfileId, onCancel, onSuccess }: 
                     challengePassword: '',
                     raProfile: scepProfileSelector.raProfile?.uuid ?? '',
                     certificate: scepProfileSelector.caCertificate ? scepProfileSelector.caCertificate.uuid : '',
-                    owner: buildOwner(userOptions, scepProfileSelector.certificateAssociations?.ownerUuid)?.value || '',
-                    groups: buildGroups(groupOptions, scepProfileSelector.certificateAssociations?.groupUuids) || [],
+                    owner: scepProfileSelector.certificateAssociations?.ownerUuid ?? '',
+                    groups: buildGroups(groupSelectOptions, scepProfileSelector.certificateAssociations?.groupUuids),
                     deletedAttributes: [],
                     ...transformedInitialAssociatedAttributes,
                     ...transformedInitialCustomAttributes,
@@ -429,7 +445,16 @@ export default function ScepProfileForm({ scepProfileId, onCancel, onSuccess }: 
                 lastResetEditModeRef.current = editMode;
             }
         }
-    }, [editMode, scepProfileSelector, id, reset, isFetchingDetail, multipleResourceCustomAttributes, userOptions, groupOptions]);
+    }, [editMode, scepProfileSelector, id, reset, isFetchingDetail, multipleResourceCustomAttributes, groupSelectOptions]);
+
+    // Selected groups carry their label, so they take the group names once the group list arrives.
+    useEffect(() => {
+        const current = getValues('groups') ?? [];
+        const relabeled = current.map((group) => groupSelectOptions.find((option) => option.value === group.value) ?? group);
+        if (relabeled.some((group, index) => group.label !== current[index].label)) {
+            setValue('groups', relabeled);
+        }
+    }, [groupSelectOptions, getValues, setValue]);
 
     useRunOnSuccessfulFinish(isCreating, createScepProfileSucceeded, onSuccess);
     useRunOnSuccessfulFinish(isUpdating, updateScepProfileSucceeded, onSuccess);
@@ -714,8 +739,8 @@ export default function ScepProfileForm({ scepProfileId, onCancel, onSuccess }: 
                         </Widget>
 
                         <CertificateAssociationsFormWidget
-                            userOptions={userOptions}
-                            groupOptions={groupOptions}
+                            userOptions={ownerOptions}
+                            groupOptions={groupSelectOptions}
                             setUserOptions={setUserOptions}
                             setGroupOptions={setGroupOptions}
                             renderCustomAttributes={renderCertificateAssociatedAttributesEditor}
