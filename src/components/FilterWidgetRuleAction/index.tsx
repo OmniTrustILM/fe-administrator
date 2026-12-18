@@ -398,7 +398,7 @@ export default function FilterWidgetRuleAction({
                     }
 
                     return {
-                        label: toDisplayString(matchedRecord?.name || matchedRecord?.label || String(singleValue)),
+                        label: (matchedRecord && readableLabel(matchedRecord)) ?? String(singleValue),
                         value: normalizeSelectValue(matchedFieldValue),
                     };
                 }

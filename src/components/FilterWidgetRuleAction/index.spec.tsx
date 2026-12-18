@@ -631,6 +631,35 @@ test.describe('FilterWidgetRuleAction', () => {
         await expect(page.getByRole('button', { name: 'Remove Option One from Custom Attr', exact: true })).toBeVisible();
     });
 
+    test('names the value of a saved one-value custom action in the editor', async ({ mount, page }) => {
+        await mountWithExecution(mount, {
+            source: FilterFieldSource.Custom,
+            fieldDef: { ...customAttrFieldDef, multiValue: true },
+            fieldIdentifier: 'customAttr',
+            data: 'r1',
+        });
+
+        await clickBadgeAndExpectUpdate(page, 'Custom Attr');
+
+        await expect(page.getByRole('button', { name: 'Remove Option One', exact: true })).toBeVisible();
+        await expect(page.getByText('[object Object]')).toHaveCount(0);
+    });
+
+    test('names both values of a saved two-value custom action in the editor', async ({ mount, page }) => {
+        await mountWithExecution(mount, {
+            source: FilterFieldSource.Custom,
+            fieldDef: { ...customAttrFieldDef, multiValue: true },
+            fieldIdentifier: 'customAttr',
+            data: ['r1', 'r2'],
+        });
+
+        await clickBadgeAndExpectUpdate(page, 'Custom Attr');
+
+        await expect(page.getByRole('button', { name: 'Remove Option One', exact: true })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Remove Option Two', exact: true })).toBeVisible();
+        await expect(page.getByText('[object Object]')).toHaveCount(0);
+    });
+
     test('leaves a scalar on a multi-value property action as it is, since Core only collapses custom attributes', async ({
         mount,
         page,
