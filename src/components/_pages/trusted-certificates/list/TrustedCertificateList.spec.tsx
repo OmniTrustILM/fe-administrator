@@ -145,7 +145,7 @@ test.describe('TrustedCertificatesList', () => {
         await expect(banner).toContainText('Platform unreachable since');
         // Core marks platform rows Unknown while it cannot reach the platform and resends nothing on its own afterwards.
         await expect(banner).toContainText(
-            'Platform states show Unknown until it answers; then send what it missed with the Re-apply and Retry links on the rows.',
+            "Platform states show Unknown until Core's next successful check, which runs every hour; then send what it missed with the Re-apply and Retry links on the rows.",
         );
         await expect(banner).not.toContainText('applied once the platform answers');
     });
@@ -721,7 +721,7 @@ test.describe('TrustedCertificatesList', () => {
             await expect(page.getByRole('columnheader', { name: 'Platform state' })).toHaveCount(0);
             await expect(
                 page.getByText(
-                    'Platform trust comes from the deployment configuration and cannot be changed here. Change it in your Helm values, the Platform resource or the appliance menu; it applies at the next start.',
+                    'Platform trust comes from the deployment configuration and cannot be changed here. Change it in your Helm values, the Platform resource or the appliance menu (then run Install ILM); it applies at the next start.',
                 ),
             ).toBeVisible();
             await expect(page.getByTestId('trusted-certificates-deployment-sync-banner')).toHaveCount(0);
@@ -761,7 +761,7 @@ test.describe('TrustedCertificatesList', () => {
             await expect(platformBox).toBeChecked();
             await expect(platformBox).toBeDisabled();
             await expect(dialog.getByTestId('trusted-certificates-purpose-platform-deployment-hint')).toContainText(
-                'Change it in your Helm values, the Platform resource or the appliance menu',
+                'Change it in your Helm values, the Platform resource or the appliance menu (then run Install ILM)',
             );
             await expect(dialog.locator('#trusted-certificates-purpose-platform-consequence')).not.toContainText('one deployment');
             await expect(dialog).toContainText('Sets Validation on every selected certificate.');
@@ -853,7 +853,7 @@ test.describe('TrustedCertificatesList', () => {
             await expect(remove).toBeDisabled();
             await remove.hover();
             await expect(page.getByRole('tooltip')).toHaveText(
-                'Platform trust is set in the deployment configuration. Change it in your Helm values, the Platform resource or the appliance menu; it applies at the next start.',
+                'Platform trust is set in the deployment configuration. Change it in your Helm values, the Platform resource or the appliance menu (then run Install ILM); it applies at the next start.',
             );
 
             await tick(page, 'tc-3');
