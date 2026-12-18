@@ -63,8 +63,12 @@ function deploymentSyncBanner(platform: TrustedCertificatePlatformModel | undefi
     return undefined;
 }
 
-/** The banner the platform's sync health calls for, if any. */
-function platformBanner(platform: TrustedCertificatePlatformModel | undefined, rows: TrustedCertificateModel[]): string | undefined {
+/** The banner the platform's sync health calls for, if any. The recovery step is for users who see the Re-apply and Retry links. */
+function platformBanner(
+    platform: TrustedCertificatePlatformModel | undefined,
+    rows: TrustedCertificateModel[],
+    canUpdate: boolean,
+): string | undefined {
     const sync = platform?.managed ? platform.sync : undefined;
     if (!sync) return undefined;
     if (!sync.initialImportDone) {
@@ -75,7 +79,9 @@ function platformBanner(platform: TrustedCertificatePlatformModel | undefined, r
         const since = sync.lastSuccessfulCheckAt
             ? ` since ${dateFormatter(sync.lastSuccessfulCheckAt)} (${sinceNow(sync.lastSuccessfulCheckAt)})`
             : '';
-        return `Platform unreachable${since}. Changes are stored and applied once the platform answers.`;
+        const outage = `Platform unreachable${since}. Most rows show Unknown until Core's next successful check, which runs every hour`;
+        if (!canUpdate) return `${outage}.`;
+        return `${outage} and before each Re-apply or Retry. Nothing is resent on its own; once the platform answers, use Re-apply or Retry where a row offers it.`;
     }
     if (rows.some((row) => row.platformState === TrustedCertificatePlatformState.Unknown)) {
         return 'The platform does not report the state of trusted certificates yet.';
@@ -266,7 +272,7 @@ export const TrustedCertificatesList = () => {
         setRemoveOpen(false);
     }, [dispatch, removableRows]);
 
-    const banner = platformBanner(platform, trustedCertificates);
+    const banner = platformBanner(platform, trustedCertificates, canUpdate.available);
     const syncBanner = deploymentSyncBanner(platform);
     // Platform-wide, so the line stays when the page or the filter holds no platform row.
     const footer = footerNote(managed ? platform?.sync?.lastSuccessfulCheckAt : undefined, source);
