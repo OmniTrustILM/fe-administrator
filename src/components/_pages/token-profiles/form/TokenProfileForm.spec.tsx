@@ -125,4 +125,37 @@ test.describe('TokenProfileForm', () => {
         await expectEveryKeyUsageOffered(page);
         await expect(page.getByTestId('token-profile-actions')).toHaveText('tokenprofiles/getTokenProfileDetail');
     });
+
+    test('saves an empty key usage list when the last key usage is removed', async ({ mount, page }) => {
+        await mount(
+            <TokenProfileFormWithStore
+                initialRoute="/tokenprofiles/detail/token-v1/token-profile-uuid"
+                routePath="/tokenprofiles/detail/:tokenId/:id"
+                tokens={[v1Token]}
+                tokenProfile={{
+                    uuid: 'token-profile-uuid',
+                    name: 'Signing Profile',
+                    tokenInstanceUuid: v1Token.uuid,
+                    tokenInstanceName: v1Token.name,
+                    tokenInstanceStatus: TokenInstanceStatus.Connected,
+                    enabled: true,
+                    usages: [KeyUsage.Sign],
+                    attributes: [],
+                }}
+            />,
+        );
+
+        const usages = page.getByTestId('select-usagesSelect-trigger');
+        await usages.getByRole('button', { name: `Remove ${KeyUsage.Sign}` }).click();
+        await expect(usages.locator('[data-tag-value]')).toHaveCount(0);
+        await page.getByRole('button', { name: 'Update' }).click();
+
+        await expect(page.getByTestId('token-profile-actions')).toContainText('tokenprofiles/updateTokenProfile');
+        const dispatched = JSON.parse((await page.getByTestId('token-profile-payloads').textContent()) ?? '[]') as Array<{
+            type: string;
+            payload: { tokenProfileEditRequest?: { usage?: string[] } };
+        }>;
+        const edit = dispatched.find(({ type }) => type === 'tokenprofiles/updateTokenProfile');
+        expect(edit?.payload.tokenProfileEditRequest?.usage).toEqual([]);
+    });
 });

@@ -55,6 +55,7 @@ export function TokenProfileFormWithStore({
                 </Routes>
             </MemoryRouter>
             <output data-testid="token-profile-actions">{dispatched.map(({ type }) => type).join(',')}</output>
+            <output data-testid="token-profile-payloads">{JSON.stringify(dispatched)}</output>
         </Provider>
     );
 }

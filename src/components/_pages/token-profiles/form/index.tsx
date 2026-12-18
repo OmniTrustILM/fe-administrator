@@ -389,7 +389,7 @@ export default function TokenProfileForm({
                                             isMulti
                                             value={field.value || []}
                                             onChange={(value) => {
-                                                field.onChange(value);
+                                                field.onChange(value ?? []);
                                             }}
                                             options={keyUsageOptions}
                                             placeholder="Select Key Usages"
