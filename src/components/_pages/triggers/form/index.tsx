@@ -362,7 +362,7 @@ const TriggerForm = ({ onCancel, onSuccess }: TriggerFormProps = {}) => {
                                             isMulti
                                             value={field.value || []}
                                             onChange={(value) => {
-                                                field.onChange(value);
+                                                field.onChange(value ?? []);
                                             }}
                                             options={rulesOptions}
                                             placeholder="Select Rule"
@@ -382,7 +382,7 @@ const TriggerForm = ({ onCancel, onSuccess }: TriggerFormProps = {}) => {
                                             isMulti
                                             value={field.value || []}
                                             onChange={(value) => {
-                                                field.onChange(value);
+                                                field.onChange(value ?? []);
                                             }}
                                             options={actionsOptions}
                                             placeholder="Select Actions"
