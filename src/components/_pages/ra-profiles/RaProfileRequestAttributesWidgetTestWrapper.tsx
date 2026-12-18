@@ -13,6 +13,7 @@ type Props = Readonly<{
     issuesOnlyCvc?: boolean;
     certificateTypesPending?: boolean;
     preloadedState?: Partial<ReturnType<typeof testReducers>>;
+    raProfileEnabled?: boolean;
 }>;
 
 /**
@@ -26,6 +27,7 @@ export function RaProfileRequestAttributesWidgetTestWrapper({
     issuesOnlyCvc,
     certificateTypesPending,
     preloadedState,
+    raProfileEnabled = true,
 }: Props) {
     const store = useMemo(() => {
         const capturedActions: UnknownAction[] = [];
@@ -50,6 +52,7 @@ export function RaProfileRequestAttributesWidgetTestWrapper({
                     certificateRequestAttributes={certificateRequestAttributes}
                     issuesOnlyCvc={issuesOnlyCvc}
                     certificateTypesPending={certificateTypesPending}
+                    raProfileEnabled={raProfileEnabled}
                 />
                 <button
                     type="button"

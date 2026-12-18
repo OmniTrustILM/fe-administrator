@@ -69,6 +69,7 @@ function Controls() {
 
 /** Mounts the condition-items viewer on a condition detail route, with a store that answers condition reads. */
 export default function ConditionItemsViewerWithStore() {
+    const [filterFetches, setFilterFetches] = useState(0);
     const [store] = useState(() =>
         createRecordingStore(
             {
@@ -82,7 +83,9 @@ export default function ConditionItemsViewerWithStore() {
                     ],
                 },
             },
-            () => {},
+            (action) => {
+                if (filterActions.getAvailableFilters.match(action)) setFilterFetches((count) => count + 1);
+            },
             answeringConditionReads,
         ),
     );
@@ -97,6 +100,7 @@ export default function ConditionItemsViewerWithStore() {
                             <>
                                 <ConditionAndSetFieldExecutionItemsViewer resource={Resource.Certificates} formType="conditionItems" />
                                 <Controls />
+                                <output data-testid="filter-fetches">{filterFetches}</output>
                             </>
                         }
                     />

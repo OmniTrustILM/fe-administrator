@@ -1319,6 +1319,7 @@ export default function RaProfileDetail() {
                                                         disabled={!can(ResourceAction.Update).available}
                                                         issuesOnlyCvc={requestAttributesFixed}
                                                         certificateTypesPending={certificateTypesPending}
+                                                        raProfileEnabled={raProfile.enabled}
                                                     />
                                                     {can(ResourceAction.Update).reason && (
                                                         <p className="mt-4 text-sm text-content-muted">

@@ -61,7 +61,7 @@ export default function CertificateAssociationsFormWidgetTestWrapper({
     const [groupOptions, setGroupOptions] = useState<Option[]>(initialGroupOptions);
 
     const owner = useWatch({ control: methods.control, name: 'owner' }) || '';
-    const selectedGroups = useWatch({ control: methods.control, name: 'groups' }) || [];
+    const selectedGroups = useWatch({ control: methods.control, name: 'groups' });
 
     return (
         <Provider store={store}>
@@ -75,7 +75,7 @@ export default function CertificateAssociationsFormWidgetTestWrapper({
                         setGroupOptions={setGroupOptions}
                     />
                     <div data-testid="owner-value">{String(owner)}</div>
-                    <div data-testid="groups-value">{JSON.stringify(selectedGroups)}</div>
+                    <div data-testid="groups-value">{selectedGroups === undefined ? 'undefined' : JSON.stringify(selectedGroups)}</div>
                 </FormProvider>
             </MemoryRouter>
         </Provider>

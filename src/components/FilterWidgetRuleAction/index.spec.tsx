@@ -619,6 +619,83 @@ test.describe('FilterWidgetRuleAction', () => {
         expect(firstAction(updates.at(-1)!).data).toEqual(['beta']);
     });
 
+    test('keeps a saved multi-value custom action that holds one value as a removable chip', async ({ mount, page }) => {
+        await mountWithExecution(mount, {
+            source: FilterFieldSource.Custom,
+            fieldDef: { ...customAttrFieldDef, multiValue: true },
+            fieldIdentifier: 'customAttr',
+            data: 'r1',
+        });
+
+        await expect(page.getByTestId('filter-value-chip')).toHaveText(['Option One']);
+        await expect(page.getByRole('button', { name: 'Remove Option One from Custom Attr', exact: true })).toBeVisible();
+    });
+
+    test('names the value of a saved one-value custom action in the editor', async ({ mount, page }) => {
+        await mountWithExecution(mount, {
+            source: FilterFieldSource.Custom,
+            fieldDef: { ...customAttrFieldDef, multiValue: true },
+            fieldIdentifier: 'customAttr',
+            data: 'r1',
+        });
+
+        await clickBadgeAndExpectUpdate(page, 'Custom Attr');
+
+        await expect(page.getByRole('button', { name: 'Remove Option One', exact: true })).toBeVisible();
+        await expect(page.getByText('[object Object]')).toHaveCount(0);
+    });
+
+    test('names a saved custom value by its identifier in the editor when its option has an empty name', async ({ mount, page }) => {
+        await mountWithExecution(mount, {
+            source: FilterFieldSource.Custom,
+            fieldDef: {
+                ...customAttrFieldDef,
+                multiValue: true,
+                value: [
+                    { reference: 'r1', name: '' },
+                    { reference: 'r2', data: 'Option Two' },
+                ],
+            },
+            fieldIdentifier: 'customAttr',
+            data: 'r1',
+        });
+
+        await clickBadgeAndExpectUpdate(page, 'Custom Attr');
+
+        await expect(page.getByRole('button', { name: 'Remove r1', exact: true })).toBeVisible();
+        await expect(page.getByText('[object Object]')).toHaveCount(0);
+    });
+
+    test('names both values of a saved two-value custom action in the editor', async ({ mount, page }) => {
+        await mountWithExecution(mount, {
+            source: FilterFieldSource.Custom,
+            fieldDef: { ...customAttrFieldDef, multiValue: true },
+            fieldIdentifier: 'customAttr',
+            data: ['r1', 'r2'],
+        });
+
+        await clickBadgeAndExpectUpdate(page, 'Custom Attr');
+
+        await expect(page.getByRole('button', { name: 'Remove Option One', exact: true })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Remove Option Two', exact: true })).toBeVisible();
+        await expect(page.getByText('[object Object]')).toHaveCount(0);
+    });
+
+    test('leaves a scalar on a multi-value property action as it is, since Core only collapses custom attributes', async ({
+        mount,
+        page,
+    }) => {
+        await mountWithExecution(mount, {
+            source: FilterFieldSource.Property,
+            fieldDef: groupsFieldDef,
+            fieldIdentifier: 'groups',
+            data: 'g1',
+        });
+
+        await expect(page.getByTestId('badge').filter({ hasText: 'Groups' })).toBeVisible();
+        await expect(page.getByTestId('filter-value-chip')).toHaveCount(0);
+    });
+
     test('emits the remaining references when a value is removed from a saved reference list', async ({ mount, page }) => {
         const updates: unknown[][] = [];
         await mountWithExecution(mount, {

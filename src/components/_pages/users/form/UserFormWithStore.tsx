@@ -6,24 +6,35 @@ import { actions as usersActions } from 'ducks/users';
 import { testInitialState } from 'ducks/test-reducers';
 import type { CustomAttributeModel } from 'types/attributes';
 import type { RoleResponseModel, UserDetailModel } from 'types/auth';
+import type { CertificateGroupResponseModel } from 'types/certificateGroups';
 import { useRecordingStore } from 'utils/test-helpers';
 import UserForm from './index';
 
 export type UserFormWithStoreProps = Readonly<{
     roles: RoleResponseModel[];
     user?: UserDetailModel;
+    groups?: CertificateGroupResponseModel[];
     customAttributes?: CustomAttributeModel[];
     withCreateFailure?: boolean;
 }>;
 
-export function UserFormWithStore({ roles, user, customAttributes = [], withCreateFailure = false }: UserFormWithStoreProps) {
+const NO_GROUPS: CertificateGroupResponseModel[] = [];
+
+export function UserFormWithStore({
+    roles,
+    user,
+    groups = NO_GROUPS,
+    customAttributes = [],
+    withCreateFailure = false,
+}: UserFormWithStoreProps) {
     const state = useMemo(
         () => ({
             roles: { ...testInitialState.roles, roles, isFetchingList: false },
             users: { ...testInitialState.users, user },
             certificates: { ...testInitialState.certificates, certificates: [] },
+            certificateGroups: { ...testInitialState.certificateGroups, certificateGroups: groups },
         }),
-        [roles, user],
+        [roles, user, groups],
     );
     const { store, dispatched } = useRecordingStore(state, 'users/');
 

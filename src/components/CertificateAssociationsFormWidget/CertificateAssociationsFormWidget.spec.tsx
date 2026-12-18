@@ -77,4 +77,23 @@ test.describe('CertificateAssociationsFormWidget', () => {
         await expect(page.getByTestId('groups-value')).toContainText('"group-1"');
         await expect(page.getByTestId('groups-value')).toContainText('"group-2"');
     });
+
+    test('keeps groups an empty list when the last group is removed or the field is cleared', async ({ mount, page }) => {
+        await mount(<CertificateAssociationsFormWidgetTestWrapper initialGroupOptions={[{ value: 'group-1', label: 'Admins' }]} />);
+        const trigger = page.getByTestId('select-groups-trigger');
+
+        await trigger.click();
+        await page.getByRole('option', { name: 'Admins' }).click();
+        await page.keyboard.press('Escape');
+        await expect(page.getByTestId('groups-value')).toContainText('"group-1"');
+        await trigger.getByRole('button', { name: 'Remove Admins' }).click();
+        await expect(page.getByTestId('groups-value')).toHaveText('[]');
+
+        await trigger.click();
+        await page.getByRole('option', { name: 'Admins' }).click();
+        await page.keyboard.press('Escape');
+        await expect(page.getByTestId('groups-value')).toContainText('"group-1"');
+        await page.getByRole('button', { name: 'Clear selection' }).click();
+        await expect(page.getByTestId('groups-value')).toHaveText('[]');
+    });
 });

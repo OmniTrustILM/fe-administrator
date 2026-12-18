@@ -3,7 +3,7 @@ import FilterWidget from 'components/FilterWidget';
 import FilterWidgetRuleAction from 'components/FilterWidgetRuleAction';
 import { EntityType, actions as filterActions } from 'ducks/filters';
 import { actions as rulesActions, selectors as rulesSelectors } from 'ducks/rules';
-import { useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useParams } from 'react-router';
 import type { Resource } from 'types/openapi';
@@ -34,6 +34,16 @@ const ConditionAndSetFieldExecutionItemsViewer = ({ resource, formType, requires
     const hydratedFrom = useRef<typeof conditionDetails>(undefined);
 
     const dispatch = useDispatch();
+
+    // A new identity refetches the available filters, which unmounts the badges and drops focus from them.
+    const getConditionFiltersApi = useCallback(
+        (apiClients: ApiClients) => apiClients.resources.listResourceRuleFilterFields({ resource }),
+        [resource],
+    );
+    const getSettableFiltersApi = useCallback(
+        (apiClients: ApiClients) => apiClients.resources.listResourceRuleFilterFields({ resource, settable: true }),
+        [resource],
+    );
 
     useEffect(() => {
         dispatch(filterActions.setCurrentFilters({ currentFilters: [], entity: EntityType.CONDITIONS }));
@@ -79,11 +89,7 @@ const ConditionAndSetFieldExecutionItemsViewer = ({ resource, formType, requires
                     busyBadges={isBusy}
                     entity={EntityType.CONDITIONS}
                     title={'Condition Items'}
-                    getAvailableFiltersApi={(apiClients: ApiClients) =>
-                        apiClients.resources.listResourceRuleFilterFields({
-                            resource,
-                        })
-                    }
+                    getAvailableFiltersApi={getConditionFiltersApi}
                     disableBadgeRemove={disableBadgeRemove}
                     requires={requires}
                     onFilterUpdate={(currentFilters) => {
@@ -101,7 +107,17 @@ const ConditionAndSetFieldExecutionItemsViewer = ({ resource, formType, requires
                 />
             </div>
         );
-    }, [resource, dispatch, formType, id, conditionDetails, isFetchingConditionDetails, isUpdatingCondition, requires, denied]);
+    }, [
+        getConditionFiltersApi,
+        dispatch,
+        formType,
+        id,
+        conditionDetails,
+        isFetchingConditionDetails,
+        isUpdatingCondition,
+        requires,
+        denied,
+    ]);
 
     const renderFilterWidgetForExecutionItems = useMemo(() => {
         if (formType !== 'executionItems' || !id || !executionDetails) return null;
@@ -118,15 +134,8 @@ const ConditionAndSetFieldExecutionItemsViewer = ({ resource, formType, requires
                         busyBadges={isBusy}
                         disableBadgeRemove={disableBadgeRemove}
                         requires={requires}
-                        getAvailableFiltersApi={(apiClients: ApiClients) =>
-                            apiClients.resources.listResourceRuleFilterFields({
-                                resource,
-                                settable: true,
-                            })
-                        }
-                        getSourceAvailableFiltersApi={(apiClients: ApiClients) =>
-                            apiClients.resources.listResourceRuleFilterFields({ resource })
-                        }
+                        getAvailableFiltersApi={getSettableFiltersApi}
+                        getSourceAvailableFiltersApi={getConditionFiltersApi}
                         ExecutionsList={executionDetails.items}
                         onActionsUpdate={(currentExecutionItems) => {
                             dispatch(
@@ -143,7 +152,18 @@ const ConditionAndSetFieldExecutionItemsViewer = ({ resource, formType, requires
                 }
             </div>
         );
-    }, [resource, dispatch, formType, id, executionDetails, isFetchingExecutionDetails, isUpdatingExecution, requires, denied]);
+    }, [
+        getSettableFiltersApi,
+        getConditionFiltersApi,
+        dispatch,
+        formType,
+        id,
+        executionDetails,
+        isFetchingExecutionDetails,
+        isUpdatingExecution,
+        requires,
+        denied,
+    ]);
 
     const renderWidgetConditionViewer = useMemo(() => {
         switch (formType) {

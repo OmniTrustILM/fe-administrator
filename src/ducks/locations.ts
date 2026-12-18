@@ -18,6 +18,7 @@ export type State = {
     pushAttributeDescriptors?: AttributeDescriptorModel[];
     csrAttributeDescriptors?: AttributeDescriptorModel[];
 
+    isFetchingAllLocations: boolean;
     isFetchingDetail: boolean;
     isCreating: boolean;
     createLocationSucceeded: boolean;
@@ -43,6 +44,7 @@ export type State = {
 export const initialState: State = {
     locations: [],
 
+    isFetchingAllLocations: false,
     isFetchingDetail: false,
     isCreating: false,
     createLocationSucceeded: false,
@@ -79,10 +81,21 @@ export const slice = createSlice({
             state.pushAttributeDescriptors = undefined;
         },
 
-        listLocations: (state, action: PayloadAction<SearchRequestModel>) => {},
+        listLocations: (state, action: PayloadAction<SearchRequestModel>) => {
+            state.isFetchingAllLocations = false;
+        },
+
+        listAllLocations: (state, action: PayloadAction<void>) => {
+            state.isFetchingAllLocations = true;
+        },
 
         listLocationsSuccess: (state, action: PayloadAction<LocationResponseModel[]>) => {
             state.locations = action.payload;
+            state.isFetchingAllLocations = false;
+        },
+
+        listLocationsFailure: (state, action: PayloadAction<void>) => {
+            state.isFetchingAllLocations = false;
         },
 
         getLocationDetail: (state, action: PayloadAction<{ entityUuid: string; uuid: string }>) => {
@@ -347,6 +360,7 @@ export const csrAttributeDescriptors = createSelector(state, (state) => state.cs
 export const isFetchingPushAttributeDescriptors = createSelector(state, (state) => state.isFetchingPushAttributeDescriptors);
 export const isFetchingCSRAttributeDescriptors = createSelector(state, (state) => state.isFetchingCSRAttributeDescriptors);
 
+export const isFetchingAllLocations = createSelector(state, (state) => state.isFetchingAllLocations);
 export const isFetchingDetail = createSelector(state, (state) => state.isFetchingDetail);
 export const isCreating = createSelector(state, (state) => state.isCreating);
 export const createLocationSucceeded = createSelector(state, (state) => state.createLocationSucceeded);
@@ -377,6 +391,7 @@ export const selectors = {
     isFetchingPushAttributeDescriptors,
     isFetchingCSRAttributeDescriptors,
 
+    isFetchingAllLocations,
     isFetchingDetail,
     isCreating,
     createLocationSucceeded,

@@ -135,7 +135,8 @@ function LocationPushForm({
 
                 <div className="mb-4">
                     <CustomTable
-                        hasPagination={false}
+                        hasPagination={true}
+                        canSearch={true}
                         headers={selectLocationsHeaders}
                         data={selectLocationsData}
                         hasCheckboxes={true}
@@ -218,6 +219,7 @@ export default function CertificateDetail() {
     const locations = useSelector(locationSelectors.locations);
     const isFetchingLocationList = useSelector(pagingSelectors.isFetchingList(EntityType.LOCATION));
     const isFetchingLocations = useSelector(selectors.isFetchingLocations);
+    const isFetchingAllLocations = useSelector(locationSelectors.isFetchingAllLocations);
     const locationListFailed = useSelector((state: AppState) =>
         userInterfaceSelectors.selectWidgetLocks(state).some((lock) => lock.widgetName === LockWidgetNameEnum.LocationsStore),
     );
@@ -231,8 +233,10 @@ export default function CertificateDetail() {
     const canOnPushableLocations = useActionAvailability(Resource.Locations, pushCandidateUuids);
     const pushableLocationUuids = useMemo(
         () =>
-            pushCandidateUuids.filter(
-                (uuid) => canOnPushableLocations(ResourceAction.Update, { onObjects: true, objects: [uuid] }).available,
+            new Set(
+                pushCandidateUuids.filter(
+                    (uuid) => canOnPushableLocations(ResourceAction.Update, { onObjects: true, objects: [uuid] }).available,
+                ),
             ),
         [pushCandidateUuids, canOnPushableLocations],
     );
@@ -466,10 +470,6 @@ export default function CertificateDetail() {
         getFreshCertificateDetail();
     }, [getFreshCertificateDetail, id]);
 
-    useEffect(() => {
-        if (id && mayListLocations) dispatch(locationActions.listLocations({}));
-    }, [dispatch, id, mayListLocations]);
-
     // The hook asks for the allowed actions once on mount; a later refetch has to ask again or the answer goes stale.
     const refreshCertificateDetail = useCallback(() => {
         getFreshCertificateDetail();
@@ -577,7 +577,7 @@ export default function CertificateDetail() {
             requires: canPushToLocation,
             tooltip: 'Push to location',
             onClick: () => {
-                if (locationListFailed) dispatch(locationActions.listLocations({}));
+                if (locationListFailed) dispatch(locationActions.listAllLocations());
                 setSelectLocationsCheckedRows([]);
                 setAddCertToLocation(true);
             },
@@ -1170,7 +1170,7 @@ export default function CertificateDetail() {
             locations
                 ? (locations
                       .map((location) => {
-                          if (!pushableLocationUuids.includes(location.uuid)) return undefined;
+                          if (!pushableLocationUuids.has(location.uuid)) return undefined;
 
                           return {
                               id: location.uuid,
@@ -1432,6 +1432,9 @@ export default function CertificateDetail() {
                         {
                             title: 'Locations',
                             hidden: !mayListLocations,
+                            onClick: () => {
+                                if (id && mayListLocations && !isFetchingAllLocations) dispatch(locationActions.listAllLocations());
+                            },
                             content: (
                                 <Widget
                                     title="Certificate Locations"
@@ -1440,7 +1443,7 @@ export default function CertificateDetail() {
                                     titleSize="large"
                                     refreshAction={() => {
                                         getFreshCertificateLocations();
-                                        dispatch(locationActions.listLocations({}));
+                                        dispatch(locationActions.listAllLocations());
                                     }}
                                     widgetLockName={LockWidgetNameEnum.CertificationLocations}
                                 >

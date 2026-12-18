@@ -84,7 +84,7 @@ export default function CertificateAssociationsFormWidget({
                             isMulti
                             value={field.value || []}
                             onChange={(value) => {
-                                field.onChange(value);
+                                field.onChange(value ?? []);
                             }}
                             options={groupOptions}
                             placeholder="Select Groups"

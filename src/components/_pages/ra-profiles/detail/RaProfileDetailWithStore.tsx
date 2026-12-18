@@ -33,6 +33,7 @@ type Props = Readonly<{
     scenario?: string;
     /** Opens a profile that has no authority, under the route's `unknown` segment. */
     withoutAuthority?: boolean;
+    disabledProfile?: boolean;
     /** The route's authority segment, when it should differ from the loaded profile's authority. */
     authoritySegment?: string;
     /** The certificate types the authority of the RA profile issues; not yet answered when omitted. */
@@ -109,6 +110,7 @@ export default function RaProfileDetailWithStore({
     objectAccess,
     scenario,
     withoutAuthority = false,
+    disabledProfile = false,
     authoritySegment,
     complianceProfiles = [],
     certificateTypes,
@@ -117,7 +119,8 @@ export default function RaProfileDetailWithStore({
     answeredAcmeProfiles,
     onAction,
 }: Props) {
-    const loaded = withoutAuthority ? { ...raProfile, authorityInstanceUuid: undefined, authorityInstanceName: undefined } : raProfile;
+    const placed = withoutAuthority ? { ...raProfile, authorityInstanceUuid: undefined, authorityInstanceName: undefined } : raProfile;
+    const loaded = disabledProfile ? { ...placed, enabled: false } : placed;
     const [store] = useState(() => {
         const recordActions: Middleware = () => (next) => (action) => {
             onAction?.(action as { type: string; payload?: unknown });
