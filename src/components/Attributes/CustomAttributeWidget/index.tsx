@@ -5,8 +5,9 @@ import Select from 'components/Select';
 import { LockWidgetNameEnum } from 'types/user-interface';
 import { actions as customAttributesActions, selectors as customAttributesSelectors } from '../../../ducks/customAttributes';
 import type { AttributeResponseModel, BaseAttributeContentModel } from '../../../types/attributes';
-import type { Resource } from '../../../types/openapi';
-import type { Availability } from 'utils/availability';
+import { getEnumLabel, selectors as enumSelectors } from 'ducks/enums';
+import { PlatformEnum, Resource, ResourceAction } from '../../../types/openapi';
+import { type Availability, missingPermissionReason } from 'utils/availability';
 import ContentValueField from '../../Input/DynamicContent/ContentValueField';
 import Widget from '../../Widget';
 import AttributeViewer, { ATTRIBUTE_VIEWER_TYPE } from '../AttributeViewer';
@@ -17,13 +18,30 @@ export type Props = {
     attributes: AttributeResponseModel[] | undefined;
     className?: string;
     noBorder?: boolean;
-    /** Whether the user may change the object's custom attributes; without it they stay editable. */
+    /** Whether the user may change the object's custom attributes; without it they stay editable unless Core refuses the definitions. */
     requires?: Availability;
 };
 
 export default function CustomAttributeWidget({ resource, resourceUuid, attributes, className, noBorder, requires }: Readonly<Props>) {
-    const editable = !requires || requires.available;
     const dispatch = useDispatch();
+    // A Members grant on some attributes only is invisible in the profile, so Core's answer decides, and editing needs the definitions.
+    const definitionsRefused = useSelector(customAttributesSelectors.resourceCustomAttributesErrorStatus) === 403;
+    const isFetchingResourceCustomAttributes = useSelector(customAttributesSelectors.isFetchingResourceCustomAttributes);
+    // Another view may request the same definitions while this one stays mounted; keep the last answer until that one settles.
+    const [definitionsDenied, setDefinitionsDenied] = useState(definitionsRefused);
+    if (!isFetchingResourceCustomAttributes && definitionsDenied !== definitionsRefused) setDefinitionsDenied(definitionsRefused);
+    const resourceEnum = useSelector(enumSelectors.platformEnum(PlatformEnum.Resource));
+    const actionEnum = useSelector(enumSelectors.platformEnum(PlatformEnum.ResourceAction));
+    const mayChange = !requires || requires.available;
+    const editable = mayChange && !definitionsDenied;
+    const readOnlyReason = !mayChange
+        ? requires?.reason
+        : definitionsDenied
+          ? missingPermissionReason({
+                resource: getEnumLabel(resourceEnum, Resource.Attributes),
+                action: getEnumLabel(actionEnum, ResourceAction.Members),
+            })
+          : undefined;
     const [isAttributeContentLoaded, setIsAttributeContentLoaded] = useState<boolean>(false);
 
     const resourceCustomAttributesContents = useSelector(
@@ -31,7 +49,6 @@ export default function CustomAttributeWidget({ resource, resourceUuid, attribut
     );
 
     const resourceCustomAttributes = useSelector(customAttributesSelectors.resourceCustomAttributes);
-    const isFetchingResourceCustomAttributes = useSelector(customAttributesSelectors.isFetchingResourceCustomAttributes);
     const isUpdatingContent = useSelector(customAttributesSelectors.isUpdatingContent);
 
     const prevAttributesRef = useRef<AttributeResponseModel[] | undefined>(undefined);
@@ -132,7 +149,13 @@ export default function CustomAttributeWidget({ resource, resourceUuid, attribut
                 onSubmit={addCustomAttribute}
                 onRemove={removeCustomAttribute}
             />
-            {!editable && requires?.reason && <p className="mt-4 text-sm text-content-muted">{requires.reason}</p>}
+            <p
+                role="status"
+                data-testid="custom-attribute-read-only-reason"
+                className={readOnlyReason ? 'mt-4 text-sm text-content-muted' : undefined}
+            >
+                {readOnlyReason}
+            </p>
             {editable && options && options.length > 0 && (
                 <div className="mt-4">
                     <div className="mb-2">Add custom attribute</div>
