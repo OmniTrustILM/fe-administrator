@@ -30,6 +30,17 @@ describe('locations slice', () => {
         expect(next.pushAttributeDescriptors).toBeUndefined();
     });
 
+    test.each([
+        ['its answer', actions.listLocationsSuccess([])],
+        ['its failure', actions.listLocationsFailure()],
+        ['a request for one page, which replaces it', actions.listLocations({})],
+    ])('marks every location as being listed until %s', (_, settled) => {
+        const listing = reducer(initialState, actions.listAllLocations());
+        expect(selectors.isFetchingAllLocations({ locations: listing } as any)).toBe(true);
+
+        expect(selectors.isFetchingAllLocations({ locations: reducer(listing, settled) } as any)).toBe(false);
+    });
+
     test('listLocations / listLocationsSuccess', () => {
         const items = [{ uuid: 'l-1' }, { uuid: 'l-2' }] as any[];
         const next = reducer(initialState, actions.listLocationsSuccess(items));
