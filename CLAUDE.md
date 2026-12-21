@@ -56,9 +56,9 @@ npx playwright test -c playwright-ct.config.ts src/components/MyComponent.spec.t
   existing errors).
 - Assert the requirement itself (a contrast test asserts the ratio against its threshold), and
   confirm a regression test fails with only the fix reverted.
-- Sonar S2699 ignores `expect.poll`: follow it with a plain `expect`. No forced clicks or fixed waits:
-  `dispatchEvent` for `aria-disabled` controls, `toBeDisabled()` for natively disabled ones, a fake
-  clock instead of waiting.
+- Sonar S2699 ignores `expect.poll`: follow it with a plain `expect`. New tests use no forced clicks or
+  fixed waits: `dispatchEvent` for `aria-disabled` controls, `toBeDisabled()` for natively disabled
+  ones, a fake clock instead of waiting.
 
 ### Styling
 
@@ -152,8 +152,8 @@ Biome enforces linting and formatting: 4-space indent, 140-char line width, sing
   refires it every render (React error #185). Depend on primitives or a serialised key (see
   `PagedList`) and memoise config at the call site.
 - Prefer string-literal unions or enums to a bare `string` or `number`.
-- Comments explain why, never what. No issue references, `TODO`s, changelog narration or
-  commented-out code.
+- Comments explain why, never what. No `TODO`s, changelog narration, commented-out code or bare
+  issue references; keep one that names the regression or upstream defect the code depends on.
 
 ### SonarCloud
 
