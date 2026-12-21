@@ -13,9 +13,10 @@ import CbomSyncSkipsList from './index';
 const retryingProfile = {
     permissions: { allowedListings: [], allowedActions: [{ resource: Resource.Cboms, actions: [ResourceAction.Update] }] },
 };
+const authState: { profile?: typeof retryingProfile } = { profile: retryingProfile };
 
 const reducer = combineReducers({
-    auth: (state: { profile?: typeof retryingProfile } = { profile: retryingProfile }) => state,
+    auth: (state = authState) => state,
     pagings: pagingReducer,
     filters: filtersReducer,
     userInterface: userInterfaceReducer,

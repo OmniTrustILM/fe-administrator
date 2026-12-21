@@ -22,20 +22,20 @@ function EmptyState({ isSearchMiss, emptyStateDescription, onClearFilters }: Pro
     }
 
     return (
-        <div className="flex flex-col items-center justify-center gap-4 py-12 text-center" role="status" data-testid="table-empty-state">
-            <div className="flex items-center justify-center w-16 h-16 rounded-full bg-surface-sunken">
+        <output className="flex flex-col items-center justify-center gap-4 py-12 text-center" data-testid="table-empty-state">
+            <span className="flex items-center justify-center w-16 h-16 rounded-full bg-surface-sunken">
                 <Icon size={32} strokeWidth={1.5} className="text-content-muted" aria-hidden />
-            </div>
-            <div className="flex flex-col items-center gap-1">
+            </span>
+            <span className="flex flex-col items-center gap-1">
                 <span className="text-base font-semibold text-content">{title}</span>
                 <span className="text-sm text-content-muted">{description}</span>
-            </div>
+            </span>
             {!isSearchMiss && onClearFilters && (
                 <Button variant="outline" color="secondary" onClick={onClearFilters} data-testid="table-empty-state-clear-filters">
                     Clear all
                 </Button>
             )}
-        </div>
+        </output>
     );
 }
 

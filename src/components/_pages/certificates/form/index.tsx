@@ -242,6 +242,49 @@ function useRequestUploadHandlers(
     return { onContentChange, onFileContentLoaded };
 }
 
+function resolveCertificateTypes(params: {
+    selectedRaProfileUuid: string | undefined;
+    supportedCertificateTypes: Partial<Record<string, CertificateType[]>> | undefined;
+    fetchingSupportedCertificateTypes: Partial<Record<string, boolean>> | undefined;
+    isRegister: boolean;
+    chosenCertificateType: CertificateType | undefined;
+    requestedCsrAttributeDescriptors: AttributeDescriptorModel[] | undefined;
+}) {
+    const { selectedRaProfileUuid, isRegister, chosenCertificateType } = params;
+    const raProfileCertificateTypes = selectedRaProfileUuid ? params.supportedCertificateTypes?.[selectedRaProfileUuid] : undefined;
+    const issuesCvcOnly = raProfileCertificateTypes?.length === 1 && raProfileCertificateTypes[0] === CertificateType.Cvc;
+
+    // A registration describes an X.509 identity, but Core answers with the fixed set of a type when the RA profile issues
+    // only that type, so that set is not offered for a registration.
+    const registersForCvcOnly = isRegister && issuesCvcOnly;
+    // The attributes of a CVC are fixed, so an RA profile that issues other types as well, and so answers with those of
+    // X.509, does not decide them.
+    let csrAttributeDescriptors = params.requestedCsrAttributeDescriptors;
+    if (registersForCvcOnly) {
+        csrAttributeDescriptors = [];
+    } else if (chosenCertificateType === CertificateType.Cvc && !isRegister) {
+        csrAttributeDescriptors = CVC_REQUEST_ATTRIBUTE_DESCRIPTORS;
+    }
+
+    // Until the types of the chosen RA profile are known, an issue request would name no type and be taken for X.509, and a
+    // registration could be sent with the fixed set of a CVC-only profile.
+    const isFetchingCertificateTypes = !!selectedRaProfileUuid && !!params.fetchingSupportedCertificateTypes?.[selectedRaProfileUuid];
+    // The preview parses a PKCS#10 request, the request of an X.509 certificate and of a request that names no type
+    // because its RA profile reports none. While the types are loading, or are known and none is chosen yet, the
+    // request may still turn out to be of another type, so nothing is previewed.
+    const namesNoType = !chosenCertificateType && !raProfileCertificateTypes?.length;
+    const previewsRequest = !isFetchingCertificateTypes && (chosenCertificateType === CertificateType.X509 || namesNoType);
+
+    return {
+        raProfileCertificateTypes,
+        registersForCvcOnly,
+        preRegisterUnavailable: issuesCvcOnly,
+        csrAttributeDescriptors,
+        isFetchingCertificateTypes,
+        previewsRequest,
+    };
+}
+
 interface CertificateFormProps {
     onCancel?: () => void;
 }
@@ -307,26 +350,26 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
     const requestType = useWatch({ control, name: 'requestType' });
     const chosenCertificateType = useWatch({ control, name: 'certificateType' });
     const isRegister = requestType === 'register';
-    const raProfileCertificateTypes = selectedRaProfileUuid ? supportedCertificateTypes?.[selectedRaProfileUuid] : undefined;
-
-    // A registration describes an X.509 identity, but Core answers with the fixed set of a type when the RA profile issues
-    // only that type, so that set is not offered for a registration.
-    const registersForCvcOnly =
-        isRegister && raProfileCertificateTypes?.length === 1 && raProfileCertificateTypes[0] === CertificateType.Cvc;
-    // The attributes of a CVC are fixed, so an RA profile that issues other types as well, and so answers with those of
-    // X.509, does not decide them.
-    let csrAttributeDescriptors = requestedCsrAttributeDescriptors;
-    if (registersForCvcOnly) {
-        csrAttributeDescriptors = [];
-    } else if (chosenCertificateType === CertificateType.Cvc && !isRegister) {
-        csrAttributeDescriptors = CVC_REQUEST_ATTRIBUTE_DESCRIPTORS;
-    }
+    const {
+        raProfileCertificateTypes,
+        registersForCvcOnly,
+        preRegisterUnavailable,
+        csrAttributeDescriptors,
+        isFetchingCertificateTypes,
+        previewsRequest,
+    } = resolveCertificateTypes({
+        selectedRaProfileUuid,
+        supportedCertificateTypes,
+        fetchingSupportedCertificateTypes,
+        isRegister,
+        chosenCertificateType,
+        requestedCsrAttributeDescriptors,
+    });
 
     // A registration needs an X.509 identity, which an RA profile that issues only CVC has none to give.
     useEffect(() => {
         if (registersForCvcOnly) setValue('requestType', 'issue');
     }, [registersForCvcOnly, setValue]);
-    const preRegisterUnavailable = raProfileCertificateTypes?.length === 1 && raProfileCertificateTypes[0] === CertificateType.Cvc;
 
     // Attribute-level backend errors (`Extension value of attribute <label>: ...`) are attributed by
     // label to the request-attribute field they belong to; only what cannot be matched stays in the
@@ -410,14 +453,6 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
     // pre-registration Core leaves open.
     const hasChallenge = !!authorizationSecret?.trim();
 
-    // Until the types of the chosen RA profile are known, an issue request would name no type and be taken for X.509, and a
-    // registration could be sent with the fixed set of a CVC-only profile.
-    const isFetchingCertificateTypes = !!selectedRaProfileUuid && !!fetchingSupportedCertificateTypes?.[selectedRaProfileUuid];
-    // The preview parses a PKCS#10 request, the request of an X.509 certificate and of a request that names no type
-    // because its RA profile reports none. While the types are loading, or are known and none is chosen yet, the
-    // request may still turn out to be of another type, so nothing is previewed.
-    const namesNoType = !chosenCertificateType && !raProfileCertificateTypes?.length;
-    const previewsRequest = !isFetchingCertificateTypes && (chosenCertificateType === CertificateType.X509 || namesNoType);
     const certificateTypeOptions = useMemo(
         () => (raProfileCertificateTypes ?? []).map((type) => ({ value: type, label: getEnumLabel(certificateTypeEnum, type) })),
         [raProfileCertificateTypes, certificateTypeEnum],

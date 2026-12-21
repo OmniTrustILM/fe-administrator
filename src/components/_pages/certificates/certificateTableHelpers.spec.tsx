@@ -185,6 +185,7 @@ test.describe('certificateTableHelpers', () => {
                 { certificateKeyUsage: {}, qcType: {} },
                 (d: Date) => d.toISOString().slice(0, 10),
                 (_e: any, k: string) => k,
+                { onAction: () => undefined },
             );
 
             const ids = rows.map((r) => r.id);
@@ -208,6 +209,7 @@ test.describe('certificateTableHelpers', () => {
                 { certificateKeyUsage: {}, qcType: {} },
                 mockDateFormatter,
                 mockGetEnumLabel,
+                { onAction: () => undefined },
             );
 
             rows.forEach((row) => {
@@ -240,6 +242,7 @@ test.describe('certificateTableHelpers', () => {
                 { certificateKeyUsage: {}, qcType: {} },
                 mockDateFormatter,
                 mockGetEnumLabel,
+                { onAction: () => undefined },
             );
 
             const keySizeRow = rows.find((r) => r.id === 'keySize');
@@ -263,6 +266,7 @@ test.describe('certificateTableHelpers', () => {
                 { certificateKeyUsage: {}, qcType: {} },
                 mockDateFormatter,
                 mockGetEnumLabel,
+                { onAction: () => undefined },
             );
 
             const ids = rows.map((r) => r.id);
@@ -290,6 +294,7 @@ test.describe('certificateTableHelpers', () => {
                 { certificateKeyUsage: {}, qcType: {} },
                 mockDateFormatter,
                 mockGetEnumLabel,
+                { onAction: () => undefined },
             );
 
             const ids = rows.map((r) => r.id);
@@ -307,6 +312,7 @@ test.describe('certificateTableHelpers', () => {
                 { certificateKeyUsage: {}, qcType: {} },
                 mockDateFormatter,
                 mockGetEnumLabel,
+                { onAction: () => undefined },
             );
 
             const ids = rows.map((r) => r.id);
@@ -329,6 +335,7 @@ test.describe('certificateTableHelpers', () => {
                 { certificateKeyUsage: {}, qcType: {} },
                 mockDateFormatter,
                 mockGetEnumLabel,
+                { onAction: () => undefined },
             );
 
             const ids = rows.map((r) => r.id);
@@ -353,6 +360,7 @@ test.describe('certificateTableHelpers', () => {
                 { certificateKeyUsage: {}, qcType: qcTypeEnum },
                 mockDateFormatter,
                 getLabel,
+                { onAction: () => undefined },
             );
 
             const qcTypeRow = rows.find((r) => r.id === 'qcType');

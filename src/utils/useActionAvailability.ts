@@ -68,7 +68,7 @@ export function useActionAvailability(resource: Resource, objects?: string | rea
     // read fresh because every row of a list mounts its own hook, and the first one's request must stop the rest.
     useEffect(() => {
         const current = store.getState().resource;
-        if (current && current.resourcesList.length === 0 && !current.isFetchingResourcesList) dispatch(resourceActions.listResources());
+        if (current?.resourcesList.length === 0 && !current.isFetchingResourcesList) dispatch(resourceActions.listResources());
     }, [store, dispatch]);
 
     const sawResourcesFetch = useRef(false);
