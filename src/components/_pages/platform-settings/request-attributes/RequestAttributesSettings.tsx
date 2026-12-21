@@ -1,3 +1,4 @@
+import Dialog from 'components/Dialog';
 import ExternalCsrValidationRadio from 'components/RequestAttributes/ExternalCsrValidationRadio';
 import Label from 'components/Label';
 import RequestAttributeAuthoringEditor from 'components/RequestAttributes/RequestAttributeAuthoringEditor';
@@ -15,6 +16,13 @@ import {
     parsePlatformDefaultDto,
     type RequestAttributeAuthoringFormValues,
 } from 'utils/requestAttributeAuthoring';
+
+const STRICT_CONFIRMATION =
+    'Strict rejects every external CSR that requests anything outside the configured request attributes (other subject ' +
+    'RDNs or SAN types, key usage or extended key usage, any other extension), that is missing a required attribute, or ' +
+    "whose values fail an attribute's constraints. It also rejects CSRs while the request attribute set cannot be loaded. " +
+    'It applies to all external CSRs on every RA profile that uses the platform setting, so enrollment clients that send ' +
+    'such CSRs will fail.';
 
 /**
  * Platform-wide default request-attribute set editor. Reads/writes the `/platform`
@@ -44,6 +52,7 @@ export default function RequestAttributesSettings({ requires }: Readonly<{ requi
 
     const [form, setForm] = useState<RequestAttributeAuthoringFormValues>(emptyAuthoringForm());
     const [loaded, setLoaded] = useState(false);
+    const [isStrictConfirmOpen, setIsStrictConfirmOpen] = useState(false);
     const denied = !!requires && !requires.available;
 
     useEffect(() => {
@@ -91,6 +100,22 @@ export default function RequestAttributesSettings({ requires }: Readonly<{ requi
         },
         [dispatch, loaded],
     );
+
+    const onValidationModeChange = useCallback(
+        (strict: boolean) => {
+            if (strict) {
+                setIsStrictConfirmOpen(true);
+                return;
+            }
+            onChange({ ...form, externalCsrValidationStrict: false });
+        },
+        [form, onChange],
+    );
+
+    const onStrictConfirmed = useCallback(() => {
+        setIsStrictConfirmOpen(false);
+        onChange({ ...form, externalCsrValidationStrict: true });
+    }, [form, onChange]);
 
     const editor = useMemo(
         // Platform default set: no merge mode and no value-source bindings (not in the platform DTO).
@@ -153,13 +178,25 @@ export default function RequestAttributesSettings({ requires }: Readonly<{ requi
                     <Label className="!text-base">Request validation</Label>
                     <ExternalCsrValidationRadio
                         strict={form.externalCsrValidationStrict ?? false}
-                        onChange={(c) => onChange({ ...form, externalCsrValidationStrict: c })}
+                        onChange={onValidationModeChange}
                         disabled={isUpdating || !loaded || denied}
                     />
                 </div>
                 {editor}
                 {denied && requires.reason && <p className="text-sm text-content-muted">{requires.reason}</p>}
             </div>
+            <Dialog
+                isOpen={isStrictConfirmOpen}
+                toggle={() => setIsStrictConfirmOpen(false)}
+                caption="Use Strict validation?"
+                icon="warning"
+                dataTestId="request-validation-strict-confirm"
+                body={STRICT_CONFIRMATION}
+                buttons={[
+                    { color: 'warning', body: 'Use Strict', onClick: onStrictConfirmed },
+                    { color: 'secondary', variant: 'outline', body: 'Cancel', onClick: () => setIsStrictConfirmOpen(false) },
+                ]}
+            />
         </Widget>
     );
 }

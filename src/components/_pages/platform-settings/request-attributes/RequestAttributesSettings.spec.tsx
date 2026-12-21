@@ -92,6 +92,48 @@ test.describe('RequestAttributesSettings (platform default set)', () => {
         await expect(component.locator('input[type="radio"]').nth(1)).not.toBeChecked();
     });
 
+    test('selecting Strict asks for confirmation before saving', async ({ mount, page }) => {
+        const component = await mount(<RequestAttributesSettingsWithStore />);
+        const strictRadio = component.locator('input[type="radio"]').first();
+
+        await page.getByTestId('request-validation-strict').click();
+
+        const confirm = page.getByRole('dialog');
+        await expect(confirm).toContainText('SAN types, key usage or extended key usage, any other extension');
+        await expect(confirm).toContainText('missing a required attribute');
+        await expect(confirm).toContainText('all external CSRs');
+        await expect(strictRadio).not.toBeChecked();
+        await expect(strictRadio).toBeEnabled();
+
+        await confirm.getByRole('button', { name: 'Use Strict' }).click();
+
+        await expect(confirm).toHaveCount(0);
+        await expect(strictRadio).toBeChecked();
+        await expect(strictRadio).toBeDisabled();
+    });
+
+    test('cancelling the Strict confirmation keeps the stored mode', async ({ mount, page }) => {
+        const component = await mount(<RequestAttributesSettingsWithStore />);
+
+        await page.getByTestId('request-validation-strict').click();
+        await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+        await expect(component.locator('input[type="radio"]').nth(1)).toBeChecked();
+        await expect(component.locator('input[type="radio"]').first()).toBeEnabled();
+    });
+
+    test('selecting Lenient saves without confirmation', async ({ mount, page }) => {
+        const component = await mount(<RequestAttributesSettingsWithStore strict />);
+        const lenientRadio = component.locator('input[type="radio"]').nth(1);
+
+        await page.getByTestId('request-validation-lenient').click();
+
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+        await expect(lenientRadio).toBeChecked();
+        await expect(lenientRadio).toBeDisabled();
+    });
+
     test('lenient is selected when the platform default is unset', async ({ mount, page }) => {
         const component = await mount(<RequestAttributesSettingsWithStore />);
 
