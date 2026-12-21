@@ -22,7 +22,7 @@ const STRICT_CONFIRMATION =
     'RDNs or SAN types, key usage or extended key usage, any other extension), that is missing a required attribute, or ' +
     "whose values fail an attribute's constraints. It also rejects CSRs while the request attribute set cannot be loaded. " +
     'It applies to all external CSRs on every RA profile that uses the platform setting, so enrollment clients that send ' +
-    'such CSRs will fail.';
+    'such CSRs will fail. While no request attributes are configured, Strict performs no request-attribute checks.';
 
 /**
  * Platform-wide default request-attribute set editor. Reads/writes the `/platform`

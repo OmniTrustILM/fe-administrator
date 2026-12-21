@@ -102,6 +102,7 @@ test.describe('RequestAttributesSettings (platform default set)', () => {
         await expect(confirm).toContainText('SAN types, key usage or extended key usage, any other extension');
         await expect(confirm).toContainText('missing a required attribute');
         await expect(confirm).toContainText('all external CSRs');
+        await expect(confirm).toContainText('While no request attributes are configured, Strict performs no request-attribute checks.');
         await expect(strictRadio).not.toBeChecked();
         await expect(strictRadio).toBeEnabled();
 
