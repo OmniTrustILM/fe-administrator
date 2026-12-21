@@ -17,7 +17,8 @@ RUN npm run build
 # production environment
 FROM nginxinc/nginx-unprivileged:1.31.7-alpine
 
-# Patch base-image OS packages for known CVEs (c-ares CVE-2026-33630;
+# Patch base-image OS packages for known CVEs (busybox CVE-2026-38753, CVE-2026-38755,
+# CVE-2026-124747, CVE-2025-60876; c-ares CVE-2026-33630;
 # curl/libcurl CVE-2026-5773, CVE-2026-6276; openssl CVE-2026-14456;
 # expat CVE-2026-66046, CVE-2026-76641, CVE-2026-93990; util-linux CVE-2026-53612,
 # CVE-2026-53613, CVE-2026-53614, CVE-2026-76642, CVE-2026-78408,
@@ -25,7 +26,8 @@ FROM nginxinc/nginx-unprivileged:1.31.7-alpine
 # Pin the minimum fixed version so the build fails fast if the patched package
 # is ever unavailable, keeping the Trivy scan gate reliably green.
 USER root
-RUN apk add --no-cache --upgrade "c-ares>=1.34.8-r0" "curl>=8.20.0-r0" "libcrypto3>=3.5.8-r0" \
+RUN apk add --no-cache --upgrade "busybox>=1.37.0-r35" "busybox-binsh>=1.37.0-r35" \
+    "c-ares>=1.34.8-r0" "curl>=8.20.0-r0" "libcrypto3>=3.5.8-r0" \
     "libcurl>=8.20.0-r0" "libexpat>=2.8.5-r0" "libssl3>=3.5.8-r0" "libuuid>=2.42.3-r1" "pcre2>=10.49-r0"
 USER 101
 
