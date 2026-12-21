@@ -177,16 +177,23 @@ test.describe('certificateTableHelpers', () => {
             hybridCertificate: false,
         } as unknown as CertificateDetailResponseModel;
 
-        test('returns rows with expected ids', () => {
-            const rows = buildCertificateDetailBaseRows(
-                minimalCertificate,
+        const detailRows = (
+            certificate: CertificateDetailResponseModel,
+            qcType: Parameters<typeof buildCertificateDetailBaseRows>[3]['qcType'] = {},
+            getEnumLabel: Parameters<typeof buildCertificateDetailBaseRows>[5] = mockGetEnumLabel,
+        ) =>
+            buildCertificateDetailBaseRows(
+                certificate,
                 undefined,
                 false,
-                { certificateKeyUsage: {}, qcType: {} },
-                (d: Date) => d.toISOString().slice(0, 10),
-                (_e: any, k: string) => k,
+                { certificateKeyUsage: {}, qcType, renewalWindowSource: {} },
+                mockDateFormatter,
+                getEnumLabel,
                 { onAction: () => undefined },
             );
+
+        test('returns rows with expected ids', () => {
+            const rows = detailRows(minimalCertificate);
 
             const ids = rows.map((r) => r.id);
             expect(ids).toContain('commonName');
@@ -202,15 +209,7 @@ test.describe('certificateTableHelpers', () => {
         });
 
         test('each row has two columns (label, value)', () => {
-            const rows = buildCertificateDetailBaseRows(
-                minimalCertificate,
-                undefined,
-                false,
-                { certificateKeyUsage: {}, qcType: {} },
-                mockDateFormatter,
-                mockGetEnumLabel,
-                { onAction: () => undefined },
-            );
+            const rows = detailRows(minimalCertificate);
 
             rows.forEach((row) => {
                 expect(row.columns).toHaveLength(2);
@@ -235,15 +234,7 @@ test.describe('certificateTableHelpers', () => {
                 certificateType: CertificateType.X509,
             } as unknown as CertificateDetailResponseModel;
 
-            const rows = buildCertificateDetailBaseRows(
-                preRegisteredCert,
-                undefined,
-                false,
-                { certificateKeyUsage: {}, qcType: {} },
-                mockDateFormatter,
-                mockGetEnumLabel,
-                { onAction: () => undefined },
-            );
+            const rows = detailRows(preRegisteredCert);
 
             const keySizeRow = rows.find((r) => r.id === 'keySize');
             expect(keySizeRow?.columns[1]).toBe('');
@@ -259,15 +250,7 @@ test.describe('certificateTableHelpers', () => {
                 altKeySize: 2048,
             } as CertificateDetailResponseModel;
 
-            const rows = buildCertificateDetailBaseRows(
-                hybridCert,
-                undefined,
-                false,
-                { certificateKeyUsage: {}, qcType: {} },
-                mockDateFormatter,
-                mockGetEnumLabel,
-                { onAction: () => undefined },
-            );
+            const rows = detailRows(hybridCert);
 
             const ids = rows.map((r) => r.id);
             expect(ids).toContain('altKey');
@@ -287,15 +270,7 @@ test.describe('certificateTableHelpers', () => {
                 },
             } as CertificateDetailResponseModel;
 
-            const rows = buildCertificateDetailBaseRows(
-                certWithQc,
-                undefined,
-                false,
-                { certificateKeyUsage: {}, qcType: {} },
-                mockDateFormatter,
-                mockGetEnumLabel,
-                { onAction: () => undefined },
-            );
+            const rows = detailRows(certWithQc);
 
             const ids = rows.map((r) => r.id);
             expect(ids).toContain('qcCompliance');
@@ -305,15 +280,7 @@ test.describe('certificateTableHelpers', () => {
         });
 
         test('omits qcStatements rows when certificate has no qcStatements', () => {
-            const rows = buildCertificateDetailBaseRows(
-                minimalCertificate,
-                undefined,
-                false,
-                { certificateKeyUsage: {}, qcType: {} },
-                mockDateFormatter,
-                mockGetEnumLabel,
-                { onAction: () => undefined },
-            );
+            const rows = detailRows(minimalCertificate);
 
             const ids = rows.map((r) => r.id);
             expect(ids).not.toContain('qcCompliance');
@@ -328,15 +295,7 @@ test.describe('certificateTableHelpers', () => {
                 qcStatements: { qcCompliance: false, qcSscd: false, qcType: [], qcCcLegislation: [] },
             } as CertificateDetailResponseModel;
 
-            const rows = buildCertificateDetailBaseRows(
-                certWithQc,
-                undefined,
-                false,
-                { certificateKeyUsage: {}, qcType: {} },
-                mockDateFormatter,
-                mockGetEnumLabel,
-                { onAction: () => undefined },
-            );
+            const rows = detailRows(certWithQc);
 
             const ids = rows.map((r) => r.id);
             expect(ids).toContain('qcCompliance');
@@ -353,15 +312,7 @@ test.describe('certificateTableHelpers', () => {
             const qcTypeEnum = { esign: { label: 'Electronic Signature' } };
             const getLabel = (_e: any, k: string) => `label-${k}`;
 
-            const rows = buildCertificateDetailBaseRows(
-                certWithQc,
-                undefined,
-                false,
-                { certificateKeyUsage: {}, qcType: qcTypeEnum },
-                mockDateFormatter,
-                getLabel,
-                { onAction: () => undefined },
-            );
+            const rows = detailRows(certWithQc, qcTypeEnum, getLabel);
 
             const qcTypeRow = rows.find((r) => r.id === 'qcType');
             expect(qcTypeRow).toBeDefined();
