@@ -57,8 +57,8 @@ test.describe('CronBuilder', () => {
     });
 
     test('previews the Quartz month-end schedules the Monthly tab emits', async ({ mount }) => {
-        // cron-parser rejects `LW`; our own fallback resolves it, so no Monthly mode is left without
-        // a preview. The sibling `L-N` form is covered in the cronSchedule unit tests.
+        // `LW` is resolved by our own Quartz month-end resolver, so no Monthly mode is left without a
+        // preview. The sibling `L-N` form is covered in the cronSchedule unit tests.
         const component = await mount(cron('0 00 12 LW * ?'));
 
         await expect(component.getByTestId('cron-builder-schedule-hint-description')).toContainText('UTC');
