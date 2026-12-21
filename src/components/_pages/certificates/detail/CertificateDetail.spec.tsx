@@ -101,6 +101,7 @@ test.describe('CertificateDetail — permission to change', () => {
         await page.getByTestId('refresh-icon').first().click();
 
         await expect.poll(() => allowedActionsRequests(page)).toBe(2);
+        expect(await allowedActionsRequests(page)).toBe(2);
     });
 
     test('disables the related-certificate and location changes without update', async ({ mount, page }) => {
@@ -371,6 +372,7 @@ test.describe('CertificateDetail — permission to change each location', () => 
         await page.getByRole('button', { name: 'Refresh' }).click();
 
         await expect.poll(locationListRequests).toBe(2);
+        expect(await locationListRequests()).toBe(2);
     });
 
     test('lists the locations again when the push dialog opens after the list failed', async ({ mount, page }) => {
@@ -393,6 +395,7 @@ test.describe('CertificateDetail — permission to change each location', () => 
         await page.getByTestId('plus-button').click();
 
         await expect.poll(locationListRequests).toBe(2);
+        expect(await locationListRequests()).toBe(2);
     });
 
     test('shows Push to location as loading while the locations are listed again, whatever rows were kept', async ({ mount, page }) => {
@@ -424,7 +427,7 @@ test.describe('CertificateDetail — permission to change each location', () => 
         );
 
         await expect.poll(() => allowedActionsRequests(page)).toBe(1);
-        await page.waitForTimeout(500);
+        await page.waitForTimeout(500); // NOSONAR(S2925): proving no further request arrives needs time to pass
         expect(await allowedActionsRequests(page)).toBe(1);
     });
 
@@ -478,7 +481,7 @@ test.describe('CertificateDetail — permission to change each location', () => 
         await checkRow(dialog, 'Third location');
 
         await dialog.getByRole('button', { name: 'Push' }).click();
-        await page.waitForTimeout(500);
+        await page.waitForTimeout(500); // NOSONAR(S2925): proving no further request arrives needs time to pass
 
         expect(await locationListRequests()).toBe(1);
     });

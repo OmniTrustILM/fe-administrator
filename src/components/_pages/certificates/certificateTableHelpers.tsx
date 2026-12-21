@@ -490,8 +490,7 @@ export function buildCertificateDetailBaseRows(
     enums: { certificateKeyUsage: PlatformEnumMap; qcType: PlatformEnumMap; renewalWindowSource: PlatformEnumMap },
     dateFormatter: (d: Date) => string,
     getEnumLabel: (e: PlatformEnumMap, key: string) => string,
-    onPendingAction: (action: PendingAction) => void,
-    can?: ActionAvailability,
+    pendingActions: { onAction: (action: PendingAction) => void; can?: ActionAvailability },
 ): TableDataRow[] {
     const isX509 = isX509Certificate(certificate);
     const isCvc = certificate.certificateType === CertificateType.Cvc;
@@ -562,7 +561,7 @@ export function buildCertificateDetailBaseRows(
                         <CertificateStatus status={certificate.state} />
                         <EnumValueDescription platformEnum={PlatformEnum.CertificateState} value={certificate.state} />
                     </span>
-                    <PendingActionButtons certificate={certificate} onAction={onPendingAction} can={can} />
+                    <PendingActionButtons certificate={certificate} onAction={pendingActions.onAction} can={pendingActions.can} />
                 </React.Fragment>,
             ],
         },

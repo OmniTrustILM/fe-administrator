@@ -444,8 +444,7 @@ export default function CertificateDetailsContent({ certificate, validationResul
                   { certificateKeyUsage: certificateKeyUsageEnum, qcType: qcTypeEnum, renewalWindowSource: renewalWindowSourceEnum },
                   dateFormatter,
                   getEnumLabel,
-                  setPendingAction,
-                  can,
+                  { onAction: setPendingAction, can },
               )
             : [];
 

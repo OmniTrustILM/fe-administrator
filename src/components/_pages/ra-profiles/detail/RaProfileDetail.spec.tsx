@@ -260,6 +260,7 @@ test.describe('RaProfileDetail protocol activation by certificate type', () => {
         await expect
             .poll(() => actions.filter((action) => action.type === 'raprofiles/listCertificateTypes').map((action) => action.payload))
             .toEqual([{ authorityUuid: 'authority-1', uuid: 'ra-profile-1' }]);
+        expect(actions.filter((action) => action.type === 'raprofiles/listCertificateTypes')).toHaveLength(1);
     });
 
     for (const { name, active } of protocols) {
