@@ -17,11 +17,12 @@ export function describeCronInUtc(cronExpression: string | undefined): string | 
 }
 
 /**
- * `sec min hour <LW|L-N> * <*|?>` — the month-end forms cron-parser rejects but the builder emits.
- * Narrowed to the builder's own shape: a hand-typed `0 0 12 LW 1 MON` restricts month and weekday,
- * which this fallback ignores, so it must fall through to "not previewable" instead of guessing.
+ * `sec min hour <LW|L-N> * <*|?>` — the month-end forms the builder emits. Narrowed to the builder's
+ * own shape: a hand-typed `0 0 12 LW 1 MON` restricts month and weekday, which Quartz would reject and
+ * this resolver ignores, so it must fall through to "not previewable" instead of guessing.
  */
 const QUARTZ_MONTH_END = /^(\d+) (\d+) (\d+) (LW|L-\d+) \* [*?]$/;
+const QUARTZ_MONTH_END_DAY = /^(LW|L-\d+)$/;
 
 const LOOKAHEAD_MONTHS = 24;
 
@@ -42,9 +43,9 @@ function lastWeekdayOfMonthUtc(year: number, monthIndex: number): number {
 }
 
 /**
- * Next firing of a Quartz month-end schedule. cron-parser understands plain `L` but not `LW` or
- * `L-N`, and the Monthly tab emits both, so resolving them here keeps every schedule the builder
- * can produce previewable.
+ * Next firing of a Quartz month-end schedule. The Monthly tab emits `LW` and `L-N`, and cron-parser
+ * either rejects them or, for `LW`, ORs the day of month with a restricted weekday where Quartz
+ * refuses the pair, so every `LW` and `L-N` schedule is resolved here and never by cron-parser.
  */
 function getNextQuartzMonthEndRun(cronExpression: string, from: Date): Date | undefined {
     const match = QUARTZ_MONTH_END.exec(cronExpression.trim());
@@ -81,6 +82,9 @@ function getNextQuartzMonthEndRun(cronExpression: string, from: Date): Date | un
 export function getNextCronRun(cronExpression: string | undefined, from: Date = new Date()): Date | undefined {
     if (!cronExpression) {
         return undefined;
+    }
+    if (QUARTZ_MONTH_END_DAY.test(cronExpression.trim().split(/\s+/)[3] ?? '')) {
+        return getNextQuartzMonthEndRun(cronExpression, from);
     }
     try {
         return CronExpressionParser.parse(cronExpression, { tz: CRON_TIME_ZONE, currentDate: from }).next().toDate();
