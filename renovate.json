@@ -13,6 +13,12 @@
             "groupSlug": "all-minor-patch"
         },
         {
+            "description": "Raise the range of an npm override rather than only its lockfile entry. A lockfile-only update installs the override by name, which npm then rejects as a direct dependency that conflicts with the override (EOVERRIDE).",
+            "matchManagers": ["npm"],
+            "matchDepTypes": ["overrides"],
+            "rangeStrategy": "bump"
+        },
+        {
             "matchUpdateTypes": ["major"],
             "dependencyDashboardApproval": true
         },
