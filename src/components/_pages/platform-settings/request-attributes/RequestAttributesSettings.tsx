@@ -6,7 +6,7 @@ import { useKeyUsageOptions } from 'components/RequestAttributes/useKeyUsageOpti
 import { useOidMappingOptions } from 'components/RequestAttributes/useOidMappingOptions';
 import Widget from 'components/Widget';
 import { actions, selectors } from 'ducks/raProfileRequestAttributes';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import type { Availability } from 'utils/availability';
 import { useRunOnFailedFinish } from 'utils/common-hooks';
@@ -20,7 +20,7 @@ import {
 const STRICT_CONFIRMATION =
     'Strict rejects every external CSR that requests anything outside the configured request attributes (other subject ' +
     'RDNs or SAN types, key usage or extended key usage, any other extension), that is missing a required attribute, or ' +
-    "whose values fail an attribute's constraints. It also rejects CSRs while the request attribute set cannot be loaded. " +
+    "whose subject RDN or SAN values fail an attribute's constraints. It also rejects CSRs while the request attribute set cannot be loaded. " +
     'It applies to all external CSRs on every RA profile that uses the platform setting, so enrollment clients that send ' +
     'such CSRs will fail. While no request attributes are configured, Strict performs no request-attribute checks.';
 
@@ -53,6 +53,7 @@ export default function RequestAttributesSettings({ requires }: Readonly<{ requi
     const [form, setForm] = useState<RequestAttributeAuthoringFormValues>(emptyAuthoringForm());
     const [loaded, setLoaded] = useState(false);
     const [isStrictConfirmOpen, setIsStrictConfirmOpen] = useState(false);
+    const validationModeRef = useRef<HTMLDivElement>(null);
     const denied = !!requires && !requires.available;
 
     useEffect(() => {
@@ -111,6 +112,13 @@ export default function RequestAttributesSettings({ requires }: Readonly<{ requi
         },
         [form, onChange],
     );
+
+    const closeStrictConfirm = useCallback(() => setIsStrictConfirmOpen(false), []);
+
+    const returnFocusToValidationMode = useCallback((event: Event) => {
+        event.preventDefault();
+        validationModeRef.current?.querySelector<HTMLInputElement>('input[type="radio"]:checked')?.focus();
+    }, []);
 
     const onStrictConfirmed = useCallback(() => {
         setIsStrictConfirmOpen(false);
@@ -174,7 +182,7 @@ export default function RequestAttributesSettings({ requires }: Readonly<{ requi
                         {`The change was rejected and has not been saved: ${updateError}`}
                     </div>
                 )}
-                <div className="space-y-2">
+                <div className="space-y-2" ref={validationModeRef}>
                     <Label className="!text-base">Request validation</Label>
                     <ExternalCsrValidationRadio
                         strict={form.externalCsrValidationStrict ?? false}
@@ -187,14 +195,15 @@ export default function RequestAttributesSettings({ requires }: Readonly<{ requi
             </div>
             <Dialog
                 isOpen={isStrictConfirmOpen}
-                toggle={() => setIsStrictConfirmOpen(false)}
+                toggle={closeStrictConfirm}
+                onCloseAutoFocus={returnFocusToValidationMode}
                 caption="Use Strict validation?"
                 icon="warning"
                 dataTestId="request-validation-strict-confirm"
                 body={STRICT_CONFIRMATION}
                 buttons={[
                     { color: 'warning', body: 'Use Strict', onClick: onStrictConfirmed },
-                    { color: 'secondary', variant: 'outline', body: 'Cancel', onClick: () => setIsStrictConfirmOpen(false) },
+                    { color: 'secondary', variant: 'outline', body: 'Cancel', onClick: closeStrictConfirm },
                 ]}
             />
         </Widget>
