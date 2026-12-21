@@ -19,7 +19,7 @@ export function CustomAttributeFormWithStore({ customAttribute, resources }: Cus
         }),
         [customAttribute, resources],
     );
-    const { store, dispatched } = useRecordingStore(state as never, 'customAttributes/updateCustomAttribute');
+    const { store, dispatched } = useRecordingStore(state, 'customAttributes/updateCustomAttribute');
 
     return (
         <Provider store={store}>

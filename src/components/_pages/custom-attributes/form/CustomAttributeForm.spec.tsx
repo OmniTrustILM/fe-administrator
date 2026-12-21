@@ -28,4 +28,24 @@ test.describe('CustomAttributeForm', () => {
         }>;
         expect(dispatched[0]?.payload.customAttributeUpdateRequest?.resources).toEqual([]);
     });
+
+    test('keeps the other resource when one of two resources is removed', async ({ mount, page }) => {
+        await mount(
+            <CustomAttributeFormWithStore
+                customAttribute={{ ...customAttribute, resources: [Resource.Certificates, Resource.Users] }}
+                resources={[Resource.Certificates, Resource.Users]}
+            />,
+        );
+
+        const resources = page.getByTestId('select-resourcesSelect-trigger');
+        await resources.getByRole('button', { name: `Remove ${Resource.Certificates}` }).click();
+        await expect(resources.locator('[data-tag-value]')).toHaveCount(1);
+        await page.getByRole('button', { name: 'Update' }).click();
+
+        await expect(page.getByTestId('custom-attribute-payloads')).toContainText('customAttributes/updateCustomAttribute');
+        const dispatched = JSON.parse((await page.getByTestId('custom-attribute-payloads').textContent()) ?? '[]') as Array<{
+            payload: { customAttributeUpdateRequest?: { resources?: string[] } };
+        }>;
+        expect(dispatched[0]?.payload.customAttributeUpdateRequest?.resources).toEqual([Resource.Users]);
+    });
 });
