@@ -29,6 +29,8 @@ permissions:
 # The shards run in Playwright's own image, which holds the browsers and their
 # system packages: installing those from the Ubuntu mirror could stall past the
 # job timeout. The image version must match @playwright/test in package.json.
+# Paths in the shards differ from the merge jobs' own, so merge-reports takes the
+# config, or the report cannot find the sources it quotes.
 #
 # Every job checks out the PR head, not the merge commit: Sonar analyses the
 # head and reads its coverage from this run, so both must come from the same
@@ -92,6 +94,9 @@ jobs:
       - name: Run Playwright tests
         env:
           PW_SHARDED: 1
+          # The image resolves localhost to IPv6 first, and the coverage reporter falls back to 127.0.0.1 for source
+          # maps. With the test server on IPv6 alone it finds none, and the coverage maps to no source file.
+          NODE_OPTIONS: --dns-result-order=ipv4first
         run: ./node_modules/.bin/playwright test -c playwright-ct.config.ts --project=chromium --shard=${{ matrix.shard }}/4
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
@@ -133,7 +138,7 @@ jobs:
           PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report
           PLAYWRIGHT_HTML_OPEN: never
           PLAYWRIGHT_JUNIT_OUTPUT_FILE: playwright-report/junit.xml
-        run: ./node_modules/.bin/playwright merge-reports --reporter html,junit blob-report
+        run: ./node_modules/.bin/playwright merge-reports -c playwright-ct.config.ts --reporter html,junit blob-report
       # merge-reports exits 1 when a test failed, after writing the report.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
@@ -244,7 +249,7 @@ jobs:
           PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report
           PLAYWRIGHT_HTML_OPEN: never
           PLAYWRIGHT_JUNIT_OUTPUT_FILE: playwright-report/junit.xml
-        run: ./node_modules/.bin/playwright merge-reports --reporter html,junit blob-report
+        run: ./node_modules/.bin/playwright merge-reports -c playwright-ct.config.ts --reporter html,junit blob-report
       # merge-reports exits 1 when a test failed, after writing the report.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
