@@ -30,6 +30,19 @@ async function interruptedDrag(browser: Page, overlay: Locator, interrupt: () =>
     await browser.mouse.up();
 }
 
+async function pressAt(browser: Page, overlay: Locator, [x, y]: [number, number]) {
+    const bounds = (await overlay.boundingBox())!;
+    await browser.mouse.move(bounds.x + x, bounds.y + y);
+    await browser.mouse.down();
+    return bounds;
+}
+
+const emptyOverlay = (drawn: unknown[]) => (
+    <div style={frame}>
+        <StampBoxOverlay {...page} onBoxDrawn={(box) => drawn.push(box)} />
+    </div>
+);
+
 /** The overlay over a field-sized child button, recording the boxes it draws and the clicks the button takes. */
 const overField = (drawn: unknown[], clicks: string[]) => (
     <div style={frame}>
@@ -161,16 +174,10 @@ test.describe('StampBoxOverlay', () => {
 
     test('drops a drag cancelled with Escape before its box has rendered', async ({ mount, page: browser }) => {
         const drawn: unknown[] = [];
-        const component = await mount(
-            <div style={frame}>
-                <StampBoxOverlay {...page} onBoxDrawn={(box) => drawn.push(box)} />
-            </div>,
-        );
+        const component = await mount(emptyOverlay(drawn));
         const overlay = component.getByTestId('stamp-box-overlay');
         await trackPointer(overlay);
-        const bounds = (await overlay.boundingBox())!;
-        await browser.mouse.move(bounds.x + 20, bounds.y + 30);
-        await browser.mouse.down();
+        await pressAt(browser, overlay, [20, 30]);
         // Dispatched in one task, so React cannot render the draft between the move and the key.
         await overlay.evaluate((element) => {
             const { left, top } = element.getBoundingClientRect();
@@ -187,14 +194,8 @@ test.describe('StampBoxOverlay', () => {
 
     test('keeps a press that Escape found before it moved, so it can still draw', async ({ mount, page: browser }) => {
         const drawn: unknown[] = [];
-        const component = await mount(
-            <div style={frame}>
-                <StampBoxOverlay {...page} onBoxDrawn={(box) => drawn.push(box)} />
-            </div>,
-        );
-        const bounds = (await component.getByTestId('stamp-box-overlay').boundingBox())!;
-        await browser.mouse.move(bounds.x + 20, bounds.y + 30);
-        await browser.mouse.down();
+        const component = await mount(emptyOverlay(drawn));
+        const bounds = await pressAt(browser, component.getByTestId('stamp-box-overlay'), [20, 30]);
         await browser.keyboard.press('Escape');
         await browser.mouse.move(bounds.x + 200, bounds.y + 90);
         await browser.mouse.up();
