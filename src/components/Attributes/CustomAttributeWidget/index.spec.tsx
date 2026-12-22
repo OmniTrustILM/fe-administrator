@@ -291,13 +291,16 @@ test.describe('CustomAttributeWidget when Core refuses the definitions', () => {
         await expect(component.getByTestId('edit-button')).toHaveCount(1);
     });
 
-    test('names the change permission before Members when both are missing', async ({ mount }) => {
-        const denied = { available: false, hidden: false, loading: false, reason: 'You need the Update permission on Certificates.' };
-        const component = await mount(
-            <CustomAttributeWidgetMountHarness attributes={attributes} definitionsErrorStatus={403} requires={denied} />,
-        );
+    test('names Members before the change permission when both are missing', async ({ mount }) => {
+        const denied = { available: false, hidden: false, loading: false, reason: 'You need the Update permission on Vault Profile.' };
+        const component = await mount(<CustomAttributeWidgetMountHarness attributes={[]} holdDefinitions requires={denied} />);
+        const reason = component.getByTestId('custom-attribute-read-only-reason');
 
-        await expect(component.getByText('You need the Update permission on Certificates.')).toBeVisible();
-        await expect(component.getByText('You need the Members permission on Attribute.')).toHaveCount(0);
+        await component.getByTestId('refuse-definitions').click();
+        await expect(reason).toHaveText('You need the Members permission on Attribute.');
+
+        await component.getByTestId('request-definitions').click();
+        await component.getByTestId('list-definitions').click();
+        await expect(reason).toHaveText('You need the Update permission on Vault Profile.');
     });
 });

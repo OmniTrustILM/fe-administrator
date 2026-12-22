@@ -34,14 +34,13 @@ export default function CustomAttributeWidget({ resource, resourceUuid, attribut
     const actionEnum = useSelector(enumSelectors.platformEnum(PlatformEnum.ResourceAction));
     const mayChange = !requires || requires.available;
     const editable = mayChange && !definitionsDenied;
-    const readOnlyReason = !mayChange
-        ? requires?.reason
-        : definitionsDenied
-          ? missingPermissionReason({
-                resource: getEnumLabel(resourceEnum, Resource.Attributes),
-                action: getEnumLabel(actionEnum, ResourceAction.Members),
-            })
-          : undefined;
+    // Core hides the values too without Members, so the change permission alone would not help the user.
+    const readOnlyReason = definitionsDenied
+        ? missingPermissionReason({
+              resource: getEnumLabel(resourceEnum, Resource.Attributes),
+              action: getEnumLabel(actionEnum, ResourceAction.Members),
+          })
+        : requires?.reason;
     const [isAttributeContentLoaded, setIsAttributeContentLoaded] = useState<boolean>(false);
 
     const resourceCustomAttributesContents = useSelector(
