@@ -27,11 +27,11 @@ import {
     Resource,
     type SecretDetailDto,
     type SecretRequestDto,
-    ResourceAction,
     SecretType,
 } from 'types/openapi';
 import type { AttributeDescriptorModel, CustomAttributeModel } from 'types/attributes';
 import { collectFormAttributes } from 'utils/attributes/attributes';
+import { toRequestAttributes } from 'utils/attributes/attributeRequest';
 import { selectors as enumSelectors, getEnumDescription, getEnumLabel } from 'ducks/enums';
 import { validateAlphaNumericWithSpecialChars, validateRequired } from 'utils/validators';
 import { buildValidationRules, getFieldErrorMessage } from 'utils/validators-helper';
@@ -42,8 +42,7 @@ import {
     loadSecretAttributes as loadVaultSecretAttributes,
     type SecretAttributesLoader,
 } from 'components/_pages/secrets/secretCreationApi';
-import { selectors as authSelectors } from 'ducks/auth';
-import { hasResourceAction, mayListAll } from 'utils/permissions';
+import { useListingAvailability } from 'utils/useListingAvailability';
 
 interface SelectOption {
     value: string;
@@ -127,17 +126,21 @@ export default function SecretForm({
     // Distinct editor ids keep this form's attribute callbacks apart from a secret form it is opened from.
     const editorIds = createsDirectly ? NEW_SECRET_EDITOR_IDS : SECRET_EDITOR_IDS;
     const [localSecretAttributes, setLocalSecretAttributes] = useState<LocalSecretAttributes>(NO_SECRET_ATTRIBUTES);
-    const secretCreationAttributeDescriptors = createsDirectly ? localSecretAttributes.descriptors : storeSecretAttributeDescriptors;
+    const [attributeQuery, setAttributeQuery] = useState<SecretAttributeQuery>();
+    // Until this form asks for its own, the store may still hold the descriptors of a secret opened earlier.
+    const storeDescriptors = attributeQuery ? storeSecretAttributeDescriptors : NO_SECRET_ATTRIBUTES.descriptors;
+    const secretCreationAttributeDescriptors = createsDirectly ? localSecretAttributes.descriptors : storeDescriptors;
     const isFetchingSecretCreationAttributes = createsDirectly ? localSecretAttributes.loading : isFetchingStoreSecretAttributes;
     const storeCustomAttributes = useSelector(customAttributesSelectors.resourceCustomAttributes);
     const resourceCustomAttributes = customAttributeDescriptors ?? storeCustomAttributes;
 
     const secretTypeEnum = useSelector(enumSelectors.platformEnum(PlatformEnum.SecretType));
 
-    const profile = useSelector(authSelectors.profile);
-    const mayListUsers = hasResourceAction(profile, Resource.Users, ResourceAction.List);
-    const mayListGroups = mayListAll(profile, Resource.Groups);
-    const mayListVaultProfiles = mayListAll(profile, Resource.VaultProfiles, Resource.Vaults);
+    const listing = useListingAvailability();
+    const vaultProfilesListing = listing(Resource.VaultProfiles, Resource.Vaults);
+    const mayListUsers = listing(Resource.Users).available;
+    const mayListGroups = listing(Resource.Groups).available;
+    const mayListVaultProfiles = vaultProfilesListing.available;
 
     useEffect(() => {
         if (mayListGroups) dispatch(groupActions.listGroups());
@@ -174,16 +177,17 @@ export default function SecretForm({
         [groups],
     );
 
-    const optionsForVaultProfiles = useMemo(
-        () =>
-            vaultProfiles
-                .filter((profile) => profile.enabled)
-                .map((profile) => ({
-                    value: profile.uuid,
-                    label: profile.name,
-                })),
-        [vaultProfiles],
-    );
+    const optionsForVaultProfiles = useMemo(() => {
+        const options = vaultProfiles
+            .filter((profile) => profile.enabled)
+            .map((profile) => ({
+                value: profile.uuid,
+                label: profile.name,
+            }));
+        const current = initialSecret?.sourceVaultProfile;
+        if (!current || vaultProfiles.some((profile) => profile.uuid === current.uuid)) return options;
+        return [{ value: current.uuid, label: current.name }, ...options];
+    }, [vaultProfiles, initialSecret]);
 
     const allowedTypes = preset?.allowedTypes && preset.allowedTypes.length > 1 ? preset.allowedTypes : undefined;
 
@@ -305,7 +309,6 @@ export default function SecretForm({
     };
 
     const vaultUuid = vaultProfiles.find((p) => p.uuid === watchedSourceVaultProfile)?.vaultInstance?.uuid;
-    const [attributeQuery, setAttributeQuery] = useState<SecretAttributeQuery>();
     useEffect(() => {
         if (!vaultUuid || !watchedSourceVaultProfile || !watchedType) return;
         const secretType = watchedType as SecretType;
@@ -379,7 +382,8 @@ export default function SecretForm({
 
             const selectedProfile = vaultProfiles.find((p) => p.uuid === sourceVaultProfileUuid);
             const vaultUuid = selectedProfile?.vaultInstance?.uuid;
-            if (!vaultUuid) return;
+            // An edit names no vault, so it goes ahead without the list.
+            if (!vaultUuid && !initialSecret) return;
 
             let includeSecret: boolean;
 
@@ -406,7 +410,12 @@ export default function SecretForm({
 
             const secretContent = buildSecretContent(values);
             const allValues = getValues();
-            const attributes = collectFormAttributes(editorIds.attributes, secretCreationAttributeDescriptors, allValues);
+            // Core replaces the stored attributes on a content change, so they are sent back when the form could not load them.
+            const keepsStoredAttributes =
+                sourceVaultProfileUuid === initialSecret?.sourceVaultProfile?.uuid && secretCreationAttributeDescriptors.length === 0;
+            const attributes = keepsStoredAttributes
+                ? toRequestAttributes(initialSecret?.attributes)
+                : collectFormAttributes(editorIds.attributes, secretCreationAttributeDescriptors, allValues);
             const customAttributes = collectFormAttributes(editorIds.customAttributes, resourceCustomAttributes, allValues);
 
             if (initialSecret) {
@@ -435,7 +444,7 @@ export default function SecretForm({
                         }),
                     );
                 }
-            } else {
+            } else if (vaultUuid) {
                 // Create mode – secret content is required by API
                 const request: SecretRequestDto = {
                     name: values.name,
@@ -540,7 +549,8 @@ export default function SecretForm({
                                     options={optionsForVaultProfiles}
                                     value={field.value || ''}
                                     onChange={field.onChange}
-                                    error={getFieldErrorMessage(fieldState)}
+                                    isDisabled={!mayListVaultProfiles}
+                                    error={(initialSecret ? undefined : vaultProfilesListing.reason) ?? getFieldErrorMessage(fieldState)}
                                     required
                                 />
                             )}
@@ -981,6 +991,7 @@ export default function SecretForm({
                                 }
                                 title={submitTitle}
                                 inProgressTitle={inProgressTitle}
+                                requires={initialSecret ? undefined : vaultProfilesListing}
                                 type="submit"
                                 color="primary"
                             />
