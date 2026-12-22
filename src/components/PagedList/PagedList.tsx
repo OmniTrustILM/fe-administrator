@@ -159,6 +159,10 @@ function useHeldRows<TRow>(columnsRows: TRow[] | undefined, isFetchingList: bool
     return isFetchingList && (columnsRows?.length ?? 0) === 0 ? lastAnsweredRows.current : columnsRows;
 }
 
+function estimateButtonCount(addHidden: boolean | undefined, hasDelete: boolean, additionalButtons: WidgetButtonProps[] | undefined) {
+    return (addHidden ? 0 : 1) + (hasDelete ? 1 : 0) + (additionalButtons?.length ?? 0);
+}
+
 function PagedList<TRow extends object>({
     headers,
     data,
@@ -834,12 +838,11 @@ function PagedList<TRow extends object>({
     const isAwaitingFirstPage = columnRows.length === 0 && !hasLoadedOnce.current && (isFetchingList || !hasSentFirstRequest);
 
     if (isAwaitingFirstPage) {
-        const estimatedButtonCount = (addHidden ? 0 : 1) + (onDeleteCallback ? 1 : 0) + (additionalButtons?.length ?? 0);
         return (
             <PagedListSkeleton
                 hasFilter={hasFilterWidget}
                 filterTitle={filterTitle}
-                buttonsCount={estimatedButtonCount}
+                buttonsCount={estimateButtonCount(addHidden, !!onDeleteCallback, additionalButtons)}
                 columnsCount={columnHeaders.length + (isColumnDriven ? 1 : 0)}
                 hasCheckboxes={hasCheckboxes}
                 hasExtraFilter={Boolean(extraFilterComponent)}
@@ -862,6 +865,8 @@ function PagedList<TRow extends object>({
             />
         );
     }
+
+    const deletedEntityName = checkedRows.length > 1 ? entityNamePlural : entityNameSingular;
 
     return (
         <div className="flex flex-col gap-4 md:gap-8">
@@ -907,9 +912,9 @@ function PagedList<TRow extends object>({
                     isColumnDriven && (
                         <>
                             {isCatalogueFailed && <CatalogueFailedNotice />}
-                            <span role="status" className="sr-only" data-testid="paged-list-catalogue-status">
+                            <output className="sr-only" data-testid="paged-list-catalogue-status">
                                 {catalogueStatus}
-                            </span>
+                            </output>
                         </>
                     )
                 }
@@ -947,10 +952,8 @@ function PagedList<TRow extends object>({
             {onDeleteCallback && (
                 <Dialog
                     isOpen={confirmDelete}
-                    caption={`Delete ${checkedRows.length > 1 ? entityNamePlural : entityNameSingular}`}
-                    body={`You are about to delete ${
-                        checkedRows.length > 1 ? entityNamePlural : entityNameSingular
-                    }. Is this what you want to do?`}
+                    caption={`Delete ${deletedEntityName}`}
+                    body={`You are about to delete ${deletedEntityName}. Is this what you want to do?`}
                     toggle={() => setConfirmDelete(false)}
                     icon="delete"
                     buttons={[

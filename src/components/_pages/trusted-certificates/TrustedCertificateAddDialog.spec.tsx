@@ -376,7 +376,7 @@ test.describe('TrustedCertificateAddDialog', () => {
                 const post = MessagePort.prototype.postMessage;
                 MessagePort.prototype.postMessage = function (...args) { window.__scheduled++; return post.apply(this, args); };`,
         });
-        await page.waitForTimeout(500);
+        await page.waitForTimeout(500); // NOSONAR(S2925): proving the dialog stops re-rendering needs time to pass
         expect(await page.evaluate(() => (window as unknown as { __scheduled: number }).__scheduled)).toBeLessThan(10);
     });
 

@@ -43,7 +43,7 @@ function buildRows(state: CertificateState, resultStatus?: CertificateValidation
         { certificateKeyUsage: {}, qcType: {} },
         (d: Date) => d.toISOString(),
         (_enumMap, key: string) => key,
-        () => undefined,
+        { onAction: () => undefined },
     );
 }
 
@@ -279,7 +279,7 @@ describe('buildCertificateDetailBaseRows - renewal rows', () => {
             { certificateKeyUsage: {}, qcType: {}, renewalWindowSource: sourceEnum },
             (d: Date) => d.toISOString(),
             (enumMap, key: string) => enumMap?.[key]?.label ?? key,
-            () => undefined,
+            { onAction: () => undefined },
         );
     }
 
@@ -385,7 +385,7 @@ describe('buildCertificateDetailBaseRows - certificate type', () => {
             { certificateKeyUsage: {}, qcType: {}, renewalWindowSource: {} },
             (d: Date) => d.toISOString(),
             (_enumMap, key: string) => key,
-            () => undefined,
+            { onAction: () => undefined },
         ).map((row) => row.id);
     }
 
@@ -475,7 +475,7 @@ describe('buildCertificateDetailBaseRows - certificate type', () => {
                 { certificateKeyUsage: {}, qcType: {}, renewalWindowSource: {} },
                 (d: Date) => d.toISOString(),
                 (_enumMap, key: string) => key,
-                () => undefined,
+                { onAction: () => undefined },
             );
         }
 

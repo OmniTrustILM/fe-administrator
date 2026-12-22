@@ -31,7 +31,7 @@ describe('cronSchedule', () => {
             expect(getNextCronRun('0 0 0 L * ?', FROM)?.toISOString()).toBe('2026-07-31T00:00:00.000Z');
         });
 
-        test('resolves the Quartz month-end forms cron-parser rejects', () => {
+        test('resolves the Quartz month-end forms the builder emits', () => {
             // 31 Jul 2026 is a Friday, so the last weekday of the month is the last day itself.
             expect(getNextCronRun('0 0 12 LW * ?', FROM)?.toISOString()).toBe('2026-07-31T12:00:00.000Z');
             // 3 days before 31 Jul is the 28th, already past the reference point, so it rolls to August.

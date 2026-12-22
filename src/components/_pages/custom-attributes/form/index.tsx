@@ -217,7 +217,7 @@ export default function CustomAttributeForm({ customAttributeId, onCancel, onSuc
                                     isMulti
                                     value={field.value || []}
                                     onChange={(value) => {
-                                        field.onChange(value);
+                                        field.onChange(value ?? []);
                                     }}
                                     options={resources.map((r) => ({ label: getEnumLabel(resourceEnum, r), value: r }))}
                                     placeholder="Resources"

@@ -118,13 +118,14 @@
         "typescript": "$typescript",
         "js-yaml": "$js-yaml",
         "shell-quote": "^1.12.0",
-        "esbuild": "^0.28.1",
+        "esbuild": "^0.28.2",
         "brace-expansion": "5.1.6",
-        "ws@8": "8.21.1",
-        "basic-ftp": "^6.2.3",
-        "ip-address": "^10.7.4",
-        "glob": "^14.0.3",
-        "minimatch": "^11.0.4"
+        "ws@8": "^8.23.4",
+        "basic-ftp": "^6.2.6",
+        "ip-address": "^10.7.8",
+        "glob": "^14.0.9",
+        "minimatch": "^11.0.21",
+        "koa": "^3.3.1"
     },
     "lint-staged": {
         "*.{ts,tsx,js,cjs,jsx,mjs,json}": [

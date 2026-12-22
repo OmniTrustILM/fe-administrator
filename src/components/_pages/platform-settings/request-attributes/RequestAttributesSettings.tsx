@@ -1,3 +1,4 @@
+import Dialog from 'components/Dialog';
 import ExternalCsrValidationRadio from 'components/RequestAttributes/ExternalCsrValidationRadio';
 import Label from 'components/Label';
 import RequestAttributeAuthoringEditor from 'components/RequestAttributes/RequestAttributeAuthoringEditor';
@@ -5,7 +6,7 @@ import { useKeyUsageOptions } from 'components/RequestAttributes/useKeyUsageOpti
 import { useOidMappingOptions } from 'components/RequestAttributes/useOidMappingOptions';
 import Widget from 'components/Widget';
 import { actions, selectors } from 'ducks/raProfileRequestAttributes';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import type { Availability } from 'utils/availability';
 import { useRunOnFailedFinish } from 'utils/common-hooks';
@@ -15,6 +16,13 @@ import {
     parsePlatformDefaultDto,
     type RequestAttributeAuthoringFormValues,
 } from 'utils/requestAttributeAuthoring';
+
+const STRICT_CONFIRMATION =
+    'Strict rejects every external CSR that requests anything outside the configured request attributes (other subject ' +
+    'RDNs or SAN types, key usage or extended key usage, any other extension), that is missing a required attribute, or ' +
+    "whose subject RDN or SAN values fail an attribute's constraints. It also rejects CSRs while the request attribute set cannot be loaded. " +
+    'It applies to all external CSRs on every RA profile that uses the platform setting, so enrollment clients that send ' +
+    'such CSRs will fail. While no request attributes are configured, Strict performs no request-attribute checks.';
 
 /**
  * Platform-wide default request-attribute set editor. Reads/writes the `/platform`
@@ -44,6 +52,8 @@ export default function RequestAttributesSettings({ requires }: Readonly<{ requi
 
     const [form, setForm] = useState<RequestAttributeAuthoringFormValues>(emptyAuthoringForm());
     const [loaded, setLoaded] = useState(false);
+    const [isStrictConfirmOpen, setIsStrictConfirmOpen] = useState(false);
+    const validationModeRef = useRef<HTMLDivElement>(null);
     const denied = !!requires && !requires.available;
 
     useEffect(() => {
@@ -91,6 +101,29 @@ export default function RequestAttributesSettings({ requires }: Readonly<{ requi
         },
         [dispatch, loaded],
     );
+
+    const onValidationModeChange = useCallback(
+        (strict: boolean) => {
+            if (strict) {
+                setIsStrictConfirmOpen(true);
+                return;
+            }
+            onChange({ ...form, externalCsrValidationStrict: false });
+        },
+        [form, onChange],
+    );
+
+    const closeStrictConfirm = useCallback(() => setIsStrictConfirmOpen(false), []);
+
+    const returnFocusToValidationMode = useCallback((event: Event) => {
+        event.preventDefault();
+        validationModeRef.current?.querySelector<HTMLInputElement>('input[type="radio"]:checked')?.focus();
+    }, []);
+
+    const onStrictConfirmed = useCallback(() => {
+        setIsStrictConfirmOpen(false);
+        onChange({ ...form, externalCsrValidationStrict: true });
+    }, [form, onChange]);
 
     const editor = useMemo(
         // Platform default set: no merge mode and no value-source bindings (not in the platform DTO).
@@ -149,17 +182,30 @@ export default function RequestAttributesSettings({ requires }: Readonly<{ requi
                         {`The change was rejected and has not been saved: ${updateError}`}
                     </div>
                 )}
-                <div className="space-y-2">
+                <div className="space-y-2" ref={validationModeRef}>
                     <Label className="!text-base">Request validation</Label>
                     <ExternalCsrValidationRadio
                         strict={form.externalCsrValidationStrict ?? false}
-                        onChange={(c) => onChange({ ...form, externalCsrValidationStrict: c })}
+                        onChange={onValidationModeChange}
                         disabled={isUpdating || !loaded || denied}
                     />
                 </div>
                 {editor}
                 {denied && requires.reason && <p className="text-sm text-content-muted">{requires.reason}</p>}
             </div>
+            <Dialog
+                isOpen={isStrictConfirmOpen}
+                toggle={closeStrictConfirm}
+                onCloseAutoFocus={returnFocusToValidationMode}
+                caption="Use Strict validation?"
+                icon="warning"
+                dataTestId="request-validation-strict-confirm"
+                body={STRICT_CONFIRMATION}
+                buttons={[
+                    { color: 'warning', body: 'Use Strict', onClick: onStrictConfirmed },
+                    { color: 'secondary', variant: 'outline', body: 'Cancel', onClick: closeStrictConfirm },
+                ]}
+            />
         </Widget>
     );
 }
