@@ -147,9 +147,20 @@ export const widgetButtonsMockModule = () => ({
 });
 
 export const createSelectMockModule = (valuesById: SelectValueMap, defaultValue: unknown = 'user-1') => ({
-    default: ({ id, onChange, isMulti }: { id?: string; onChange: (value: unknown) => void; isMulti?: boolean }) => (
+    default: ({
+        id,
+        onChange,
+        isMulti,
+        isDisabled,
+    }: {
+        id?: string;
+        onChange: (value: unknown) => void;
+        isMulti?: boolean;
+        isDisabled?: boolean;
+    }) => (
         <button
             type="button"
+            disabled={isDisabled}
             data-testid={`select-${id}`}
             onClick={() => {
                 if (isMulti) {
