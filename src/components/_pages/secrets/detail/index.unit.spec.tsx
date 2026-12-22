@@ -384,7 +384,7 @@ describe('SecretDetail compliance integration', () => {
     }
 
     it.each([Resource.VaultProfiles, Resource.Vaults])(
-        'withholds only the source vault profile update from a user who may not list %s',
+        'withholds only the vault profile actions from a user who may not list %s',
         async (missing) => {
             withhold(missing);
             await act(async () => {
@@ -393,20 +393,23 @@ describe('SecretDetail compliance integration', () => {
 
             const reason = (title: string) => container.querySelector(`button[title="${title}"]`)?.getAttribute('data-reason');
             expect(reason('Update Source Vault Profile')).toBe(`You need the list permission on ${missing}.`);
+            expect(reason('Add Sync Vault Profile')).toBe(`You need the list permission on ${missing}.`);
             expect(reason('Update Owner')).toBeNull();
             expect(reason('Update Groups')).toBeNull();
         },
     );
 
-    it('withholds the source vault profile update from a user who may list vault profiles but not update the secret', async () => {
+    it('withholds the vault profile actions from a user who may list vault profiles but not update the secret', async () => {
         actionAvailabilityFake.reset([ResourceAction.List, ResourceAction.Detail]);
         await act(async () => {
             root.render(<SecretDetail />);
         });
 
-        expect(container.querySelector('button[title="Update Source Vault Profile"]')?.getAttribute('data-reason')).toBe(
-            `You need the ${ResourceAction.Update} permission.`,
-        );
+        for (const title of ['Update Source Vault Profile', 'Add Sync Vault Profile']) {
+            expect(container.querySelector(`button[title="${title}"]`)?.getAttribute('data-reason')).toBe(
+                `You need the ${ResourceAction.Update} permission.`,
+            );
+        }
     });
 
     it('dispatches enable action when secret is disabled and opens add sync vault profile dialog', async () => {
