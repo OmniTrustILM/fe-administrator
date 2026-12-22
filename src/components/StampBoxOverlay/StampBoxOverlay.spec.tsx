@@ -159,6 +159,49 @@ test.describe('StampBoxOverlay', () => {
         await expect(component.getByTestId('stamp-box')).toHaveCount(0);
     });
 
+    test('drops a drag cancelled with Escape before its box has rendered', async ({ mount, page: browser }) => {
+        const drawn: unknown[] = [];
+        const component = await mount(
+            <div style={frame}>
+                <StampBoxOverlay {...page} onBoxDrawn={(box) => drawn.push(box)} />
+            </div>,
+        );
+        const overlay = component.getByTestId('stamp-box-overlay');
+        await trackPointer(overlay);
+        const bounds = (await overlay.boundingBox())!;
+        await browser.mouse.move(bounds.x + 20, bounds.y + 30);
+        await browser.mouse.down();
+        // Dispatched in one task, so React cannot render the draft between the move and the key.
+        await overlay.evaluate((element) => {
+            const { left, top } = element.getBoundingClientRect();
+            const at = { pointerId: Number(element.dataset.pointer), clientX: left + 200, clientY: top + 90, bubbles: true };
+            element.dispatchEvent(new PointerEvent('pointermove', at));
+            element.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+            element.dispatchEvent(new PointerEvent('pointerup', at));
+        });
+        await browser.mouse.up();
+
+        await expect(component.getByTestId('stamp-box')).toHaveCount(0);
+        expect(drawn).toEqual([]);
+    });
+
+    test('keeps a press that Escape found before it moved, so it can still draw', async ({ mount, page: browser }) => {
+        const drawn: unknown[] = [];
+        const component = await mount(
+            <div style={frame}>
+                <StampBoxOverlay {...page} onBoxDrawn={(box) => drawn.push(box)} />
+            </div>,
+        );
+        const bounds = (await component.getByTestId('stamp-box-overlay').boundingBox())!;
+        await browser.mouse.move(bounds.x + 20, bounds.y + 30);
+        await browser.mouse.down();
+        await browser.keyboard.press('Escape');
+        await browser.mouse.move(bounds.x + 200, bounds.y + 90);
+        await browser.mouse.up();
+
+        expect(drawn).toEqual([{ x: 20, y: 30, width: 180, height: 60 }]);
+    });
+
     test('drops a drag whose pointer is cancelled and draws the next one', async ({ mount, page: browser }) => {
         const drawn: unknown[] = [];
         const component = await mount(

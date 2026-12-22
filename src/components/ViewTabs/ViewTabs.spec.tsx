@@ -288,6 +288,7 @@ test.describe('ViewTabs', () => {
     test("names a view's own heading override rather than the catalogue label", async ({ mount, page }) => {
         await mount(strip({ views: [expiryWatch({ defaultView: true })] }));
 
+        await expect(page.getByTestId('view-tabs-tab-view-1')).toHaveAttribute('aria-selected', 'true');
         const slice = await appliedSlice(page);
         expect(slice.columns.map((each) => each.label ?? each.catalogueLabel)).toEqual(['Common Name', 'Expires']);
     });
