@@ -15,14 +15,15 @@ export const entryCount = (count: number) => `${count} ${count === 1 ? 'entry' :
 
 /**
  * "RSA-2048 private key + certificate chain (3)" for a key and the kind for anything else, followed by the subject of
- * the entry's certificate when it has one.
+ * the entry's certificate when it has one, or its holder for a certificate type that has no subject.
  */
 function describeEntry(entry: InspectedEntryDto, algorithm: string | undefined): string {
     const type = keyRequestTypeOf(entry);
     const spec = [algorithm, entry.keyLength].filter(Boolean).join('-');
     const kind = type && spec ? `${spec} ${KEY_NOUNS[type]}` : kindLabel(entry.kind);
     const content = entry.chainLength ? `${kind} + certificate chain (${entry.chainLength})` : kind;
-    return hasCertificate(entry) && entry.subjectDn ? `${content} · ${entry.subjectDn}` : content;
+    const owner = entry.subjectDn ?? entry.holder;
+    return hasCertificate(entry) && owner ? `${content} · ${owner}` : content;
 }
 
 type Props = Readonly<{
