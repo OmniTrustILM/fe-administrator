@@ -60,6 +60,8 @@ type Props = {
     dataTestId?: string;
     icon?: ModalIcon;
     noBorder?: boolean;
+    /** Radix only returns focus to a registered trigger, which a controlled dialog lacks. */
+    onCloseAutoFocus?: (event: Event) => void;
 };
 
 const sizeClasses: Record<ModalSize, string> = {
@@ -80,6 +82,7 @@ export default function Dialog({
     dataTestId,
     icon,
     noBorder = false,
+    onCloseAutoFocus,
 }: Readonly<Props>) {
     const contentRef = useRef<HTMLDivElement>(null);
 
@@ -187,6 +190,7 @@ export default function Dialog({
                     data-testid={dataTestId}
                     onPointerDownOutside={(event) => event.preventDefault()}
                     onInteractOutside={(event) => event.preventDefault()}
+                    onCloseAutoFocus={onCloseAutoFocus}
                     onOpenAutoFocus={(event) => {
                         // Focus the dialog container instead of the close button so its tooltip doesn't auto-open
                         event.preventDefault();
