@@ -66,6 +66,12 @@ export function buildGroups(groupOptions: { value: string; label: string }[], gr
         .filter((group): group is { value: string; label: string } => group !== undefined);
 }
 
+// Options for stored UUIDs missing from a list that is loading, has failed or omits them; labelled with the UUID until it arrives.
+export function withStoredOptions(options: { value: string; label: string }[], storedUuids: string[]) {
+    const missing = storedUuids.filter((uuid) => !options.some((option) => option.value === uuid));
+    return missing.length ? [...options, ...missing.map((uuid) => ({ value: uuid, label: uuid }))] : options;
+}
+
 export function buildSelectedOption<T>(value: T | undefined, label: string) {
     return value ? { value, label } : undefined;
 }

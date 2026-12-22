@@ -25,6 +25,7 @@ import MultiValueCell from 'components/CustomTable/columns/MultiValueCell';
 import type { ColumnDefinition } from 'types/tableColumns';
 import type { ListCellValue } from 'utils/attributes/listCellValues';
 import { isX509Certificate } from 'utils/certificate';
+import { raProfileDetailPath } from 'utils/ra-profile-route';
 import { cvcValidityDate, getFormattedDate } from 'utils/dateUtil';
 import { EnumValueDescription } from 'components/EnumDescription';
 import Tooltip from 'components/Tooltip';
@@ -57,7 +58,7 @@ function buildRaProfileCell(certificate: CertificateListResponseModel, isLinkDis
     if (!certificate.raProfile) return 'Unassigned';
     const name = certificate.raProfile.name ?? 'Unassigned';
     if (isLinkDisabled) return name;
-    return <Link to={`../raprofiles/detail/${certificate.raProfile.authorityInstanceUuid}/${certificate.raProfile.uuid}`}>{name}</Link>;
+    return <Link to={`../${raProfileDetailPath(certificate.raProfile)}`}>{name}</Link>;
 }
 
 function buildOwnerCell(certificate: CertificateListResponseModel, isLinkDisabled: boolean) {

@@ -29,7 +29,7 @@ import { buildValidationRules, getFieldErrorMessage } from 'utils/validators-hel
 import { PlatformEnum, ProtocolChallengeSource, Resource } from 'types/openapi';
 import { selectors as enumSelectors, getEnumAsSelectOptions, getEnumLabel } from 'ducks/enums';
 import CertificateField from '../CertificateField';
-import useAttributeEditor, { buildGroups, buildOwner } from 'utils/widget';
+import useAttributeEditor, { buildGroups, withStoredOptions } from 'utils/widget';
 import CertificateAssociationsFormWidget from 'components/CertificateAssociationsFormWidget/CertificateAssociationsFormWidget';
 import { deepEqual } from 'utils/deep-equal';
 import TextInput from 'components/TextInput';
@@ -90,6 +90,14 @@ export default function ScepProfileForm({ scepProfileId, onCancel, onSuccess }: 
     const challengeSourceEnum = useSelector(enumSelectors.platformEnum(PlatformEnum.ProtocolChallengeSource));
     const [userOptions, setUserOptions] = useState<{ value: string; label: string }[]>([]);
     const [groupOptions, setGroupOptions] = useState<{ value: string; label: string }[]>([]);
+    const storedAssociations = editMode ? scepProfileSelector?.certificateAssociations : undefined;
+    const storedOwnerUuid = storedAssociations?.ownerUuid;
+    const storedGroupUuids = storedAssociations?.groupUuids;
+    const ownerOptions = useMemo(
+        () => withStoredOptions(userOptions, storedOwnerUuid ? [storedOwnerUuid] : []),
+        [userOptions, storedOwnerUuid],
+    );
+    const groupSelectOptions = useMemo(() => withStoredOptions(groupOptions, storedGroupUuids ?? []), [groupOptions, storedGroupUuids]);
     const [issueGroupAttributesCallbackAttributes, setIssueGroupAttributesCallbackAttributes] = useState<AttributeDescriptorModel[]>([]);
 
     const [scepProfile, setScepProfile] = useState<ScepProfileResponseModel>();
@@ -136,6 +144,9 @@ export default function ScepProfileForm({ scepProfileId, onCancel, onSuccess }: 
     }, [dispatch, intune]);
 
     useEffect(() => {
+        // Descriptors left from another RA profile must not stand in for these, least of all when this RA profile has no
+        // authority to list them from.
+        dispatch(raProfileActions.clearIssuanceAttributesDescriptors());
         if (raProfile?.authorityInstanceUuid) {
             dispatch(
                 raProfileActions.listIssuanceAttributeDescriptors({ authorityUuid: raProfile.authorityInstanceUuid, uuid: raProfile.uuid }),
@@ -143,14 +154,18 @@ export default function ScepProfileForm({ scepProfileId, onCancel, onSuccess }: 
         }
     }, [dispatch, raProfile]);
 
-    const optionsForRaProfiles = useMemo(
-        () =>
-            raProfiles.map((raProfile) => ({
-                value: raProfile.uuid,
-                label: raProfile.name,
-            })),
-        [raProfiles],
-    );
+    // The profile's own RA profile stays an option while the list is loading, has failed or does not contain it.
+    const optionsForRaProfiles = useMemo(() => {
+        const options = raProfiles.map((raProfile) => ({
+            value: raProfile.uuid,
+            label: raProfile.name,
+        }));
+        const stored = editMode ? scepProfileSelector?.raProfile : undefined;
+        if (stored && !options.some((option) => option.value === stored.uuid)) {
+            options.push({ value: stored.uuid, label: stored.name });
+        }
+        return options;
+    }, [raProfiles, editMode, scepProfileSelector?.raProfile]);
 
     const defaultValues = useMemo(() => {
         const initialAssociatedAttributes = mapProfileAttribute(
@@ -184,17 +199,23 @@ export default function ScepProfileForm({ scepProfileId, onCancel, onSuccess }: 
             intuneApplicationId: editMode ? (scepProfileSelector?.intuneApplicationId ?? '') : '',
             intuneApplicationKey: '',
             challengePassword: '',
-            raProfile: editMode
-                ? (optionsForRaProfiles.find((raProfile) => raProfile.value === scepProfileSelector?.raProfile?.uuid)?.value ?? '')
-                : '',
+            raProfile: editMode ? (scepProfileSelector?.raProfile?.uuid ?? '') : '',
             certificate: editMode && scepProfileSelector?.caCertificate ? scepProfileSelector.caCertificate.uuid : '',
-            owner: editMode ? buildOwner(userOptions, scepProfileSelector?.certificateAssociations?.ownerUuid)?.value || '' : '',
-            groups: editMode ? buildGroups(groupOptions, scepProfileSelector?.certificateAssociations?.groupUuids) : [],
+            owner: storedOwnerUuid ?? '',
+            groups: buildGroups(groupSelectOptions, storedGroupUuids),
             deletedAttributes: [] as string[],
             ...transformedInitialAssociatedAttributes,
             ...transformedInitialCustomAttributes,
         };
-    }, [editMode, scepProfileSelector, optionsForRaProfiles, userOptions, groupOptions, multipleResourceCustomAttributes, scepProfile]);
+    }, [
+        editMode,
+        scepProfileSelector,
+        storedOwnerUuid,
+        storedGroupUuids,
+        groupSelectOptions,
+        multipleResourceCustomAttributes,
+        scepProfile,
+    ]);
 
     const methods = useForm<FormValues>({
         defaultValues,
@@ -325,7 +346,8 @@ export default function ScepProfileForm({ scepProfileId, onCancel, onSuccess }: 
                 return;
             }
 
-            setRaProfile(raProfiles.find((p) => p.uuid === value));
+            const stored = scepProfileSelector?.raProfile;
+            setRaProfile(raProfiles.find((p) => p.uuid === value) ?? (stored?.uuid === value ? stored : undefined));
 
             if (scepProfile) {
                 setScepProfile({
@@ -334,7 +356,7 @@ export default function ScepProfileForm({ scepProfileId, onCancel, onSuccess }: 
                 });
             }
         },
-        [dispatch, raProfiles, scepProfile, getValues, setValue],
+        [dispatch, raProfiles, scepProfile, scepProfileSelector?.raProfile, getValues, setValue],
     );
 
     const renderCertificateAssociatedAttributesEditor = useAttributeEditor({
@@ -351,7 +373,7 @@ export default function ScepProfileForm({ scepProfileId, onCancel, onSuccess }: 
 
     // Reset form values when scepProfile is loaded in edit mode
     useEffect(() => {
-        if (editMode && id && scepProfileSelector?.uuid === id && !isFetchingDetail && optionsForRaProfiles.length > 0) {
+        if (editMode && id && scepProfileSelector?.uuid === id && !isFetchingDetail) {
             // Only reset if the profile ID changed or we haven't reset yet
             if (lastResetProfileIdRef.current !== id || lastResetEditModeRef.current !== editMode) {
                 const initialAssociatedAttributes = mapProfileAttribute(
@@ -385,11 +407,10 @@ export default function ScepProfileForm({ scepProfileId, onCancel, onSuccess }: 
                     intuneApplicationId: scepProfileSelector.intuneApplicationId ?? '',
                     intuneApplicationKey: '',
                     challengePassword: '',
-                    raProfile:
-                        optionsForRaProfiles.find((raProfile) => raProfile.value === scepProfileSelector.raProfile?.uuid)?.value || '',
+                    raProfile: scepProfileSelector.raProfile?.uuid ?? '',
                     certificate: scepProfileSelector.caCertificate ? scepProfileSelector.caCertificate.uuid : '',
-                    owner: buildOwner(userOptions, scepProfileSelector.certificateAssociations?.ownerUuid)?.value || '',
-                    groups: buildGroups(groupOptions, scepProfileSelector.certificateAssociations?.groupUuids) || [],
+                    owner: scepProfileSelector.certificateAssociations?.ownerUuid ?? '',
+                    groups: buildGroups(groupSelectOptions, scepProfileSelector.certificateAssociations?.groupUuids),
                     deletedAttributes: [],
                     ...transformedInitialAssociatedAttributes,
                     ...transformedInitialCustomAttributes,
@@ -424,17 +445,16 @@ export default function ScepProfileForm({ scepProfileId, onCancel, onSuccess }: 
                 lastResetEditModeRef.current = editMode;
             }
         }
-    }, [
-        editMode,
-        scepProfileSelector,
-        id,
-        reset,
-        isFetchingDetail,
-        optionsForRaProfiles,
-        multipleResourceCustomAttributes,
-        userOptions,
-        groupOptions,
-    ]);
+    }, [editMode, scepProfileSelector, id, reset, isFetchingDetail, multipleResourceCustomAttributes, groupSelectOptions]);
+
+    // Selected groups carry their label, so they take the group names once the group list arrives.
+    useEffect(() => {
+        const current = getValues('groups') ?? [];
+        const relabeled = current.map((group) => groupSelectOptions.find((option) => option.value === group.value) ?? group);
+        if (relabeled.some((group, index) => group.label !== current[index].label)) {
+            setValue('groups', relabeled);
+        }
+    }, [groupSelectOptions, getValues, setValue]);
 
     useRunOnSuccessfulFinish(isCreating, createScepProfileSucceeded, onSuccess);
     useRunOnSuccessfulFinish(isUpdating, updateScepProfileSucceeded, onSuccess);
@@ -443,6 +463,10 @@ export default function ScepProfileForm({ scepProfileId, onCancel, onSuccess }: 
     const isEqual = useMemo(() => deepEqual(defaultValues, allFormValues), [defaultValues, allFormValues]);
 
     const isSaving = isSubmitting || isCreating || isUpdating;
+    // An edit sends the issue attributes in full and the API clears an empty list, so it waits for their descriptors;
+    // a failed lookup leaves them unset and must not pass for loaded.
+    const raAttributeDescriptorsLoaded =
+        !raProfile?.authorityInstanceUuid || (!isFetchingIssuanceAttributes && raProfileIssuanceAttrDescs !== undefined);
 
     return (
         <FormProvider {...methods}>
@@ -715,8 +739,8 @@ export default function ScepProfileForm({ scepProfileId, onCancel, onSuccess }: 
                         </Widget>
 
                         <CertificateAssociationsFormWidget
-                            userOptions={userOptions}
-                            groupOptions={groupOptions}
+                            userOptions={ownerOptions}
+                            groupOptions={groupSelectOptions}
                             setUserOptions={setUserOptions}
                             setGroupOptions={setGroupOptions}
                             renderCustomAttributes={renderCertificateAssociatedAttributesEditor}
@@ -730,7 +754,7 @@ export default function ScepProfileForm({ scepProfileId, onCancel, onSuccess }: 
                                 title={editMode ? 'Update' : 'Create'}
                                 inProgressTitle={editMode ? 'Updating...' : 'Creating...'}
                                 inProgress={isSaving}
-                                disabled={isEqual || isSaving || !isValid}
+                                disabled={isEqual || isSaving || !isValid || (editMode && !raAttributeDescriptorsLoaded)}
                                 type="submit"
                             />
                         </Container>

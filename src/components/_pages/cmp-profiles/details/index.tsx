@@ -26,6 +26,7 @@ import Container from 'components/Container';
 import Breadcrumb from 'components/Breadcrumb';
 import CommentPanel from 'components/CommentPanel';
 import { EnumValueDescription } from 'components/EnumDescription';
+import { raProfileDetailPath } from 'utils/ra-profile-route';
 
 export default function AdministratorDetail() {
     const dispatch = useDispatch();
@@ -210,11 +211,7 @@ export default function AdministratorDetail() {
                           columns: [
                               'Name',
                               cmpProfile.raProfile?.uuid ? (
-                                  <Link
-                                      to={`../../raprofiles/detail/${cmpProfile.raProfile.authorityInstanceUuid}/${cmpProfile.raProfile.uuid}`}
-                                  >
-                                      {cmpProfile.raProfile.name}
-                                  </Link>
+                                  <Link to={`../../${raProfileDetailPath(cmpProfile.raProfile)}`}>{cmpProfile.raProfile.name}</Link>
                               ) : (
                                   ''
                               ),

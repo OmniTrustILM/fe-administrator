@@ -28,6 +28,7 @@ import { showsBasicCredentialSecrets, showsTrustedCaCertificates } from 'utils/e
 import { useRunOnSuccessfulFinish } from 'utils/common-hooks';
 import { useActionAvailability } from 'utils/useActionAvailability';
 import { createWidgetDetailHeaders, getGroupNames, getOwnerName } from 'utils/widget';
+import { raProfileDetailPath } from 'utils/ra-profile-route';
 
 const yesNo = (value: boolean) => (value ? 'Yes' : 'No');
 
@@ -247,7 +248,7 @@ export default function EstProfileDetail() {
                 id: 'name',
                 columns: [
                     'Name',
-                    <Link key="raProfileName" to={`../../raprofiles/detail/${raProfile.authorityInstanceUuid}/${raProfile.uuid}`}>
+                    <Link key="raProfileName" to={`../../${raProfileDetailPath(raProfile)}`}>
                         {raProfile.name}
                     </Link>,
                 ],

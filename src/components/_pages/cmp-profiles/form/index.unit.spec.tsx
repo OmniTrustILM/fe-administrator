@@ -9,6 +9,7 @@ import { reducers } from 'ducks/reducers';
 import { actions as groupsActions } from 'ducks/certificateGroups';
 import { actions as cmpActions } from 'ducks/cmp-profiles';
 import { actions as customAttrActions } from 'ducks/customAttributes';
+import { actions as raActions, selectors as raSelectors } from 'ducks/ra-profiles';
 import { actions as userActions } from 'ducks/users';
 import { CmpProfileDetailDtoVariantEnum, ProtectionMethod, Resource } from 'types/openapi';
 
@@ -55,7 +56,7 @@ describe('CmpProfileForm challenge source', () => {
         vi.clearAllMocks();
     });
 
-    async function renderForm(store: ReturnType<typeof createStore>, cmpProfile: any = profile) {
+    async function renderForm(store: ReturnType<typeof createStore>, cmpProfile: any = profile, beforeDetail: () => void = () => {}) {
         await act(async () => {
             root.render(
                 <Provider store={store}>
@@ -65,6 +66,7 @@ describe('CmpProfileForm challenge source', () => {
                 </Provider>,
             );
         });
+        await act(async () => beforeDetail());
         await act(async () => {
             store.dispatch(cmpActions.getCmpProfileSuccess({ cmpProfile }));
             store.dispatch(userActions.listSuccess({ users: [user] as any }));
@@ -316,5 +318,87 @@ describe('CmpProfileForm challenge source', () => {
         expect(secretInput).toBeTruthy();
         expect(secretInput.placeholder).toBe('Shared Secret');
         expect(await submitAndCaptureUpdate(store, dispatched)).toBeUndefined();
+    });
+
+    it('drops attribute descriptors left from another RA profile when its own has no authority', async () => {
+        const store = createStore();
+        const leftover = [{ uuid: 'attr-1', name: 'leftover' }] as any;
+        const raProfileWithoutAuthority = { uuid: 'ra-1', name: 'ra-one', enabled: true };
+
+        // Seeded once the form is up, so clearing on mount alone would not remove them.
+        await renderForm(store, { ...profile, raProfile: raProfileWithoutAuthority }, () => {
+            store.dispatch(raActions.listIssuanceAttributesDescriptorsSuccess({ uuid: 'ra-other', attributesDescriptors: leftover }));
+            store.dispatch(raActions.listRevocationAttributeDescriptorsSuccess({ uuid: 'ra-other', attributesDescriptors: leftover }));
+        });
+
+        expect(raSelectors.issuanceAttributes(store.getState())).toBeUndefined();
+        expect(raSelectors.revocationAttributes(store.getState())).toBeUndefined();
+    });
+
+    it('drops the descriptors of the previous RA profile when one without an authority is picked', async () => {
+        const { store, dispatched } = trackedStore();
+        const raProfileOnAuthority = { uuid: 'ra-1', name: 'ra-on-authority', enabled: true, authorityInstanceUuid: 'authority-1' };
+        const raProfileWithoutAuthority = { uuid: 'ra-2', name: 'ra-without-authority', enabled: true };
+        const loaded = [{ uuid: 'attr-1', name: 'loaded' }] as any;
+        await renderForm(store, { ...profile, raProfile: raProfileOnAuthority });
+        await act(async () => {
+            store.dispatch(raActions.listRaProfilesSuccess({ raProfiles: [raProfileOnAuthority, raProfileWithoutAuthority] as any }));
+            store.dispatch(raActions.listIssuanceAttributesDescriptorsSuccess({ uuid: 'ra-1', attributesDescriptors: loaded }));
+            store.dispatch(raActions.listRevocationAttributeDescriptorsSuccess({ uuid: 'ra-1', attributesDescriptors: loaded }));
+        });
+
+        await pickSelectOption('select-selectedRaProfileSelect-trigger', 'ra-without-authority');
+
+        expect(raSelectors.issuanceAttributes(store.getState())).toBeUndefined();
+        expect(raSelectors.revocationAttributes(store.getState())).toBeUndefined();
+        const update = await submitAndCaptureUpdate(store, dispatched);
+        expect(update.payload.updateCmpRequest.raProfileUuid).toBe('ra-2');
+        expect(update.payload.updateCmpRequest.issueCertificateAttributes).toEqual([]);
+        expect(update.payload.updateCmpRequest.revokeCertificateAttributes).toEqual([]);
+    });
+
+    const updateButton = () => container.querySelector('button[type="submit"]') as HTMLButtonElement;
+
+    async function changeDescription(value: string) {
+        const input = container.querySelector('#description') as HTMLInputElement | HTMLTextAreaElement;
+        const prototype = input instanceof HTMLTextAreaElement ? window.HTMLTextAreaElement.prototype : window.HTMLInputElement.prototype;
+        const setValue = Object.getOwnPropertyDescriptor(prototype, 'value')!.set!;
+        await act(async () => {
+            setValue.call(input, value);
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+        await act(async () => {});
+    }
+
+    it('keeps Update disabled until both attribute descriptor lists of its RA profile arrive', async () => {
+        const store = createStore();
+        const raProfileOnAuthority = { uuid: 'ra-1', name: 'ra-on-authority', enabled: true, authorityInstanceUuid: 'authority-1' };
+        await renderForm(store, { ...profile, raProfile: raProfileOnAuthority });
+        await changeDescription('changed');
+
+        expect(updateButton().disabled).toBe(true);
+        await act(async () => {
+            store.dispatch(raActions.listIssuanceAttributesDescriptorsSuccess({ uuid: 'ra-1', attributesDescriptors: [] }));
+        });
+        expect(updateButton().disabled).toBe(true);
+        await act(async () => {
+            store.dispatch(raActions.listRevocationAttributeDescriptorsSuccess({ uuid: 'ra-1', attributesDescriptors: [] }));
+        });
+
+        expect(updateButton().disabled).toBe(false);
+    });
+
+    it('keeps Update disabled when an attribute descriptor list of its RA profile fails to load', async () => {
+        const store = createStore();
+        const raProfileOnAuthority = { uuid: 'ra-1', name: 'ra-on-authority', enabled: true, authorityInstanceUuid: 'authority-1' };
+        await renderForm(store, { ...profile, raProfile: raProfileOnAuthority });
+        await changeDescription('changed');
+
+        await act(async () => {
+            store.dispatch(raActions.listIssuanceAttributesDescriptorsSuccess({ uuid: 'ra-1', attributesDescriptors: [] }));
+            store.dispatch(raActions.listRevocationAttributeDescriptorsFailure({ error: 'boom' }));
+        });
+
+        expect(updateButton().disabled).toBe(true);
     });
 });

@@ -35,7 +35,7 @@ import {
 } from 'utils/validators';
 import { buildValidationRules, getFieldErrorMessage } from 'utils/validators-helper';
 import { Resource } from '../../../../types/openapi';
-import useAttributeEditor, { buildGroups } from 'utils/widget';
+import useAttributeEditor, { buildGroups, withStoredOptions } from 'utils/widget';
 import CertificateAssociationsFormWidget from 'components/CertificateAssociationsFormWidget/CertificateAssociationsFormWidget';
 import { collectFormAttributes, transformAttributes, mapProfileAttribute } from 'utils/attributes/attributes';
 import { deepEqual } from 'utils/deep-equal';
@@ -47,14 +47,6 @@ import PreauthorizedIdentifiersFields, {
 import { policyFormValues, policyRequestFields } from 'utils/acme-identifier-policy';
 import { type AcmeRenewalInfoFormValues, renewalInfoRequestFields, renewalInfoValues } from 'utils/acme-renewal-info';
 import AcmeRenewalInfoFields from 'components/_pages/acme-profiles/renewal/AcmeRenewalInfoFields';
-
-type Option = { value: string; label: string };
-
-// Options for stored UUIDs missing from a list that is loading, has failed or omits them; labelled with the UUID until it arrives.
-function withStoredOptions(options: Option[], storedUuids: string[]): Option[] {
-    const missing = storedUuids.filter((uuid) => !options.some((option) => option.value === uuid));
-    return missing.length ? [...options, ...missing.map((uuid) => ({ value: uuid, label: uuid }))] : options;
-}
 
 type AcmeProfileFormProps = {
     acmeProfileId?: string;
@@ -169,10 +161,11 @@ export default function AcmeProfileForm({ acmeProfileId, onCancel, onSuccess }: 
     }, [dispatch]);
 
     useEffect(() => {
+        // Descriptors left from another RA profile must not stand in for these while they load, after they fail, or when
+        // this RA profile has no authority to list them from.
+        dispatch(raProfileActions.clearIssuanceAttributesDescriptors());
+        dispatch(raProfileActions.clearRevocationAttributesDescriptors());
         if (raProfile?.authorityInstanceUuid) {
-            // Descriptors left from another RA profile must not stand in for these while they load or after they fail.
-            dispatch(raProfileActions.clearIssuanceAttributesDescriptors());
-            dispatch(raProfileActions.clearRevocationAttributesDescriptors());
             dispatch(
                 raProfileActions.listIssuanceAttributeDescriptors({ authorityUuid: raProfile.authorityInstanceUuid, uuid: raProfile.uuid }),
             );

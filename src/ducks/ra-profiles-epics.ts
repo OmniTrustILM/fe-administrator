@@ -702,6 +702,8 @@ const listIssuanceAttributeDescriptors: AppEpic = (action$, state$, deps) => {
                     raProfileUuid: action.payload.uuid,
                 })
                 .pipe(
+                    // A clear means the answer is no longer wanted; letting it land would bring the descriptors back.
+                    takeUntil(action$.pipe(filter(slice.actions.clearIssuanceAttributesDescriptors.match))),
                     map((issuanceAttributes) =>
                         slice.actions.listIssuanceAttributesDescriptorsSuccess({
                             uuid: action.payload.uuid,
@@ -731,6 +733,7 @@ const listRevocationAttributeDescriptors: AppEpic = (action$, state$, deps) => {
                     raProfileUuid: action.payload.uuid,
                 })
                 .pipe(
+                    takeUntil(action$.pipe(filter(slice.actions.clearRevocationAttributesDescriptors.match))),
                     map((revocationAttributes) =>
                         slice.actions.listRevocationAttributeDescriptorsSuccess({
                             uuid: action.payload.uuid,
