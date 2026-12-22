@@ -269,12 +269,12 @@ function SecretDetail() {
             {
                 icon: 'plus',
                 disabled: !secret,
-                requires: can(ResourceAction.Update),
+                requires: requireAll(can(ResourceAction.Update), vaultProfilesListing),
                 tooltip: 'Add Sync Vault Profile',
                 onClick: () => setIsAddSyncVaultProfileOpen(true),
             },
         ],
-        [secret, can],
+        [secret, can, vaultProfilesListing],
     );
 
     const detailHeaders: TableHeader[] = useMemo(() => createWidgetDetailHeaders(), []);
