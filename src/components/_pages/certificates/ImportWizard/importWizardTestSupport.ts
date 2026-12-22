@@ -6,7 +6,9 @@ import { actions as keyActions, type ImportKeyAttributesRequest } from 'ducks/cr
 import { actions as customAttributeActions } from 'ducks/customAttributes';
 import { actions as inspectionActions } from 'ducks/inspections';
 import { actions as tokenProfileActions } from 'ducks/token-profiles';
+import { actions as userInterfaceActions } from 'ducks/user-interface';
 import type { CustomAttributeModel } from 'types/attributes';
+import { LockWidgetNameEnum } from 'types/user-interface';
 import type {
     BaseAttributeDto,
     CertificateImportResultDto,
@@ -150,12 +152,17 @@ export function importWizardTestMiddleware(
         resource: Resource,
         success: UnknownAction,
         failure: (payload: { error: string; status?: number }) => UnknownAction,
+        quietWhenForbidden = false,
     ) => {
         if (pendingCustomAttributes?.includes(resource)) return;
         const forbidden = forbiddenCustomAttributes?.includes(resource);
         if (forbidden || customAttributeFailuresLeft.delete(resource)) {
             api.dispatch(failure({ error: 'Failed to get Resource Custom Attributes list', status: forbidden ? 403 : undefined }));
-            api.dispatch(appRedirectActions.fetchError({ error: undefined, message: 'Failed to get Resource Custom Attributes list' }));
+            if (forbidden && quietWhenForbidden) {
+                api.dispatch(userInterfaceActions.removeWidgetLock(LockWidgetNameEnum.CustomAttributeWidget));
+            } else {
+                api.dispatch(appRedirectActions.fetchError({ error: undefined, message: 'Failed to get Resource Custom Attributes list' }));
+            }
         } else {
             api.dispatch(success);
         }
@@ -203,6 +210,7 @@ export function importWizardTestMiddleware(
                 action.payload,
                 customAttributeActions.listResourceCustomAttributesSuccess(keyCustomAttributes ?? []),
                 customAttributeActions.listResourceCustomAttributesFailure,
+                true,
             );
         } else if (appRedirectActions.fetchError.match(action)) {
             api.dispatch(alertActions.error(action.payload.message));

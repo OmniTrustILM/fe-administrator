@@ -691,6 +691,7 @@ test.describe('ImportWizard', () => {
 
         await expect(page.getByRole('region', { name: 'Key custom attributes' })).toHaveCount(0);
         await expect(page.getByRole('button', { name: 'Import 1 entry' })).toBeEnabled();
+        await expect(page.getByRole('alert')).toHaveCount(0);
     });
 
     test('says why the key custom attributes could not be listed, and lists them again on Retry', async ({ mount, page }) => {

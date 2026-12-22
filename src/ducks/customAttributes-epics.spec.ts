@@ -64,7 +64,9 @@ type Clients = {
     };
 };
 
-function createDeps(overrides: Partial<Clients> = {}) {
+type ClientOverrides = { [K in keyof Clients]?: Partial<Clients[K]> };
+
+function createDeps(overrides: ClientOverrides = {}) {
     const defaults: Clients = {
         customAttributes: {
             listCustomAttributes: () => of([{ uuid: 'ca-1', name: 'A1' }]),
@@ -162,7 +164,7 @@ const removeFailureMessage = 'Failed to remove custom attribute content';
 async function runEpic(
     epicIndex: number,
     action: any,
-    options: { depsOverrides?: Partial<Clients>; state?: any; takeCount?: number } = {},
+    options: { depsOverrides?: ClientOverrides; state?: any; takeCount?: number } = {},
 ): Promise<UnknownAction[]> {
     const { default: epics } = await import('./customAttributes-epics');
     const deps = createDeps(options.depsOverrides);
@@ -405,11 +407,50 @@ describe('customAttributes epics', () => {
         const refusal = new AjaxError('forbidden', { status: 403, response: { message: 'Access Denied' } } as never, {} as never);
 
         const failure = await runEpic(scenario.index, scenario.action(), {
-            depsOverrides: { customAttributes: { getResourceCustomAttributes: () => throwError(() => refusal) } as any },
+            depsOverrides: { customAttributes: { getResourceCustomAttributes: () => throwError(() => refusal) } },
             takeCount: 2,
         });
 
         expect((failure[0] as any).payload.status).toBe(403);
+    });
+
+    test('listResourceCustomAttributes refused with 403 raises no toast and clears the widget lock', async () => {
+        const refusal = new AjaxError('forbidden', { status: 403, response: { message: 'Access Denied' } } as never, {} as never);
+
+        const emitted = await runEpic(EpicIndex.ListResourceCustomAttributes, slice.actions.listResourceCustomAttributes(Resource.Vaults), {
+            depsOverrides: { customAttributes: { getResourceCustomAttributes: () => throwError(() => refusal) } },
+            takeCount: 10,
+        });
+
+        expect(emitted.map((action) => action.type)).toEqual([
+            slice.actions.listResourceCustomAttributesFailure.type,
+            userInterfaceActions.removeWidgetLock.type,
+        ]);
+        expect(emitted[1]).toEqual(userInterfaceActions.removeWidgetLock(LockWidgetNameEnum.CustomAttributeWidget));
+    });
+
+    test('listResourceCustomAttributes failing with another status reports the error and locks the widget', async () => {
+        const failure = new AjaxError(
+            'server error',
+            { status: 500, response: { message: 'Internal Server Error' } } as never,
+            {} as never,
+        );
+
+        const emitted = await runEpic(EpicIndex.ListResourceCustomAttributes, slice.actions.listResourceCustomAttributes(Resource.Vaults), {
+            depsOverrides: { customAttributes: { getResourceCustomAttributes: () => throwError(() => failure) } },
+            takeCount: 10,
+        });
+
+        expect(emitted.map((action) => action.type)).toEqual([
+            slice.actions.listResourceCustomAttributesFailure.type,
+            appRedirectActions.fetchError.type,
+            userInterfaceActions.insertWidgetLock.type,
+        ]);
+        expect((emitted[0] as ReturnType<typeof slice.actions.listResourceCustomAttributesFailure>).payload.status).toBe(500);
+        expect(emitted[1]).toEqual(
+            appRedirectActions.fetchError({ error: failure, message: 'Failed to get Resource Custom Attributes list' }),
+        );
+        expect(emitted[2]).toEqual(userInterfaceActions.insertWidgetLock(failure, LockWidgetNameEnum.CustomAttributeWidget));
     });
 
     test('loadMultipleResourceCustomAttributes marks a resource whose request fails as failed and reports the error', async () => {

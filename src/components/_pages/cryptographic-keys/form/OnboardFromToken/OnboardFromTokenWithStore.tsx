@@ -44,6 +44,10 @@ export type OnboardFromTokenWithStoreProps = Readonly<{
     /** Leaves an onboarding in flight when absent. */
     onboardingResults?: TokenKeyOnboardingResultDto[];
     keyCustomAttributes?: CustomAttributeModel[];
+    /** Refuses each listing of the key custom attributes with this status. */
+    keyCustomAttributesErrorStatus?: number;
+    /** Opens over a store that still holds an earlier refusal of the key custom attributes. */
+    earlierKeyCustomAttributesRefusal?: boolean;
     /** Mounts the wizard in the dialog the key list opens it in. */
     inDialog?: boolean;
     onAction?: (action: UnknownAction) => void;
@@ -52,6 +56,8 @@ export type OnboardFromTokenWithStoreProps = Readonly<{
 }>;
 
 const noop = () => {};
+
+const KEY_CUSTOM_ATTRIBUTES_REFUSAL = 'Failed to get Resource Custom Attributes list (403): Access Denied';
 
 export type OnboardFromTokenStoreHolder = {
     __onboardFromTokenStore__: {
@@ -74,6 +80,8 @@ export default function OnboardFromTokenWithStore({
     listingError,
     onboardingResults,
     keyCustomAttributes,
+    keyCustomAttributesErrorStatus,
+    earlierKeyCustomAttributesRefusal = false,
     inDialog = false,
     onAction,
     onCancel = noop,
@@ -100,15 +108,40 @@ export default function OnboardFromTokenWithStore({
             } else if (tokenKeyActions.onboardTokenKeys.match(action) && onboardingResults) {
                 answerLater(api, tokenKeyActions.onboardTokenKeysSuccess({ requestId: action.meta.requestId, results: onboardingResults }));
             } else if (customAttributeActions.listResourceCustomAttributes.match(action)) {
-                answerLater(api, customAttributeActions.listResourceCustomAttributesSuccess(keyCustomAttributes ?? []));
+                answerLater(
+                    api,
+                    keyCustomAttributesErrorStatus === undefined
+                        ? customAttributeActions.listResourceCustomAttributesSuccess(keyCustomAttributes ?? [])
+                        : customAttributeActions.listResourceCustomAttributesFailure({
+                              error: KEY_CUSTOM_ATTRIBUTES_REFUSAL,
+                              status: keyCustomAttributesErrorStatus,
+                          }),
+                );
             }
             return result;
         };
+        const earlierRefusal = customAttributeSlice.reducer(
+            undefined,
+            customAttributeActions.listResourceCustomAttributesFailure({ error: KEY_CUSTOM_ATTRIBUTES_REFUSAL, status: 403 }),
+        );
         return configureStore({
             reducer,
             middleware: (getDefault) => getDefault({ serializableCheck: false }).concat(answer),
+            preloadedState: earlierKeyCustomAttributesRefusal ? ({ customAttributes: earlierRefusal } as never) : undefined,
         });
-    }, [profiles, page, relistedPage, secondPage, unansweredPage, listingError, onboardingResults, keyCustomAttributes, onAction]);
+    }, [
+        profiles,
+        page,
+        relistedPage,
+        secondPage,
+        unansweredPage,
+        listingError,
+        onboardingResults,
+        keyCustomAttributes,
+        keyCustomAttributesErrorStatus,
+        earlierKeyCustomAttributesRefusal,
+        onAction,
+    ]);
     // A test answers an onboarding left in flight through this store, after acting while it runs.
     (globalThis as unknown as OnboardFromTokenStoreHolder).__onboardFromTokenStore__ = store;
 

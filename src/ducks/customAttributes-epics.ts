@@ -478,16 +478,21 @@ const listResourceCustomAttributes: AppEpic = (action$, state$, deps) => {
                         userInterfaceActions.removeWidgetLock(LockWidgetNameEnum.CustomAttributeWidget),
                     ),
                 ),
-                catchError((err) =>
-                    of(
-                        slice.actions.listResourceCustomAttributesFailure({
-                            error: extractError(err, 'Failed to get Resource Custom Attributes list'),
-                            status: err instanceof AjaxError ? err.status : undefined,
-                        }),
+                catchError((err) => {
+                    const failure = slice.actions.listResourceCustomAttributesFailure({
+                        error: extractError(err, 'Failed to get Resource Custom Attributes list'),
+                        status: err instanceof AjaxError ? err.status : undefined,
+                    });
+                    // Without Members on Attribute there are no definitions to offer, which callers show as read-only, not as an error.
+                    if (err instanceof AjaxError && err.status === 403) {
+                        return of(failure, userInterfaceActions.removeWidgetLock(LockWidgetNameEnum.CustomAttributeWidget));
+                    }
+                    return of(
+                        failure,
                         appRedirectActions.fetchError({ error: err, message: 'Failed to get Resource Custom Attributes list' }),
                         userInterfaceActions.insertWidgetLock(err, LockWidgetNameEnum.CustomAttributeWidget),
-                    ),
-                ),
+                    );
+                }),
             ),
         ),
     );
