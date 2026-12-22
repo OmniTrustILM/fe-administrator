@@ -22,6 +22,7 @@ import Badge from 'components/Badge';
 import Container from 'components/Container';
 import Breadcrumb from 'components/Breadcrumb';
 import DetailPageSkeleton from 'components/DetailPageSkeleton';
+import { raProfileDetailPath } from 'utils/ra-profile-route';
 
 export default function AcmeAccountDetail() {
     const dispatch = useDispatch();
@@ -120,9 +121,7 @@ export default function AcmeAccountDetail() {
                 columns: [
                     'RA Profile Name',
                     acmeAccount.raProfile ? (
-                        <Link
-                            to={`../../../raprofiles/detail/${acmeAccount?.raProfile.authorityInstanceUuid}/${acmeAccount?.raProfile.uuid}`}
-                        >
+                        <Link to={`../../../${raProfileDetailPath(acmeAccount.raProfile)}`}>
                             {acmeAccount?.raProfile.name ?? 'Unassigned'}
                         </Link>
                     ) : (

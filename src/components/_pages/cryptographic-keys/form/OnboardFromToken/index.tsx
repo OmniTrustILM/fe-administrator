@@ -1,6 +1,7 @@
 import Button from 'components/Button';
 import Callout from 'components/Callout';
 import ProgressButton from 'components/ProgressButton';
+import { actions as alertActions } from 'ducks/alerts';
 import { actions as customAttributesActions, selectors as customAttributesSelectors } from 'ducks/customAttributes';
 import { actions as tokenKeysActions, selectors as tokenKeysSelectors } from 'ducks/token-keys';
 import { actions as tokenProfilesActions, selectors as tokenProfilesSelectors } from 'ducks/token-profiles';
@@ -72,6 +73,7 @@ export default function OnboardFromToken({ onCancel, onDone }: Props) {
     const onboardingError = useSelector(tokenKeysSelectors.tokenKeyOnboardingError);
     const keyCustomAttributeDescriptors = useSelector(customAttributesSelectors.resourceCustomAttributes);
     const keyCustomAttributesError = useSelector(customAttributesSelectors.resourceCustomAttributesError);
+    const keyCustomAttributesErrorStatus = useSelector(customAttributesSelectors.resourceCustomAttributesErrorStatus);
     const isListingKeyCustomAttributes = useSelector(customAttributesSelectors.isFetchingResourceCustomAttributes);
     const methods = useForm({ mode: 'onChange' });
 
@@ -94,8 +96,10 @@ export default function OnboardFromToken({ onCancel, onDone }: Props) {
 
     const profilesListedThisVisit = profilesRequested && profilesListed;
 
+    const [keyCustomAttributesRequested, setKeyCustomAttributesRequested] = useState(false);
     const listKeyCustomAttributes = useCallback(() => {
         dispatch(customAttributesActions.listResourceCustomAttributes(Resource.Keys));
+        setKeyCustomAttributesRequested(true);
     }, [dispatch]);
 
     useEffect(() => {
@@ -105,6 +109,14 @@ export default function OnboardFromToken({ onCancel, onDone }: Props) {
     useEffect(() => {
         listKeyCustomAttributes();
     }, [listKeyCustomAttributes]);
+
+    // The listing raises no toast for a 403, which leaves a user who may not onboard nothing to see until Review.
+    // Only a listing this wizard started counts: the store can still hold a refusal from an earlier one.
+    const keyCustomAttributesRefused =
+        keyCustomAttributesRequested && !isListingKeyCustomAttributes && keyCustomAttributesErrorStatus === 403 && keyCustomAttributesError;
+    useEffect(() => {
+        if (keyCustomAttributesRefused) dispatch(alertActions.error(keyCustomAttributesRefused));
+    }, [dispatch, keyCustomAttributesRefused]);
 
     useEffect(
         () => () => {

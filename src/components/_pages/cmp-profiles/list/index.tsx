@@ -21,6 +21,7 @@ import Badge from 'components/Badge';
 import { EnumColumnDescription } from 'components/EnumDescription';
 import { useActionAvailability } from 'utils/useActionAvailability';
 import { profileListButtons } from 'components/_pages/profileListButtons';
+import { raProfileDetailPath } from 'utils/ra-profile-route';
 
 export default function AdministratorsList() {
     const dispatch = useDispatch();
@@ -189,10 +190,7 @@ export default function AdministratorsList() {
                     </span>,
 
                     cmpProfile.raProfile ? (
-                        <Link
-                            key="raprofile"
-                            to={`../raprofiles/detail/${cmpProfile?.raProfile.authorityInstanceUuid}/${cmpProfile?.raProfile.uuid}`}
-                        >
+                        <Link key="raprofile" to={`../${raProfileDetailPath(cmpProfile.raProfile)}`}>
                             {cmpProfile.raProfile.name ?? 'Unassigned'}
                         </Link>
                     ) : (

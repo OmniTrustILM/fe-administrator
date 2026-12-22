@@ -93,11 +93,14 @@ describe('importRequest', () => {
             'Signing request',
         ]);
     });
-    test('names an entry by its alias, then its common name, then its kind', () => {
+    test('names an entry by its alias, then its common name, then its holder, then its kind', () => {
         expect(entryTitle(keyPair)).toBe('web-server-01');
         expect(entryTitle(certificate)).toBe('Root CA');
         expect(entryTitle(ecKey)).toBe('Private key');
         expect(entryTitle(request)).toBe('Signing request');
+        expect(entryTitle({ entryReference: 'e'.repeat(64), kind: InspectedEntryKind.Certificate, holder: 'SEILMCVCA00001' })).toBe(
+            'SEILMCVCA00001',
+        );
         expect(defaultKeyName({ ...keyPair, alias: undefined })).toBe('web-server-01.example.com');
         expect(defaultKeyName(ecKey)).toBe('');
     });

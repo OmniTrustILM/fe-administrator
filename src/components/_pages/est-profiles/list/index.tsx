@@ -20,6 +20,7 @@ import { useRunOnSuccessfulFinish } from 'utils/common-hooks';
 import EstProfileForm from '../form';
 import { useActionAvailability } from 'utils/useActionAvailability';
 import { profileListButtons } from 'components/_pages/profileListButtons';
+import { raProfileDetailPath } from 'utils/ra-profile-route';
 
 const estProfilesTableHeader: TableHeader[] = [
     { id: 'name', content: 'Name', sortable: true, sort: 'asc', width: '10%' },
@@ -122,10 +123,7 @@ export default function EstProfilesList() {
                     </span>,
 
                     estProfile.raProfile ? (
-                        <Link
-                            key="raprofile"
-                            to={`../raprofiles/detail/${estProfile.raProfile.authorityInstanceUuid}/${estProfile.raProfile.uuid}`}
-                        >
+                        <Link key="raprofile" to={`../${raProfileDetailPath(estProfile.raProfile)}`}>
                             {estProfile.raProfile.name}
                         </Link>
                     ) : (

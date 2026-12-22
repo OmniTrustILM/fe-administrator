@@ -27,6 +27,7 @@ import Container from 'components/Container';
 import Breadcrumb from 'components/Breadcrumb';
 import CommentPanel from 'components/CommentPanel';
 import Switch from 'components/Switch';
+import { raProfileDetailPath } from 'utils/ra-profile-route';
 
 export default function ScepProfileDetail() {
     const dispatch = useDispatch();
@@ -266,11 +267,7 @@ export default function ScepProfileDetail() {
                           columns: [
                               'Name',
                               scepProfile.raProfile?.uuid ? (
-                                  <Link
-                                      to={`../../raprofiles/detail/${scepProfile.raProfile.authorityInstanceUuid}/${scepProfile.raProfile.uuid}`}
-                                  >
-                                      {scepProfile.raProfile.name}
-                                  </Link>
+                                  <Link to={`../../${raProfileDetailPath(scepProfile.raProfile)}`}>{scepProfile.raProfile.name}</Link>
                               ) : (
                                   ''
                               ),
