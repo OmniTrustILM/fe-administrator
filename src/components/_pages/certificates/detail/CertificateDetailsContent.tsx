@@ -38,6 +38,8 @@ import {
     Resource,
     ResourceAction,
 } from 'types/openapi';
+import { type Availability, missingPermissionReason, requireAll } from 'utils/availability';
+import { hasResourceAction, mayListAll } from 'utils/permissions';
 import { type ActionAvailability, useActionAvailability } from 'utils/useActionAvailability';
 import { onSameTabClick } from 'utils/link-click';
 import { fingerprintFilter } from 'utils/trusted-certificate';
@@ -123,7 +125,34 @@ export default function CertificateDetailsContent({ certificate, validationResul
     // Trust has no object-level access, so the profile's grants on trusted certificates decide.
     const canTrust = useActionAvailability(Resource.TrustedCertificates);
     // Manage and Trust… open the section, whose list and platform reads need the listing permission, as its sidebar entry does.
-    const mayListTrust = useSelector(authSelectors.profile)?.permissions.allowedListings.includes(Resource.TrustedCertificates) ?? false;
+    const profile = useSelector(authSelectors.profile);
+    const mayListTrust = mayListAll(profile, Resource.TrustedCertificates);
+
+    const resourceEnum = useSelector(enumSelectors.platformEnum(PlatformEnum.Resource));
+    const actionEnum = useSelector(enumSelectors.platformEnum(PlatformEnum.ResourceAction));
+    // Each update dialog offers a list the certificate's owner may not be allowed to read.
+    const [canUpdateOwner, canUpdateGroup, canUpdateRaProfile] = useMemo(() => {
+        const listing = (resource: Resource, allowed: boolean): Availability => ({
+            available: allowed,
+            hidden: false,
+            loading: false,
+            reason: allowed
+                ? undefined
+                : missingPermissionReason({
+                      resource: getEnumLabel(resourceEnum, resource),
+                      action: getEnumLabel(actionEnum, ResourceAction.List),
+                  }),
+        });
+        return [
+            requireAll(canUpdate, listing(Resource.Users, hasResourceAction(profile, Resource.Users, ResourceAction.List))),
+            requireAll(canUpdate, listing(Resource.Groups, mayListAll(profile, Resource.Groups))),
+            requireAll(
+                canUpdate,
+                listing(Resource.RaProfiles, mayListAll(profile, Resource.RaProfiles)),
+                listing(Resource.Authorities, mayListAll(profile, Resource.Authorities)),
+            ),
+        ];
+    }, [canUpdate, profile, resourceEnum, actionEnum]);
 
     useEffect(() => {
         setUserOptions(
@@ -614,7 +643,7 @@ export default function CertificateDetailsContent({ certificate, validationResul
                           <div key="owner-actions" className="flex">
                               <Button
                                   disabled={isCertificateArchived}
-                                  requires={canUpdate}
+                                  requires={canUpdateOwner}
                                   variant="transparent"
                                   color="secondary"
                                   onClick={() => {
@@ -662,7 +691,7 @@ export default function CertificateDetailsContent({ certificate, validationResul
                           <div key="groups-actions" className="flex">
                               <Button
                                   disabled={isCertificateArchived}
-                                  requires={canUpdate}
+                                  requires={canUpdateGroup}
                                   variant="transparent"
                                   color="secondary"
                                   onClick={() => {
@@ -710,7 +739,7 @@ export default function CertificateDetailsContent({ certificate, validationResul
                           <div key="raProfile-actions" className="flex">
                               <Button
                                   disabled={isCertificateArchived}
-                                  requires={canUpdate}
+                                  requires={canUpdateRaProfile}
                                   variant="transparent"
                                   color="secondary"
                                   onClick={() => setUpdateRaProfile(true)}
@@ -744,7 +773,7 @@ export default function CertificateDetailsContent({ certificate, validationResul
                   },
               ]
             : [];
-    }, [certificate, dispatch, isCertificateArchived, canUpdate]);
+    }, [certificate, dispatch, isCertificateArchived, canUpdate, canUpdateOwner, canUpdateGroup, canUpdateRaProfile]);
 
     return (
         <>

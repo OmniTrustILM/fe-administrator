@@ -14,7 +14,7 @@ import {
     CertificateType,
     PlatformEnum,
     Resource,
-    type ResourceAction,
+    ResourceAction,
 } from 'types/openapi';
 import { resolveAvailability } from 'utils/availability';
 import type { ActionAvailability } from 'utils/useActionAvailability';
@@ -33,6 +33,8 @@ export type CertificateDetailsContentTestWrapperProps = Readonly<{
     trustActions?: ResourceAction[];
     /** Whether the profile may list trusted certificates, which the section the trust row links to needs. */
     trustListing?: boolean;
+    /** The one list behind the owner, group and RA profile updates that the profile may not read. */
+    withheldListing?: Resource;
 }>;
 
 const testCertificate = (registrationState: CertificateRegistrationState | undefined): CertificateDetailResponseModel =>
@@ -81,6 +83,8 @@ const trustEnums = {
 
 const NO_TRUST_ACTIONS: ResourceAction[] = [];
 
+const UPDATE_LISTINGS = [Resource.Users, Resource.Groups, Resource.RaProfiles, Resource.Authorities];
+
 const rootReducer = overlaySliceReducer('certificates', certificatesReducer, dialogActions);
 
 // The certificate operations, and the filters the trust row's Manage link hands to the trusted certificate list.
@@ -97,6 +101,7 @@ export function CertificateDetailsContentTestWrapper({
     certificateOverrides,
     trustActions = NO_TRUST_ACTIONS,
     trustListing = false,
+    withheldListing,
 }: CertificateDetailsContentTestWrapperProps) {
     const certificate = useMemo(
         () => ({ ...testCertificate(registrationState), ...certificateOverrides }),
@@ -125,13 +130,20 @@ export function CertificateDetailsContentTestWrapper({
                 profile: {
                     ...profile,
                     permissions: {
-                        allowedListings: trustListing ? [Resource.TrustedCertificates] : [],
-                        allowedActions: [{ resource: Resource.TrustedCertificates, actions: trustActions }],
+                        // Core reports users as listable to any group member, so that entry stays without the grant.
+                        allowedListings: [
+                            ...UPDATE_LISTINGS.filter((resource) => resource === Resource.Users || resource !== withheldListing),
+                            ...(trustListing ? [Resource.TrustedCertificates] : []),
+                        ],
+                        allowedActions: [
+                            { resource: Resource.TrustedCertificates, actions: trustActions },
+                            { resource: Resource.Users, actions: withheldListing === Resource.Users ? [] : [ResourceAction.List] },
+                        ],
                     },
                 },
             },
         }),
-        [trustActions, trustListing],
+        [trustActions, trustListing, withheldListing],
     );
     const { store, dispatched } = useRecordingStore(preloaded as never, recorded, rootReducer);
 
