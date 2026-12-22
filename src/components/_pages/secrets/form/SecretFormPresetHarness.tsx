@@ -73,6 +73,7 @@ export default function SecretFormPresetHarness({
     attributesFail = false,
 }: Props) {
     const [updates, setUpdates] = useState<unknown[]>([]);
+    const [objectUpdates, setObjectUpdates] = useState<unknown[]>([]);
     // Only the types: a store create carries the secret content.
     const [actionTypes, setActionTypes] = useState<string[]>([]);
     const [vaultProfilePageSizes, setVaultProfilePageSizes] = useState<string[]>([]);
@@ -115,6 +116,7 @@ export default function SecretFormPresetHarness({
                 setTimeout(() => created.dispatch(answer), 0);
             }
             if (secretsActions.updateSecret.match(action)) setUpdates((current) => [...current, action.payload]);
+            if (secretsActions.updateSecretObjects.match(action)) setObjectUpdates((current) => [...current, action.payload]);
             return result;
         }) as typeof dispatch;
         return created;
@@ -132,6 +134,7 @@ export default function SecretFormPresetHarness({
             <pre data-testid="store-action-types">{actionTypes.join('\n')}</pre>
             <pre data-testid="vault-profile-page-sizes">{vaultProfilePageSizes.join('\n')}</pre>
             <pre data-testid="updates">{JSON.stringify(updates)}</pre>
+            <pre data-testid="object-updates">{JSON.stringify(objectUpdates)}</pre>
             <SecretForm
                 initialSecret={initialSecret}
                 preset={preset}

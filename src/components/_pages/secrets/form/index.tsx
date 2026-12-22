@@ -127,9 +127,6 @@ export default function SecretForm({
     const editorIds = createsDirectly ? NEW_SECRET_EDITOR_IDS : SECRET_EDITOR_IDS;
     const [localSecretAttributes, setLocalSecretAttributes] = useState<LocalSecretAttributes>(NO_SECRET_ATTRIBUTES);
     const [attributeQuery, setAttributeQuery] = useState<SecretAttributeQuery>();
-    // Until this form asks for its own, the store may still hold the descriptors of a secret opened earlier.
-    const storeDescriptors = attributeQuery ? storeSecretAttributeDescriptors : NO_SECRET_ATTRIBUTES.descriptors;
-    const secretCreationAttributeDescriptors = createsDirectly ? localSecretAttributes.descriptors : storeDescriptors;
     const isFetchingSecretCreationAttributes = createsDirectly ? localSecretAttributes.loading : isFetchingStoreSecretAttributes;
     const storeCustomAttributes = useSelector(customAttributesSelectors.resourceCustomAttributes);
     const resourceCustomAttributes = customAttributeDescriptors ?? storeCustomAttributes;
@@ -267,6 +264,10 @@ export default function SecretForm({
 
     const watchedType = useWatch({ control, name: 'type', defaultValue: defaultValues.type });
     const watchedSourceVaultProfile = useWatch({ control, name: 'sourceVaultProfile' });
+    const loadedSecretAttributes = createsDirectly ? localSecretAttributes.descriptors : storeSecretAttributeDescriptors;
+    // The loaded descriptors may belong to a profile chosen before, or in the store to a secret opened earlier.
+    const secretCreationAttributeDescriptors =
+        attributeQuery?.vaultProfileUuid === watchedSourceVaultProfile ? loadedSecretAttributes : NO_SECRET_ATTRIBUTES.descriptors;
     const fixedType = initialSecret?.type ?? (allowedTypes ? undefined : preset?.type);
     const [keyAlgorithm, setKeyAlgorithm] = useState<KeyAlgorithm>(KEY_ALGORITHMS[0].value);
     const [generatedKeyLabel, setGeneratedKeyLabel] = useState<string>();

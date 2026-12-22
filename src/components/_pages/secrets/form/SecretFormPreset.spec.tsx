@@ -392,4 +392,38 @@ test.describe('SecretForm editing for a user who may list vault profiles', () =>
 
         expect((await submittedUpdate(page)).attributes).toEqual([storedPath]);
     });
+
+    test.describe('with a source vault profile beyond the listed ones', () => {
+        const unlistedSource = { ...existingSecret, sourceVaultProfile: { uuid: 'vp-unlisted', name: 'Vault Unlisted' } };
+
+        async function chooseVaultProfile(page: Page, name: string) {
+            await page.getByTestId('select-secret-vault-profile-trigger').click();
+            await page.getByRole('option', { name }).click();
+        }
+
+        test('keeps the stored attributes after choosing another profile and returning', async ({ mount, page }) => {
+            await mount(<SecretFormPresetHarness throughStore initialSecret={unlistedSource} vaultProfileHasAttribute />);
+            const path = page.getByTestId('text-input-__attributes__secret__.path');
+            await chooseVaultProfile(page, 'Vault One');
+            await expect(path).toBeVisible();
+
+            await chooseVaultProfile(page, 'Vault Unlisted');
+            await expect(path).toHaveCount(0);
+            await page.getByTestId('text-input-secret-generic-content').fill('new content');
+
+            expect((await submittedUpdate(page)).attributes).toEqual([storedPath]);
+        });
+
+        test('does not carry the stored attributes to another profile', async ({ mount, page }) => {
+            await mount(<SecretFormPresetHarness throughStore initialSecret={unlistedSource} attributesFail />);
+            await chooseVaultProfile(page, 'Vault One');
+            await expect.poll(() => actionCount(page, 'secrets/listSecretAttributesFailure')).toBe(1);
+
+            await submit(page).click();
+
+            await expect(page.getByTestId('object-updates')).toHaveText(
+                JSON.stringify([{ uuid: 'secret-1', update: { sourceVaultProfileUuid: 'vp-1', secretAttributes: [] } }]),
+            );
+        });
+    });
 });
