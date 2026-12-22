@@ -333,6 +333,7 @@ for (const missing of [Resource.VaultProfiles, Resource.Vaults]) {
 
             await expect(page.getByTestId('select-secret-vault-profile-trigger')).toBeDisabled();
             await expect(page.getByTestId('select-secret-vault-profile-trigger')).toHaveText('Vault One');
+            await expect(page.getByTestId('secret-vault-profile-hint')).toHaveText(`You need the list permission on ${missing}.`);
             await page.locator('#secret-description').fill('New description');
 
             expect((await submittedUpdate(page)).description).toBe('New description');
@@ -378,6 +379,7 @@ test.describe('SecretForm editing for a user who may list vault profiles', () =>
         const path = page.getByTestId('text-input-__attributes__secret__.path');
         await path.click();
         await path.fill('/edited');
+        await expect(page.getByTestId('secret-vault-profile-hint')).toHaveCount(0);
 
         const update = await submittedUpdate(page);
         expect(update.attributes).toHaveLength(1);

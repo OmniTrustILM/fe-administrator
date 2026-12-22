@@ -538,24 +538,33 @@ export default function SecretForm({
                             )}
                         />
 
-                        <Controller
-                            name="sourceVaultProfile"
-                            control={control}
-                            rules={buildValidationRules([validateRequired()])}
-                            render={({ field, fieldState }) => (
-                                <Select
-                                    id="secret-vault-profile"
-                                    label="Source Vault Profile"
-                                    placeholder="Select profile"
-                                    options={optionsForVaultProfiles}
-                                    value={field.value || ''}
-                                    onChange={field.onChange}
-                                    isDisabled={!mayListVaultProfiles}
-                                    error={(initialSecret ? undefined : vaultProfilesListing.reason) ?? getFieldErrorMessage(fieldState)}
-                                    required
-                                />
+                        <div>
+                            <Controller
+                                name="sourceVaultProfile"
+                                control={control}
+                                rules={buildValidationRules([validateRequired()])}
+                                render={({ field, fieldState }) => (
+                                    <Select
+                                        id="secret-vault-profile"
+                                        label="Source Vault Profile"
+                                        placeholder="Select profile"
+                                        options={optionsForVaultProfiles}
+                                        value={field.value || ''}
+                                        onChange={field.onChange}
+                                        isDisabled={!mayListVaultProfiles}
+                                        error={
+                                            (initialSecret ? undefined : vaultProfilesListing.reason) ?? getFieldErrorMessage(fieldState)
+                                        }
+                                        required
+                                    />
+                                )}
+                            />
+                            {initialSecret && vaultProfilesListing.reason && (
+                                <p className="mt-1 text-sm text-content-subtle" data-testid="secret-vault-profile-hint">
+                                    {vaultProfilesListing.reason}
+                                </p>
                             )}
-                        />
+                        </div>
 
                         <Widget title="Content" noBorder>
                             <div className="space-y-4">
