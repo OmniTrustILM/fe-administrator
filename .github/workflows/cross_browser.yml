@@ -8,8 +8,8 @@ permissions:
   contents: read
 
 # The Playwright suite in firefox and webkit, sharded and run in the same image
-# as in tests.yml, which runs chromium. `test cross-browser` merges the shards into one report per
-# browser.
+# as in tests.yml, which runs chromium. `test cross-browser` merges the shards
+# into one report per browser.
 
 jobs:
   cross-browser:
@@ -75,7 +75,7 @@ jobs:
           PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report
           PLAYWRIGHT_HTML_OPEN: never
           PLAYWRIGHT_JUNIT_OUTPUT_FILE: playwright-report/junit.xml
-        run: ./node_modules/.bin/playwright merge-reports --reporter html,junit blob-report
+        run: ./node_modules/.bin/playwright merge-reports -c playwright-ct.config.ts --reporter html,junit blob-report
       # merge-reports exits 1 when a test failed, after writing the report.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}

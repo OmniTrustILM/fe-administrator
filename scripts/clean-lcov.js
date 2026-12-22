@@ -23,5 +23,10 @@ for (const r of records) {
     keep.push(r.trimEnd() + '\nend_of_record\n');
 }
 
+if (keep.length === 0) {
+    console.error(`${input} covers no source file.`);
+    process.exit(1);
+}
+
 fs.writeFileSync(input, keep.join(''), 'utf8');
 console.log(`Wrote ${input}: kept ${keep.length} records`);
