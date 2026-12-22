@@ -25,6 +25,10 @@ permissions:
 # Playwright runs from node_modules/.bin rather than through npx, so nothing
 # is fetched on demand.
 #
+# The shards run in Playwright's own image, which holds the browsers and their
+# system packages: installing those from the Ubuntu mirror could stall past the
+# job timeout. The image version must match @playwright/test in package.json.
+#
 # Every job checks out the PR head, not the merge commit: Sonar analyses the
 # head and reads its coverage from this run, so both must come from the same
 # tree or the coverage of changed lines drifts.
@@ -62,6 +66,9 @@ jobs:
     name: Playwright chromium (${{ matrix.shard }}/4)
     timeout-minutes: 30
     runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.62.1-resolute@sha256:aebd85bce8056dcdc2269853fd94ea432b6a201da4f0ef125b509489ecd52ddb
+      options: --ipc=host
     strategy:
       fail-fast: false
       matrix:
@@ -75,8 +82,6 @@ jobs:
           node-version: 24.x
       - name: Install dependencies
         run: npm ci --ignore-scripts
-      - name: Install Playwright Browsers
-        run: ./node_modules/.bin/playwright install --with-deps chromium
       - name: Run Playwright tests
         env:
           PW_SHARDED: 1
