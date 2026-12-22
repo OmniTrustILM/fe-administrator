@@ -119,7 +119,7 @@ export default function SecretsList() {
                 icon: 'plus',
                 disabled: false,
                 tooltip: 'Create Secret',
-                requires: can(ResourceAction.Create),
+                requires: requireAll(can(ResourceAction.Create), vaultProfilesListing),
                 onClick: () => setIsAddOpen(true),
             },
             {

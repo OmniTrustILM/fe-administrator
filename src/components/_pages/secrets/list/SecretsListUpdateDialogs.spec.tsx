@@ -90,6 +90,7 @@ test.describe('SecretsList bulk update dialogs', () => {
             await expect(button).toBeDisabled();
             await button.focus();
             await expect(page.getByRole('tooltip')).toHaveText(`You need the list permission on ${withheld}.`);
+            await expect(page.getByTestId('plus-button')).toBeDisabled();
             await expect(page.getByTestId('user-check-button')).toBeEnabled();
             await expect(page.getByTestId('group-button')).toBeEnabled();
             await expect(page.getByTestId('dispatched')).not.toContainText(vaultProfileDialog.request);

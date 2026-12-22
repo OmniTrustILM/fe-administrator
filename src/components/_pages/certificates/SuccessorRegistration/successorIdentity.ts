@@ -1,5 +1,6 @@
-import type { AttributeRequestModel, AttributeResponseModel } from 'types/attributes';
+import type { AttributeResponseModel } from 'types/attributes';
 import type { CertificateDetailResponseModel, CertificateRegistrationRequestModel } from 'types/certificate';
+import { toRequestAttributes } from 'utils/attributes/attributeRequest';
 
 type IdentityRequest = Pick<CertificateRegistrationRequestModel, 'csrAttributes' | 'subjectDn' | 'subjectAltName'>;
 
@@ -47,12 +48,6 @@ function formatSan(type: string, value: string) {
         .some((segment) => newEntrySegment.test(segment))
         ? undefined
         : san;
-}
-
-export function toRequestAttributes(attributes: AttributeResponseModel[] | undefined): AttributeRequestModel[] {
-    return (attributes ?? []).map(
-        ({ uuid, name, contentType, content, version }) => ({ uuid, name, contentType, content, version }) as AttributeRequestModel,
-    );
 }
 
 export function replaySourceIdentity(source: CertificateDetailResponseModel): ReplayedIdentity {

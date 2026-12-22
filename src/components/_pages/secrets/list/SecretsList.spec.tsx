@@ -16,7 +16,10 @@ const enums = {
 
 const profileWith = (actions: ResourceAction[]) => ({
     username: 'user',
-    permissions: { allowedListings: [Resource.Secrets], allowedActions: actions.length ? [{ resource: Resource.Secrets, actions }] : [] },
+    permissions: {
+        allowedListings: [Resource.Secrets, Resource.VaultProfiles, Resource.Vaults],
+        allowedActions: actions.length ? [{ resource: Resource.Secrets, actions }] : [],
+    },
 });
 
 const allActions = [
