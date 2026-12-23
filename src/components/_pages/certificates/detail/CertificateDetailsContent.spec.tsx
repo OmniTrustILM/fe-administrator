@@ -7,6 +7,7 @@ import {
     CertificateSubjectType,
     CertificateType,
     FilterConditionOperator,
+    Resource,
     ResourceAction,
     TrustedCertificatePlatformState,
     TrustedCertificatePurpose,
@@ -165,13 +166,15 @@ test.describe('CertificateDetailsContent — operations by permission', () => {
         ResourceAction.Archive,
     ];
 
+    const updates = ['Update Owner', 'Update Group', 'Update RA Profile'];
+
     test('disables operations a read-only user lacks and names the missing permission', async ({ mount, page }) => {
         await mount(<CertificateDetailsContentTestWrapper allowedActions={readOnly} />);
 
         for (const icon of ['trash', 'retweet', 'rekey', 'minus-square', 'archive']) {
             await expect(page.getByTestId(`${icon}-button`)).toBeDisabled();
         }
-        await expect(page.getByRole('button', { name: 'Update Owner' })).toBeDisabled();
+        for (const name of updates) await expect(page.getByRole('button', { name, exact: true })).toBeDisabled();
 
         await page.getByTestId('minus-square-button').hover();
         await expect(page.getByRole('tooltip')).toHaveText('You need the revoke permission on Certificates.');
@@ -185,6 +188,36 @@ test.describe('CertificateDetailsContent — operations by permission', () => {
         }
         await expect(page.getByRole('button', { name: 'Update Owner' })).toBeEnabled();
     });
+
+    for (const { withheld, update } of [
+        { withheld: Resource.Users, update: 'Update Owner' },
+        { withheld: Resource.Groups, update: 'Update Group' },
+        { withheld: Resource.RaProfiles, update: 'Update RA Profile' },
+        { withheld: Resource.Authorities, update: 'Update RA Profile' },
+    ]) {
+        test(`withholds only ${update} from an owner who may not list ${withheld}`, async ({ mount, page }) => {
+            const ownedCertificate = { ownerUuid: 'user-1', owner: 'user', groups: [{ uuid: 'group-1', name: 'Group' }] };
+            await mount(
+                <CertificateDetailsContentTestWrapper
+                    allowedActions={owned}
+                    withheldListing={withheld}
+                    certificateOverrides={ownedCertificate}
+                />,
+            );
+
+            for (const name of updates) {
+                const button = page.getByRole('button', { name, exact: true });
+                if (name === update) await expect(button).toBeDisabled();
+                else await expect(button).toBeEnabled();
+            }
+            for (const name of ['Remove owner', 'Remove groups', 'Remove RA profile']) {
+                await expect(page.getByRole('button', { name })).toBeEnabled();
+            }
+
+            await page.getByRole('button', { name: update, exact: true }).hover();
+            await expect(page.getByRole('tooltip')).toHaveText(`You need the list permission on ${withheld}.`);
+        });
+    }
 
     test('follows the certificate answer for a pending revocation', async ({ mount, page }) => {
         const pendingRevoke = { state: CertificateState.PendingRevoke };

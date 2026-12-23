@@ -32,11 +32,11 @@ type Control = keyof typeof controls;
 const allControls = Object.keys(controls) as Control[];
 
 // An owner holds update and archive on the certificate it owns, but deleting, renewing, revoking and the compliance check
-// still need a grant.
+// still need a grant, and so do the lists the owner, group and RA profile are chosen from.
 const expectations: OfferedControls<Control>[] = [
     { scenario: administrator, offered: allControls },
     { scenario: readOnly, offered: [] },
-    { scenario: owner, offered: ['archive', 'Update Owner', 'Update Group', 'Update RA Profile'] },
+    { scenario: owner, offered: ['archive'] },
     { scenario: createOnly, offered: [] },
     { scenario: groupMember, offered: [] },
 ];
