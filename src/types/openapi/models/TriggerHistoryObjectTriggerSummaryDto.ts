@@ -10,7 +10,7 @@
  * Do not edit the class manually.
  */
 
-import type { TriggerHistoryRecordDto } from './';
+import type { TriggerHistoryNotificationDto, TriggerHistoryRecordDto } from './';
 
 /**
  * @export
@@ -42,11 +42,30 @@ export interface TriggerHistoryObjectTriggerSummaryDto {
      */
     message?: string;
     /**
-     * If trigger was sending notifications, confirmation whether notification has been sent successfully or not.
+     * Whether the conditions of the trigger matched and none of its notification executions recorded a failure. It does not confirm delivery: it can be true while notifications are still pending. Deprecated: use notificationsDelivered and notificationsTotal, which tell a partial delivery from a failed one.
      * @type {boolean}
      * @memberof TriggerHistoryObjectTriggerSummaryDto
+     * @deprecated
      */
     notificationsSent?: boolean;
+    /**
+     * Number of notifications of the trigger that were delivered. Present whenever notifications lists an outcome, and missing when it is empty: the trigger sent no notifications, or it ran before outcomes were recorded. Filled in event history only: the trigger history summary of an association object carries no notification outcomes.
+     * @type {number}
+     * @memberof TriggerHistoryObjectTriggerSummaryDto
+     */
+    notificationsDelivered?: number;
+    /**
+     * Number of notifications the trigger attempted or is still to attempt: pending ones are counted, suppressed ones are not. It is 0 when every notification was suppressed. Present whenever notifications lists an outcome, and missing when it is empty: the trigger sent no notifications, or it ran before outcomes were recorded. Filled in event history only: the trigger history summary of an association object carries no notification outcomes.
+     * @type {number}
+     * @memberof TriggerHistoryObjectTriggerSummaryDto
+     */
+    notificationsTotal?: number;
+    /**
+     * Outcome of each notification of the trigger, one per notification profile of each execution. A notification profile used by several executions appears once for each of them. Filled in event history only: the trigger history summary of an association object leaves it empty.
+     * @type {Array<TriggerHistoryNotificationDto>}
+     * @memberof TriggerHistoryObjectTriggerSummaryDto
+     */
+    notifications: Array<TriggerHistoryNotificationDto>;
     /**
      * List of records for each action that has not been performed and each condition that has not been evaluated.
      * @type {Array<TriggerHistoryRecordDto>}
