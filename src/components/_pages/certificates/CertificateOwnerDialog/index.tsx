@@ -1,25 +1,34 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useDispatch } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 
 import { actions } from 'ducks/certificates';
+import { actions as userActions, selectors as userSelectors } from 'ducks/users';
 
 import Select from 'components/Select';
 import Button from 'components/Button';
-import type { UserResponseModel } from 'types/users';
 import Container from 'components/Container';
+import { Resource } from 'types/openapi';
+import { useListingAvailability } from 'utils/useListingAvailability';
 
 type Props = {
     uuids: string[];
-    users: UserResponseModel[];
     onCancel: () => void;
     onUpdate: () => void;
 };
 
-export default function CertificateOwnerDialog({ uuids, onCancel, onUpdate, users }: Readonly<Props>) {
+export default function CertificateOwnerDialog({ uuids, onCancel, onUpdate }: Readonly<Props>) {
     const dispatch = useDispatch();
+
+    const users = useSelector(userSelectors.users);
+    const usersListing = useListingAvailability()(Resource.Users);
+    const mayListUsers = usersListing.available;
 
     const [ownerUuid, setOwnerUuid] = useState<string>();
     const [userOptions, setUserOptions] = useState<{ label: string; value: string }[]>([]);
+
+    useEffect(() => {
+        if (mayListUsers) dispatch(userActions.list());
+    }, [dispatch, mayListUsers]);
 
     useEffect(() => {
         setUserOptions(
@@ -28,7 +37,7 @@ export default function CertificateOwnerDialog({ uuids, onCancel, onUpdate, user
                 label: `${user.firstName ? user.firstName + ' ' : ''}${user.lastName ? user.lastName + ' ' : ''}(${user.username})`,
             })),
         );
-    }, [dispatch, users]);
+    }, [users]);
 
     const updateOwner = useCallback(() => {
         if (!ownerUuid || !users) {
@@ -57,6 +66,7 @@ export default function CertificateOwnerDialog({ uuids, onCancel, onUpdate, user
                     value={ownerUuid || ''}
                     onChange={(value) => setOwnerUuid(value as string)}
                     label="Owner"
+                    isDisabled={!mayListUsers}
                 />
             </div>
 
@@ -68,7 +78,7 @@ export default function CertificateOwnerDialog({ uuids, onCancel, onUpdate, user
                     Remove
                 </Button>
 
-                <Button color="primary" onClick={updateOwner} disabled={!ownerUuid}>
+                <Button color="primary" onClick={updateOwner} disabled={!ownerUuid} requires={usersListing}>
                     Update
                 </Button>
             </Container>
