@@ -2,6 +2,7 @@ import type {
     AttributeRequestModel,
     AttributeRequestModelV2,
     AttributeRequestModelV3,
+    AttributeResponseModel,
     BaseAttributeContentDtoV2,
     BaseAttributeContentDtoV3,
     CustomAttributeModel,
@@ -46,3 +47,9 @@ export const buildAttributeRequestModel = (
     };
     return attr;
 };
+
+export function toRequestAttributes(attributes: AttributeResponseModel[] | undefined): AttributeRequestModel[] {
+    return (attributes ?? []).map(
+        ({ uuid, name, contentType, content, version }) => ({ uuid, name, contentType, content, version }) as AttributeRequestModel,
+    );
+}

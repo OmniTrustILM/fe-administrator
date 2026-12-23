@@ -3,6 +3,7 @@ import { VisuallyHidden } from '@radix-ui/react-visually-hidden';
 import cn from 'classnames';
 import { useRef } from 'react';
 import Button, { type ButtonColor, type ButtonVariant } from 'components/Button';
+import type { Availability } from 'utils/availability';
 import {
     Trash2,
     Info,
@@ -47,6 +48,7 @@ export interface DialogButton {
     body: string | React.ReactNode;
     onClick: (formData?: unknown) => void;
     disabled?: boolean;
+    requires?: Availability;
     variant?: ButtonVariant;
 }
 
@@ -239,6 +241,7 @@ export default function Dialog({
                                     color={button.color}
                                     onClick={() => button.onClick()}
                                     disabled={button.disabled || false}
+                                    requires={button.requires}
                                     variant={button.variant}
                                 >
                                     {button.body}

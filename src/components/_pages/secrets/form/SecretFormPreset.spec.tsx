@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
-import { Resource, SecretType } from 'types/openapi';
+import { VAULT_PATH_ATTRIBUTE } from 'components/_pages/acme-profiles/eab/eabKeyFixture';
+import { AttributeContentType, AttributeType, AttributeVersion, Resource, type SecretDetailDto, SecretType } from 'types/openapi';
 import { expect, test } from '../../../../../playwright/ct-test';
 import SecretFormPresetHarness from './SecretFormPresetHarness';
 
@@ -292,5 +293,139 @@ test.describe('SecretForm preset', () => {
         await expect.poll(() => actionCount(page, 'vaultProfiles/listVaultProfilesSuccess')).toBe(2);
         await settled(page);
         expect(await attributeLoads(page)).toBe(1);
+    });
+});
+
+const FULL_LISTINGS = [Resource.Users, Resource.Groups, Resource.VaultProfiles, Resource.Vaults];
+
+const storedPath = {
+    uuid: 'vault-path-attribute',
+    name: 'path',
+    contentType: AttributeContentType.String,
+    version: AttributeVersion.V3,
+    content: [{ data: '/stored', contentType: AttributeContentType.String }],
+};
+
+const existingSecret = {
+    uuid: 'secret-1',
+    name: 'Secret one',
+    description: 'Old description',
+    type: SecretType.Generic,
+    sourceVaultProfile: { uuid: 'vp-1', name: 'Vault One' },
+    attributes: [{ ...storedPath, label: 'Path', type: AttributeType.Data }],
+    customAttributes: [],
+} as unknown as SecretDetailDto;
+
+const submit = (page: Page) => page.getByTestId('progress-button');
+
+async function submittedUpdate(page: Page) {
+    await submit(page).click();
+    await expect(page.getByTestId('updates')).toContainText('secret-1');
+    return JSON.parse((await page.getByTestId('updates').textContent()) ?? '[]')[0].update;
+}
+
+for (const missing of [Resource.VaultProfiles, Resource.Vaults]) {
+    const allowedListings = FULL_LISTINGS.filter((resource) => resource !== missing);
+
+    test.describe(`SecretForm for a user who may not list ${missing}`, () => {
+        test('saves an edited description', async ({ mount, page }) => {
+            await mount(<SecretFormPresetHarness throughStore initialSecret={existingSecret} allowedListings={allowedListings} />);
+
+            await expect(page.getByTestId('select-secret-vault-profile-trigger')).toBeDisabled();
+            await expect(page.getByTestId('select-secret-vault-profile-trigger')).toHaveText('Vault One');
+            await expect(page.getByTestId('secret-vault-profile-hint')).toHaveText(`You need the list permission on ${missing}.`);
+            await page.locator('#secret-description').fill('New description');
+
+            expect((await submittedUpdate(page)).description).toBe('New description');
+        });
+
+        test('keeps the stored attributes when the content changes, whatever an earlier form left in the store', async ({
+            mount,
+            page,
+        }) => {
+            await mount(
+                <SecretFormPresetHarness
+                    throughStore
+                    initialSecret={existingSecret}
+                    allowedListings={allowedListings}
+                    storedDescriptors={[VAULT_PATH_ATTRIBUTE]}
+                />,
+            );
+
+            await page.getByTestId('text-input-secret-generic-content').fill('new content');
+
+            const update = await submittedUpdate(page);
+            expect(update.secret).toEqual({ type: SecretType.Generic, content: 'new content' });
+            expect(update.attributes).toEqual([storedPath]);
+        });
+
+        test('withholds creating and names the missing permission', async ({ mount, page }) => {
+            await mount(<SecretFormPresetHarness preset={{ type: SecretType.Generic }} allowedListings={allowedListings} />);
+            const reason = `You need the list permission on ${missing}.`;
+
+            await expect(page.getByText(reason)).toBeVisible();
+            await expect(page.getByTestId('select-secret-vault-profile-trigger')).toBeDisabled();
+            await expect(submit(page)).toBeDisabled();
+            await submit(page).focus();
+            await expect(page.getByRole('tooltip')).toHaveText(reason);
+        });
+    });
+}
+
+test.describe('SecretForm editing for a user who may list vault profiles', () => {
+    test('sends the attributes as edited', async ({ mount, page }) => {
+        await mount(<SecretFormPresetHarness throughStore initialSecret={existingSecret} vaultProfileHasAttribute />);
+
+        const path = page.getByTestId('text-input-__attributes__secret__.path');
+        await path.click();
+        await path.fill('/edited');
+        await expect(page.getByTestId('secret-vault-profile-hint')).toHaveCount(0);
+
+        const update = await submittedUpdate(page);
+        expect(update.attributes).toHaveLength(1);
+        expect(update.attributes[0].content[0].data).toBe('/edited');
+    });
+
+    test('keeps the stored attributes when loading their definitions fails', async ({ mount, page }) => {
+        await mount(<SecretFormPresetHarness throughStore initialSecret={existingSecret} attributesFail />);
+        await expect.poll(() => actionCount(page, 'secrets/listSecretAttributesFailure')).toBe(1);
+
+        await page.getByTestId('text-input-secret-generic-content').fill('new content');
+
+        expect((await submittedUpdate(page)).attributes).toEqual([storedPath]);
+    });
+
+    test.describe('with a source vault profile beyond the listed ones', () => {
+        const unlistedSource = { ...existingSecret, sourceVaultProfile: { uuid: 'vp-unlisted', name: 'Vault Unlisted' } };
+
+        async function chooseVaultProfile(page: Page, name: string) {
+            await page.getByTestId('select-secret-vault-profile-trigger').click();
+            await page.getByRole('option', { name }).click();
+        }
+
+        test('keeps the stored attributes after choosing another profile and returning', async ({ mount, page }) => {
+            await mount(<SecretFormPresetHarness throughStore initialSecret={unlistedSource} vaultProfileHasAttribute />);
+            const path = page.getByTestId('text-input-__attributes__secret__.path');
+            await chooseVaultProfile(page, 'Vault One');
+            await expect(path).toBeVisible();
+
+            await chooseVaultProfile(page, 'Vault Unlisted');
+            await expect(path).toHaveCount(0);
+            await page.getByTestId('text-input-secret-generic-content').fill('new content');
+
+            expect((await submittedUpdate(page)).attributes).toEqual([storedPath]);
+        });
+
+        test('does not carry the stored attributes to another profile', async ({ mount, page }) => {
+            await mount(<SecretFormPresetHarness throughStore initialSecret={unlistedSource} attributesFail />);
+            await chooseVaultProfile(page, 'Vault One');
+            await expect.poll(() => actionCount(page, 'secrets/listSecretAttributesFailure')).toBe(1);
+
+            await submit(page).click();
+
+            await expect(page.getByTestId('object-updates')).toHaveText(
+                JSON.stringify([{ uuid: 'secret-1', update: { sourceVaultProfileUuid: 'vp-1', secretAttributes: [] } }]),
+            );
+        });
     });
 });

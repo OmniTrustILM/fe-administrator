@@ -20,7 +20,8 @@ const expectations: OfferedControls<(typeof controls)[number]>[] = [
     { scenario: administrator, offered: [...controls] },
     { scenario: readOnly, offered: [] },
     { scenario: owner, offered: [] },
-    { scenario: createOnly, offered: ['plus'] },
+    // Creating needs a vault profile to choose, which this user may not list.
+    { scenario: createOnly, offered: [] },
     { scenario: groupMember, offered: [] },
 ];
 

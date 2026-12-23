@@ -16,7 +16,6 @@ import { EnumColumnDescription } from 'components/EnumDescription';
 import type { ApiClients } from '../../../../api';
 import { buildTableRows } from 'components/CustomTable/columns';
 import PagedList from 'components/PagedList/PagedList';
-import { actions as userAction, selectors as userSelectors } from 'ducks/users';
 import type { CertificateListResponseModel, SearchRequestModel } from 'types/certificate';
 import { LockWidgetNameEnum } from 'types/user-interface';
 import { dateFormatter } from 'utils/dateUtil';
@@ -60,7 +59,6 @@ export default function CertificateList({
     const listRefreshToken = useSelector(selectors.listRefreshToken);
     const listBackgroundRefreshToken = useSelector(selectors.listBackgroundRefreshToken);
     const checkedRows = useSelector(pagingSelectors.checkedRows(EntityType.CERTIFICATE));
-    const users = useSelector(userSelectors.users);
 
     const isIssuing = useSelector(selectors.isIssuing);
     const isRevoking = useSelector(selectors.isRevoking);
@@ -101,10 +99,6 @@ export default function CertificateList({
 
     useEffect(() => {
         dispatch(actions.clearDeleteErrorMessages());
-    }, [dispatch]);
-
-    const getUserList = useCallback(() => {
-        dispatch(userAction.list());
     }, [dispatch]);
 
     useEffect(() => {
@@ -187,7 +181,6 @@ export default function CertificateList({
                           tooltip: 'Override Owner',
                           requires: can(ResourceAction.Update, { onObjects: true }),
                           onClick: () => {
-                              getUserList();
                               setUpdateOwner(true);
                           },
                       },
@@ -233,7 +226,7 @@ export default function CertificateList({
                           onClick: onUnarchiveClick,
                       },
                   ],
-        [checkedRows.length, downloadDropDown, selectCertsOnly, getUserList, onArchiveClick, onUnarchiveClick, navigate, can],
+        [checkedRows.length, downloadDropDown, selectCertsOnly, onArchiveClick, onUnarchiveClick, navigate, can],
     );
 
     const registry = useMemo(
@@ -374,7 +367,6 @@ export default function CertificateList({
                 caption="Override Owner"
                 body={
                     <CertificateOwnerDialog
-                        users={users}
                         uuids={checkedRows}
                         onCancel={() => setUpdateOwner(false)}
                         onUpdate={() => setUpdateOwner(false)}
