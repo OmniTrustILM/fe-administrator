@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Provider } from 'react-redux';
 import { MemoryRouter } from 'react-router';
 
+import { administrator, scenarioState } from 'components/_pages/test-utils/permissionScenarios';
 import { testInitialState, type testReducers } from 'ducks/test-reducers';
 import type { CertificateDetailResponseModel } from 'types/certificate';
 import { CertificateState } from 'types/openapi';
@@ -33,7 +34,10 @@ export function CertificateRAProfileDialogTestWrapper({
     preloadedState,
 }: CertificateRAProfileDialogTestWrapperProps) {
     const [closed, setClosed] = useState<'cancel' | 'update'>();
-    const state = useMemo(() => ({ raprofiles: { ...testInitialState.raprofiles, raProfiles }, ...preloadedState }), [preloadedState]);
+    const state = useMemo(
+        () => ({ ...scenarioState(administrator), raprofiles: { ...testInitialState.raprofiles, raProfiles }, ...preloadedState }),
+        [preloadedState],
+    );
     const { store, dispatched } = useRecordingStore(state, 'certificates/');
 
     return (
