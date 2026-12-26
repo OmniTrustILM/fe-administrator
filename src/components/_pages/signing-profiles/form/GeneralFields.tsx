@@ -1,32 +1,50 @@
-import type { ReactElement } from 'react';
+import { type ReactElement, useEffect } from 'react';
 import { Controller, useFormContext, useWatch } from 'react-hook-form';
+import { useDispatch, useSelector } from 'react-redux';
 import TextInput from 'components/TextInput';
+import { actions as signingProfileActions, selectors as signingProfileSelectors } from 'ducks/signing-profiles';
 import { SigningProtocol, SigningWorkflowType } from 'types/openapi';
+import { contentSigningWorkflowTypes, workflowTypeLabels } from 'utils/signing-workflow-type';
 import { validateAlphaNumericWithoutAccents, validateLength, validateRequired } from 'utils/validators';
 import { buildValidationRules, getFieldErrorMessage } from 'utils/validators-helper';
 import OptionCards from './OptionCards';
 import { type SigningProfileFormValues, workflowSpecificDefaults } from './signingProfileFormValues';
 
-export const workflowTypeLabels: Record<SigningWorkflowType, string> = {
-    [SigningWorkflowType.Timestamping]: 'Timestamping',
-    [SigningWorkflowType.ContentSigning]: 'Content Signing',
-    [SigningWorkflowType.RawSigning]: 'Raw Signing',
-};
+const offeredWorkflowTypes = [SigningWorkflowType.Timestamping, ...contentSigningWorkflowTypes, SigningWorkflowType.RawSigning];
 
-const workflowTypeOption = (workflowType: SigningWorkflowType) => ({ value: workflowType, label: workflowTypeLabels[workflowType] });
-
-const workflowTypeOptions = [SigningWorkflowType.Timestamping, SigningWorkflowType.ContentSigning, SigningWorkflowType.RawSigning].map(
-    workflowTypeOption,
-);
+/** Why code signing cannot be chosen yet, or nothing once a connector declares a family of it. */
+function useCodeSigningUnavailableReason(): string | undefined {
+    const declaredWorkflowTypes = useSelector(signingProfileSelectors.declaredWorkflowTypes);
+    const isFetching = useSelector(signingProfileSelectors.isFetchingDeclaredWorkflowTypes);
+    const hasUnknownTypes = useSelector(signingProfileSelectors.hasUnknownWorkflowTypes);
+    if (declaredWorkflowTypes.includes(SigningWorkflowType.CodeSigning)) return undefined;
+    if (isFetching) return 'Checking whether a connector declares a code signing family.';
+    if (hasUnknownTypes) return 'Not every connector could be read. Reload the page to check for code signing again.';
+    return 'Unavailable until a connector declares a code signing family.';
+}
 
 interface Props {
+    /** Core authorizes the declaration lookup against the profile being edited. */
+    signingProfileUuid?: string;
     /** Protocols the edited profile has active. Core turns off each one the chosen workflow cannot carry when the profile is saved. */
     enabledProtocols: SigningProtocol[];
 }
 
-export default function GeneralFields({ enabledProtocols }: Readonly<Props>): ReactElement {
+export default function GeneralFields({ signingProfileUuid, enabledProtocols }: Readonly<Props>): ReactElement {
+    const dispatch = useDispatch();
+    const codeSigningUnavailableReason = useCodeSigningUnavailableReason();
     const { control, setValue } = useFormContext<SigningProfileFormValues>();
     const workflowType = useWatch({ control, name: 'workflowType' });
+
+    useEffect(() => {
+        dispatch(signingProfileActions.listDeclaredWorkflowTypes({ signingProfileUuid }));
+    }, [dispatch, signingProfileUuid]);
+
+    const workflowTypeOptions = offeredWorkflowTypes.map((offered) => ({
+        value: offered,
+        label: workflowTypeLabels[offered],
+        unavailableReason: offered === SigningWorkflowType.CodeSigning ? codeSigningUnavailableReason : undefined,
+    }));
 
     const switchWorkflow = (next: SigningWorkflowType) => {
         setValue('workflowType', next, { shouldDirty: true });

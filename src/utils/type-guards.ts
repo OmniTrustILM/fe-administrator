@@ -1,5 +1,7 @@
 import {
-    type ContentSigningWorkflowDto,
+    type CodeSigningWorkflowDto,
+    type CustomSigningWorkflowDto,
+    type DocumentSigningWorkflowDto,
     type ManagedSigningSchemeInterface,
     ManagedSigningType,
     type RawSigningWorkflowDto,
@@ -10,6 +12,11 @@ import {
     type TimestampingWorkflowDto,
     type WorkflowInterface,
 } from 'types/openapi';
+import { type ContentSigningWorkflowType, isContentSigningWorkflowType } from './signing-workflow-type';
+
+export type ContentSigningWorkflowDto = (DocumentSigningWorkflowDto | CodeSigningWorkflowDto | CustomSigningWorkflowDto) & {
+    type: ContentSigningWorkflowType;
+};
 
 // ─── Workflow Type Guards ──────────────────────────────────────────────────
 
@@ -18,7 +25,7 @@ export function isTimestampingWorkflow(wf: WorkflowInterface): wf is Timestampin
 }
 
 export function isContentSigningWorkflow(wf: WorkflowInterface): wf is ContentSigningWorkflowDto {
-    return wf.type === SigningWorkflowType.ContentSigning;
+    return isContentSigningWorkflowType(wf.type);
 }
 
 export function isRawSigningWorkflow(wf: WorkflowInterface): wf is RawSigningWorkflowDto {
@@ -27,7 +34,7 @@ export function isRawSigningWorkflow(wf: WorkflowInterface): wf is RawSigningWor
 
 /** Whether the workflow type filters its signing certificate by purpose. Timestamping filters by the qualified-timestamp floor instead. */
 export const isCertificatePurposeWorkflowType = (workflowType: SigningWorkflowType) =>
-    workflowType === SigningWorkflowType.ContentSigning || workflowType === SigningWorkflowType.RawSigning;
+    isContentSigningWorkflowType(workflowType) || workflowType === SigningWorkflowType.RawSigning;
 
 export function isCertificatePurposeWorkflow(wf: WorkflowInterface): wf is ContentSigningWorkflowDto | RawSigningWorkflowDto {
     return isCertificatePurposeWorkflowType(wf.type);

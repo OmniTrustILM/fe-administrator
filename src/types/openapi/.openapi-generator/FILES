@@ -249,6 +249,8 @@ models/CmpProfileRequestDto.ts
 models/CodeBlockAttributeContentData.ts
 models/CodeBlockAttributeContentV2.ts
 models/CodeBlockAttributeContentV3.ts
+models/CodeSigningWorkflowDto.ts
+models/CodeSigningWorkflowRequestDto.ts
 models/CommentCreateRequestDto.ts
 models/CommentDto.ts
 models/CommentResponseDto.ts
@@ -314,8 +316,6 @@ models/ConnectorSummaryDto.ts
 models/ConnectorUpdateRequestDto.ts
 models/ConnectorUpdateRequestDtoV2.ts
 models/ConnectorVersion.ts
-models/ContentSigningWorkflowDto.ts
-models/ContentSigningWorkflowRequestDto.ts
 models/CoreInfoResponseDto.ts
 models/CredentialAttributeContentData.ts
 models/CredentialAttributeContentV2.ts
@@ -351,6 +351,8 @@ models/CustomOidEntryRequestDto.ts
 models/CustomOidEntryResponseDto.ts
 models/CustomOidEntryUpdateRequestDto.ts
 models/CustomOidEntryUpdateRequestDtoAdditionalProperties.ts
+models/CustomSigningWorkflowDto.ts
+models/CustomSigningWorkflowRequestDto.ts
 models/CvcCertificateDetail.ts
 models/CvcCertificateRequestDetail.ts
 models/DataAttribute.ts
@@ -388,6 +390,8 @@ models/DiscoveryStatus.ts
 models/DiscoverySupportedResourceDto.ts
 models/DiscoveryWindowDto.ts
 models/DiscoveryWindowMode.ts
+models/DocumentSigningWorkflowDto.ts
+models/DocumentSigningWorkflowRequestDto.ts
 models/DocumentTransferMode.ts
 models/EarlyRenewalRequestDto.ts
 models/EditKeyItemDto.ts

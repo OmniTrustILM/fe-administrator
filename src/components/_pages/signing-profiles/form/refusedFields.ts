@@ -1,6 +1,7 @@
 import { getAttributeEditorErrorKey } from 'components/Attributes/AttributeEditor/attributeEditorKeys';
 import type { AttributeDescriptorModel } from 'types/attributes';
 import { SigningWorkflowType } from 'types/openapi';
+import { isContentSigningWorkflowType } from 'utils/signing-workflow-type';
 import { contentSigningAttributesEditorId } from './ContentSigningWorkflowFields';
 import { customAttributesEditorId, timestampingAttributesEditorId } from './signingProfileFormValues';
 
@@ -34,7 +35,7 @@ export function refusableFieldsOf(
     },
 ): Map<string, RefusableField> {
     const workflowFields: NamedField[] = [];
-    if (workflowType === SigningWorkflowType.ContentSigning) {
+    if (isContentSigningWorkflowType(workflowType)) {
         workflowFields.push(...editorFields(contentSigningAttributesEditorId, 'workflow', descriptors.contentSigning));
         if (descriptors.allowsSigningRequestAttributes) {
             workflowFields.push([

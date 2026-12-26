@@ -317,7 +317,7 @@ export default function SignDocumentPage() {
                             <Select
                                 id="signingProfile"
                                 label="Signing Profile"
-                                placeholder="Select an enabled content-signing profile with ILM Native active"
+                                placeholder="Select an enabled document, code or custom signing profile with ILM Native active"
                                 options={profileOptions}
                                 value={profileUuid ?? null}
                                 isDisabled={isSigningDocument}

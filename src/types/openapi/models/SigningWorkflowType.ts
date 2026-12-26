@@ -16,7 +16,9 @@
  * @enum {string}
  */
 export enum SigningWorkflowType {
-    ContentSigning = 'content_signing',
+    DocumentSigning = 'document_signing',
+    CodeSigning = 'code_signing',
+    CustomSigning = 'custom_signing',
     RawSigning = 'raw_signing',
     Timestamping = 'timestamping',
 }

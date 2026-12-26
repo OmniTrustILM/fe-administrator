@@ -11,15 +11,14 @@
  */
 
 import type {
-    ContentSigningWorkflowDto,
+    CodeSigningWorkflowDto,
+    CustomSigningWorkflowDto,
     DigestAlgorithm,
+    DocumentSigningWorkflowDto,
     NameAndUuidDto,
     RawSigningWorkflowDto,
     ResponseAttribute,
-    SignatureFamily,
     SignatureLevel,
-    SignatureParameterGroup,
-    SignatureParameters,
     SigningWorkflowType,
     TimeQualityConfigurationDto,
     TimestampSourceDto,
@@ -31,4 +30,5 @@ import type {
  * Workflow configuration specific to the signing workflow type, embedded in a Signing Profile
  * @export
  */
-export type WorkflowInterface = ContentSigningWorkflowDto | RawSigningWorkflowDto | TimestampingWorkflowDto;
+export type WorkflowInterface =
+    CodeSigningWorkflowDto | CustomSigningWorkflowDto | DocumentSigningWorkflowDto | RawSigningWorkflowDto | TimestampingWorkflowDto;

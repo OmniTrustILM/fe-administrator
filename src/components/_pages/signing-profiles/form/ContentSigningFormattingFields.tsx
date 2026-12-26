@@ -1,17 +1,16 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import Select, { type OptionValue } from 'components/Select';
 import Spinner from 'components/Spinner';
 import { getEnumLabel, selectors as enumSelectors } from 'ducks/enums';
 import { actions as signingProfileActions, selectors as signingProfileSelectors } from 'ducks/signing-profiles';
-import { PlatformEnum, type SignatureLevel, SigningWorkflowType } from 'types/openapi';
+import { PlatformEnum, type SignatureLevel } from 'types/openapi';
+import { type ContentSigningWorkflowType, workflowTypeLabels } from 'utils/signing-workflow-type';
 import { formattingConnectorListError } from './formattingConnectorListError';
 
-const connectorLabel = 'Content Signing Formatting Connector';
+const connectorLabel = 'Signature Formatting Connector';
 
 const clearedSelection = '';
-
-const contentSigningConnectorList = signingProfileSelectors.signatureFormattingConnectorListFor(SigningWorkflowType.ContentSigning);
 
 /** Connector and family whose level picker showed a saved level the family no longer declares. */
 interface StaleLevelChoice {
@@ -26,6 +25,8 @@ export interface ContentSigningFormattingDraft {
 }
 
 interface Props {
+    /** Type whose families the pickers offer. */
+    workflowType: ContentSigningWorkflowType;
     value: ContentSigningFormattingDraft;
     /**
      * Receives the new draft. A connector change clears the family and level, and a family change clears the level;
@@ -39,13 +40,19 @@ interface Props {
 }
 
 /**
- * Connector, family and level pickers for a content-signing profile, offering what the selected connector declares. A picker whose
- * only choice is valid stays hidden. A picker that has shown a saved value the connector no longer declares stays shown until the draft
+ * Connector, family and level pickers. A picker that has shown a saved value the connector no longer declares stays shown until the draft
  * leaves that connector or, for the level picker, that family.
  */
-export default function ContentSigningFormattingFields({ value, onChange, onSelectionErrorChange, signingProfileUuid }: Readonly<Props>) {
+export default function ContentSigningFormattingFields({
+    workflowType,
+    value,
+    onChange,
+    onSelectionErrorChange,
+    signingProfileUuid,
+}: Readonly<Props>) {
     const dispatch = useDispatch();
-    const { connectors, isFetching: isFetchingConnectors, failure: failedConnectorsFetch } = useSelector(contentSigningConnectorList);
+    const connectorList = useMemo(() => signingProfileSelectors.signatureFormattingConnectorListFor(workflowType), [workflowType]);
+    const { connectors, isFetching: isFetchingConnectors, failure: failedConnectorsFetch } = useSelector(connectorList);
     const declarations = useSelector(signingProfileSelectors.signatureFormattingConnectorDeclarations);
     const isFetchingDeclarations = useSelector(signingProfileSelectors.isFetchingSignatureFormattingConnectorDeclarations);
     const failedDeclarationsFetch = useSelector(signingProfileSelectors.failedSignatureFormattingConnectorDeclarationsFetch);
@@ -69,7 +76,9 @@ export default function ContentSigningFormattingFields({ value, onChange, onSele
 
     const connectorName = connectors.find((connector) => connector.uuid === connectorUuid)?.name ?? connectorUuid;
     const declarationsLoaded = connectorUuid !== undefined && declarations?.connectorUuid === connectorUuid;
-    const connectorDeclarations = declarationsLoaded ? declarations.declarations : [];
+    const connectorDeclarations = declarationsLoaded
+        ? declarations.declarations.filter((declaration) => declaration.workflowType === workflowType)
+        : [];
     const familyDeclaration = connectorDeclarations.find((declaration) => declaration.code === familyCode);
 
     const connectorOptions = connectors.map((connector) => ({ value: connector.uuid, label: connector.name }));
@@ -94,14 +103,16 @@ export default function ContentSigningFormattingFields({ value, onChange, onSele
     if (connectorUuid && failedDeclarationsFetch?.connectorUuid === connectorUuid) {
         declarationsError = `The declarations of ${connectorName} could not be read. ${failedDeclarationsFetch.reason ?? ''}`.trim();
     } else if (declarationsLoaded && connectorDeclarations.length === 0) {
-        declarationsError = `${connectorName} declares no signature family.`;
+        declarationsError = `${connectorName} declares no ${workflowTypeLabels[workflowType]} family.`;
     }
     const connectorErrors = [formattingConnectorListError(connectorLabel, failedConnectorsFetch), declarationsError].filter(Boolean);
     const connectorError = connectorErrors.length > 0 ? connectorErrors.join(' ') : undefined;
     const familyUndeclared = declarationsLoaded && familyCode !== undefined && !familyDeclaration;
     const levelUndeclared =
         level !== undefined && familyDeclaration !== undefined && !declaredLevels.some((declared) => declared.level === level);
-    const familyError = familyUndeclared ? `${connectorName} no longer declares the family ${familyCode}.` : undefined;
+    const familyError = familyUndeclared
+        ? `${connectorName} no longer declares the ${workflowTypeLabels[workflowType]} family ${familyCode}.`
+        : undefined;
     const levelError =
         levelUndeclared && familyDeclaration
             ? `${familyDeclaration.label} of ${connectorName} no longer declares the level ${getEnumLabel(levelEnum, level ?? '')}.`

@@ -18,11 +18,12 @@ import { getEnumLabel, selectors as enumSelectors } from 'ducks/enums';
 import { isListedFor, actions as signingProfileActions, selectors as signingProfileSelectors } from 'ducks/signing-profiles';
 import { type BaseAttributeDto, PlatformEnum, Resource, SigningWorkflowType } from 'types/openapi';
 import { joinSentences, placeCauses, type Refusal } from 'utils/refusal';
+import { type ContentSigningWorkflowType, isContentSigningWorkflowType, workflowTypeLabels } from 'utils/signing-workflow-type';
 import { isContentSigningWorkflow, isStaticKeyManagedSigning, isTimestampingWorkflow } from 'utils/type-guards';
 import { useRefusedFieldErrors } from 'utils/useRefusedFieldErrors';
 
 import ContentSigningWorkflowFields, { embedsTimestamp } from './ContentSigningWorkflowFields';
-import GeneralFields, { workflowTypeLabels } from './GeneralFields';
+import GeneralFields from './GeneralFields';
 import RecordPolicyFields from './RecordPolicyFields';
 import { type RefusableField, refusableFieldsOf } from './refusedFields';
 import SigningSchemeFields from './SigningSchemeFields';
@@ -184,11 +185,10 @@ export default function SigningProfileForm() {
 
     // Core replaces every saved formatting value with those collected from the listing, so saving waits for it.
     const formattingAttributesListed =
-        workflowType !== SigningWorkflowType.ContentSigning ||
+        !isContentSigningWorkflowType(workflowType) ||
         isListedFor(contentSigningAttributesListedFor, { connectorUuid, family: familyCode, level });
 
-    const awaitsTimestampSources =
-        workflowType === SigningWorkflowType.ContentSigning && embedsTimestamp(level) && isFetchingTimestampSources;
+    const awaitsTimestampSources = isContentSigningWorkflowType(workflowType) && embedsTimestamp(level) && isFetchingTimestampSources;
 
     const isBusy =
         isFetchingDetail ||
@@ -207,17 +207,23 @@ export default function SigningProfileForm() {
         else dispatch(signingProfileActions.createSigningProfile({ signingProfileRequestDto, requestId }));
     };
 
-    const workflowFields = {
-        [SigningWorkflowType.Timestamping]: (
-            <TimestampingWorkflowFields signingProfileUuid={id} savedWorkflow={savedTimestampingWorkflow} />
-        ),
-        [SigningWorkflowType.ContentSigning]: (
-            // Keyed by profile, so each profile's edit page starts from that profile's saved values.
-            <ContentSigningWorkflowFields key={id} signingProfileUuid={id} savedWorkflow={savedContentSigningWorkflow} />
-        ),
+    const contentSigningFieldsOf = (contentSigningType: ContentSigningWorkflowType) => (
+        // Keyed by profile and type, so the fields of one profile or type never carry over to another.
+        <ContentSigningWorkflowFields
+            key={`${contentSigningType}:${id ?? ''}`}
+            workflowType={contentSigningType}
+            signingProfileUuid={id}
+            savedWorkflow={savedContentSigningWorkflow?.type === contentSigningType ? savedContentSigningWorkflow : undefined}
+        />
+    );
+    const workflowFieldsOf = (chosenType: SigningWorkflowType) => {
+        if (isContentSigningWorkflowType(chosenType)) return contentSigningFieldsOf(chosenType);
+        if (chosenType === SigningWorkflowType.Timestamping)
+            return <TimestampingWorkflowFields signingProfileUuid={id} savedWorkflow={savedTimestampingWorkflow} />;
         // Raw signing's only setting, the certificate purpose, sits on the Signing Scheme tab.
-        [SigningWorkflowType.RawSigning]: undefined,
-    }[workflowType];
+        return undefined;
+    };
+    const workflowFields = workflowFieldsOf(workflowType);
     const workflowTab: FormTab | undefined = workflowFields && {
         tabKey: 'workflow',
         title: `${workflowTypeLabels[workflowType]} Properties`,
@@ -228,7 +234,7 @@ export default function SigningProfileForm() {
         {
             tabKey: 'general',
             title: 'General',
-            content: <GeneralFields enabledProtocols={savedProfile?.enabledProtocols ?? []} />,
+            content: <GeneralFields signingProfileUuid={id} enabledProtocols={savedProfile?.enabledProtocols ?? []} />,
         },
         workflowTab,
         {

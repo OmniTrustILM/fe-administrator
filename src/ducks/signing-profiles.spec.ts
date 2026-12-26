@@ -432,10 +432,10 @@ describe('signingProfiles slice', () => {
                 supportedProtocols: [SigningProtocol.Tsp],
                 supportedProtocolsWorkflowType: SigningWorkflowType.Timestamping,
             },
-            actions.listSupportedProtocols({ workflowType: SigningWorkflowType.ContentSigning }),
+            actions.listSupportedProtocols({ workflowType: SigningWorkflowType.DocumentSigning }),
         );
         expect(next.supportedProtocols).toEqual([]);
-        expect(next.supportedProtocolsWorkflowType).toBe(SigningWorkflowType.ContentSigning);
+        expect(next.supportedProtocolsWorkflowType).toBe(SigningWorkflowType.DocumentSigning);
     });
 
     test('supportedProtocolListFor returns only the list of the workflow it was fetched for', () => {
@@ -443,10 +443,10 @@ describe('signingProfiles slice', () => {
             signingProfiles: {
                 ...initialState,
                 supportedProtocols: [SigningProtocol.IlmNative],
-                supportedProtocolsWorkflowType: SigningWorkflowType.ContentSigning,
+                supportedProtocolsWorkflowType: SigningWorkflowType.DocumentSigning,
             },
         } as any;
-        expect(selectors.supportedProtocolListFor(SigningWorkflowType.ContentSigning)(store).protocols).toEqual([
+        expect(selectors.supportedProtocolListFor(SigningWorkflowType.DocumentSigning)(store).protocols).toEqual([
             SigningProtocol.IlmNative,
         ]);
         expect(selectors.supportedProtocolListFor(SigningWorkflowType.Timestamping)(store).protocols).toEqual([]);
@@ -455,11 +455,11 @@ describe('signingProfiles slice', () => {
 
     test('supportedProtocolListFor carries the listing failure of its workflow', () => {
         const failed = reducer(
-            reducer(initialState, actions.listSupportedProtocols({ workflowType: SigningWorkflowType.ContentSigning })),
+            reducer(initialState, actions.listSupportedProtocols({ workflowType: SigningWorkflowType.DocumentSigning })),
             actions.listSupportedProtocolsFailure({ error: 'Core unavailable' }),
         );
         const store = { signingProfiles: failed } as any;
-        expect(selectors.supportedProtocolListFor(SigningWorkflowType.ContentSigning)(store).failure).toEqual({
+        expect(selectors.supportedProtocolListFor(SigningWorkflowType.DocumentSigning)(store).failure).toEqual({
             reason: 'Core unavailable',
         });
         expect(selectors.supportedProtocolListFor(SigningWorkflowType.Timestamping)(store).failure).toBeUndefined();
@@ -468,7 +468,7 @@ describe('signingProfiles slice', () => {
     test('listSupportedProtocols clears the previous failure', () => {
         const next = reducer(
             { ...initialState, failedSupportedProtocolsFetch: { reason: 'Core unavailable' } },
-            actions.listSupportedProtocols({ workflowType: SigningWorkflowType.ContentSigning }),
+            actions.listSupportedProtocols({ workflowType: SigningWorkflowType.DocumentSigning }),
         );
         expect(next.failedSupportedProtocolsFetch).toBeUndefined();
     });
@@ -509,7 +509,7 @@ describe('signingProfiles slice', () => {
     test('listSigningCertificatesFailure clears the certificates and leaves them unlisted', () => {
         const listing = reducer(
             { ...initialState, signingCertificates: [{ uuid: 'c-1' } as any], signingCertificatesListed: true },
-            actions.listSigningCertificates({ workflowType: SigningWorkflowType.ContentSigning }),
+            actions.listSigningCertificates({ workflowType: SigningWorkflowType.DocumentSigning }),
         );
         expect(selectors.signingCertificatesListed({ signingProfiles: listing } as any)).toBe(false);
 
@@ -524,7 +524,7 @@ describe('signingProfiles slice', () => {
     test('listSigningCertificates clears the failure of the previous listing', () => {
         const failed = reducer(initialState, actions.listSigningCertificatesFailure({ error: 'err' }));
 
-        const next = reducer(failed, actions.listSigningCertificates({ workflowType: SigningWorkflowType.ContentSigning }));
+        const next = reducer(failed, actions.listSigningCertificates({ workflowType: SigningWorkflowType.DocumentSigning }));
 
         expect(selectors.failedSigningCertificatesFetch({ signingProfiles: next } as any)).toBeUndefined();
     });
@@ -622,6 +622,35 @@ describe('signingProfiles slice', () => {
         expect(next.isFetchingSignatureFormattingConnectorAttributes).toBe(false);
     });
 
+    test('listDeclaredWorkflowTypes clears the previous answer while the search runs', () => {
+        const next = reducer(
+            { ...initialState, declaredWorkflowTypes: [SigningWorkflowType.CodeSigning], hasUnknownWorkflowTypes: true },
+            actions.listDeclaredWorkflowTypes({}),
+        );
+
+        expect(next.declaredWorkflowTypes).toEqual([]);
+        expect(next.isFetchingDeclaredWorkflowTypes).toBe(true);
+        expect(next.hasUnknownWorkflowTypes).toBe(false);
+    });
+
+    test.each([true, false])('listDeclaredWorkflowTypesSuccess keeps whether a connector was unreadable: %s', (hasUnreadableConnector) => {
+        const next = reducer(
+            { ...initialState, isFetchingDeclaredWorkflowTypes: true },
+            actions.listDeclaredWorkflowTypesSuccess({ workflowTypes: [SigningWorkflowType.CodeSigning], hasUnreadableConnector }),
+        );
+
+        expect(next.declaredWorkflowTypes).toEqual([SigningWorkflowType.CodeSigning]);
+        expect(next.isFetchingDeclaredWorkflowTypes).toBe(false);
+        expect(next.hasUnknownWorkflowTypes).toBe(hasUnreadableConnector);
+    });
+
+    test('listDeclaredWorkflowTypesFailure leaves the declared types unknown', () => {
+        const next = reducer({ ...initialState, isFetchingDeclaredWorkflowTypes: true }, actions.listDeclaredWorkflowTypesFailure());
+
+        expect(next.isFetchingDeclaredWorkflowTypes).toBe(false);
+        expect(next.hasUnknownWorkflowTypes).toBe(true);
+    });
+
     test('listSignatureFormattingConnectors sets flag and clears previous connectors', () => {
         const next = reducer(
             { ...initialState, signatureFormattingConnectors: [{ uuid: 'old' } as any] },
@@ -645,12 +674,12 @@ describe('signingProfiles slice', () => {
         const connectors = [{ uuid: 'cn-1' }] as any[];
         const requested = reducer(
             initialState,
-            actions.listSignatureFormattingConnectors({ workflowType: SigningWorkflowType.ContentSigning }),
+            actions.listSignatureFormattingConnectors({ workflowType: SigningWorkflowType.DocumentSigning }),
         );
         const next = reducer(requested, actions.listSignatureFormattingConnectorsSuccess({ connectors }));
         const rootState = { signingProfiles: next } as any;
 
-        expect(selectors.signatureFormattingConnectorListFor(SigningWorkflowType.ContentSigning)(rootState)).toEqual({
+        expect(selectors.signatureFormattingConnectorListFor(SigningWorkflowType.DocumentSigning)(rootState)).toEqual({
             connectors,
             isFetching: false,
             failure: undefined,
@@ -664,12 +693,12 @@ describe('signingProfiles slice', () => {
     test('a failed connector search shows only for the workflow it was searched for', () => {
         const requested = reducer(
             initialState,
-            actions.listSignatureFormattingConnectors({ workflowType: SigningWorkflowType.ContentSigning }),
+            actions.listSignatureFormattingConnectors({ workflowType: SigningWorkflowType.DocumentSigning }),
         );
         const next = reducer(requested, actions.listSignatureFormattingConnectorsFailure({ reason: 'Core unreachable' }));
         const rootState = { signingProfiles: next } as any;
 
-        expect(selectors.signatureFormattingConnectorListFor(SigningWorkflowType.ContentSigning)(rootState).failure).toEqual({
+        expect(selectors.signatureFormattingConnectorListFor(SigningWorkflowType.DocumentSigning)(rootState).failure).toEqual({
             reason: 'Core unreachable',
         });
         expect(selectors.signatureFormattingConnectorListFor(SigningWorkflowType.Timestamping)(rootState).failure).toBeUndefined();
@@ -687,7 +716,7 @@ describe('signingProfiles slice', () => {
     test('listSignatureFormattingConnectors clears the previous failure', () => {
         const next = reducer(
             { ...initialState, failedSignatureFormattingConnectorsFetch: { reason: 'err' } },
-            actions.listSignatureFormattingConnectors({ workflowType: SigningWorkflowType.ContentSigning }),
+            actions.listSignatureFormattingConnectors({ workflowType: SigningWorkflowType.DocumentSigning }),
         );
         expect(next.failedSignatureFormattingConnectorsFetch).toBeUndefined();
     });

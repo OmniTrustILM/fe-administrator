@@ -10,14 +10,17 @@ describe('type-guards', () => {
         });
 
         test('isTimestampingWorkflow should return false for other types', () => {
-            const wf: any = { type: SigningWorkflowType.ContentSigning };
+            const wf: any = { type: SigningWorkflowType.DocumentSigning };
             expect(isTimestampingWorkflow(wf)).toBe(false);
         });
 
-        test('isContentSigningWorkflow should return true for ContentSigning type', () => {
-            const wf: any = { type: SigningWorkflowType.ContentSigning };
-            expect(isContentSigningWorkflow(wf)).toBe(true);
-        });
+        test.each([SigningWorkflowType.DocumentSigning, SigningWorkflowType.CodeSigning, SigningWorkflowType.CustomSigning])(
+            'isContentSigningWorkflow should return true for %s',
+            (type) => {
+                const wf: any = { type };
+                expect(isContentSigningWorkflow(wf)).toBe(true);
+            },
+        );
 
         test('isContentSigningWorkflow should return false for other types', () => {
             const wf: any = { type: SigningWorkflowType.Timestamping };

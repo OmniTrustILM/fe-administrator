@@ -14,6 +14,8 @@ import { signatureAlgorithmAttributeUuid } from 'utils/attributes/signatureAlgor
 import { ContentSigningProfileFormTestWrapper } from './ContentSigningProfileFormTestWrapper';
 import {
     core,
+    coreWithCodeSigning,
+    coreWithCustomSigning,
     coreWithDefaultStampPage,
     coreWithDigestChoice,
     coreWithMlDsa65Certificate,
@@ -44,7 +46,7 @@ import {
     editDescription,
     lastWorkflow,
     requests,
-    TAB_CONTENT_SIGNING,
+    TAB_DOCUMENT_SIGNING,
     TAB_GENERAL,
     TAB_RECORD_POLICY,
     TAB_SIGNING_SCHEME,
@@ -54,7 +56,7 @@ import {
 const allowedSwitch = (permissionName: string) => `allowedSigningRequestAttribute-${permissionName}`;
 
 async function chooseFormatting(page: Page, level: string) {
-    await page.getByRole('tab', { name: TAB_CONTENT_SIGNING }).click();
+    await page.getByRole('tab', { name: TAB_DOCUMENT_SIGNING }).click();
     await choose(page, 'contentSigningFormattingConnector', 'PAdES Connector');
     await choose(page, 'signatureLevel', level);
 }
@@ -87,7 +89,7 @@ async function startPadesProfile(
     const nameInput = page.locator('#signingProfileName');
     await nameInput.focus();
     await nameInput.fill('DocumentSigning');
-    await chooseWorkflow(page, 'Content Signing');
+    await chooseWorkflow(page, 'Document Signing');
     await page.getByRole('tab', { name: TAB_SIGNING_SCHEME }).click();
     await choose(page, 'certificateUuid', certificate);
     await chooseFormatting(page, 'PAdES-B-T');
@@ -105,35 +107,96 @@ async function requireDocumentSigningPurpose(page: Page) {
 
 test.describe('SigningProfileForm - content signing workflow', () => {
     test('offers every signing workflow', async ({ mount, page }) => {
+        await mount(<ContentSigningProfileFormTestWrapper core={coreWithCodeSigning} />);
+
+        await expect(page.getByRole('radio')).toHaveCount(5);
+        for (const workflow of ['Timestamping', 'Document Signing', 'Code Signing', 'Custom Signing', 'Raw Signing'])
+            await expect(page.getByRole('radio', { name: workflow })).toBeEnabled();
+    });
+
+    test('shows code signing as unavailable while no connector declares a family of it', async ({ mount, page }) => {
         await mount(<ContentSigningProfileFormTestWrapper core={core} />);
 
-        await expect(page.getByRole('radio')).toHaveCount(3);
-        await expect(page.getByRole('radio', { name: 'Timestamping' })).toBeEnabled();
-        await expect(page.getByRole('radio', { name: 'Content Signing' })).toBeEnabled();
-        await expect(page.getByRole('radio', { name: 'Raw Signing' })).toBeEnabled();
+        await expect(page.getByRole('radio', { name: 'Code Signing' })).toBeDisabled();
+        await expect(page.getByText('Unavailable until a connector declares a code signing family.')).toBeVisible();
+    });
+
+    test('says that code signing support is being checked until every connector has answered', async ({ mount, page }) => {
+        await mount(<ContentSigningProfileFormTestWrapper core={{ ...core, declaredWorkflowTypesPending: true }} />);
+
+        await expect(page.getByRole('radio', { name: 'Code Signing' })).toBeDisabled();
+        await expect(page.getByText('Checking whether a connector declares a code signing family.')).toBeVisible();
+    });
+
+    for (const unknown of [{ declaredWorkflowTypesFail: true }, { hasUnreadableConnector: true }])
+        test(`says that code signing support is unknown on ${Object.keys(unknown)[0]}`, async ({ mount, page }) => {
+            await mount(<ContentSigningProfileFormTestWrapper core={{ ...core, ...unknown }} />);
+
+            await expect(page.getByRole('radio', { name: 'Code Signing' })).toBeDisabled();
+            await expect(
+                page.getByText('Not every connector could be read. Reload the page to check for code signing again.'),
+            ).toBeVisible();
+        });
+
+    test('offers code signing when one connector declares it and another cannot be read', async ({ mount, page }) => {
+        await mount(<ContentSigningProfileFormTestWrapper core={{ ...coreWithCodeSigning, hasUnreadableConnector: true }} />);
+
+        await expect(page.getByRole('radio', { name: 'Code Signing' })).toBeEnabled();
+    });
+
+    test('saves a custom-signing profile with a family of that type', async ({ mount, page }) => {
+        await mount(<ContentSigningProfileFormTestWrapper core={coreWithCustomSigning} />);
+        const nameInput = page.locator('#signingProfileName');
+        await nameInput.focus();
+        await nameInput.fill('PassportSigning');
+        await chooseWorkflow(page, 'Custom Signing');
+        await page.getByRole('tab', { name: '2 · Custom Signing Properties' }).click();
+        await choose(page, 'contentSigningFormattingConnector', 'MRTD Connector');
+        await page.getByRole('tab', { name: TAB_SIGNING_SCHEME }).click();
+        await choose(page, 'certificateUuid', 'Plain Cert (1)');
+
+        await page.getByRole('button', { name: 'Create' }).click();
+
+        await expect
+            .poll(() => lastWorkflow(page, 'createSigningProfile'))
+            .toMatchObject({ type: SigningWorkflowType.CustomSigning, family: 'mrtd-sod', level: SignatureLevel.Signed });
+    });
+
+    test('clears the connector and family once the type changes to another content-signing type', async ({ mount, page }) => {
+        await mount(<ContentSigningProfileFormTestWrapper core={coreWithCustomSigning} />);
+        await chooseWorkflow(page, 'Document Signing');
+        await chooseFormatting(page, 'PAdES-B-T');
+        await page.getByRole('tab', { name: TAB_GENERAL }).click();
+
+        await chooseWorkflow(page, 'Custom Signing');
+
+        await page.getByRole('tab', { name: '2 · Custom Signing Properties' }).click();
+        await expect(page.getByTestId('select-contentSigningFormattingConnector-trigger')).toContainText('Select a connector');
+        await expect(page.getByTestId('select-signatureLevel-trigger')).not.toContainText('PAdES-B-T');
+        await expect(page.locator('#timestampSource')).toHaveCount(0);
     });
 
     test('asks for the connectors and certificates of the chosen workflow', async ({ mount, page }) => {
         await mount(<ContentSigningProfileFormTestWrapper core={core} />);
 
-        await chooseWorkflow(page, 'Content Signing');
-        await page.getByRole('tab', { name: TAB_CONTENT_SIGNING }).click();
+        await chooseWorkflow(page, 'Document Signing');
+        await page.getByRole('tab', { name: TAB_DOCUMENT_SIGNING }).click();
         await page.getByTestId('select-contentSigningFormattingConnector-trigger').click();
 
         await expect(page.getByRole('option')).toHaveText(['PAdES Connector', 'CAdES Connector']);
         await expect
             .poll(() => requests(page, 'listSignatureFormattingConnectors'))
-            .toEqual([{ workflowType: SigningWorkflowType.Timestamping }, { workflowType: SigningWorkflowType.ContentSigning }]);
+            .toEqual([{ workflowType: SigningWorkflowType.Timestamping }, { workflowType: SigningWorkflowType.DocumentSigning }]);
         await expect
             .poll(async () => (await requests(page, 'listSigningCertificates')).at(-1))
-            .toEqual({ workflowType: SigningWorkflowType.ContentSigning, requireNonRepudiation: false, requiredExtendedKeyUsageOids: [] });
+            .toEqual({ workflowType: SigningWorkflowType.DocumentSigning, requireNonRepudiation: false, requiredExtendedKeyUsageOids: [] });
     });
 
     test('offers the certificate purpose above the certificate on the Signing Scheme tab', async ({ mount, page }) => {
         await mount(<ContentSigningProfileFormTestWrapper core={core} />);
-        await chooseWorkflow(page, 'Content Signing');
+        await chooseWorkflow(page, 'Document Signing');
 
-        await page.getByRole('tab', { name: TAB_CONTENT_SIGNING }).click();
+        await page.getByRole('tab', { name: TAB_DOCUMENT_SIGNING }).click();
         await expect(page.getByTestId('select-contentSigningFormattingConnector-trigger')).toBeVisible();
         await expect(page.locator('label[for="requireNonRepudiation"]').first()).toBeHidden();
         await expect(page.getByTestId('hostname-list-input-requiredExtendedKeyUsageOidInput')).toBeHidden();
@@ -151,7 +214,7 @@ test.describe('SigningProfileForm - content signing workflow', () => {
 
     test('leaves the raw-signing note off the Signing Scheme tab', async ({ mount, page }) => {
         await mount(<ContentSigningProfileFormTestWrapper core={core} />);
-        await chooseWorkflow(page, 'Content Signing');
+        await chooseWorkflow(page, 'Document Signing');
         await page.getByRole('tab', { name: TAB_SIGNING_SCHEME }).click();
 
         await expect(page.getByTestId('select-certificateUuid-trigger')).toBeVisible();
@@ -185,14 +248,14 @@ test.describe('SigningProfileForm - content signing workflow', () => {
 
     test('asks again for the certificates when a certificate-purpose knob changes', async ({ mount, page }) => {
         await mount(<ContentSigningProfileFormTestWrapper core={core} />);
-        await chooseWorkflow(page, 'Content Signing');
+        await chooseWorkflow(page, 'Document Signing');
 
         await requireDocumentSigningPurpose(page);
 
         await expect
             .poll(async () => (await requests(page, 'listSigningCertificates')).at(-1))
             .toEqual({
-                workflowType: SigningWorkflowType.ContentSigning,
+                workflowType: SigningWorkflowType.DocumentSigning,
                 requireNonRepudiation: true,
                 requiredExtendedKeyUsageOids: [DOCUMENT_SIGNING_EKU],
             });
@@ -203,29 +266,29 @@ test.describe('SigningProfileForm - content signing workflow', () => {
 
     test('asks again for the certificates when only non-repudiation changes', async ({ mount, page }) => {
         await mount(<ContentSigningProfileFormTestWrapper core={core} />);
-        await chooseWorkflow(page, 'Content Signing');
+        await chooseWorkflow(page, 'Document Signing');
         await page.getByRole('tab', { name: TAB_SIGNING_SCHEME }).click();
 
         await toggleSwitch(page, 'requireNonRepudiation', true);
 
         await expect
             .poll(async () => (await requests(page, 'listSigningCertificates')).at(-1))
-            .toEqual({ workflowType: SigningWorkflowType.ContentSigning, requireNonRepudiation: true, requiredExtendedKeyUsageOids: [] });
+            .toEqual({ workflowType: SigningWorkflowType.DocumentSigning, requireNonRepudiation: true, requiredExtendedKeyUsageOids: [] });
     });
 
     test('clears the connector and the certificate when the workflow changes', async ({ mount, page }) => {
         await mount(<ContentSigningProfileFormTestWrapper core={core} />);
-        await chooseWorkflow(page, 'Content Signing');
-        await page.getByRole('tab', { name: TAB_CONTENT_SIGNING }).click();
+        await chooseWorkflow(page, 'Document Signing');
+        await page.getByRole('tab', { name: TAB_DOCUMENT_SIGNING }).click();
         await choose(page, 'contentSigningFormattingConnector', 'PAdES Connector');
         await page.getByRole('tab', { name: TAB_SIGNING_SCHEME }).click();
         await choose(page, 'certificateUuid', 'Plain Cert (1)');
 
         await page.getByRole('tab', { name: '1 · General' }).click();
         await chooseWorkflow(page, 'Timestamping');
-        await chooseWorkflow(page, 'Content Signing');
+        await chooseWorkflow(page, 'Document Signing');
 
-        await page.getByRole('tab', { name: TAB_CONTENT_SIGNING }).click();
+        await page.getByRole('tab', { name: TAB_DOCUMENT_SIGNING }).click();
         await expect(page.getByTestId('select-contentSigningFormattingConnector-trigger')).not.toContainText('PAdES Connector');
         await page.getByRole('tab', { name: TAB_SIGNING_SCHEME }).click();
         await expect(page.getByTestId('select-certificateUuid-trigger')).not.toContainText('Plain Cert (1)');
@@ -233,7 +296,7 @@ test.describe('SigningProfileForm - content signing workflow', () => {
 
     test('keeps a selected certificate the knobs filter out and names it', async ({ mount, page }) => {
         await mount(<ContentSigningProfileFormTestWrapper core={core} />);
-        await chooseWorkflow(page, 'Content Signing');
+        await chooseWorkflow(page, 'Document Signing');
         await page.getByRole('tab', { name: TAB_SIGNING_SCHEME }).click();
         await choose(page, 'certificateUuid', 'Plain Cert (1)');
 
@@ -257,7 +320,7 @@ test.describe('SigningProfileForm - content signing workflow', () => {
 
     test('says why the certificates could not be listed', async ({ mount, page }) => {
         await mount(<ContentSigningProfileFormTestWrapper core={{ ...core, certificatesRefusal: 'Core is down' }} />);
-        await chooseWorkflow(page, 'Content Signing');
+        await chooseWorkflow(page, 'Document Signing');
 
         await page.getByRole('tab', { name: TAB_SIGNING_SCHEME }).click();
         await expect(page.getByText('The signing certificates could not be listed. Core is down')).toBeVisible();
@@ -265,7 +328,7 @@ test.describe('SigningProfileForm - content signing workflow', () => {
 
     test('asks for the formatting attributes of the chosen level and offers them', async ({ mount, page }) => {
         await mount(<ContentSigningProfileFormTestWrapper core={core} />);
-        await chooseWorkflow(page, 'Content Signing');
+        await chooseWorkflow(page, 'Document Signing');
 
         await chooseFormatting(page, 'PAdES-B-B');
 
@@ -278,7 +341,7 @@ test.describe('SigningProfileForm - content signing workflow', () => {
 
     test('says why the formatting attributes could not be listed', async ({ mount, page }) => {
         await mount(<ContentSigningProfileFormTestWrapper core={{ ...core, formattingAttributesRefusal: 'connector unavailable' }} />);
-        await chooseWorkflow(page, 'Content Signing');
+        await chooseWorkflow(page, 'Document Signing');
 
         await chooseFormatting(page, 'PAdES-B-B');
 
@@ -290,7 +353,7 @@ test.describe('SigningProfileForm - content signing workflow', () => {
         page,
     }) => {
         await mount(<ContentSigningProfileFormTestWrapper core={core} />);
-        await chooseWorkflow(page, 'Content Signing');
+        await chooseWorkflow(page, 'Document Signing');
 
         await chooseFormatting(page, 'PAdES-B-T');
 
@@ -307,7 +370,7 @@ test.describe('SigningProfileForm - content signing workflow', () => {
 
     test('gathers the signing profile attributes without a group in a pane that requests cannot set', async ({ mount, page }) => {
         await mount(<ContentSigningProfileFormTestWrapper core={core} />);
-        await chooseWorkflow(page, 'Content Signing');
+        await chooseWorkflow(page, 'Document Signing');
         await chooseFormatting(page, 'PAdES-B-T');
 
         await showGroup(page, 'Profile settings');
@@ -320,7 +383,7 @@ test.describe('SigningProfileForm - content signing workflow', () => {
 
     test('gathers the signing request attributes without a group in a titled pane, each with its own switch', async ({ mount, page }) => {
         await mount(<ContentSigningProfileFormTestWrapper core={core} />);
-        await chooseWorkflow(page, 'Content Signing');
+        await chooseWorkflow(page, 'Document Signing');
         await chooseFormatting(page, 'PAdES-B-T');
 
         await showGroup(page, 'Signing request attributes');
@@ -334,7 +397,7 @@ test.describe('SigningProfileForm - content signing workflow', () => {
 
     test('names in a folded summary the signing request attributes without a group that requests may set', async ({ mount, page }) => {
         await mount(<ContentSigningProfileFormTestWrapper core={core} />);
-        await chooseWorkflow(page, 'Content Signing');
+        await chooseWorkflow(page, 'Document Signing');
         await chooseFormatting(page, 'PAdES-B-T');
         const summary = page.getByTestId('attribute-group-summary-__request__');
         await expect(summary).toHaveText('Nothing set · Requests may set none');
@@ -348,7 +411,7 @@ test.describe('SigningProfileForm - content signing workflow', () => {
 
     test('folds a signing request attribute group that holds no value to a summary line', async ({ mount, page }) => {
         await mount(<ContentSigningProfileFormTestWrapper core={core} />);
-        await chooseWorkflow(page, 'Content Signing');
+        await chooseWorkflow(page, 'Document Signing');
 
         await chooseFormatting(page, 'PAdES-B-T');
 
@@ -359,7 +422,7 @@ test.describe('SigningProfileForm - content signing workflow', () => {
 
     test('shows a folded group on demand', async ({ mount, page }) => {
         await mount(<ContentSigningProfileFormTestWrapper core={core} />);
-        await chooseWorkflow(page, 'Content Signing');
+        await chooseWorkflow(page, 'Document Signing');
         await chooseFormatting(page, 'PAdES-B-T');
 
         await showGroup(page, 'Signature appearance');
@@ -371,14 +434,14 @@ test.describe('SigningProfileForm - content signing workflow', () => {
 
     test('opens a group that holds a saved value', async ({ mount, page }) => {
         await mount(<ContentSigningProfileFormTestWrapper core={{ ...core, editedProfile: savedProfile }} />);
-        await page.getByRole('tab', { name: TAB_CONTENT_SIGNING }).click();
+        await page.getByRole('tab', { name: TAB_DOCUMENT_SIGNING }).click();
 
         await expect(page.getByLabel('stamp-page', { exact: true })).toHaveValue('last');
     });
 
     test('opens a group that holds a required attribute', async ({ mount, page }) => {
         await mount(<ContentSigningProfileFormTestWrapper core={coreWithRequiredStampPage} />);
-        await chooseWorkflow(page, 'Content Signing');
+        await chooseWorkflow(page, 'Document Signing');
 
         await chooseFormatting(page, 'PAdES-B-T');
 
@@ -469,7 +532,7 @@ test.describe('SigningProfileForm - content signing workflow', () => {
 
     test('asks for a timestamp source only above the SIGNED level', async ({ mount, page }) => {
         await mount(<ContentSigningProfileFormTestWrapper core={core} />);
-        await chooseWorkflow(page, 'Content Signing');
+        await chooseWorkflow(page, 'Document Signing');
 
         await chooseFormatting(page, 'PAdES-B-B');
         await expect(page.getByTestId('select-timestampSource-trigger')).toHaveCount(0);
@@ -482,7 +545,7 @@ test.describe('SigningProfileForm - content signing workflow', () => {
 
     test('lists the timestamp sources only for a level that embeds a timestamp', async ({ mount, page }) => {
         await mount(<ContentSigningProfileFormTestWrapper core={core} />);
-        await chooseWorkflow(page, 'Content Signing');
+        await chooseWorkflow(page, 'Document Signing');
 
         await chooseFormatting(page, 'PAdES-B-B');
         await expect.poll(() => requests(page, 'listSignatureFormattingConnectors')).not.toHaveLength(0);
@@ -494,7 +557,7 @@ test.describe('SigningProfileForm - content signing workflow', () => {
 
     test('offers no profile as its own timestamp source', async ({ mount, page }) => {
         await mount(<ContentSigningProfileFormTestWrapper core={{ ...core, editedProfile: savedProfile }} />);
-        await page.getByRole('tab', { name: TAB_CONTENT_SIGNING }).click();
+        await page.getByRole('tab', { name: TAB_DOCUMENT_SIGNING }).click();
         await expect(page.getByTestId('select-timestampSource-trigger')).toContainText('Durable TSA');
 
         await page.getByTestId('select-timestampSource-trigger').click();
@@ -507,14 +570,14 @@ test.describe('SigningProfileForm - content signing workflow', () => {
         const nameInput = page.locator('#signingProfileName');
         await nameInput.focus();
         await nameInput.fill('DocumentSigning');
-        await chooseWorkflow(page, 'Content Signing');
+        await chooseWorkflow(page, 'Document Signing');
         await chooseFormatting(page, 'PAdES-B-T');
         await page.getByRole('tab', { name: TAB_SIGNING_SCHEME }).click();
         await choose(page, 'certificateUuid', 'Plain Cert (1)');
 
         await expect(page.getByRole('button', { name: 'Create', exact: true })).toBeDisabled();
 
-        await page.getByRole('tab', { name: TAB_CONTENT_SIGNING }).click();
+        await page.getByRole('tab', { name: TAB_DOCUMENT_SIGNING }).click();
         await choose(page, 'timestampSource', 'Durable TSA');
         await expect(page.getByRole('button', { name: 'Create', exact: true })).toBeEnabled();
     });
@@ -524,7 +587,7 @@ test.describe('SigningProfileForm - content signing workflow', () => {
         const nameInput = page.locator('#signingProfileName');
         await nameInput.focus();
         await nameInput.fill('DocumentSigning');
-        await chooseWorkflow(page, 'Content Signing');
+        await chooseWorkflow(page, 'Document Signing');
         await chooseFormatting(page, 'PAdES-B-T');
         await choose(page, 'timestampSource', 'Durable TSA');
         await showGroup(page, 'Profile settings');
@@ -538,7 +601,7 @@ test.describe('SigningProfileForm - content signing workflow', () => {
         await expect
             .poll(async () => ((await requests(page, 'createSigningProfile')).at(-1) as any)?.signingProfileRequestDto?.workflow)
             .toEqual({
-                type: SigningWorkflowType.ContentSigning,
+                type: SigningWorkflowType.DocumentSigning,
                 signatureFormattingConnectorUuid: 'c-pades',
                 signatureFormattingConnectorAttributes: [
                     expect.objectContaining({ uuid: 'attr-reason', name: 'reason', content: [{ data: 'Contract' }] }),
@@ -558,7 +621,7 @@ test.describe('SigningProfileForm - content signing workflow', () => {
         const nameInput = page.locator('#signingProfileName');
         await nameInput.focus();
         await nameInput.fill('DocumentSigning');
-        await chooseWorkflow(page, 'Content Signing');
+        await chooseWorkflow(page, 'Document Signing');
         await chooseFormatting(page, 'PAdES-B-T');
         await choose(page, 'timestampSource', 'Durable TSA');
         await showGroup(page, 'Signature appearance');
@@ -590,7 +653,7 @@ test.describe('SigningProfileForm - content signing workflow', () => {
         const nameInput = page.locator('#signingProfileName');
         await nameInput.focus();
         await nameInput.fill('DocumentSigning');
-        await chooseWorkflow(page, 'Content Signing');
+        await chooseWorkflow(page, 'Document Signing');
         await chooseFormatting(page, 'PAdES-B-T');
         await choose(page, 'timestampSource', 'Durable TSA');
         await showGroup(page, 'Signature appearance');
@@ -694,14 +757,14 @@ test.describe('SigningProfileForm - content signing workflow', () => {
             },
         } as typeof savedProfile;
         await mount(<ContentSigningProfileFormTestWrapper core={{ ...core, editedProfile }} />);
-        await page.getByRole('tab', { name: TAB_CONTENT_SIGNING }).click();
+        await page.getByRole('tab', { name: TAB_DOCUMENT_SIGNING }).click();
 
         await expect(page.getByTestId('attribute-group-summary-signature_appearance')).toHaveText('Nothing set');
     });
 
     test('names each allowed signing request attribute switch after what it allows', async ({ mount, page }) => {
         await mount(<ContentSigningProfileFormTestWrapper core={core} />);
-        await chooseWorkflow(page, 'Content Signing');
+        await chooseWorkflow(page, 'Document Signing');
         await chooseFormatting(page, 'PAdES-B-T');
         await showGroup(page, 'Signing request attributes');
 
@@ -711,7 +774,7 @@ test.describe('SigningProfileForm - content signing workflow', () => {
 
     test('announces that requests may set no signing request attribute', async ({ mount, page }) => {
         await mount(<ContentSigningProfileFormTestWrapper core={core} />);
-        await chooseWorkflow(page, 'Content Signing');
+        await chooseWorkflow(page, 'Document Signing');
         await chooseFormatting(page, 'PAdES-B-T');
         await showGroup(page, 'Signing request attributes');
         await toggleSwitch(page, allowedSwitch('timestamp-policy'), true);
@@ -726,7 +789,7 @@ test.describe('SigningProfileForm - content signing workflow', () => {
 
     test('says that requests may set no signing request attribute while none is allowed', async ({ mount, page }) => {
         await mount(<ContentSigningProfileFormTestWrapper core={core} />);
-        await chooseWorkflow(page, 'Content Signing');
+        await chooseWorkflow(page, 'Document Signing');
         await chooseFormatting(page, 'PAdES-B-T');
 
         await expect(page.getByText(NOTHING_ALLOWED)).toBeVisible();
@@ -774,7 +837,7 @@ test.describe('SigningProfileForm - content signing workflow', () => {
         const nameInput = page.locator('#signingProfileName');
         await nameInput.focus();
         await nameInput.fill('DocumentSigning');
-        await chooseWorkflow(page, 'Content Signing');
+        await chooseWorkflow(page, 'Document Signing');
         await chooseFormatting(page, 'PAdES-B-B');
         await page.getByRole('tab', { name: TAB_SIGNING_SCHEME }).click();
         await choose(page, 'certificateUuid', 'Plain Cert (1)');
@@ -795,7 +858,7 @@ test.describe('SigningProfileForm - content signing workflow', () => {
         const nameInput = page.locator('#signingProfileName');
         await nameInput.focus();
         await nameInput.fill('DocumentSigning');
-        await chooseWorkflow(page, 'Content Signing');
+        await chooseWorkflow(page, 'Document Signing');
         await chooseFormatting(page, 'PAdES-B-T');
         await choose(page, 'timestampSource', 'Durable TSA');
         await choose(page, 'signatureLevel', 'PAdES-B-B');
@@ -813,7 +876,7 @@ test.describe('SigningProfileForm - content signing workflow', () => {
 
     test('loads a saved content-signing profile for editing', async ({ mount, page }) => {
         await mount(<ContentSigningProfileFormTestWrapper core={{ ...core, editedProfile: savedProfile }} />);
-        await page.getByRole('tab', { name: TAB_CONTENT_SIGNING }).click();
+        await page.getByRole('tab', { name: TAB_DOCUMENT_SIGNING }).click();
 
         await expect(page.getByTestId('select-contentSigningFormattingConnector-trigger')).toContainText('PAdES Connector');
         await expect(page.getByTestId('select-signatureFamily-trigger')).toBeHidden();
@@ -833,7 +896,7 @@ test.describe('SigningProfileForm - content signing workflow', () => {
                 core={{ ...core, signingProfileAttributesByLevel, editedProfile: profileWithSavedPackaging }}
             />,
         );
-        await page.getByRole('tab', { name: TAB_CONTENT_SIGNING }).click();
+        await page.getByRole('tab', { name: TAB_DOCUMENT_SIGNING }).click();
 
         const packaging = page.getByTestId('select-__attributes__contentSigningProfileAttrs__.packagingSelect-trigger');
         await expect(packaging).toContainText('Enveloped');
@@ -850,7 +913,7 @@ test.describe('SigningProfileForm - content signing workflow', () => {
         await expect
             .poll(() => lastWorkflow(page, 'updateSigningProfile'))
             .toMatchObject({
-                type: SigningWorkflowType.ContentSigning,
+                type: SigningWorkflowType.DocumentSigning,
                 signatureFormattingConnectorUuid: 'c-pades',
                 family: 'pades',
                 level: SignatureLevel.Timestamped,
@@ -871,7 +934,7 @@ test.describe('SigningProfileForm - content signing workflow', () => {
 
     test('keeps the saved signing request attributes the new level still declares', async ({ mount, page }) => {
         await mount(<ContentSigningProfileFormTestWrapper core={{ ...core, editedProfile: savedProfile }} />);
-        await page.getByRole('tab', { name: TAB_CONTENT_SIGNING }).click();
+        await page.getByRole('tab', { name: TAB_DOCUMENT_SIGNING }).click();
         await expect(page.getByTestId('select-signatureLevel-trigger')).toContainText('PAdES-B-T');
 
         await choose(page, 'signatureLevel', 'PAdES-B-B');
@@ -887,7 +950,7 @@ test.describe('SigningProfileForm - content signing workflow', () => {
 
     test('carries nothing saved over to another connector', async ({ mount, page }) => {
         await mount(<ContentSigningProfileFormTestWrapper core={{ ...core, editedProfile: savedProfile }} />);
-        await page.getByRole('tab', { name: TAB_CONTENT_SIGNING }).click();
+        await page.getByRole('tab', { name: TAB_DOCUMENT_SIGNING }).click();
         await expect(page.getByLabel('Signing Reason')).toHaveValue('Contract');
 
         await choose(page, 'contentSigningFormattingConnector', 'CAdES Connector');
@@ -904,7 +967,7 @@ test.describe('SigningProfileForm - content signing workflow', () => {
 
     test('keeps the edits when the level is listed again', async ({ mount, page }) => {
         await mount(<ContentSigningProfileFormTestWrapper core={{ ...core, editedProfile: savedProfile }} />);
-        await page.getByRole('tab', { name: TAB_CONTENT_SIGNING }).click();
+        await page.getByRole('tab', { name: TAB_DOCUMENT_SIGNING }).click();
         await expect(page.getByLabel('Signing Reason')).toHaveValue('Contract');
         await typeInto(page, 'Signing Reason', 'Typed');
         await typeInto(page, 'stamp-page', 'first');
@@ -954,7 +1017,7 @@ test.describe('SigningProfileForm - content signing workflow', () => {
                 core={{ ...core, signingProfileAttributesByLevel, editedProfile: profileWithSavedPackaging }}
             />,
         );
-        await page.getByRole('tab', { name: TAB_CONTENT_SIGNING }).click();
+        await page.getByRole('tab', { name: TAB_DOCUMENT_SIGNING }).click();
         const packaging = page.getByTestId('select-__attributes__contentSigningProfileAttrs__.packagingSelect-trigger');
         await expect(packaging).toContainText('Enveloped');
         await packaging.click();
@@ -969,20 +1032,20 @@ test.describe('SigningProfileForm - content signing workflow', () => {
         await mount(
             <ContentSigningProfileFormTestWrapper core={{ ...core, editedProfile: savedProfile, linkedProfile: invoiceSigningProfile }} />,
         );
-        await page.getByRole('tab', { name: TAB_CONTENT_SIGNING }).click();
+        await page.getByRole('tab', { name: TAB_DOCUMENT_SIGNING }).click();
         await typeInto(page, 'Signing Reason', 'Typed');
         await choose(page, 'signatureLevel', 'PAdES-B-B');
 
         await page.getByRole('link', { name: 'Edit InvoiceSigning' }).click();
 
         await expect(page.locator('#signingProfileName')).toHaveValue('InvoiceSigning');
-        await page.getByRole('tab', { name: TAB_CONTENT_SIGNING }).click();
+        await page.getByRole('tab', { name: TAB_DOCUMENT_SIGNING }).click();
         await expect(page.getByLabel('Signing Reason')).toHaveValue('Invoice');
     });
 
     test('keeps a cleared field empty when the next level declares a default for it', async ({ mount, page }) => {
         await mount(<ContentSigningProfileFormTestWrapper core={coreWithDefaultStampPage} />);
-        await chooseWorkflow(page, 'Content Signing');
+        await chooseWorkflow(page, 'Document Signing');
         await chooseFormatting(page, 'PAdES-B-T');
         await expect(page.getByLabel('stamp-page', { exact: true })).toHaveValue('first');
         await typeInto(page, 'stamp-page', '');
@@ -995,7 +1058,7 @@ test.describe('SigningProfileForm - content signing workflow', () => {
 
     test('keeps the edits the new level still declares and drops the rest', async ({ mount, page }) => {
         await mount(<ContentSigningProfileFormTestWrapper core={{ ...core, editedProfile: savedProfile }} />);
-        await page.getByRole('tab', { name: TAB_CONTENT_SIGNING }).click();
+        await page.getByRole('tab', { name: TAB_DOCUMENT_SIGNING }).click();
         await expect(page.getByLabel('stamp-page', { exact: true })).toHaveValue('last');
         await typeInto(page, 'stamp-page', 'first');
         await typeInto(page, 'timestamp-policy', '9.9');
@@ -1019,7 +1082,7 @@ test.describe('SigningProfileForm - content signing workflow', () => {
                 core={{ ...core, editedProfile: savedProfile, formattingAttributeRefusalsByLevel: { [SignatureLevel.Signed]: refusal } }}
             />,
         );
-        await page.getByRole('tab', { name: TAB_CONTENT_SIGNING }).click();
+        await page.getByRole('tab', { name: TAB_DOCUMENT_SIGNING }).click();
         await expect(page.getByLabel('Signing Reason')).toHaveValue('Contract');
         await typeInto(page, 'Signing Reason', 'Typed');
 
@@ -1032,7 +1095,7 @@ test.describe('SigningProfileForm - content signing workflow', () => {
 
     test('keeps the saved values and allowed names across a level that does not declare them', async ({ mount, page }) => {
         await mount(<ContentSigningProfileFormTestWrapper core={{ ...core, editedProfile: savedProfile }} />);
-        await page.getByRole('tab', { name: TAB_CONTENT_SIGNING }).click();
+        await page.getByRole('tab', { name: TAB_DOCUMENT_SIGNING }).click();
         await expect(page.getByLabel('timestamp-policy', { exact: true })).toHaveValue('1.2.3.4');
 
         await choose(page, 'signatureLevel', 'PAdES-B-B');
@@ -1066,7 +1129,7 @@ test.describe('SigningProfileForm - content signing workflow', () => {
 
     test('keeps the edits when the connector is cleared and chosen again', async ({ mount, page }) => {
         await mount(<ContentSigningProfileFormTestWrapper core={{ ...core, editedProfile: savedProfile }} />);
-        await page.getByRole('tab', { name: TAB_CONTENT_SIGNING }).click();
+        await page.getByRole('tab', { name: TAB_DOCUMENT_SIGNING }).click();
         await expect(page.getByLabel('Signing Reason')).toHaveValue('Contract');
         await typeInto(page, 'Signing Reason', 'Typed');
 
@@ -1082,7 +1145,7 @@ test.describe('SigningProfileForm - content signing workflow', () => {
         page,
     }) => {
         await mount(<ContentSigningProfileFormTestWrapper core={{ ...core, editedProfile: savedProfile }} />);
-        await page.getByRole('tab', { name: TAB_CONTENT_SIGNING }).click();
+        await page.getByRole('tab', { name: TAB_DOCUMENT_SIGNING }).click();
         await expect(page.locator(`#${allowedSwitch('signature_appearance')}`)).toBeChecked();
 
         await page.getByTestId('select-contentSigningFormattingConnector-clear').click();
@@ -1103,6 +1166,7 @@ test.describe('SigningProfileForm - content signing workflow', () => {
         const cades = {
             code: 'cades',
             label: 'CAdES',
+            workflowType: SigningWorkflowType.DocumentSigning,
             levels: [
                 { level: SignatureLevel.Signed, name: 'CAdES-B-B' },
                 { level: SignatureLevel.Timestamped, name: 'CAdES-B-T' },
@@ -1111,7 +1175,7 @@ test.describe('SigningProfileForm - content signing workflow', () => {
         };
         const declarationsByConnector = { ...core.declarationsByConnector, 'c-pades': [...core.declarationsByConnector['c-pades'], cades] };
         await mount(<ContentSigningProfileFormTestWrapper core={{ ...core, declarationsByConnector, editedProfile: savedProfile }} />);
-        await page.getByRole('tab', { name: TAB_CONTENT_SIGNING }).click();
+        await page.getByRole('tab', { name: TAB_DOCUMENT_SIGNING }).click();
         await expect(page.getByLabel('Signing Reason')).toHaveValue('Contract');
 
         await choose(page, 'signatureFamily', 'CAdES');
@@ -1160,7 +1224,7 @@ test.describe('SigningProfileForm - content signing workflow', () => {
         await mount(
             <ContentSigningProfileFormTestWrapper core={{ ...core, editedProfile: savedProfile, timestampSourcesPending: true }} />,
         );
-        await page.getByRole('tab', { name: TAB_CONTENT_SIGNING }).click();
+        await page.getByRole('tab', { name: TAB_DOCUMENT_SIGNING }).click();
         await expect(page.getByTestId('select-signatureLevel-trigger')).toContainText('PAdES-B-T');
 
         await choose(page, 'signatureLevel', 'PAdES-B-B');
@@ -1176,7 +1240,7 @@ test.describe('SigningProfileForm - content signing workflow', () => {
         );
         await editDescription(page);
 
-        await page.getByRole('tab', { name: TAB_CONTENT_SIGNING }).click();
+        await page.getByRole('tab', { name: TAB_DOCUMENT_SIGNING }).click();
         await expect(page.getByText('Failed to list the formatting connector attributes: connector unavailable')).toBeVisible();
         await expect(page.getByRole('button', { name: 'Update', exact: true })).toBeDisabled();
     });
@@ -1191,7 +1255,7 @@ test.describe('SigningProfileForm - content signing workflow', () => {
         await editDescription(page);
         await expect(page.getByRole('button', { name: 'Update', exact: true })).toBeEnabled();
 
-        await page.getByRole('tab', { name: TAB_CONTENT_SIGNING }).click();
+        await page.getByRole('tab', { name: TAB_DOCUMENT_SIGNING }).click();
         await choose(page, 'signatureLevel', 'PAdES-B-B');
 
         await expect(page.getByText(`Failed to list the formatting connector attributes: ${refusal}`)).toBeVisible();
@@ -1200,7 +1264,7 @@ test.describe('SigningProfileForm - content signing workflow', () => {
 
     test('names a saved timestamp source that could not be read', async ({ mount, page }) => {
         await mount(<ContentSigningProfileFormTestWrapper core={{ ...core, editedProfile: profileWithUnreadableSource }} />);
-        await page.getByRole('tab', { name: TAB_CONTENT_SIGNING }).click();
+        await page.getByRole('tab', { name: TAB_DOCUMENT_SIGNING }).click();
 
         await expect(page.getByTestId('select-timestampSource-trigger')).toContainText('Hidden TSA');
         await expect(
@@ -1212,7 +1276,7 @@ test.describe('SigningProfileForm - content signing workflow', () => {
     test('names a saved timestamp source that no longer meets the requirements and keeps Update disabled', async ({ mount, page }) => {
         await mount(<ContentSigningProfileFormTestWrapper core={{ ...core, editedProfile: profileWithRetiredSource }} />);
         await editDescription(page);
-        await page.getByRole('tab', { name: TAB_CONTENT_SIGNING }).click();
+        await page.getByRole('tab', { name: TAB_DOCUMENT_SIGNING }).click();
 
         await expect(page.getByTestId('select-timestampSource-trigger')).toContainText('Retired TSA');
         await expect(page.getByText('Retired TSA no longer meets the requirements for a timestamp source.').first()).toBeVisible();
@@ -1222,7 +1286,7 @@ test.describe('SigningProfileForm - content signing workflow', () => {
     test('leaves a saved timestamp source this account cannot list for Core to judge', async ({ mount, page }) => {
         await mount(<ContentSigningProfileFormTestWrapper core={{ ...core, editedProfile: profileWithUnlistedSource }} />);
         await editDescription(page);
-        await page.getByRole('tab', { name: TAB_CONTENT_SIGNING }).click();
+        await page.getByRole('tab', { name: TAB_DOCUMENT_SIGNING }).click();
 
         await expect(page.getByTestId('select-timestampSource-trigger')).toContainText('Unlisted TSA');
         await expect(page.getByText('Unlisted TSA is not among the timestamping profiles this account can list.')).toBeVisible();
@@ -1272,7 +1336,7 @@ test.describe('SigningProfileForm - save refusal', () => {
 
         await update(page);
 
-        await expect(page.getByRole('tab', { name: TAB_CONTENT_SIGNING })).toHaveAttribute('aria-selected', 'true');
+        await expect(page.getByRole('tab', { name: TAB_DOCUMENT_SIGNING })).toHaveAttribute('aria-selected', 'true');
         await expect(page.getByText('The reason cannot be parsed.')).toBeVisible();
         await expect(
             page.getByText('No stamp page is set. Set a value in Signature appearance, or allow requests to set it.'),
@@ -1453,13 +1517,13 @@ test.describe('SigningProfileForm - save refusal', () => {
         await editDescription(page);
         await update(page);
         await expect(page.getByRole('tab', { name: TAB_CUSTOM_ATTRIBUTES })).toHaveAttribute('aria-selected', 'true');
-        await page.getByRole('tab', { name: TAB_CONTENT_SIGNING }).click();
+        await page.getByRole('tab', { name: TAB_DOCUMENT_SIGNING }).click();
         await expect(page.locator(`#${allowedSwitch('timestamp-policy')}`)).toHaveCount(1);
 
         await choose(page, 'signatureLevel', 'PAdES-B-B');
 
         await expect(page.locator(`#${allowedSwitch('timestamp-policy')}`)).toHaveCount(0);
-        await expect(page.getByRole('tab', { name: TAB_CONTENT_SIGNING })).toHaveAttribute('aria-selected', 'true');
+        await expect(page.getByRole('tab', { name: TAB_DOCUMENT_SIGNING })).toHaveAttribute('aria-selected', 'true');
     });
 
     test('saves again once the operator deletes a refused custom attribute', async ({ mount, page }) => {
@@ -1503,7 +1567,7 @@ test.describe('SigningProfileForm - save refusal', () => {
         await department.focus();
         await department.fill('Finance');
         await expect(page.getByText('Department is not a cost centre.')).toHaveCount(0);
-        await page.getByRole('tab', { name: TAB_CONTENT_SIGNING }).click();
+        await page.getByRole('tab', { name: TAB_DOCUMENT_SIGNING }).click();
 
         await choose(page, 'signatureLevel', 'PAdES-B-B');
 

@@ -6,6 +6,7 @@ import signingProfilesReducer, { actions, initialState } from 'ducks/signing-pro
 import type { PlatformEnumModel } from 'types/enums';
 import { type SignatureFamilyDeclaration, SigningWorkflowType } from 'types/openapi';
 import type { ConnectorResponseModel } from 'types/connectors';
+import type { ContentSigningWorkflowType } from 'utils/signing-workflow-type';
 import ContentSigningFormattingFields, { type ContentSigningFormattingDraft } from './ContentSigningFormattingFields';
 
 /** Declarations Core answers per connector UUID; `null` makes the fetch fail. */
@@ -43,6 +44,7 @@ function declarationsAnswerer(
 export function ContentSigningFormattingFieldsTestWrapper({
     connectors,
     declarationsByConnector,
+    workflowType = SigningWorkflowType.DocumentSigning,
     initialDraft = {},
     signingProfileUuid,
     failedConnectorsFetch,
@@ -51,6 +53,7 @@ export function ContentSigningFormattingFieldsTestWrapper({
 }: Readonly<{
     connectors: Pick<ConnectorResponseModel, 'uuid' | 'name'>[];
     declarationsByConnector: DeclarationsByConnector;
+    workflowType?: ContentSigningWorkflowType;
     initialDraft?: ContentSigningFormattingDraft;
     signingProfileUuid?: string;
     failedConnectorsFetch?: { reason?: string };
@@ -66,7 +69,7 @@ export function ContentSigningFormattingFieldsTestWrapper({
                 signingProfiles: {
                     ...initialState,
                     signatureFormattingConnectors: connectors as ConnectorResponseModel[],
-                    signatureFormattingConnectorsWorkflowType: SigningWorkflowType.ContentSigning,
+                    signatureFormattingConnectorsWorkflowType: workflowType,
                     failedSignatureFormattingConnectorsFetch: failedConnectorsFetch,
                 },
             },
@@ -79,7 +82,12 @@ export function ContentSigningFormattingFieldsTestWrapper({
     const [draft, setDraft] = useState(initialDraft);
     return (
         <Provider store={store}>
-            <ContentSigningFormattingFields value={draft} onChange={setDraft} signingProfileUuid={signingProfileUuid} />
+            <ContentSigningFormattingFields
+                workflowType={workflowType}
+                value={draft}
+                onChange={setDraft}
+                signingProfileUuid={signingProfileUuid}
+            />
             <output data-testid="draft">{JSON.stringify(draft)}</output>
             <output data-testid="declarations-requests">{JSON.stringify(requests)}</output>
             {replacementDrafts.map((replacement) => (

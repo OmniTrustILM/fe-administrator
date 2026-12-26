@@ -93,6 +93,10 @@ export type State = {
     signatureFormattingConnectorsWorkflowType?: SigningWorkflowType;
     signatureFormattingConnectorDeclarations?: { connectorUuid: string; declarations: SignatureFamilyDeclaration[] };
     failedSignatureFormattingConnectorsFetch?: { reason?: string };
+    /** Workflow types that at least one connector declares a family of. */
+    declaredWorkflowTypes: SigningWorkflowType[];
+    /** A connector went unread, so it may declare types beyond the listed ones. */
+    hasUnknownWorkflowTypes: boolean;
     failedSignatureFormattingConnectorDeclarationsFetch?: { connectorUuid: string; reason?: string };
     signingRecords?: PaginationResponseDtoSigningRecordListDto;
     timestampSourceCandidates: SigningProfileDto[];
@@ -115,6 +119,7 @@ export type State = {
     isFetchingSignatureFormattingConnectorAttributes: boolean;
     isFetchingContentSigningProfileAttributes: boolean;
     isFetchingSignatureFormattingConnectors: boolean;
+    isFetchingDeclaredWorkflowTypes: boolean;
     isFetchingSignatureFormattingConnectorDeclarations: boolean;
     isFetchingSigningRecords: boolean;
     isFetchingTimestampSourceCandidates: boolean;
@@ -146,6 +151,8 @@ export const initialState: State = {
     contentSigningProfileAttributeDescriptors: [],
     contentSigningRequestAttributeDescriptors: [],
     signatureFormattingConnectors: [],
+    declaredWorkflowTypes: [],
+    hasUnknownWorkflowTypes: false,
     timestampSourceCandidates: [],
     ineligibleTimestampSourceCandidates: [],
     unreadableTimestampSourceCandidates: [],
@@ -160,6 +167,7 @@ export const initialState: State = {
     isFetchingSignatureFormattingConnectorAttributes: false,
     isFetchingContentSigningProfileAttributes: false,
     isFetchingSignatureFormattingConnectors: false,
+    isFetchingDeclaredWorkflowTypes: false,
     isFetchingSignatureFormattingConnectorDeclarations: false,
     isFetchingSigningRecords: false,
     isFetchingTimestampSourceCandidates: false,
@@ -597,6 +605,26 @@ export const slice = createSlice({
             state.failedSignatureFormattingConnectorsFetch = action.payload;
         },
 
+        listDeclaredWorkflowTypes: (state, action: PayloadAction<{ signingProfileUuid?: string }>) => {
+            state.declaredWorkflowTypes = [];
+            state.isFetchingDeclaredWorkflowTypes = true;
+            state.hasUnknownWorkflowTypes = false;
+        },
+
+        listDeclaredWorkflowTypesSuccess: (
+            state,
+            action: PayloadAction<{ workflowTypes: SigningWorkflowType[]; hasUnreadableConnector: boolean }>,
+        ) => {
+            state.declaredWorkflowTypes = action.payload.workflowTypes;
+            state.isFetchingDeclaredWorkflowTypes = false;
+            state.hasUnknownWorkflowTypes = action.payload.hasUnreadableConnector;
+        },
+
+        listDeclaredWorkflowTypesFailure: (state) => {
+            state.isFetchingDeclaredWorkflowTypes = false;
+            state.hasUnknownWorkflowTypes = true;
+        },
+
         // Signature Formatting Connector family declarations
         listSignatureFormattingConnectorDeclarations: (
             state,
@@ -623,7 +651,7 @@ export const slice = createSlice({
             state.failedSignatureFormattingConnectorDeclarationsFetch = action.payload;
         },
 
-        // Timestamp sources: TIMESTAMPING profiles a content-signing profile can name
+        // Timestamp sources: TIMESTAMPING profiles a document, code or custom signing profile can name
         listTimestampSourceCandidates: (state, action: PayloadAction<void>) => {
             state.isFetchingTimestampSourceCandidates = true;
             state.timestampSourceCandidates = [];
@@ -693,6 +721,9 @@ const signatureFormattingConnectorAttributeModels = createSelector(signatureForm
 const signatureFormattingConnectors = createSelector(state, (state) => state.signatureFormattingConnectors);
 const signatureFormattingConnectorsWorkflowType = createSelector(state, (state) => state.signatureFormattingConnectorsWorkflowType);
 const failedSignatureFormattingConnectorsFetch = createSelector(state, (state) => state.failedSignatureFormattingConnectorsFetch);
+const declaredWorkflowTypes = createSelector(state, (state) => state.declaredWorkflowTypes);
+const hasUnknownWorkflowTypes = createSelector(state, (state) => state.hasUnknownWorkflowTypes);
+const isFetchingDeclaredWorkflowTypes = createSelector(state, (state) => state.isFetchingDeclaredWorkflowTypes);
 const signatureFormattingConnectorDeclarations = createSelector(state, (state) => state.signatureFormattingConnectorDeclarations);
 const failedSignatureFormattingConnectorDeclarationsFetch = createSelector(
     state,
@@ -798,6 +829,9 @@ export const selectors = {
     signatureFormattingConnectorAttributeDescriptors,
     signatureFormattingConnectorAttributeModels,
     signatureFormattingConnectorListFor,
+    declaredWorkflowTypes,
+    hasUnknownWorkflowTypes,
+    isFetchingDeclaredWorkflowTypes,
     signatureFormattingConnectorDeclarations,
     failedSignatureFormattingConnectorDeclarationsFetch,
     signingRecords,

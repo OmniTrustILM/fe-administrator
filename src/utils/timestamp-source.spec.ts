@@ -30,7 +30,7 @@ describe('isEligibleTimestampSource', () => {
     });
 
     test('rejects a profile of another workflow, a delegated scheme or a one-time key', () => {
-        expect(isEligibleTimestampSource({ ...timestampingProfile, workflow: { type: SigningWorkflowType.ContentSigning } })).toBe(false);
+        expect(isEligibleTimestampSource({ ...timestampingProfile, workflow: { type: SigningWorkflowType.DocumentSigning } })).toBe(false);
         expect(isEligibleTimestampSource({ ...timestampingProfile, signingScheme: { signingScheme: SigningScheme.Delegated } })).toBe(
             false,
         );

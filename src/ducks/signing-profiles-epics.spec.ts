@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from 'vitest';
 import type { UnknownAction } from '@reduxjs/toolkit';
-import { BehaviorSubject, firstValueFrom, of, Subject, throwError } from 'rxjs';
+import { BehaviorSubject, firstValueFrom, type Observable, of, Subject, throwError } from 'rxjs';
 import { delay, take, toArray } from 'rxjs/operators';
 import { AjaxError } from 'rxjs/ajax';
 
@@ -50,6 +50,7 @@ enum SigningProfilesEpicIndex {
     ActivateIlmNative = 22,
     DeactivateIlmNative = 23,
     ListTimestampSourceCandidates = 24,
+    ListDeclaredWorkflowTypes = 25,
 }
 
 vi.mock('../App', () => ({
@@ -852,7 +853,7 @@ describe('signingProfiles epics', () => {
         await runEpic(
             SigningProfilesEpicIndex.ListSigningCertificates,
             signingProfileActions.listSigningCertificates({
-                workflowType: SigningWorkflowType.ContentSigning,
+                workflowType: SigningWorkflowType.DocumentSigning,
                 requireNonRepudiation: true,
                 requiredExtendedKeyUsageOids: ['1.3.6.1.5.5.7.3.36'],
             }),
@@ -868,7 +869,7 @@ describe('signingProfiles epics', () => {
         );
 
         expect(capturedArgs).toEqual({
-            signingWorkflowType: SigningWorkflowType.ContentSigning,
+            signingWorkflowType: SigningWorkflowType.DocumentSigning,
             requireNonRepudiation: true,
             requiredExtendedKeyUsageOids: ['1.3.6.1.5.5.7.3.36'],
         });
@@ -992,28 +993,138 @@ describe('signingProfiles epics', () => {
         ).toBe(true);
     });
 
-    test('listSignatureFormattingConnectors filters by the contentSigning feature for content signing', async () => {
-        let capturedArgs: any;
-        await runEpic(
-            SigningProfilesEpicIndex.ListSignatureFormattingConnectors,
-            signingProfileActions.listSignatureFormattingConnectors({ workflowType: SigningWorkflowType.ContentSigning }),
-            {
-                connectorsV2: {
-                    listConnectorsV2: (args: any) => {
-                        capturedArgs = args;
-                        return of({ items: [] });
+    test.each([SigningWorkflowType.DocumentSigning, SigningWorkflowType.CodeSigning, SigningWorkflowType.CustomSigning])(
+        'listSignatureFormattingConnectors filters by the contentSigning feature for %s',
+        async (workflowType) => {
+            let capturedArgs: any;
+            await runEpic(
+                SigningProfilesEpicIndex.ListSignatureFormattingConnectors,
+                signingProfileActions.listSignatureFormattingConnectors({ workflowType }),
+                {
+                    connectorsV2: {
+                        listConnectorsV2: (args: any) => {
+                            capturedArgs = args;
+                            return of({ items: [] });
+                        },
                     },
                 },
+                1,
+            );
+
+            const filters = capturedArgs.searchRequestDto.filters;
+            const property = { fieldSource: FilterFieldSource.Property, condition: FilterConditionOperator.Equals };
+            expect(filters).toEqual([
+                { ...property, fieldIdentifier: 'CONNECTOR_FEATURES', value: 'contentSigning' },
+                { ...property, fieldIdentifier: 'CONNECTOR_INTERFACE', value: ConnectorInterface.SignatureFormatting },
+            ]);
+        },
+    );
+
+    describe('listDeclaredWorkflowTypes', () => {
+        const err = new Error('unreachable');
+        const pades = { code: 'pades', workflowType: SigningWorkflowType.DocumentSigning };
+        const xades = { code: 'xades', workflowType: SigningWorkflowType.DocumentSigning };
+        const securityObject = { code: 'mrtd-sod', workflowType: SigningWorkflowType.CustomSigning };
+        const declaredTypes = (
+            answersByConnector: Record<string, () => Observable<unknown>>,
+            listConnectorsV2: () => Observable<unknown> = () => of({ items: Object.keys(answersByConnector).map((uuid) => ({ uuid })) }),
+        ) =>
+            runEpic(
+                SigningProfilesEpicIndex.ListDeclaredWorkflowTypes,
+                signingProfileActions.listDeclaredWorkflowTypes({ signingProfileUuid: 'sp-1' }),
+                {
+                    connectorsV2: { listConnectorsV2 },
+                    signingProfiles: {
+                        listSignatureFormattingConnectorDeclarations: ({ connectorUuid }: any) => answersByConnector[connectorUuid](),
+                    },
+                },
+                1,
+            );
+
+        test('names each type the connectors declare once', async () => {
+            const emitted = await declaredTypes({ 'c-ades': () => of([pades, xades]), 'c-mrtd': () => of([securityObject]) });
+
+            expect(emitted).toEqual([
+                signingProfileActions.listDeclaredWorkflowTypesSuccess({
+                    workflowTypes: [SigningWorkflowType.DocumentSigning, SigningWorkflowType.CustomSigning],
+                    hasUnreadableConnector: false,
+                }),
+            ]);
+        });
+
+        test('reports a connector whose declarations cannot be read', async () => {
+            const emitted = await declaredTypes({ 'c-broken': () => throwError(() => err), 'c-mrtd': () => of([securityObject]) });
+
+            expect(emitted).toEqual([
+                signingProfileActions.listDeclaredWorkflowTypesSuccess({
+                    workflowTypes: [SigningWorkflowType.CustomSigning],
+                    hasUnreadableConnector: true,
+                }),
+            ]);
+        });
+
+        test('fails when the connectors cannot be listed', async () => {
+            const emitted = await declaredTypes({}, () => throwError(() => err));
+
+            expect(emitted).toEqual([signingProfileActions.listDeclaredWorkflowTypesFailure()]);
+        });
+
+        test.each(['sp-1', undefined])(
+            'searches the content-signing connectors and reads each against the edited profile %s',
+            async (signingProfileUuid) => {
+                const listConnectorsV2 = vi.fn(() => of({ items: [{ uuid: 'c-ades' }, { uuid: 'c-mrtd' }] }));
+                const listSignatureFormattingConnectorDeclarations = vi.fn(() => of([pades]));
+
+                await runEpic(
+                    SigningProfilesEpicIndex.ListDeclaredWorkflowTypes,
+                    signingProfileActions.listDeclaredWorkflowTypes({ signingProfileUuid }),
+                    { connectorsV2: { listConnectorsV2 }, signingProfiles: { listSignatureFormattingConnectorDeclarations } },
+                );
+
+                expect(listConnectorsV2).toHaveBeenCalledWith({
+                    searchRequestDto: expect.objectContaining({
+                        filters: expect.arrayContaining([
+                            expect.objectContaining({ fieldIdentifier: 'CONNECTOR_FEATURES', value: 'contentSigning' }),
+                        ]),
+                    }),
+                });
+                expect(listSignatureFormattingConnectorDeclarations.mock.calls).toEqual([
+                    [{ connectorUuid: 'c-ades', signingProfileUuid }],
+                    [{ connectorUuid: 'c-mrtd', signingProfileUuid }],
+                ]);
             },
-            1,
         );
 
-        const filters = capturedArgs.searchRequestDto.filters;
-        const property = { fieldSource: FilterFieldSource.Property, condition: FilterConditionOperator.Equals };
-        expect(filters).toEqual([
-            { ...property, fieldIdentifier: 'CONNECTOR_FEATURES', value: 'contentSigning' },
-            { ...property, fieldIdentifier: 'CONNECTOR_INTERFACE', value: ConnectorInterface.SignatureFormatting },
-        ]);
+        test('drops the answer of an earlier search once a later one starts', async () => {
+            const { default: epics } = await import('./signing-profiles-epics');
+            const action$ = new Subject<UnknownAction>();
+            const answers = { 'sp-old': new Subject<unknown>(), 'sp-new': new Subject<unknown>() };
+            const emitted: UnknownAction[] = [];
+            const apiClients = {
+                connectorsV2: { listConnectorsV2: () => of({ items: [{ uuid: 'c-ades' }] }) },
+                signingProfiles: {
+                    listSignatureFormattingConnectorDeclarations: (request: { signingProfileUuid: keyof typeof answers }) =>
+                        answers[request.signingProfileUuid],
+                },
+            };
+            (epics as any)
+                [SigningProfilesEpicIndex.ListDeclaredWorkflowTypes](action$, new BehaviorSubject({}), { apiClients })
+                .subscribe((action: UnknownAction) => emitted.push(action));
+
+            action$.next(signingProfileActions.listDeclaredWorkflowTypes({ signingProfileUuid: 'sp-old' }));
+            action$.next(signingProfileActions.listDeclaredWorkflowTypes({ signingProfileUuid: 'sp-new' }));
+            answers['sp-new'].next([securityObject]);
+            answers['sp-new'].complete();
+            answers['sp-old'].next([pades]);
+            answers['sp-old'].complete();
+
+            expect(emitted).toEqual([
+                signingProfileActions.listDeclaredWorkflowTypesSuccess({
+                    workflowTypes: [SigningWorkflowType.CustomSigning],
+                    hasUnreadableConnector: false,
+                }),
+            ]);
+        });
     });
 
     test('listSignatureFormattingConnectors answers raw signing with no connector and calls nothing', async () => {
@@ -1187,7 +1298,7 @@ describe('signingProfiles epics', () => {
                 signingProfile: {
                     uuid: 'p-1',
                     workflow: {
-                        type: SigningWorkflowType.ContentSigning,
+                        type: SigningWorkflowType.DocumentSigning,
                         signatureFormattingConnector: { uuid: 'cn-1', name: 'Saved connector' },
                         signatureFormattingConnectorAttributes: [savedChoice],
                     },

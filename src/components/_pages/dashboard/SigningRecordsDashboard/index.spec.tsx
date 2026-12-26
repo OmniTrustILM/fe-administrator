@@ -8,8 +8,11 @@ test.describe('SigningRecordsDashboard', () => {
         await expect(component.getByRole('heading', { name: 'Active Signing Profiles' })).toBeVisible();
         await expect(component.getByRole('heading', { name: 'Signings over Time' })).toBeVisible();
         await expect(component.getByRole('heading', { name: 'Top Requesters' })).toBeVisible();
-        // single-key breakdowns render muted with their captions
+        // single-key breakdowns render muted
         await expect(component.getByText('unlocks when CSC API ships')).toBeVisible();
+        await expect(component.getByTestId('muted-breakdown').filter({ hasText: 'Signings by Workflow Type' })).not.toContainText(
+            'unlocks',
+        );
     });
 
     test('the 24h tile drills down to signing records filtered by signing time', async ({ mount }) => {

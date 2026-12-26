@@ -10,7 +10,7 @@
  * Do not edit the class manually.
  */
 
-import type { DocumentTransferMode, SignatureAlgorithm, SignatureLevelDeclaration } from './';
+import type { DigestAlgorithm, DocumentTransferMode, SignatureAlgorithm, SignatureLevelDeclaration, SigningWorkflowType } from './';
 
 /**
  * Signature family a formatting connector serves
@@ -37,6 +37,12 @@ export interface SignatureFamilyDeclaration {
      */
     description?: string;
     /**
+     * Signing workflow type the family belongs to; must be `document_signing`, `code_signing` or `custom_signing`. When it is absent, the platform treats the families `pades`, `xades`, `cades` and `jades` as `document_signing` and every other family as `custom_signing`; a code-signing family must therefore state it.
+     * @type {SigningWorkflowType}
+     * @memberof SignatureFamilyDeclaration
+     */
+    workflowType?: SigningWorkflowType;
+    /**
      * Levels the family reaches, from SIGNED upwards without a gap; the last one is the family\'s ceiling
      * @type {Array<SignatureLevelDeclaration>}
      * @memberof SignatureFamilyDeclaration
@@ -54,4 +60,16 @@ export interface SignatureFamilyDeclaration {
      * @memberof SignatureFamilyDeclaration
      */
     signatureAlgorithms?: Array<SignatureAlgorithm>;
+    /**
+     * Supported signature algorithms for timestamp tokens which the family embeds. Absent when the family leaves them unspecified.
+     * @type {Array<SignatureAlgorithm>}
+     * @memberof SignatureFamilyDeclaration
+     */
+    timestampSignatureAlgorithms?: Array<SignatureAlgorithm>;
+    /**
+     * Digest algorithms the family uses for timestamp imprints. The family must list exactly the digests it may use, as a timestamp source must accept each of them. Absent when the family leaves them unspecified.
+     * @type {Array<DigestAlgorithm>}
+     * @memberof SignatureFamilyDeclaration
+     */
+    timestampImprintDigestAlgorithms?: Array<DigestAlgorithm>;
 }

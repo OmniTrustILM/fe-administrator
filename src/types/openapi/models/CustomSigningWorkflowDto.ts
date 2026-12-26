@@ -13,63 +13,63 @@
 import type { NameAndUuidDto, ResponseAttribute, SignatureLevel, SigningWorkflowType, TimestampSourceDto } from './';
 
 /**
- * Content signing workflow configuration
+ * Custom signing workflow configuration
  * @export
- * @interface ContentSigningWorkflowDto
+ * @interface CustomSigningWorkflowDto
  */
-export interface ContentSigningWorkflowDto {
+export interface CustomSigningWorkflowDto {
     /**
      * Signing workflow type
      * @type {SigningWorkflowType}
-     * @memberof ContentSigningWorkflowDto
+     * @memberof CustomSigningWorkflowDto
      */
     type: SigningWorkflowType;
     /**
-     * Signature Formatting Provider that constructs the data-to-be-signed (DTBS) for Content signing. Present only when ILM-managed signing is used; null for delegated signing.
+     * Signature Formatting Provider that constructs the data-to-be-signed (DTBS). Present only when ILM-managed signing is used; null for delegated signing.
      * @type {NameAndUuidDto}
-     * @memberof ContentSigningWorkflowDto
+     * @memberof CustomSigningWorkflowDto
      */
     signatureFormattingConnector?: NameAndUuidDto;
     /**
-     * Values of the Signature Formatting Provider\'s signing profile attributes and signing request attributes, which control DTBS construction for the content-signing workflow. A signing request attribute\'s value here is the one a signing request inherits. Applicable only when ILM-managed signing is used.
+     * Values of the Signature Formatting Provider\'s signing profile attributes and signing request attributes, which control DTBS construction. A signing request attribute\'s value here is the one a signing request inherits. Applicable only when ILM-managed signing is used.
      * @type {Array<ResponseAttribute>}
-     * @memberof ContentSigningWorkflowDto
+     * @memberof CustomSigningWorkflowDto
      */
     signatureFormattingConnectorAttributes?: Array<ResponseAttribute>;
     /**
      * Signature family this profile produces. Present only when ILM-managed signing is used; null for delegated signing.
      * @type {string}
-     * @memberof ContentSigningWorkflowDto
+     * @memberof CustomSigningWorkflowDto
      */
     family?: string;
     /**
      * Signature level at which the profile signs every document. Present only when ILM-managed signing is used; null for delegated signing.
      * @type {SignatureLevel}
-     * @memberof ContentSigningWorkflowDto
+     * @memberof CustomSigningWorkflowDto
      */
     level?: SignatureLevel;
     /**
      * Source of the timestamps embedded at level TIMESTAMPED. Set when level is TIMESTAMPED.
      * @type {TimestampSourceDto}
-     * @memberof ContentSigningWorkflowDto
+     * @memberof CustomSigningWorkflowDto
      */
     timestampSource?: TimestampSourceDto;
     /**
      * Demand the nonRepudiation key-usage bit specifically, for commitment-grade profiles. Applies to ILM-managed signing only; delegated profile gets always false.
      * @type {boolean}
-     * @memberof ContentSigningWorkflowDto
+     * @memberof CustomSigningWorkflowDto
      */
     requireNonRepudiation?: boolean;
     /**
      * Extended key usage OIDs the signing certificate must all carry, in dot notation (1.3.6.1.5.5.7.3.36 is RFC 9336 id-kp-documentSigning). An empty set accepts any extended key usage. Applies to ILM-managed signing only.
      * @type {Array<string>}
-     * @memberof ContentSigningWorkflowDto
+     * @memberof CustomSigningWorkflowDto
      */
     requiredExtendedKeyUsageOids?: Array<string>;
     /**
-     * Names of the signing request attribute groups and ungrouped signing request attributes which a signing request may set. A request setting any other signing request attribute is refused, even when its value matches the profile value. Empty allows none and is always empty for delegated signing.
+     * Names of the permission groups and signing request attributes the Signing Profile allows. A group name from `properties.group` allows a signing request to set every signing request attribute in that group, and an attribute name allows it to set that attribute alone. A request setting any other signing request attribute is refused, even when its value matches the profile value. Empty allows none and is always empty for delegated signing.
      * @type {Array<string>}
-     * @memberof ContentSigningWorkflowDto
+     * @memberof CustomSigningWorkflowDto
      */
     allowedSigningRequestAttributes?: Array<string>;
 }

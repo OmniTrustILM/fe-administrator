@@ -46,7 +46,7 @@ const timestampPolicy = formattingAttribute('attr-timestamp-policy', 'timestamp-
 export const core: CoreAnswers = {
     connectorsByWorkflow: {
         [SigningWorkflowType.Timestamping]: [{ uuid: 'c-tsp', name: 'Timestamp Connector' }],
-        [SigningWorkflowType.ContentSigning]: [
+        [SigningWorkflowType.DocumentSigning]: [
             { uuid: 'c-pades', name: 'PAdES Connector' },
             { uuid: 'c-cades', name: 'CAdES Connector' },
         ],
@@ -56,6 +56,7 @@ export const core: CoreAnswers = {
             {
                 code: 'pades',
                 label: 'PAdES',
+                workflowType: SigningWorkflowType.DocumentSigning,
                 levels: [
                     { level: SignatureLevel.Signed, name: 'PAdES-B-B' },
                     { level: SignatureLevel.Timestamped, name: 'PAdES-B-T' },
@@ -67,6 +68,7 @@ export const core: CoreAnswers = {
             {
                 code: 'pades',
                 label: 'PAdES',
+                workflowType: SigningWorkflowType.DocumentSigning,
                 levels: [
                     { level: SignatureLevel.Signed, name: 'PAdES-B-B' },
                     { level: SignatureLevel.Timestamped, name: 'PAdES-B-T' },
@@ -231,7 +233,7 @@ export const savedProfile: SigningProfileDto = {
     version: 1,
     enabled: true,
     workflow: {
-        type: SigningWorkflowType.ContentSigning,
+        type: SigningWorkflowType.DocumentSigning,
         signatureFormattingConnector: { uuid: 'c-pades', name: 'PAdES Connector' },
         signatureFormattingConnectorAttributes: [
             {
@@ -357,3 +359,40 @@ export const invoiceSigningProfile: SigningProfileDto = {
         signatureFormattingConnectorAttributes: [savedValue('attr-reason', 'reason', 'Invoice')],
     },
 } as SigningProfileDto;
+
+const securityObjectConnector = { uuid: 'c-mrtd', name: 'MRTD Connector' };
+
+/** Core also holds a connector that declares one custom-signing family. */
+export const coreWithCustomSigning: CoreAnswers = {
+    ...core,
+    connectorsByWorkflow: { ...core.connectorsByWorkflow, [SigningWorkflowType.CustomSigning]: [securityObjectConnector] },
+    declarationsByConnector: {
+        ...core.declarationsByConnector,
+        [securityObjectConnector.uuid]: [
+            {
+                code: 'mrtd-sod',
+                label: 'MRTD Security Object',
+                workflowType: SigningWorkflowType.CustomSigning,
+                levels: [{ level: SignatureLevel.Signed }],
+                transferModes: [],
+            },
+        ],
+    },
+};
+
+/** Core also holds a connector that declares a code-signing family. */
+export const coreWithCodeSigning: CoreAnswers = {
+    ...core,
+    declarationsByConnector: {
+        ...core.declarationsByConnector,
+        'c-code': [
+            {
+                code: 'authenticode',
+                label: 'Authenticode',
+                workflowType: SigningWorkflowType.CodeSigning,
+                levels: [{ level: SignatureLevel.Signed }],
+                transferModes: [],
+            },
+        ],
+    },
+};

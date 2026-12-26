@@ -14,16 +14,11 @@ import type { ApiClients } from '../../../../api';
 import { actions, selectors } from 'ducks/signing-profiles';
 import { selectors as pagingSelectors } from 'ducks/paging';
 import { EntityType } from 'ducks/filters';
-import { Resource, ResourceAction, SigningProtocol, SigningWorkflowType } from 'types/openapi';
+import { Resource, ResourceAction, SigningProtocol } from 'types/openapi';
 import { LockWidgetNameEnum } from 'types/user-interface';
 import type { SearchRequestModel } from 'types/certificate';
+import { workflowTypeLabels } from 'utils/signing-workflow-type';
 import { useActionAvailability } from 'utils/useActionAvailability';
-
-const workflowTypeLabels: Record<SigningWorkflowType, string> = {
-    [SigningWorkflowType.Timestamping]: 'Timestamping',
-    [SigningWorkflowType.ContentSigning]: 'Content Signing',
-    [SigningWorkflowType.RawSigning]: 'Raw Signing',
-};
 
 const protocolLabels: Record<SigningProtocol, string> = {
     [SigningProtocol.Tsp]: 'TSP',

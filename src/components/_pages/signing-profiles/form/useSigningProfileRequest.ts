@@ -4,7 +4,12 @@ import { selectors as customAttributesSelectors } from 'ducks/customAttributes';
 import { selectors as signingProfileSelectors } from 'ducks/signing-profiles';
 import { Resource, type SigningProfileRequestDto, SigningWorkflowType } from 'types/openapi';
 import { collectFormAttributes, collectSignatureAttributes } from 'utils/attributes/attributes';
-import { collectContentSigningAttributes, contentSigningWorkflowRequest } from './ContentSigningWorkflowFields';
+import { isContentSigningWorkflowType } from 'utils/signing-workflow-type';
+import {
+    type ContentSigningProfileFormValues,
+    collectContentSigningAttributes,
+    contentSigningWorkflowRequest,
+} from './ContentSigningWorkflowFields';
 import { declaredPermissionNamesOf } from './signingRequestAttributePermissions';
 import {
     customAttributesEditorId,
@@ -19,6 +24,9 @@ import {
 
 export const signingProfileCustomAttributes = customAttributesSelectors.multipleResourceCustomAttributes([Resource.SigningProfiles]);
 
+const isContentSigningProfile = (values: SigningProfileFormValues): values is SigningProfileFormValues & ContentSigningProfileFormValues =>
+    isContentSigningWorkflowType(values.workflowType);
+
 /** Builds the profile request from the form values. */
 export function useSigningProfileRequest(): (values: SigningProfileFormValues) => SigningProfileRequestDto {
     const customAttributeDescriptors = useSelector(signingProfileCustomAttributes)[Resource.SigningProfiles];
@@ -29,7 +37,7 @@ export function useSigningProfileRequest(): (values: SigningProfileFormValues) =
 
     const workflowRequest = useCallback(
         (values: SigningProfileFormValues): SigningProfileRequestDto['workflow'] => {
-            if (values.workflowType === SigningWorkflowType.ContentSigning) {
+            if (isContentSigningProfile(values)) {
                 return contentSigningWorkflowRequest(
                     values,
                     collectContentSigningAttributes(contentSigningDescriptors, values),

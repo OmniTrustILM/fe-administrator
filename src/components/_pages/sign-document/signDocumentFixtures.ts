@@ -55,7 +55,7 @@ const contentSigningProfile = (uuid: string, name: string, allowedSigningRequest
         enabled: true,
         enabledProtocols: [SigningProtocol.IlmNative],
         workflow: {
-            type: SigningWorkflowType.ContentSigning,
+            type: SigningWorkflowType.DocumentSigning,
             signatureFormattingConnector: { uuid: 'c-pades', name: 'PAdES Connector' },
             family: 'pades',
             level,

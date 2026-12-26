@@ -148,7 +148,7 @@ test.describe('SigningProfileForm - raw signing workflow', () => {
     test('gives the raw-signing certificate hint for no other workflow', async ({ mount, page }) => {
         await mount(<ContentSigningProfileFormTestWrapper core={core} />);
 
-        for (const workflow of ['Content Signing', 'Timestamping']) {
+        for (const workflow of ['Document Signing', 'Timestamping']) {
             await page.getByRole('tab', { name: TAB_GENERAL }).click();
             await chooseWorkflow(page, workflow);
             await page.getByRole('tab', { name: TAB_SIGNING_SCHEME }).click();
@@ -160,7 +160,7 @@ test.describe('SigningProfileForm - raw signing workflow', () => {
 
     test('resets the certificate purpose and certificate once the workflow changes from content signing', async ({ mount, page }) => {
         await mount(<ContentSigningProfileFormTestWrapper core={core} />);
-        await chooseWorkflow(page, 'Content Signing');
+        await chooseWorkflow(page, 'Document Signing');
         await page.getByRole('tab', { name: TAB_SIGNING_SCHEME }).click();
         await toggleSwitch(page, 'requireNonRepudiation', true);
         await addExtendedKeyUsage(page, DOCUMENT_SIGNING_EKU);
@@ -266,9 +266,9 @@ test.describe('SigningProfileForm - protocol warnings', () => {
         await mount(<ContentSigningProfileFormTestWrapper core={{ ...core, editedProfile: rawIlmNativeProfile }} />);
         await expect(page.locator('#signingProfileName')).toHaveValue('RawSigning');
 
-        await chooseWorkflow(page, 'Content Signing');
+        await chooseWorkflow(page, 'Document Signing');
 
-        await expect(page.getByRole('radio', { name: 'Content Signing' })).toBeChecked();
+        await expect(page.getByRole('radio', { name: 'Document Signing' })).toBeChecked();
         await expect(page.getByText(ILM_NATIVE_WARNING)).toHaveCount(0);
     });
 

@@ -45,6 +45,12 @@ export interface CoreAnswers {
     formattingAttributesRefusal?: string;
     /** Reason Core gives for refusing the formatting attribute listing at one level. */
     formattingAttributeRefusalsByLevel?: Partial<Record<SignatureLevel, string>>;
+    /** Leaves the search for the declared workflow types unanswered. */
+    declaredWorkflowTypesPending?: boolean;
+    /** Fails the search for the declared workflow types. */
+    declaredWorkflowTypesFail?: boolean;
+    /** Answers the search for the declared workflow types with one connector left unread. */
+    hasUnreadableConnector?: boolean;
     /** Leaves the formatting attribute listing unanswered. */
     formattingAttributesPending?: boolean;
     /** Reason Core gives for refusing every certificate query; the queries succeed without it. */
@@ -99,6 +105,15 @@ function answer(core: CoreAnswers, action: UnknownAction): UnknownAction | undef
         const { workflowType } = action.payload;
         const connectors = (core.connectorsByWorkflow[workflowType] ?? []) as ConnectorResponseModel[];
         return actions.listSignatureFormattingConnectorsSuccess({ connectors });
+    }
+    if (actions.listDeclaredWorkflowTypes.match(action)) {
+        if (core.declaredWorkflowTypesPending) return undefined;
+        if (core.declaredWorkflowTypesFail) return actions.listDeclaredWorkflowTypesFailure();
+        const declarations = Object.values(core.declarationsByConnector).flat();
+        return actions.listDeclaredWorkflowTypesSuccess({
+            workflowTypes: declarations.flatMap(({ workflowType }) => workflowType ?? []),
+            hasUnreadableConnector: core.hasUnreadableConnector ?? false,
+        });
     }
     if (actions.listSignatureFormattingConnectorDeclarations.match(action)) {
         const { connectorUuid } = action.payload;

@@ -4,7 +4,6 @@ import { core as formCore, formattingAttribute, savedProfile } from 'components/
 import {
     type CertificateSimpleDto,
     CertificateType,
-    type ContentSigningWorkflowDto,
     SignatureLevel,
     type SigningProfileDto,
     SigningProtocol,
@@ -12,6 +11,7 @@ import {
     SigningWorkflowType,
     type StaticKeyManagedSigningDto,
 } from 'types/openapi';
+import type { ContentSigningWorkflowDto } from 'utils/type-guards';
 import type { DetailCoreAnswers } from './ContentSigningProfileDetailTestWrapper';
 
 export { DOCUMENT_SIGNING_EKU } from 'components/_pages/signing-profiles/form/contentSigningFormFixtures';
@@ -48,7 +48,20 @@ export const memberAllowingProfile: SigningProfileDto = {
 export const signedOnlyCore: DetailCoreAnswers = {
     ...detailCore,
     profile: signedProfile,
-    declarations: [{ code: 'pades', label: 'PAdES', levels: [{ level: SignatureLevel.Signed, name: 'PAdES-B-B' }], transferModes: [] }],
+    declarations: [
+        {
+            code: 'pades',
+            label: 'PAdES',
+            workflowType: SigningWorkflowType.DocumentSigning,
+            levels: [{ level: SignatureLevel.Signed, name: 'PAdES-B-B' }],
+            transferModes: [],
+        },
+    ],
+};
+
+export const customSigningProfile: SigningProfileDto = {
+    ...signedProfile,
+    workflow: { ...signedProfile.workflow, type: SigningWorkflowType.CustomSigning } as ContentSigningWorkflowDto,
 };
 
 export const timestampingProfile: SigningProfileDto = {

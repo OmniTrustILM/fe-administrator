@@ -128,7 +128,10 @@ describe('listSignableProfiles', () => {
             }),
         ]);
         expect(listSigningProfiles.mock.calls[0][0].searchRequestDto.filters).toEqual([
-            expect.objectContaining({ fieldIdentifier: 'SIGNING_PROFILE_WORKFLOW_TYPE', value: SigningWorkflowType.ContentSigning }),
+            expect.objectContaining({
+                fieldIdentifier: 'SIGNING_PROFILE_WORKFLOW_TYPE',
+                value: ['document_signing', 'code_signing', 'custom_signing'],
+            }),
         ]);
     });
 

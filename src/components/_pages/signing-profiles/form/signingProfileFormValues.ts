@@ -1,6 +1,5 @@
 import type { CustomAttributeModel } from 'types/attributes';
 import {
-    type ContentSigningWorkflowDto,
     type DigestAlgorithm,
     ManagedSigningType,
     type RawSigningWorkflowDto,
@@ -19,6 +18,7 @@ import {
 } from 'types/openapi';
 import { mapProfileAttribute, transformAttributes } from 'utils/attributes/attributes';
 import {
+    type ContentSigningWorkflowDto,
     isCertificatePurposeWorkflow,
     isContentSigningWorkflow,
     isStaticKeyManagedSigning,
@@ -89,8 +89,7 @@ const defaultRecordPolicy = {
 /** Raw signature and DTBS are not stored for timestamping, as the RFC 3161 token embeds both (issue #1692). */
 export const recordsSignatureAndDtbs = (workflowType: SigningWorkflowType) => workflowType !== SigningWorkflowType.Timestamping;
 
-export const recordsSignedDocument = (workflowType: SigningWorkflowType) =>
-    workflowType === SigningWorkflowType.ContentSigning || workflowType === SigningWorkflowType.Timestamping;
+export const recordsSignedDocument = (workflowType: SigningWorkflowType) => workflowType !== SigningWorkflowType.RawSigning;
 
 export function customAttributeFormValues(
     profile: SigningProfileDto | undefined,
