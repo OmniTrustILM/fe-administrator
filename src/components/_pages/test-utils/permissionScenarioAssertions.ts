@@ -16,6 +16,8 @@ export async function expectOffered(control: Locator, offered: boolean) {
     await expect(control).toBeDisabled();
     await expect(control).not.toHaveAttribute('aria-busy');
 
+    // Radix opens no tooltip on scripted focus after a pointer interaction; a key press makes the focus count as keyboard focus.
+    await control.page().keyboard.press('Shift');
     await control.focus();
     await expect(control).toBeFocused();
     await expect(control).toHaveAttribute('aria-describedby', /.+/);
