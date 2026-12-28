@@ -45,24 +45,8 @@ jobs:
         run: npm ci --ignore-scripts
       - name: Run Vitest tests with coverage
         run: npm run test:vitest:cov
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: coverage-vitest
-          path: coverage-vitest/lcov.info
-          retention-days: 30
-          if-no-files-found: error
-      # Sonar's TypeScript rules need the libraries' types, and the Sonar
-      # jobs install nothing, so they take the declarations from here.
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: node-types
-          path: |
-            node_modules/**/*.ts
-            node_modules/**/*.mts
-            node_modules/**/*.cts
-            node_modules/**/package.json
-          retention-days: 30
-          if-no-files-found: error
+      # Sonar's TypeScript rules need the libraries' types, and the analysis
+      # installs nothing, so the declarations are handed over, too.
       - name: Hand over the analysis inputs
         uses: OmniTrustILM/.github/.github/actions/sonar-inputs@main
         with:
@@ -167,13 +151,6 @@ jobs:
         run: |
           node scripts/merge-playwright-coverage.js coverage-raw/*
           node scripts/clean-lcov.js
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: needs.chromium.result == 'success'
-        with:
-          name: coverage-playwright
-          path: coverage-playwright/lcov.info
-          retention-days: 30
-          if-no-files-found: error
       - name: Hand over the analysis inputs
         if: needs.chromium.result == 'success'
         uses: OmniTrustILM/.github/.github/actions/sonar-inputs@main
@@ -187,34 +164,3 @@ jobs:
         run: |
           echo "::error::Chromium shards concluded '$RESULT'. The merged report lists the failures."
           exit 1
-
-  # Hands the PR to dispatch-sonar.yml, which starts the Sonar analysis once
-  # this run has passed. Values go through env and jq --arg, so an unusual
-  # branch or repo name can neither inject shell nor break the JSON.
-  pr-context:
-    name: PR context
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Prepare PR context artifact
-        env:
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
-          HEAD_BRANCH: ${{ github.event.pull_request.head.ref }}
-          BASE_REF: ${{ github.event.pull_request.base.ref }}
-        run: |
-          jq -n \
-            --arg pr_number   "$PR_NUMBER" \
-            --arg head_sha    "$HEAD_SHA" \
-            --arg head_repo   "$HEAD_REPO" \
-            --arg head_branch "$HEAD_BRANCH" \
-            --arg base_ref    "$BASE_REF" \
-            '{pr_number: $pr_number, head_sha: $head_sha, head_repo: $head_repo, head_branch: $head_branch, base_ref: $base_ref}' \
-            > pr-context.json
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: pr-context
-          path: pr-context.json
-          retention-days: 1
-          if-no-files-found: error
