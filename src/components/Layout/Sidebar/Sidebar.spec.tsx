@@ -255,6 +255,7 @@ test.describe('Sidebar', () => {
         await expect(toggle).toBeVisible();
 
         await component.getByTestId('sidebar-certificates').hover();
+        await page.keyboard.press('Shift');
         await component.getByTestId('sidebar-access-control').focus();
         await toggle.hover();
         await page.clock.runFor(600);
@@ -270,6 +271,7 @@ test.describe('Sidebar', () => {
         await component.getByRole('button', { name: 'Expand' }).click();
 
         await component.getByTestId('sidebar-certificates').hover();
+        await page.keyboard.press('Shift');
         await component.getByTestId('sidebar-access-control').focus();
         await page.clock.runFor(600);
         await component.getByTestId('sidebar-access-control').blur();
@@ -296,6 +298,7 @@ test.describe('Sidebar', () => {
         await page.clock.runFor(600);
         await expect(page.getByRole('tooltip')).toHaveCount(0);
 
+        await page.keyboard.press('Shift');
         await flying.getByTestId('sidebar-access-control').focus();
         await page.clock.runFor(600);
         await expect(page.getByRole('tooltip')).toHaveCount(0);
