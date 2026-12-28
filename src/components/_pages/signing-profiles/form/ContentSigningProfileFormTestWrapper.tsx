@@ -103,9 +103,14 @@ const recordedTypes = new Set<string>([
 function answerDeclaredWorkflowTypes(core: CoreAnswers): UnknownAction | undefined {
     if (core.declaredWorkflowTypesPending) return undefined;
     if (core.declaredWorkflowTypesFail) return actions.listDeclaredWorkflowTypesFailure();
-    const declarations = Object.values(core.declarationsByConnector).flat();
+    const workflowTypesByConnector = Object.fromEntries(
+        Object.entries(core.declarationsByConnector).map(([connectorUuid, declarations]) => [
+            connectorUuid,
+            declarations.flatMap(({ workflowType }) => workflowType ?? []),
+        ]),
+    );
     return actions.listDeclaredWorkflowTypesSuccess({
-        workflowTypes: declarations.flatMap(({ workflowType }) => workflowType ?? []),
+        workflowTypesByConnector,
         hasUnreadableConnector: core.hasUnreadableConnector ?? false,
     });
 }

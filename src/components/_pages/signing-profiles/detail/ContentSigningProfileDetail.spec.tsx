@@ -56,6 +56,7 @@ test.describe('Content-signing profile detail', () => {
     test('shows the saved family and level when the connector declares the family for another workflow type', async ({ mount, page }) => {
         await mount(<ContentSigningProfileDetailTestWrapper core={{ ...detailCore, profile: customSigningProfile }} />);
         await openTab(page, 'Custom Signing Properties');
+        await expect.poll(() => answers(page)).toContain('listSignatureFormattingConnectorDeclarationsSuccess');
 
         await expect(row(page, 'Signature Family').getByRole('cell').nth(1)).toHaveText('pades');
         await expect(row(page, 'Signature Level').getByRole('cell').nth(1)).not.toContainText('PAdES');

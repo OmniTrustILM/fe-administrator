@@ -123,6 +123,109 @@ test.describe('ContentSigningFormattingFields', () => {
         await expectDraft(page, { connectorUuid: 'c-pades', familyCode: 'pades', level: SignatureLevel.Timestamped });
     });
 
+    test('shows the family picker once the connector offers a choice, and the level picker once the family does', async ({
+        mount,
+        page,
+    }) => {
+        await mount(
+            <ContentSigningFormattingFieldsTestWrapper connectors={connectors} declarationsByConnector={declarationsByConnector} />,
+        );
+        await expect(page.getByTestId('select-contentSigningFormattingConnector-trigger')).toBeVisible();
+        await expect(page.getByTestId('select-signatureFamily-trigger')).toBeHidden();
+        await expect(page.getByTestId('select-signatureLevel-trigger')).toBeHidden();
+
+        await choose(page, 'contentSigningFormattingConnector', 'PAdES Connector');
+        await expect(page.getByTestId('select-signatureFamily-trigger')).toBeVisible();
+        await expect(page.getByTestId('select-signatureLevel-trigger')).toBeHidden();
+
+        await choose(page, 'signatureFamily', 'PAdES');
+        await expect(page.getByTestId('select-signatureLevel-trigger')).toBeVisible();
+    });
+
+    const documentAndCustomConnectors = [
+        { uuid: 'c-pades', name: 'PAdES Connector' },
+        { uuid: 'c-mrtd', name: 'MRTD Connector' },
+        { uuid: 'c-both', name: 'Multi-Type Connector' },
+    ];
+    const documentAndCustomTypes = {
+        'c-pades': [SigningWorkflowType.DocumentSigning],
+        'c-mrtd': [SigningWorkflowType.CustomSigning],
+        'c-both': [SigningWorkflowType.DocumentSigning, SigningWorkflowType.CustomSigning],
+    };
+
+    for (const { workflowType, offered } of [
+        { workflowType: SigningWorkflowType.DocumentSigning, offered: ['PAdES Connector', 'Multi-Type Connector'] },
+        { workflowType: SigningWorkflowType.CustomSigning, offered: ['MRTD Connector', 'Multi-Type Connector'] },
+    ] as const)
+        test(`offers the connectors that declare ${workflowType}`, async ({ mount, page }) => {
+            await mount(
+                <ContentSigningFormattingFieldsTestWrapper
+                    connectors={documentAndCustomConnectors}
+                    declarationsByConnector={declarationsByConnector}
+                    declaredWorkflowTypesByConnector={documentAndCustomTypes}
+                    workflowType={workflowType}
+                />,
+            );
+
+            await page.getByTestId('select-contentSigningFormattingConnector-trigger').click();
+
+            await expect(page.getByRole('option')).toHaveText([...offered]);
+        });
+
+    test('offers a connector whose declarations could not be read', async ({ mount, page }) => {
+        await mount(
+            <ContentSigningFormattingFieldsTestWrapper
+                connectors={documentAndCustomConnectors}
+                declarationsByConnector={declarationsByConnector}
+                declaredWorkflowTypesByConnector={{ 'c-mrtd': [SigningWorkflowType.CustomSigning] }}
+            />,
+        );
+
+        await page.getByTestId('select-contentSigningFormattingConnector-trigger').click();
+
+        await expect(page.getByRole('option')).toHaveText(['PAdES Connector', 'Multi-Type Connector']);
+    });
+
+    test('names the saved connector when it no longer declares the workflow type', async ({ mount, page }) => {
+        await mount(
+            <ContentSigningFormattingFieldsTestWrapper
+                connectors={connectors}
+                declarationsByConnector={declarationsByConnector}
+                declaredWorkflowTypesByConnector={{ 'c-empty': [] }}
+                initialDraft={{ connectorUuid: 'c-empty', familyCode: 'pades', level: SignatureLevel.Signed }}
+            />,
+        );
+
+        await expect(page.getByTestId('select-contentSigningFormattingConnector-trigger')).toContainText('Empty Connector');
+    });
+
+    test('says when no connector declares the workflow type', async ({ mount, page }) => {
+        await mount(
+            <ContentSigningFormattingFieldsTestWrapper
+                connectors={documentAndCustomConnectors}
+                declarationsByConnector={declarationsByConnector}
+                declaredWorkflowTypesByConnector={documentAndCustomTypes}
+                workflowType={SigningWorkflowType.CodeSigning}
+            />,
+        );
+
+        await expect(page.getByTestId('select-contentSigningFormattingConnector-trigger')).toContainText(
+            'No connector declares Code Signing.',
+        );
+    });
+
+    test('offers no connector until the declared workflow types are known', async ({ mount, page }) => {
+        await mount(
+            <ContentSigningFormattingFieldsTestWrapper
+                connectors={documentAndCustomConnectors}
+                declarationsByConnector={declarationsByConnector}
+                isFetchingDeclaredWorkflowTypes
+            />,
+        );
+
+        await expect(page.getByTestId('select-contentSigningFormattingConnector-trigger')).toBeDisabled();
+    });
+
     test('clears the level on a family change and both on a connector change', async ({ mount, page }) => {
         await mount(
             <ContentSigningFormattingFieldsTestWrapper connectors={connectors} declarationsByConnector={declarationsByConnector} />,
@@ -147,8 +250,8 @@ test.describe('ContentSigningFormattingFields', () => {
 
         await choose(page, 'contentSigningFormattingConnector', 'Broken Connector');
         await expect(page.getByText('The declarations of Broken Connector could not be read. Connector unreachable')).toBeVisible();
-        await expect(page.getByTestId('select-signatureFamily-trigger')).toBeVisible();
-        await expect(page.getByTestId('select-signatureLevel-trigger')).toBeVisible();
+        await expect(page.getByTestId('select-signatureFamily-trigger')).toBeHidden();
+        await expect(page.getByTestId('select-signatureLevel-trigger')).toBeHidden();
 
         await choose(page, 'contentSigningFormattingConnector', 'PAdES Connector');
         await expect(page.getByText('The declarations of Broken Connector could not be read.')).toBeHidden();
@@ -163,7 +266,9 @@ test.describe('ContentSigningFormattingFields', () => {
 
         await choose(page, 'contentSigningFormattingConnector', 'Empty Connector');
 
-        await expect(page.getByText('Empty Connector declares no Document Signing family.')).toBeVisible();
+        await expect(
+            page.getByText('Empty Connector does not declare Document Signing. Select the correct signing workflow.'),
+        ).toBeVisible();
     });
 
     test('keeps the family and level of a profile being edited', async ({ mount, page }) => {
@@ -302,7 +407,7 @@ test.describe('ContentSigningFormattingFields', () => {
             />,
         );
 
-        await expect(page.getByText('Mixed Connector declares no Code Signing family.')).toBeVisible();
+        await expect(page.getByText('Mixed Connector does not declare Code Signing. Select the correct signing workflow.')).toBeVisible();
     });
 
     test('names a saved family the connector no longer declares', async ({ mount, page }) => {
@@ -481,7 +586,9 @@ test.describe('ContentSigningFormattingFields', () => {
             />,
         );
 
-        await expect(page.getByText('Empty Connector declares no Document Signing family.')).toBeVisible();
+        await expect(
+            page.getByText('Empty Connector does not declare Document Signing. Select the correct signing workflow.'),
+        ).toBeVisible();
         await expect(page.getByText('Empty Connector no longer declares the Document Signing family pades.')).toBeVisible();
     });
 

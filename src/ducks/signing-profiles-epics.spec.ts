@@ -1041,23 +1041,26 @@ describe('signingProfiles epics', () => {
                 2,
             );
 
-        test('names each type the connectors declare once', async () => {
+        test('names the types each connector declares', async () => {
             const emitted = await declaredTypes({ 'c-ades': () => of([pades, xades]), 'c-mrtd': () => of([securityObject]) });
 
             expect(emitted).toEqual([
                 signingProfileActions.listDeclaredWorkflowTypesSuccess({
-                    workflowTypes: [SigningWorkflowType.DocumentSigning, SigningWorkflowType.CustomSigning],
+                    workflowTypesByConnector: {
+                        'c-ades': [SigningWorkflowType.DocumentSigning, SigningWorkflowType.DocumentSigning],
+                        'c-mrtd': [SigningWorkflowType.CustomSigning],
+                    },
                     hasUnreadableConnector: false,
                 }),
             ]);
         });
 
-        test('reports a connector whose declarations cannot be read', async () => {
+        test('leaves out a connector whose declarations cannot be read and reports it', async () => {
             const emitted = await declaredTypes({ 'c-broken': () => throwError(() => err), 'c-mrtd': () => of([securityObject]) });
 
             expect(emitted).toEqual([
                 signingProfileActions.listDeclaredWorkflowTypesSuccess({
-                    workflowTypes: [SigningWorkflowType.CustomSigning],
+                    workflowTypesByConnector: { 'c-mrtd': [SigningWorkflowType.CustomSigning] },
                     hasUnreadableConnector: true,
                 }),
             ]);
@@ -1128,7 +1131,7 @@ describe('signingProfiles epics', () => {
 
             expect(emitted).toEqual([
                 signingProfileActions.listDeclaredWorkflowTypesSuccess({
-                    workflowTypes: [SigningWorkflowType.CustomSigning],
+                    workflowTypesByConnector: { 'c-ades': [SigningWorkflowType.CustomSigning] },
                     hasUnreadableConnector: false,
                 }),
             ]);

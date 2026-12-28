@@ -624,11 +624,15 @@ describe('signingProfiles slice', () => {
 
     test('listDeclaredWorkflowTypes clears the previous answer while the search runs', () => {
         const next = reducer(
-            { ...initialState, declaredWorkflowTypes: [SigningWorkflowType.CodeSigning], hasUnknownWorkflowTypes: true },
+            {
+                ...initialState,
+                declaredWorkflowTypesByConnector: { 'c-code': [SigningWorkflowType.CodeSigning] },
+                hasUnknownWorkflowTypes: true,
+            },
             actions.listDeclaredWorkflowTypes({}),
         );
 
-        expect(next.declaredWorkflowTypes).toEqual([]);
+        expect(next.declaredWorkflowTypesByConnector).toEqual({});
         expect(next.isFetchingDeclaredWorkflowTypes).toBe(true);
         expect(next.hasUnknownWorkflowTypes).toBe(false);
     });
@@ -636,10 +640,13 @@ describe('signingProfiles slice', () => {
     test.each([true, false])('listDeclaredWorkflowTypesSuccess keeps whether a connector was unreadable: %s', (hasUnreadableConnector) => {
         const next = reducer(
             { ...initialState, isFetchingDeclaredWorkflowTypes: true },
-            actions.listDeclaredWorkflowTypesSuccess({ workflowTypes: [SigningWorkflowType.CodeSigning], hasUnreadableConnector }),
+            actions.listDeclaredWorkflowTypesSuccess({
+                workflowTypesByConnector: { 'c-code': [SigningWorkflowType.CodeSigning] },
+                hasUnreadableConnector,
+            }),
         );
 
-        expect(next.declaredWorkflowTypes).toEqual([SigningWorkflowType.CodeSigning]);
+        expect(next.declaredWorkflowTypesByConnector).toEqual({ 'c-code': [SigningWorkflowType.CodeSigning] });
         expect(next.isFetchingDeclaredWorkflowTypes).toBe(false);
         expect(next.hasUnknownWorkflowTypes).toBe(hasUnreadableConnector);
     });

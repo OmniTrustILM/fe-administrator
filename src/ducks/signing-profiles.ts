@@ -93,8 +93,8 @@ export type State = {
     signatureFormattingConnectorsWorkflowType?: SigningWorkflowType;
     signatureFormattingConnectorDeclarations?: { connectorUuid: string; declarations: SignatureFamilyDeclaration[] };
     failedSignatureFormattingConnectorsFetch?: { reason?: string };
-    /** Workflow types that at least one connector declares a family of. */
-    declaredWorkflowTypes: SigningWorkflowType[];
+    /** Workflow types each content-signing connector declares a family of. A connector that went unread is left out. */
+    declaredWorkflowTypesByConnector: Record<string, SigningWorkflowType[]>;
     /** A connector went unread, so it may declare types beyond the listed ones. */
     hasUnknownWorkflowTypes: boolean;
     failedSignatureFormattingConnectorDeclarationsFetch?: { connectorUuid: string; reason?: string };
@@ -151,7 +151,7 @@ export const initialState: State = {
     contentSigningProfileAttributeDescriptors: [],
     contentSigningRequestAttributeDescriptors: [],
     signatureFormattingConnectors: [],
-    declaredWorkflowTypes: [],
+    declaredWorkflowTypesByConnector: {},
     hasUnknownWorkflowTypes: false,
     timestampSourceCandidates: [],
     ineligibleTimestampSourceCandidates: [],
@@ -606,16 +606,16 @@ export const slice = createSlice({
         },
 
         listDeclaredWorkflowTypes: (state, action: PayloadAction<{ signingProfileUuid?: string }>) => {
-            state.declaredWorkflowTypes = [];
+            state.declaredWorkflowTypesByConnector = {};
             state.isFetchingDeclaredWorkflowTypes = true;
             state.hasUnknownWorkflowTypes = false;
         },
 
         listDeclaredWorkflowTypesSuccess: (
             state,
-            action: PayloadAction<{ workflowTypes: SigningWorkflowType[]; hasUnreadableConnector: boolean }>,
+            action: PayloadAction<{ workflowTypesByConnector: Record<string, SigningWorkflowType[]>; hasUnreadableConnector: boolean }>,
         ) => {
-            state.declaredWorkflowTypes = action.payload.workflowTypes;
+            state.declaredWorkflowTypesByConnector = action.payload.workflowTypesByConnector;
             state.isFetchingDeclaredWorkflowTypes = false;
             state.hasUnknownWorkflowTypes = action.payload.hasUnreadableConnector;
         },
@@ -721,7 +721,8 @@ const signatureFormattingConnectorAttributeModels = createSelector(signatureForm
 const signatureFormattingConnectors = createSelector(state, (state) => state.signatureFormattingConnectors);
 const signatureFormattingConnectorsWorkflowType = createSelector(state, (state) => state.signatureFormattingConnectorsWorkflowType);
 const failedSignatureFormattingConnectorsFetch = createSelector(state, (state) => state.failedSignatureFormattingConnectorsFetch);
-const declaredWorkflowTypes = createSelector(state, (state) => state.declaredWorkflowTypes);
+const declaredWorkflowTypesByConnector = createSelector(state, (state) => state.declaredWorkflowTypesByConnector);
+const declaredWorkflowTypes = createSelector(declaredWorkflowTypesByConnector, (byConnector) => Object.values(byConnector).flat());
 const hasUnknownWorkflowTypes = createSelector(state, (state) => state.hasUnknownWorkflowTypes);
 const isFetchingDeclaredWorkflowTypes = createSelector(state, (state) => state.isFetchingDeclaredWorkflowTypes);
 const signatureFormattingConnectorDeclarations = createSelector(state, (state) => state.signatureFormattingConnectorDeclarations);
@@ -830,6 +831,7 @@ export const selectors = {
     signatureFormattingConnectorAttributeModels,
     signatureFormattingConnectorListFor,
     declaredWorkflowTypes,
+    declaredWorkflowTypesByConnector,
     hasUnknownWorkflowTypes,
     isFetchingDeclaredWorkflowTypes,
     signatureFormattingConnectorDeclarations,

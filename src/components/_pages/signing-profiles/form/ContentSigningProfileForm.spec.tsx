@@ -172,7 +172,7 @@ test.describe('SigningProfileForm - content signing workflow', () => {
 
         await page.getByRole('tab', { name: '2 · Custom Signing Properties' }).click();
         await expect(page.getByTestId('select-contentSigningFormattingConnector-trigger')).toContainText('Select a connector');
-        await expect(page.getByTestId('select-signatureLevel-trigger')).not.toContainText('PAdES-B-T');
+        await expect(page.getByTestId('select-signatureLevel-trigger')).toBeHidden();
         await expect(page.locator('#timestampSource')).toHaveCount(0);
     });
 

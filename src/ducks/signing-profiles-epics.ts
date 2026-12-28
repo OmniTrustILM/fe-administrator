@@ -569,10 +569,10 @@ const listDeclaredWorkflowTypes: AppEpic = (action$, _state$, deps) => {
             const readDeclarations = (connectorUuid: string) =>
                 deps.apiClients.signingProfiles.listSignatureFormattingConnectorDeclarations({ connectorUuid, signingProfileUuid }).pipe(
                     map((declarations) => ({
+                        connectorUuid,
                         workflowTypes: declarations.flatMap(({ workflowType }) => workflowType ?? []),
-                        isUnreadable: false,
                     })),
-                    catchError(() => of({ workflowTypes: [], isUnreadable: true })),
+                    catchError(() => of({ connectorUuid, workflowTypes: undefined })),
                 );
             return readFormattingConnectors(deps.apiClients, FeatureFlag.ContentSigning).pipe(
                 mergeMap((connectors) => connectors),
@@ -580,8 +580,10 @@ const listDeclaredWorkflowTypes: AppEpic = (action$, _state$, deps) => {
                 toArray(),
                 map((answers) =>
                     slice.actions.listDeclaredWorkflowTypesSuccess({
-                        workflowTypes: [...new Set(answers.flatMap(({ workflowTypes }) => workflowTypes))],
-                        hasUnreadableConnector: answers.some(({ isUnreadable }) => isUnreadable),
+                        workflowTypesByConnector: Object.fromEntries(
+                            answers.flatMap(({ connectorUuid, workflowTypes }) => (workflowTypes ? [[connectorUuid, workflowTypes]] : [])),
+                        ),
+                        hasUnreadableConnector: answers.some(({ workflowTypes }) => workflowTypes === undefined),
                     }),
                 ),
                 catchError((error) => of(slice.actions.listDeclaredWorkflowTypesFailure(), ...expiredSessionActions(error))),

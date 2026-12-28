@@ -25,7 +25,7 @@ export interface ContentSigningFormattingDraft {
 }
 
 interface Props {
-    /** Type whose families the pickers offer. */
+    /** Type whose connectors and families the pickers offer. */
     workflowType: ContentSigningWorkflowType;
     value: ContentSigningFormattingDraft;
     /**
@@ -40,8 +40,9 @@ interface Props {
 }
 
 /**
- * Connector, family and level pickers. A picker that has shown a saved value the connector no longer declares stays shown until the draft
- * leaves that connector or, for the level picker, that family.
+ * Connector, family and level pickers. The connectors offered are those that declare the workflow type, those whose declarations are unread
+ * and the chosen one. The family and level pickers appear once the connector declares more than one choice. A picker that has shown a saved
+ * value the connector no longer declares stays shown until the draft leaves that connector or, for the level picker, that family.
  */
 export default function ContentSigningFormattingFields({
     workflowType,
@@ -53,6 +54,8 @@ export default function ContentSigningFormattingFields({
     const dispatch = useDispatch();
     const connectorList = useMemo(() => signingProfileSelectors.signatureFormattingConnectorListFor(workflowType), [workflowType]);
     const { connectors, isFetching: isFetchingConnectors, failure: failedConnectorsFetch } = useSelector(connectorList);
+    const workflowTypesByConnector = useSelector(signingProfileSelectors.declaredWorkflowTypesByConnector);
+    const isFetchingWorkflowTypes = useSelector(signingProfileSelectors.isFetchingDeclaredWorkflowTypes);
     const declarations = useSelector(signingProfileSelectors.signatureFormattingConnectorDeclarations);
     const isFetchingDeclarations = useSelector(signingProfileSelectors.isFetchingSignatureFormattingConnectorDeclarations);
     const failedDeclarationsFetch = useSelector(signingProfileSelectors.failedSignatureFormattingConnectorDeclarationsFetch);
@@ -81,10 +84,16 @@ export default function ContentSigningFormattingFields({
         : [];
     const familyDeclaration = connectorDeclarations.find((declaration) => declaration.code === familyCode);
 
-    const connectorOptions = connectors.map((connector) => ({ value: connector.uuid, label: connector.name }));
+    const mayServeWorkflow = (uuid: string) => workflowTypesByConnector[uuid]?.includes(workflowType) ?? true;
+    const connectorOptions = connectors
+        .filter(({ uuid }) => uuid === connectorUuid || mayServeWorkflow(uuid))
+        .map((connector) => ({ value: connector.uuid, label: connector.name }));
     if (connectorUuid && !connectors.some((connector) => connector.uuid === connectorUuid)) {
         connectorOptions.push({ value: connectorUuid, label: connectorUuid });
     }
+    const isLoadingConnectors = isFetchingConnectors || isFetchingWorkflowTypes;
+    const noConnectorMessage =
+        isLoadingConnectors || failedConnectorsFetch ? undefined : `No connector declares ${workflowTypeLabels[workflowType]}.`;
     const familyOptions = connectorDeclarations.map((declaration) => ({ value: declaration.code, label: declaration.label }));
     const declaredLevels = familyDeclaration?.levels ?? [];
     const levelOptions = declaredLevels.map((declared) => ({
@@ -103,7 +112,7 @@ export default function ContentSigningFormattingFields({
     if (connectorUuid && failedDeclarationsFetch?.connectorUuid === connectorUuid) {
         declarationsError = `The declarations of ${connectorName} could not be read. ${failedDeclarationsFetch.reason ?? ''}`.trim();
     } else if (declarationsLoaded && connectorDeclarations.length === 0) {
-        declarationsError = `${connectorName} declares no ${workflowTypeLabels[workflowType]} family.`;
+        declarationsError = `${connectorName} does not declare ${workflowTypeLabels[workflowType]}. Select the correct signing workflow.`;
     }
     const connectorErrors = [formattingConnectorListError(connectorLabel, failedConnectorsFetch), declarationsError].filter(Boolean);
     const connectorError = connectorErrors.length > 0 ? connectorErrors.join(' ') : undefined;
@@ -118,8 +127,8 @@ export default function ContentSigningFormattingFields({
             ? `${familyDeclaration.label} of ${connectorName} no longer declares the level ${getEnumLabel(levelEnum, level ?? '')}.`
             : undefined;
     const selectionError = familyError ?? levelError;
-    const familyPickerHidden = soleFamilyCode !== undefined && !familyUndeclared && connectorWithStaleFamily === undefined;
-    const levelPickerHidden = soleLevel !== undefined && !levelUndeclared && staleLevelChoice === undefined;
+    const familyPickerShown = connectorDeclarations.length > 1 || familyUndeclared || connectorWithStaleFamily !== undefined;
+    const levelPickerShown = declaredLevels.length > 1 || levelUndeclared || staleLevelChoice !== undefined;
 
     useEffect(() => {
         if (familyUndeclared && connectorUuid) setConnectorWithStaleFamily(connectorUuid);
@@ -149,7 +158,7 @@ export default function ContentSigningFormattingFields({
     };
 
     return (
-        <div className="space-y-4">
+        <div className="relative space-y-4">
             <Select
                 id="contentSigningFormattingConnector"
                 label={connectorLabel}
@@ -158,40 +167,39 @@ export default function ContentSigningFormattingFields({
                 onChange={selectConnector}
                 options={connectorOptions}
                 placeholder="Select a connector…"
+                noOptionsMessage={noConnectorMessage}
                 isClearable
-                isDisabled={isFetchingConnectors}
+                isDisabled={isLoadingConnectors}
                 placement="bottom"
                 error={connectorError}
             />
-            <div className="relative space-y-4">
-                {!familyPickerHidden && (
-                    <Select
-                        id="signatureFamily"
-                        label="Signature Family"
-                        required
-                        value={familyCode ?? clearedSelection}
-                        onChange={selectFamily}
-                        options={familyOptions}
-                        placeholder="Select a family…"
-                        placement="bottom"
-                        error={familyError}
-                    />
-                )}
-                {!levelPickerHidden && (
-                    <Select
-                        id="signatureLevel"
-                        label="Signature Level"
-                        required
-                        value={level ?? clearedSelection}
-                        onChange={selectLevel}
-                        options={levelOptions}
-                        placeholder="Select a level…"
-                        placement="bottom"
-                        error={levelError}
-                    />
-                )}
-                <Spinner active={isFetchingDeclarations} />
-            </div>
+            {familyPickerShown && (
+                <Select
+                    id="signatureFamily"
+                    label="Signature Family"
+                    required
+                    value={familyCode ?? clearedSelection}
+                    onChange={selectFamily}
+                    options={familyOptions}
+                    placeholder="Select a family…"
+                    placement="bottom"
+                    error={familyError}
+                />
+            )}
+            {levelPickerShown && (
+                <Select
+                    id="signatureLevel"
+                    label="Signature Level"
+                    required
+                    value={level ?? clearedSelection}
+                    onChange={selectLevel}
+                    options={levelOptions}
+                    placeholder="Select a level…"
+                    placement="bottom"
+                    error={levelError}
+                />
+            )}
+            <Spinner active={isFetchingDeclarations} />
         </div>
     );
 }

@@ -49,6 +49,8 @@ export function ContentSigningFormattingFieldsTestWrapper({
     signingProfileUuid,
     failedConnectorsFetch,
     platformEnums = {},
+    declaredWorkflowTypesByConnector = {},
+    isFetchingDeclaredWorkflowTypes = false,
     replacementDrafts = [],
 }: Readonly<{
     connectors: Pick<ConnectorResponseModel, 'uuid' | 'name'>[];
@@ -58,6 +60,9 @@ export function ContentSigningFormattingFieldsTestWrapper({
     signingProfileUuid?: string;
     failedConnectorsFetch?: { reason?: string };
     platformEnums?: PlatformEnumModel;
+    /** Workflow types each connector declares. A connector left out went unread. */
+    declaredWorkflowTypesByConnector?: Record<string, SigningWorkflowType[]>;
+    isFetchingDeclaredWorkflowTypes?: boolean;
     replacementDrafts?: ContentSigningFormattingDraft[];
 }>) {
     const [requests, setRequests] = useState<DeclarationsRequest[]>([]);
@@ -71,6 +76,8 @@ export function ContentSigningFormattingFieldsTestWrapper({
                     signatureFormattingConnectors: connectors as ConnectorResponseModel[],
                     signatureFormattingConnectorsWorkflowType: workflowType,
                     failedSignatureFormattingConnectorsFetch: failedConnectorsFetch,
+                    declaredWorkflowTypesByConnector,
+                    isFetchingDeclaredWorkflowTypes,
                 },
             },
             middleware: (getDefaultMiddleware) =>
