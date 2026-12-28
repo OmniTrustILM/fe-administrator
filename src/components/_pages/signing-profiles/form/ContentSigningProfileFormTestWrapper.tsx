@@ -100,6 +100,16 @@ const recordedTypes = new Set<string>([
     actions.updateSigningProfile.type,
 ]);
 
+function answerDeclaredWorkflowTypes(core: CoreAnswers): UnknownAction | undefined {
+    if (core.declaredWorkflowTypesPending) return undefined;
+    if (core.declaredWorkflowTypesFail) return actions.listDeclaredWorkflowTypesFailure();
+    const declarations = Object.values(core.declarationsByConnector).flat();
+    return actions.listDeclaredWorkflowTypesSuccess({
+        workflowTypes: declarations.flatMap(({ workflowType }) => workflowType ?? []),
+        hasUnreadableConnector: core.hasUnreadableConnector ?? false,
+    });
+}
+
 function answer(core: CoreAnswers, action: UnknownAction): UnknownAction | undefined {
     if (actions.listSignatureFormattingConnectors.match(action)) {
         const { workflowType } = action.payload;
@@ -107,13 +117,7 @@ function answer(core: CoreAnswers, action: UnknownAction): UnknownAction | undef
         return actions.listSignatureFormattingConnectorsSuccess({ connectors });
     }
     if (actions.listDeclaredWorkflowTypes.match(action)) {
-        if (core.declaredWorkflowTypesPending) return undefined;
-        if (core.declaredWorkflowTypesFail) return actions.listDeclaredWorkflowTypesFailure();
-        const declarations = Object.values(core.declarationsByConnector).flat();
-        return actions.listDeclaredWorkflowTypesSuccess({
-            workflowTypes: declarations.flatMap(({ workflowType }) => workflowType ?? []),
-            hasUnreadableConnector: core.hasUnreadableConnector ?? false,
-        });
+        return answerDeclaredWorkflowTypes(core);
     }
     if (actions.listSignatureFormattingConnectorDeclarations.match(action)) {
         const { connectorUuid } = action.payload;

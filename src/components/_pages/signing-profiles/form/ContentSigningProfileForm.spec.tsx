@@ -157,9 +157,9 @@ test.describe('SigningProfileForm - content signing workflow', () => {
 
         await page.getByRole('button', { name: 'Create' }).click();
 
-        await expect
-            .poll(() => lastWorkflow(page, 'createSigningProfile'))
-            .toMatchObject({ type: SigningWorkflowType.CustomSigning, family: 'mrtd-sod', level: SignatureLevel.Signed });
+        await expect.poll(() => lastWorkflow(page, 'createSigningProfile')).toBeDefined();
+        const workflow = await lastWorkflow(page, 'createSigningProfile');
+        expect(workflow).toMatchObject({ type: SigningWorkflowType.CustomSigning, family: 'mrtd-sod', level: SignatureLevel.Signed });
     });
 
     test('clears the connector and family once the type changes to another content-signing type', async ({ mount, page }) => {

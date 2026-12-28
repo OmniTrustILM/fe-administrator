@@ -9,7 +9,7 @@ import { isContentSigningWorkflowType } from 'utils/signing-workflow-type';
 
 import { LockWidgetNameEnum } from 'types/user-interface';
 import { actions as alertActions } from './alerts';
-import { actions as appRedirectActions } from './app-redirect';
+import { actions as appRedirectActions, expiredSessionActions } from './app-redirect';
 import { EntityType } from './filters';
 import { actions as pagingActions, selectors as pagingSelectors, entityListParams, listParamsAfterDelete } from './paging';
 import { type SaveFailure, slice } from './signing-profiles';
@@ -584,7 +584,7 @@ const listDeclaredWorkflowTypes: AppEpic = (action$, _state$, deps) => {
                         hasUnreadableConnector: answers.some(({ isUnreadable }) => isUnreadable),
                     }),
                 ),
-                catchError(() => of(slice.actions.listDeclaredWorkflowTypesFailure())),
+                catchError((error) => of(slice.actions.listDeclaredWorkflowTypesFailure(), ...expiredSessionActions(error))),
             );
         }),
     );

@@ -17,5 +17,7 @@ export const contentSigningWorkflowTypes = [
 
 export type ContentSigningWorkflowType = (typeof contentSigningWorkflowTypes)[number];
 
-export const isContentSigningWorkflowType = (workflowType: SigningWorkflowType | undefined): workflowType is ContentSigningWorkflowType =>
-    contentSigningWorkflowTypes.some((contentSigningType) => contentSigningType === workflowType);
+export const isContentSigningWorkflowType = (workflowType: SigningWorkflowType | undefined): workflowType is ContentSigningWorkflowType => {
+    const contentSigningTypes: readonly (SigningWorkflowType | undefined)[] = contentSigningWorkflowTypes;
+    return contentSigningTypes.includes(workflowType);
+};

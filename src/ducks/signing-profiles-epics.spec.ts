@@ -1038,7 +1038,7 @@ describe('signingProfiles epics', () => {
                         listSignatureFormattingConnectorDeclarations: ({ connectorUuid }: any) => answersByConnector[connectorUuid](),
                     },
                 },
-                1,
+                2,
             );
 
         test('names each type the connectors declare once', async () => {
@@ -1067,6 +1067,14 @@ describe('signingProfiles epics', () => {
             const emitted = await declaredTypes({}, () => throwError(() => err));
 
             expect(emitted).toEqual([signingProfileActions.listDeclaredWorkflowTypesFailure()]);
+        });
+
+        test('sends an expired session to the login page as well as reporting the failure', async () => {
+            const unauthorized = new AjaxError('ajax error 401', { status: 401 } as never, {} as never);
+
+            const emitted = await declaredTypes({}, () => throwError(() => unauthorized));
+
+            expect(emitted).toEqual([signingProfileActions.listDeclaredWorkflowTypesFailure(), appRedirectActions.setUnAuthorized()]);
         });
 
         test.each(['sp-1', undefined])(

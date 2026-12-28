@@ -15,6 +15,12 @@ interface Props<T extends string> {
     onSelect: (value: T) => void;
 }
 
+function cardClassName(isSelected: boolean, isUnavailable: boolean): string {
+    if (isUnavailable) return 'cursor-not-allowed border-outline bg-surface-raised text-content-subtle';
+    if (isSelected) return 'cursor-pointer border-brand bg-brand-subtle text-content';
+    return 'cursor-pointer border-outline bg-surface-raised text-content hover:border-brand';
+}
+
 /** Required single-choice group whose options render as selectable cards. */
 export default function OptionCards<T extends string>({ name, label, options, selected, onSelect }: Readonly<Props<T>>): ReactElement {
     return (
@@ -26,15 +32,11 @@ export default function OptionCards<T extends string>({ name, label, options, se
                 {options.map((option) => {
                     const isSelected = option.value === selected;
                     const isUnavailable = option.unavailableReason !== undefined;
-                    const cardClassName = isUnavailable
-                        ? 'cursor-not-allowed border-outline bg-surface-raised text-content-subtle'
-                        : `cursor-pointer ${
-                              isSelected
-                                  ? 'border-brand bg-brand-subtle text-content'
-                                  : 'border-outline bg-surface-raised text-content hover:border-brand'
-                          }`;
                     return (
-                        <label key={option.value} className={`flex items-center gap-x-3 p-3 border rounded-lg ${cardClassName}`}>
+                        <label
+                            key={option.value}
+                            className={`flex items-center gap-x-3 p-3 border rounded-lg ${cardClassName(isSelected, isUnavailable)}`}
+                        >
                             <input
                                 type="radio"
                                 name={name}
