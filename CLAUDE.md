@@ -207,20 +207,19 @@ manifest.
 
 ### Tests and Sonar
 
-`tests.yml` (`Tests`) runs Vitest and the Playwright CT suite in shards (`PW_SHARDED=1` writes blob
-reports and raw V8 coverage, merged per browser; chromium coverage is merged by
-`scripts/merge-playwright-coverage.js` with the options in `scripts/playwright-coverage.js`). PRs run
-chromium only; main adds firefox and webkit. `test (chromium)` is a required check: never rename it.
+`tests.yml` (`Tests`) runs Vitest and the Playwright CT suite on chromium in shards (`PW_SHARDED=1`
+writes blob reports and raw V8 coverage, merged by `scripts/merge-playwright-coverage.js` with the
+options in `scripts/playwright-coverage.js`). `cross_browser.yml` runs firefox and webkit on main.
+`test (chromium)` is a required check: never rename it.
 
-Sonar never runs tests or PR code. For a PR, `dispatch-sonar.yml` (`workflow_run` on `Tests`) takes
-only the PR number from that run's `pr-context.json`, binds the PR to the run through the API and
-dispatches `sonar.yml` on the default branch with the API's values. `sonar.yml` holds the secrets, so
-it re-verifies the run and the PR through the API and uses only the verified values; it then
-downloads coverage outside the workspace, checks out the PR head and scans. Main is analysed by the `sonar-main` job in `tests.yml`.
+Sonar never runs tests or PR code. `sonar.yml` (`workflow_run` on `Tests`) calls the shared workflow
+in `OmniTrustILM/.github`, which analyses the latest commit of a PR or of main once its whole `Tests`
+run passed; a manual run is not analysed. Its inputs are the artifacts named `sonar-input*`, uploaded
+by the `sonar-inputs` action in `Vitest` and `test (chromium)`.
 
-Neither Sonar job installs dependencies, so the `Vitest` job uploads its declaration files as
-`node-types` and both jobs place them in `<workspace>/../node_modules`. Without them Sonar's
-TypeScript rules see `any` and report nothing.
+The analysis installs no dependencies, so `Vitest` hands over the declaration files of `node_modules`,
+too. Without them Sonar's TypeScript rules see `any` and report nothing. The shared workflow drops
+them for PRs from forks.
 
 ## Environment Variables (Runtime)
 
