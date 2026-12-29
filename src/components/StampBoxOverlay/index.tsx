@@ -45,13 +45,12 @@ export default function StampBoxOverlay({ width, height, box, blockedReason, loc
     }, [disabled, abandon]);
 
     useEffect(() => {
-        if (!draft) return;
         const cancelOnEscape = (event: KeyboardEvent) => {
-            if (event.key === 'Escape') abandon();
+            if (event.key === 'Escape' && drag.current?.moving) abandon();
         };
         document.addEventListener('keydown', cancelOnEscape);
         return () => document.removeEventListener('keydown', cancelOnEscape);
-    }, [draft, abandon]);
+    }, [abandon]);
 
     const shown = draft ?? box;
 

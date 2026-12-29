@@ -40,3 +40,20 @@ test.describe('ErrorBoundary', () => {
         await expect(page.getByText('Custom error')).toBeVisible();
     });
 });
+
+test.describe('mount() without an ErrorBoundary', () => {
+    test('should reject with the error a component throws while rendering', async ({ mount }) => {
+        await expect(mount(<ThrowError />)).rejects.toThrow('Test error');
+    });
+
+    test('should reject with the error a mount effect throws', async ({ mount }) => {
+        await expect(mount(<ThrowError during="effect" />)).rejects.toThrow('Test error');
+    });
+
+    test('should leave an error after the first commit uncaught', async ({ mount, page }) => {
+        await mount(<ThrowError during="update" />);
+        const pageError = page.waitForEvent('pageerror');
+        await page.getByRole('button', { name: 'Throw' }).click();
+        expect((await pageError).message).toBe('Test error');
+    });
+});

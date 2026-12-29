@@ -46,6 +46,13 @@ async function chooseProfile(browser: Page, component: Locator, name: string) {
     await expect(component.getByTestId('select-signingProfile-trigger')).toHaveText(name);
 }
 
+async function pickStampImage(component: Locator) {
+    const fileInputs = component.locator('input[type="file"]');
+    // The stamp field arrives with the profile's attributes; until then the last file input is the document's.
+    await expect(fileInputs).toHaveCount(2);
+    await fileInputs.last().setInputFiles({ name: 'stamp.png', mimeType: 'image/png', buffer: Buffer.from('stamp') });
+}
+
 async function drag(browser: Page, overlay: Locator, from: [number, number], to: [number, number]) {
     await overlay.evaluate((element) => element.scrollIntoView({ block: 'start' }));
     const bounds = (await overlay.boundingBox())!;
@@ -179,10 +186,7 @@ test.describe('SignDocumentPage', () => {
     test('sends a stamp image the tester picked', async ({ mount }) => {
         const component = await mount(<SignDocumentPageTestWrapper core={signCore} route={`/signdocument/${placingProfile.uuid}`} />);
         await chooseDocument(component, 'contract.pdf', await pdfBytes());
-        await component
-            .locator('input[type="file"]')
-            .last()
-            .setInputFiles({ name: 'stamp.png', mimeType: 'image/png', buffer: Buffer.from('stamp') });
+        await pickStampImage(component);
         await expect(component.locator('input[value="stamp.png"]')).toBeAttached();
         await component.getByRole('button', { name: 'Sign', exact: true }).click();
 
@@ -601,10 +605,7 @@ test.describe('SignDocumentPage', () => {
         };
         const component = await mount(<SignDocumentPageTestWrapper core={core} route={`/signdocument/${placingProfile.uuid}`} />);
         await holdFileReads(browser);
-        await component
-            .locator('input[type="file"]')
-            .last()
-            .setInputFiles({ name: 'stamp.png', mimeType: 'image/png', buffer: Buffer.from('stamp') });
+        await pickStampImage(component);
         await chooseProfile(browser, component, 'Image PAdES');
         await completeFileRead(browser, 0);
         await chooseDocument(component, 'contract.pdf', await pdfBytes());
