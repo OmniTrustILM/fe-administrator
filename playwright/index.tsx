@@ -32,29 +32,44 @@ import 'reactflow/dist/style.css';
 import '../src/tailwindcss.css';
 
 import { afterMount, beforeMount } from '@playwright/experimental-ct-react/hooks';
-import { type ReactNode, useEffect } from 'react';
+import { Component, type ReactNode, useEffect } from 'react';
 
 let firstCommit: Promise<void>;
 
 function CommitSignal({ onCommit, children }: Readonly<{ onCommit: () => void; children: ReactNode }>) {
-    useEffect(onCommit, [onCommit]);
+    // React hands an error thrown by a mount effect to the boundary only after this effect has run, in the same task.
+    useEffect(() => queueMicrotask(onCommit), [onCommit]);
     return children;
+}
+
+class MountErrorBoundary extends Component<Readonly<{ onError: (error: Error) => void; children: ReactNode }>> {
+    componentDidCatch(error: Error) {
+        this.props.onError(error);
+        // Rethrown so that an error after the first commit still reaches the page as uncaught.
+        throw error;
+    }
+
+    render() {
+        return this.props.children;
+    }
 }
 
 // `mount()` returns once React has scheduled the render, so a test reading the page straight away can see it still empty.
 // A parent's effect runs after its children's, so waiting for this one covers the first commit and the mount effects,
-// but not a later render those effects cause.
+// but not a later render those effects cause. A component that throws before then makes `mount()` reject with its error.
 beforeMount(async ({ App }) => {
     let onCommit = () => {};
-    firstCommit = new Promise((resolve) => {
+    let onError: (error: Error) => void = () => {};
+    firstCommit = new Promise((resolve, reject) => {
         onCommit = resolve;
+        onError = reject;
     });
-    // A component that throws while rendering never commits; the test then has to see the error rather than hang.
-    window.addEventListener('error', onCommit, { once: true });
     return (
-        <CommitSignal onCommit={onCommit}>
-            <App />
-        </CommitSignal>
+        <MountErrorBoundary onError={onError}>
+            <CommitSignal onCommit={onCommit}>
+                <App />
+            </CommitSignal>
+        </MountErrorBoundary>
     );
 });
 
