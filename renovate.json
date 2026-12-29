@@ -6,11 +6,33 @@
     "labels": ["dependencies"],
     "prConcurrentLimit": 10,
     "prHourlyLimit": 0,
+    "helm-values": {
+        "enabled": false
+    },
+    "customManagers": [
+        {
+            "customType": "regex",
+            "description": "The curl image of the chart, whose name is in a separate field. A release sets the tag of the application image.",
+            "managerFilePatterns": ["/^deploy/charts/[^/]+/values\\.yaml$/"],
+            "matchStrings": [
+                "registry: hub\\.omnitrustregistry\\.com\\s+repository: ilm\\s+name: (?<depName>curl)\\s+tag: \"?(?<currentValue>[^\\s\"]+)"
+            ],
+            "packageNameTemplate": "hub.omnitrustregistry.com/ilm/{{{depName}}}",
+            "datasourceTemplate": "docker"
+        }
+    ],
     "packageRules": [
         {
             "matchUpdateTypes": ["minor", "patch", "pin", "digest"],
             "groupName": "all non-major dependencies",
             "groupSlug": "all-minor-patch"
+        },
+        {
+            "description": "A chart change needs a new chart version, so it does not hold back the other updates",
+            "matchFileNames": ["deploy/charts/**"],
+            "groupName": "Helm chart dependencies",
+            "groupSlug": "helm-chart",
+            "prBodyNotes": ["Before merging, set the next `-develop` version in `Chart.yaml` unless it already has one."]
         },
         {
             "description": "Raise the range of an npm override rather than only its lockfile entry. A lockfile-only update installs the override by name, which npm then rejects as a direct dependency that conflicts with the override (EOVERRIDE).",

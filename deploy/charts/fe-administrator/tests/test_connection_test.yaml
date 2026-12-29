@@ -1,0 +1,22 @@
+suite: test-connection pod
+release:
+  name: ilm
+tests:
+  - it: does not carry the labels the Service selects
+    asserts:
+      - template: templates/fe-administrator-service.yaml
+        equal:
+          path: spec.selector
+          value:
+            app.kubernetes.io/name: fe-administrator
+            app.kubernetes.io/instance: ilm
+      - template: templates/tests/test-connection.yaml
+        equal:
+          path: metadata.annotations["helm.sh/hook"]
+          value: test
+      - template: templates/tests/test-connection.yaml
+        notExists:
+          path: metadata.labels["app.kubernetes.io/name"]
+      - template: templates/tests/test-connection.yaml
+        notExists:
+          path: metadata.labels["app.kubernetes.io/instance"]
