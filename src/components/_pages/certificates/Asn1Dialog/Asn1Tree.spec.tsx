@@ -44,6 +44,16 @@ test.describe('Asn1Tree', () => {
         await expect(bytes).toBeVisible();
     });
 
+    test('shows the bytes of a short element with a value on request', async ({ mount, page }) => {
+        await mount(tree({ type: 'BIT STRING', value: '101', hex: 'a0' }));
+        const bytes = page.getByText('a0', { exact: true });
+        await expect(bytes).toBeHidden();
+
+        await page.getByText('101').click();
+
+        await expect(bytes).toBeVisible();
+    });
+
     test('keeps the raw bytes of a decoded structure folded until they are opened', async ({ mount, page }) => {
         await mount(
             tree({

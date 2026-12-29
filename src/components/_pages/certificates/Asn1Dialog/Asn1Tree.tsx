@@ -46,9 +46,10 @@ function Bytes({ hex }: Readonly<{ hex: string }>) {
 
 function Asn1Node({ node, open }: Readonly<{ node: Asn1NodeDto; open?: boolean }>) {
     const children = node.children ?? [];
-    const isLong = node.hex !== undefined && byteLength(node.hex) > MAX_SHOWN_BYTES;
+    // A value is shown in place of the bytes it was read from.
+    const hidesBytes = !!node.hex && (!!node.value || byteLength(node.hex) > MAX_SHOWN_BYTES);
 
-    if (children.length === 0 && !isLong) {
+    if (children.length === 0 && !hidesBytes) {
         return (
             <li className="py-0.5 pl-5">
                 <div className={LABEL_WIDTH}>
