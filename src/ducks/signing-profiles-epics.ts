@@ -1,5 +1,5 @@
 import type { AppEpic, EpicDependencies } from 'ducks';
-import { EMPTY, of } from 'rxjs';
+import { EMPTY, of, throwError } from 'rxjs';
 import { catchError, expand, filter, map, mergeMap, switchMap, toArray } from 'rxjs/operators';
 import type { UnknownAction } from '@reduxjs/toolkit';
 import { AjaxError } from 'rxjs/ajax';
@@ -9,7 +9,7 @@ import { isContentSigningWorkflowType } from 'utils/signing-workflow-type';
 
 import { LockWidgetNameEnum } from 'types/user-interface';
 import { actions as alertActions } from './alerts';
-import { actions as appRedirectActions, expiredSessionActions } from './app-redirect';
+import { actions as appRedirectActions, expiredSessionActions, isExpiredSession } from './app-redirect';
 import { EntityType } from './filters';
 import { actions as pagingActions, selectors as pagingSelectors, entityListParams, listParamsAfterDelete } from './paging';
 import { type SaveFailure, slice } from './signing-profiles';
@@ -572,7 +572,9 @@ const listDeclaredWorkflowTypes: AppEpic = (action$, _state$, deps) => {
                         connectorUuid,
                         workflowTypes: declarations.flatMap(({ workflowType }) => workflowType ?? []),
                     })),
-                    catchError(() => of({ connectorUuid, workflowTypes: undefined })),
+                    catchError((error) =>
+                        isExpiredSession(error) ? throwError(() => error) : of({ connectorUuid, workflowTypes: undefined }),
+                    ),
                 );
             return readFormattingConnectors(deps.apiClients, FeatureFlag.ContentSigning).pipe(
                 mergeMap((connectors) => connectors),

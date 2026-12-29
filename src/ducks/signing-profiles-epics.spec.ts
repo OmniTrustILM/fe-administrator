@@ -1080,6 +1080,14 @@ describe('signingProfiles epics', () => {
             expect(emitted).toEqual([signingProfileActions.listDeclaredWorkflowTypesFailure(), appRedirectActions.setUnAuthorized()]);
         });
 
+        test('sends a session that expires while the declarations are read to the login page', async () => {
+            const unauthorized = new AjaxError('ajax error 401', { status: 401 } as never, {} as never);
+
+            const emitted = await declaredTypes({ 'c-ades': () => of([pades]), 'c-mrtd': () => throwError(() => unauthorized) });
+
+            expect(emitted).toEqual([signingProfileActions.listDeclaredWorkflowTypesFailure(), appRedirectActions.setUnAuthorized()]);
+        });
+
         test.each(['sp-1', undefined])(
             'searches the content-signing connectors and reads each against the edited profile %s',
             async (signingProfileUuid) => {
