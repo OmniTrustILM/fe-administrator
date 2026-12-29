@@ -31,7 +31,6 @@ type SharedState = Omit<
 type State = SharedState & { inspections: InspectionState };
 
 function reducer(state: State | undefined, action: UnknownAction): State {
-    // The test reducers know nothing of the inspections slice, so it is kept out of what they are handed.
     const { inspections, ...shared } = state ?? {};
     const sharedState = state ? (shared as SharedState) : undefined;
     return {

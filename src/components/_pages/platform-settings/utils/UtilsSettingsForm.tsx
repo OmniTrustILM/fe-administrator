@@ -13,10 +13,8 @@ import type { SettingsPlatformModel } from 'types/settings';
 import {
     buildCbomHealthPath,
     CBOM_REPOSITORY_HEALTH_WARNING_MESSAGE,
-    UTILS_SERVICE_HEALTH_WARNING_MESSAGE,
     validateCbomRepositoryUrl,
     validateHealthUrl,
-    validateUrl,
 } from './UtilsSettingsForm.validation';
 import TunableField from '../TunableField';
 import { integerText, parseOptionalInteger } from '../tunables';
@@ -41,7 +39,6 @@ class DebouncingHealthValidation {
 }
 
 type FormValues = {
-    utilsServiceUrl?: string;
     cbomRepositoryUrl?: string;
 } & Partial<Record<CbomSyncTunableName, string>>;
 
@@ -60,7 +57,6 @@ const UtilsSettingsForm = ({ onCancel, onSuccess }: UtilsSettingsFormProps = {})
 
     const isBusy = useMemo(() => isFetchingPlatform || isUpdatingPlatform, [isFetchingPlatform, isUpdatingPlatform]);
 
-    const utilsServiceUrl = platformSettings?.utils?.utilsServiceUrl;
     const cbomRepositoryUrl = platformSettings?.utils?.cbomRepositoryUrl;
     const cbomSyncOverlapSeconds = platformSettings?.utils?.cbomSyncOverlapSeconds;
     const cbomSyncSkippedRetryRuns = platformSettings?.utils?.cbomSyncSkippedRetryRuns;
@@ -71,21 +67,13 @@ const UtilsSettingsForm = ({ onCancel, onSuccess }: UtilsSettingsFormProps = {})
     // wipe an edit in progress whenever a refetch lands with the same content.
     const defaultValues = useMemo<FormValues>(
         () => ({
-            utilsServiceUrl: utilsServiceUrl || '',
             cbomRepositoryUrl: cbomRepositoryUrl || '',
             cbomSyncOverlapSeconds: integerText(cbomSyncOverlapSeconds),
             cbomSyncSkippedRetryRuns: integerText(cbomSyncSkippedRetryRuns),
             cbomSyncMaxIngestDocuments: integerText(cbomSyncMaxIngestDocuments),
             cbomSyncSkipRetentionDays: integerText(cbomSyncSkipRetentionDays),
         }),
-        [
-            utilsServiceUrl,
-            cbomRepositoryUrl,
-            cbomSyncOverlapSeconds,
-            cbomSyncSkippedRetryRuns,
-            cbomSyncMaxIngestDocuments,
-            cbomSyncSkipRetentionDays,
-        ],
+        [cbomRepositoryUrl, cbomSyncOverlapSeconds, cbomSyncSkippedRetryRuns, cbomSyncMaxIngestDocuments, cbomSyncSkipRetentionDays],
     );
 
     const methods = useForm<FormValues>({
@@ -99,7 +87,6 @@ const UtilsSettingsForm = ({ onCancel, onSuccess }: UtilsSettingsFormProps = {})
         formState: { isDirty, isSubmitting, isValid },
         reset,
     } = methods;
-    const [utilsServiceHealthWarning, setUtilsServiceHealthWarning] = useState<string | undefined>(undefined);
     const [cbomRepositoryHealthWarning, setCbomRepositoryHealthWarning] = useState<string | undefined>(undefined);
 
     // Reset form when platformSettings change
@@ -113,39 +100,16 @@ const UtilsSettingsForm = ({ onCancel, onSuccess }: UtilsSettingsFormProps = {})
         }
     }, [dispatch, platformSettings]);
 
-    const debouncingUtilsHealthValidation = useMemo(() => new DebouncingHealthValidation(), []);
     const debouncingCbomHealthValidation = useMemo(() => new DebouncingHealthValidation(), []);
-    const utilsServiceUrlValue = useWatch({ control, name: 'utilsServiceUrl' });
     const cbomRepositoryUrlValue = useWatch({ control, name: 'cbomRepositoryUrl' });
 
-    // The health probe is a warning, not a validation error, as for the CBOM Repository URL below: a probe that fails
-    // (service down, /health not reachable from the browser) is shown, and it runs on the stored URL as soon as the
-    // form opens. As an error it would disable Save for the whole form, the CBOM sync tunables included, with the
-    // message hidden until the URL field itself was touched.
+    // The health probe is a warning, not a validation error: a probe that fails (service down, its health endpoint not
+    // reachable from the browser) is shown, and it runs on the stored URL as soon as the form opens. As an error it would
+    // disable Save for the whole form, the CBOM sync tunables included, with the message hidden until the URL field itself
+    // was touched.
     useEffect(() => {
         // Cleared before every probe as well as for an empty or malformed value: the warning on screen always belongs
         // to the URL in the field, never to the one probed before it.
-        setUtilsServiceHealthWarning(undefined);
-        if (!utilsServiceUrlValue || validateUrl(utilsServiceUrlValue)) {
-            return;
-        }
-
-        let active = true;
-
-        void debouncingUtilsHealthValidation
-            .validateHealth(utilsServiceUrlValue, '/health', UTILS_SERVICE_HEALTH_WARNING_MESSAGE)
-            .then((warningMessage) => {
-                if (!active) return;
-                setUtilsServiceHealthWarning(warningMessage);
-            });
-
-        return () => {
-            active = false;
-            debouncingUtilsHealthValidation.clearTimeout();
-        };
-    }, [utilsServiceUrlValue, debouncingUtilsHealthValidation]);
-
-    useEffect(() => {
         setCbomRepositoryHealthWarning(undefined);
         if (!cbomRepositoryUrlValue || validateCbomRepositoryUrl(cbomRepositoryUrlValue)) {
             return;
@@ -171,7 +135,6 @@ const UtilsSettingsForm = ({ onCancel, onSuccess }: UtilsSettingsFormProps = {})
             // The utils section is stored as sent: a URL left empty is cleared, a tunable left empty returns to the
             // platform default. Empty fields are left out of the body rather than sent as empty strings.
             const utils: NonNullable<SettingsPlatformModel['utils']> = {
-                utilsServiceUrl: values.utilsServiceUrl?.trim() || undefined,
                 cbomRepositoryUrl: values.cbomRepositoryUrl?.trim() || undefined,
             };
             for (const tunable of CBOM_SYNC_TUNABLES) {
@@ -188,38 +151,6 @@ const UtilsSettingsForm = ({ onCancel, onSuccess }: UtilsSettingsFormProps = {})
     return (
         <FormProvider {...methods}>
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-                <Controller
-                    name="utilsServiceUrl"
-                    control={control}
-                    rules={{ validate: (value) => validateUrl(value) }}
-                    render={({ field, fieldState }) => {
-                        const warning = fieldState.error ? undefined : utilsServiceHealthWarning;
-                        return (
-                            <>
-                                <TextInput
-                                    {...field}
-                                    id="utilsServiceUrl"
-                                    type="text"
-                                    label="Utils Service URL"
-                                    placeholder="Utils Service URL"
-                                    invalid={fieldState.error && fieldState.isTouched}
-                                    error={getFieldErrorMessage(fieldState)}
-                                    ariaDescribedBy={warning ? 'utils-service-health-warning' : undefined}
-                                />
-                                {/* Always mounted: a live region announces changes, not its own arrival with text. */}
-                                <p
-                                    id="utils-service-health-warning"
-                                    aria-live="polite"
-                                    className={warning ? 'mt-1 text-sm text-warning' : 'text-sm text-warning'}
-                                    data-testid="utils-service-health-warning"
-                                >
-                                    {warning ?? ''}
-                                </p>
-                            </>
-                        );
-                    }}
-                />
-
                 <Controller
                     name="cbomRepositoryUrl"
                     control={control}
@@ -238,6 +169,7 @@ const UtilsSettingsForm = ({ onCancel, onSuccess }: UtilsSettingsFormProps = {})
                                     error={getFieldErrorMessage(fieldState)}
                                     ariaDescribedBy={warning ? 'cbom-repository-health-warning' : undefined}
                                 />
+                                {/* Always mounted: a live region announces changes, not its own arrival with text. */}
                                 <p
                                     id="cbom-repository-health-warning"
                                     aria-live="polite"

@@ -1262,3 +1262,42 @@ describe('certificates selectors', () => {
         expect(selectors.isArchiving(state)).toBe(true);
     });
 });
+
+describe('certificates slice: ASN.1 structure', () => {
+    const asn1 = { certificate: { type: 'SEQUENCE' }, certificateRequest: { type: 'SET' } };
+    const answered = { ...initialState, certificateAsn1: { uuid: 'cert-1', asn1 } };
+
+    test('getCertificateAsn1 starts reading and drops the earlier answer', () => {
+        const next = reducer(answered, actions.getCertificateAsn1({ uuid: 'cert-2' }));
+
+        expect(next.isFetchingAsn1).toBe(true);
+        expect(next.certificateAsn1).toBeUndefined();
+    });
+
+    test('getCertificateAsn1Success stores the structures with the UUID they were read for', () => {
+        const reading = reducer(initialState, actions.getCertificateAsn1({ uuid: 'cert-1' }));
+
+        const next = reducer(reading, actions.getCertificateAsn1Success({ uuid: 'cert-1', asn1 }));
+
+        expect(next.isFetchingAsn1).toBe(false);
+        expect(selectors.certificateAsn1({ certificates: next } as never)).toEqual({ uuid: 'cert-1', asn1 });
+    });
+
+    test('getCertificateAsn1Failure stops reading', () => {
+        const reading = reducer(initialState, actions.getCertificateAsn1({ uuid: 'cert-1' }));
+
+        const next = reducer(reading, actions.getCertificateAsn1Failure({ error: 'nope' }));
+
+        expect(selectors.isFetchingAsn1({ certificates: next } as never)).toBe(false);
+    });
+
+    test.each([
+        ['clearCertificateAsn1', actions.clearCertificateAsn1()],
+        ['resetState', actions.resetState()],
+    ])('%s drops the texts and stops reading', (_name, action) => {
+        const next = reducer({ ...answered, isFetchingAsn1: true }, action);
+
+        expect(next.certificateAsn1).toBeUndefined();
+        expect(next.isFetchingAsn1).toBe(false);
+    });
+});

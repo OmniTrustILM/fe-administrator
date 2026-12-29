@@ -7,8 +7,15 @@ import { actions as connectorActions } from 'ducks/connectors';
 import { testInitialState, type testReducers } from 'ducks/test-reducers';
 import type { AttributeDescriptorModel } from 'types/attributes';
 import type { CertificateDetailResponseModel, CertificateRegistrationRequestModel } from 'types/certificate';
-import { AttributeContentType, AttributeType, type CertificateRegistrationState, CertificateState } from 'types/openapi';
+import {
+    AttributeContentType,
+    AttributeType,
+    type CertificateRegistrationState,
+    CertificateState,
+    type InspectionResponseDto,
+} from 'types/openapi';
 import { overlaySliceReducer, useRecordingStore } from 'utils/test-helpers';
+import { InspectionOutcomes, profileWith, uploadPreviewReducer } from 'utils/useUploadPreview-harness';
 
 import CertificateRekeyDialog from './index';
 
@@ -20,6 +27,10 @@ export type CertificateRekeyDialogTestWrapperProps = Readonly<{
     preloadedState?: Partial<ReturnType<typeof testReducers>>;
     onRegister?: (request: CertificateRegistrationRequestModel) => void;
     onCancel?: () => void;
+    /** What the signed-in user holds. */
+    granted?: Parameters<typeof profileWith>;
+    /** The answer the "inspection answer" button gives the running inspection. */
+    inspection?: InspectionResponseDto;
 }>;
 
 const testCertificate = (registrationState: CertificateRegistrationState | undefined): CertificateDetailResponseModel =>
@@ -59,7 +70,7 @@ const callbackAddedDescriptor = {
     properties: { label: 'Callback Field', required: true, readOnly: false, visible: true, list: false, multiSelect: false },
 } as AttributeDescriptorModel;
 
-const rootReducer = overlaySliceReducer('certificates', certificatesReducer, dialogActions);
+const rootReducer = overlaySliceReducer('certificates', certificatesReducer, dialogActions, uploadPreviewReducer);
 
 /** Mirrors the real parent (CertificateDetailsContent): onCancel or onDone closes the dialog and unmounts its body. */
 export function CertificateRekeyDialogTestWrapper({
@@ -68,10 +79,16 @@ export function CertificateRekeyDialogTestWrapper({
     preloadedState,
     onRegister,
     onCancel,
+    granted = ['createCertificates'],
+    inspection,
 }: CertificateRekeyDialogTestWrapperProps) {
     const certificate = useMemo(() => certificateOverride ?? testCertificate(registrationState), [certificateOverride, registrationState]);
 
-    const { store, dispatched } = useRecordingStore(preloadedState ?? loadedRegisterSchema, '', rootReducer);
+    const [initialState] = useState(() => ({
+        auth: { ...testInitialState.auth, profile: profileWith(...granted) },
+        ...(preloadedState ?? loadedRegisterSchema),
+    }));
+    const { store, dispatched } = useRecordingStore(initialState, '', rootReducer);
 
     const [open, setOpen] = useState(true);
 
@@ -156,6 +173,7 @@ export function CertificateRekeyDialogTestWrapper({
                 >
                     signature callback
                 </button>
+                <InspectionOutcomes inspection={inspection} />
                 <div data-testid="dispatched">{JSON.stringify(dispatched)}</div>
             </MemoryRouter>
         </Provider>

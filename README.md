@@ -92,7 +92,7 @@ import type {
 
 #### Contact address in the generated headers
 
-The core spec publishes `info@otilm.com` as `info.contact.email`, but the ILM support address is `ilm@omnitrust.com`. `npm run generate-types` and `generate-types-local` therefore run `scripts/set-openapi-contact.mjs` after the generator, which rewrites the `Contact:` line across the generated core tree. Remove the script and its two hooks once the core spec publishes the correct address itself. The utils tree is deliberately left alone — see below.
+The core spec publishes `info@otilm.com` as `info.contact.email`, but the ILM support address is `ilm@omnitrust.com`. `npm run generate-types` and `generate-types-local` therefore run `scripts/set-openapi-contact.mjs` after the generator, which rewrites the `Contact:` line across the generated core tree. Remove the script and its two hooks once the core spec publishes the correct address itself.
 
 #### API version file and the header template override
 
@@ -106,12 +106,6 @@ A version-only regeneration now changes `API_VERSION` and nothing else; `.openap
 `npm run check:openapi-generation` proves this: it generates the fixture in `scripts/fixtures/openapi-version-churn` with the pinned generator and the same post-processing and formatting as `generate-types-local`, and fails unless a version bump changes only `API_VERSION`, an identical rerun changes nothing, and a schema change still reaches the model. It needs Java and runs in CI whenever the generator configuration changes.
 
 Removing the version line from the existing core tree was a one-time, mechanical cleanup. An open regeneration branch cut before it should be rebased onto it and regenerated, rather than having its headers merged by hand, so its diff shrinks to the real API changes.
-
-#### Utils service types and remaining CZERTAINLY branding
-
-`npm run generate-types-utils` regenerates `src/types/openapi/utils` from the spec configured as `typescript-rxjs-utils` in `openapitools.json`. **That command does not currently work:** the utils spec is not published anywhere reachable. It used to be served from `https://api.czertainly.com/utils/main/utils-service.yaml`, which is now permanently dead, and the ILM location it will move to — `https://api.otilm.com/utils/main/utils-service.yaml`, already configured as the `inputSpec` — is not published yet. `utils-service` CI still pushes its spec to the retired `CZERTAINLY/CZERTAINLY-Interface-Documentation` repo instead of `OmniTrustILM/interface-documentation`, so both URLs return 404 until that is re-pointed.
-
-Because the tree cannot be regenerated, the headers under `src/types/openapi/utils` have been hand-edited to the `ILM Utils Service API` / `ilm@omnitrust.com` branding as an interim measure. These edits will be overwritten the next time regeneration works — the durable fix is the upstream `utils-service` rebrand, tracked under the platform rebrand epic [OmniTrustILM/ilm#108](https://github.com/OmniTrustILM/ilm/issues/108). Once that lands and the spec republishes, regeneration restores the same branding and the manual edit becomes moot.
 
 ## Docker container
 

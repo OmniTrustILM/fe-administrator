@@ -10,9 +10,7 @@
 // helper rather than handing the params to rxjs, which joins arrays with a comma
 // instead of repeating the key.
 //
-// Runs after every generation, because the generated files are overwritten each time. Both
-// clients are patched — unlike the sibling contact hook, which has a reason to leave the utils
-// tree alone — since the two runtimes come from the same template and carry the same trap.
+// Runs after every generation, because the generated files are overwritten each time.
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';

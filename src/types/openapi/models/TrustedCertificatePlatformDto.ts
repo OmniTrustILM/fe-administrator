@@ -31,7 +31,7 @@ export interface TrustedCertificatePlatformDto {
      */
     source: TrustedCertificatePlatformSource;
     /**
-     * Health of platform trust in ILM: with the provisioning source, the comparison with the platform; with the deployment source, the sync of the deployment configuration into the trusted certificates at the last start. Absent when no source is configured.
+     * Health of platform trust in ILM. Present with the provisioning and deployment sources.
      * @type {TrustedCertificateSyncDto}
      * @memberof TrustedCertificatePlatformDto
      */

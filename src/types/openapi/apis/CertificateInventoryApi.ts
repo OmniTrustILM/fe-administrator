@@ -20,6 +20,7 @@ import type {
     BaseAttributeDto,
     BulkEarlyRenewalRequestDto,
     BulkOperationResponse,
+    CertificateAsn1Dto,
     CertificateChainDownloadResponseDto,
     CertificateChainResponseDto,
     CertificateComplianceCheckDto,
@@ -104,6 +105,10 @@ export interface DownloadKeystoreRequest {
 }
 
 export interface GetCertificateRequest {
+    uuid: string;
+}
+
+export interface GetCertificateAsn1Request {
     uuid: string;
 }
 
@@ -247,7 +252,7 @@ export class CertificateInventoryApi extends BaseAPI {
     }
 
     /**
-     * In this operation, when the list of Certificate UUIDs are provided and the filter is left as null or undefined, then the change will be applied only to the list of Certificate UUIDs provided. When the filter is provided in the request, the list of UUIDs will be ignored and the change will be applied for the all the certificates that matches the filter criteria. To apply this change for all the Certificates in the inventory, provide an empty array \"[]\" for the value of \"filters\" in the request body
+     * Deletes the certificates listed in \"uuids\". Deleting by filters is not supported: a request with filters and no UUIDs is refused, and filters sent beside UUIDs are ignored. Deletion runs in the background. It skips certificates that are bound to a user, are trusted, or are used by a current or superseded Signing Profile version. The requester gets a notification for each skipped certificate.
      * Delete multiple certificates
      */
     bulkDeleteCertificate({ removeCertificateDto }: BulkDeleteCertificateRequest): Observable<BulkOperationResponse>;
@@ -392,6 +397,7 @@ export class CertificateInventoryApi extends BaseAPI {
     }
 
     /**
+     * Refused while a user or a Signing Profile version, current or superseded, uses the certificate, and while the certificate is trusted: remove its trust first. A certificate trusted for the platform through the deployment configuration stays until it leaves that configuration.
      * Delete a certificate
      */
     deleteCertificate({ uuid }: DeleteCertificateRequest): Observable<void>;
@@ -529,6 +535,27 @@ export class CertificateInventoryApi extends BaseAPI {
         return this.request<CertificateDetailDto>(
             {
                 url: '/v1/certificates/{uuid}'.replace('{uuid}', encodeURI(uuid)),
+                method: 'GET',
+            },
+            opts?.responseOpts,
+        );
+    }
+
+    /**
+     * Returns the ASN.1 structure of the stored certificate and of its certificate request, each as a tree of elements.  - `certificate` is absent while no certificate content is stored, for example before the certificate is issued. - `certificateRequest` is absent when no request is stored, for example for an uploaded certificate.  Object identifiers carry their name when the platform knows it, custom OIDs included.  The answer is `422` when the stored content cannot be read, or when its certificate type has no ASN.1 view.
+     * Get the ASN.1 structure of a Certificate
+     */
+    getCertificateAsn1({ uuid }: GetCertificateAsn1Request): Observable<CertificateAsn1Dto>;
+    getCertificateAsn1({ uuid }: GetCertificateAsn1Request, opts?: OperationOpts): Observable<AjaxResponse<CertificateAsn1Dto>>;
+    getCertificateAsn1(
+        { uuid }: GetCertificateAsn1Request,
+        opts?: OperationOpts,
+    ): Observable<CertificateAsn1Dto | AjaxResponse<CertificateAsn1Dto>> {
+        throwIfNullOrUndefined(uuid, 'uuid', 'getCertificateAsn1');
+
+        return this.request<CertificateAsn1Dto>(
+            {
+                url: '/v1/certificates/{uuid}/asn1'.replace('{uuid}', encodeURI(uuid)),
                 method: 'GET',
             },
             opts?.responseOpts,

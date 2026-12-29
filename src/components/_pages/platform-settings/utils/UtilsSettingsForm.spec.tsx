@@ -132,14 +132,14 @@ test.describe('UtilsSettingsForm - CBOM sync tunables', () => {
         });
     });
 
-    test('a failing Utils Service health probe warns without blocking a save of the tunables', async ({ mount, page }) => {
+    test('a failing CBOM Repository health probe warns without blocking a save of the tunables', async ({ mount, page }) => {
         await mount(
             <UtilsSettingsFormTestWrapper
                 preloadedState={{
                     settings: {
                         ...seededSettings.settings,
                         platformSettings: {
-                            utils: { ...seededSettings.settings.platformSettings.utils, utilsServiceUrl: 'http://127.0.0.1:9' },
+                            utils: { ...seededSettings.settings.platformSettings.utils, cbomRepositoryUrl: 'http://127.0.0.1:9' },
                         },
                     },
                 }}
@@ -148,10 +148,9 @@ test.describe('UtilsSettingsForm - CBOM sync tunables', () => {
 
         // Chromium refuses port 9 as a restricted port, so the probe fails offline and deterministically; the warning
         // shows on the stored URL, untouched, and the field is described by it.
-        const warning = page.getByTestId('utils-service-health-warning');
-        const message = 'Ensure that entered Utils Service URL is reachable. Health check failed.';
-        await expect(warning).toHaveText(message);
-        await expect(page.locator('#utilsServiceUrl')).toHaveAttribute('aria-describedby', 'utils-service-health-warning');
+        const warning = page.getByTestId('cbom-repository-health-warning');
+        await expect(warning).toHaveText(CBOM_REPOSITORY_HEALTH_WARNING_MESSAGE);
+        await expect(page.locator('#cbomRepositoryUrl')).toHaveAttribute('aria-describedby', 'cbom-repository-health-warning');
 
         const overlap = page.locator('#cbomSyncOverlapSeconds');
         await overlap.click();
@@ -159,11 +158,11 @@ test.describe('UtilsSettingsForm - CBOM sync tunables', () => {
         await expect(page.getByRole('button', { name: 'Save' })).toBeEnabled();
 
         // A retyped URL drops the previous verdict at once; the new one arrives after its own probe.
-        const url = page.locator('#utilsServiceUrl');
+        const url = page.locator('#cbomRepositoryUrl');
         await url.click();
         await url.fill('http://127.0.0.1:9/other');
         await expect(warning).toHaveText('');
-        await expect(warning).toHaveText(message);
+        await expect(warning).toHaveText(CBOM_REPOSITORY_HEALTH_WARNING_MESSAGE);
     });
 
     test('the read view describes an unset tunable as the platform default and a count of one in the singular', () => {
@@ -174,6 +173,47 @@ test.describe('UtilsSettingsForm - CBOM sync tunables', () => {
         expect(parseOptionalInteger('')).toBeUndefined();
         expect(parseOptionalInteger('0')).toBe(0);
         expect(parseOptionalInteger('120')).toBe(120);
+    });
+});
+
+// An older Core can still answer with the URL of the retired Utils Service.
+const settingsWithUtilsServiceUrl = {
+    settings: {
+        ...seededSettings.settings,
+        platformSettings: {
+            utils: { ...seededSettings.settings.platformSettings.utils, utilsServiceUrl: 'https://utils.example.com' },
+        },
+    },
+};
+
+test.describe('UtilsSettingsForm - Utils Service', () => {
+    test('offers no Utils Service URL field', async ({ mount, page }) => {
+        await mount(<UtilsSettingsFormTestWrapper preloadedState={settingsWithUtilsServiceUrl} />);
+
+        await expect(page.getByLabel('CBOM Repository URL')).toBeVisible();
+        await expect(page.getByLabel('Utils Service URL')).toHaveCount(0);
+    });
+
+    test('sends no Utils Service URL, and leaves out an emptied CBOM Repository URL', async ({ mount, page }) => {
+        const requests: SettingsPlatformUpdateModel[] = [];
+        await mount(
+            <UtilsSettingsFormTestWrapper preloadedState={settingsWithUtilsServiceUrl} onUpdate={(request) => requests.push(request)} />,
+        );
+
+        const url = page.locator('#cbomRepositoryUrl');
+        await url.click();
+        await url.fill('');
+        await page.getByRole('button', { name: 'Save' }).click();
+
+        await expect.poll(() => requests.length).toBe(1);
+        expect(JSON.parse(JSON.stringify(requests[0]))).toStrictEqual({
+            utils: {
+                cbomSyncOverlapSeconds: 60,
+                cbomSyncSkippedRetryRuns: 3,
+                cbomSyncMaxIngestDocuments: 50,
+                cbomSyncSkipRetentionDays: 90,
+            },
+        });
     });
 });
 

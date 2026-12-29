@@ -115,7 +115,7 @@ export default defineConfig(async ({ mode }) => {
             ],
         },
         optimizeDeps: {
-            include: ['@ilm/openapi-types', '@ilm/openapi-types/utils'],
+            include: ['@ilm/openapi-types'],
         },
         css: {
             preprocessorOptions: {

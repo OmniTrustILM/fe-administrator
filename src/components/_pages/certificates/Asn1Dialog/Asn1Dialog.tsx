@@ -1,113 +1,70 @@
-import Spinner from 'components/Spinner';
-import { actions as utilsActuatorActions, selectors as utilsActuatorSelectors } from 'ducks/utilsActuator';
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import Button from 'components/Button';
-import { transformParseCertificateResponseDtoToAsn1String } from 'ducks/transform/utilsCertificate';
-import { actions as utilsCertificateActions, selectors as utilsCertificateSelectors } from '../../../../ducks/utilsCertificate';
-import {
-    actions as utilsCertificateRequestActions,
-    selectors as utilsCertificateRequestSelectors,
-} from '../../../../ducks/utilsCertificateRequest';
-
-import { transformParseRequestResponseDtoToCertificateResponseDetailModelToAsn1String } from 'ducks/transform/utilsCertificateRequest';
-import { ParseCertificateRequestDtoParseTypeEnum, ParseRequestRequestDtoParseTypeEnum } from 'types/openapi/utils';
+import Spinner from 'components/Spinner';
+import Asn1Tree from 'components/_pages/certificates/Asn1Dialog/Asn1Tree';
+import { actions as certificateActions, selectors as certificateSelectors } from 'ducks/certificates';
 import { actions as userInterfaceActions } from 'ducks/user-interface';
+import type { CertificateAsn1Dto } from 'types/openapi';
 
-type Props = {
-    content: string;
+type Props = Readonly<{
+    certificateUuid: string;
     isCSR?: boolean;
-};
+}>;
 
-export default function Asn1Dialog({ content, isCSR }: Readonly<Props>) {
+// The modal content travels in an action, so it reads the structure from the store instead of holding it.
+function Asn1Content({ certificateUuid, field }: Readonly<{ certificateUuid: string; field: keyof CertificateAsn1Dto }>) {
+    const answer = useSelector(certificateSelectors.certificateAsn1);
+    const root = answer?.uuid === certificateUuid ? answer.asn1[field] : undefined;
+    return root ? <Asn1Tree root={root} /> : null;
+}
+
+export default function Asn1Dialog({ certificateUuid, isCSR }: Props) {
     const dispatch = useDispatch();
-    const parsedCertificate = useSelector(utilsCertificateSelectors.parsedCertificate);
-    const parsedCertificateRequest = useSelector(utilsCertificateRequestSelectors.parsedCertificateRequest);
-    const isFetchingCSRDetails = useSelector(utilsCertificateRequestSelectors.isFetchingDetail);
-    const isFetchingDetail = useSelector(utilsCertificateSelectors.isFetchingDetail);
+    const answer = useSelector(certificateSelectors.certificateAsn1);
+    const isFetching = useSelector(certificateSelectors.isFetchingAsn1);
+    const field = isCSR ? 'certificateRequest' : 'certificate';
+    // How far this dialog got with its own click; the store is shared with the other dialog.
+    const phase = useRef<'reading' | 'shown'>(undefined);
 
-    const health = useSelector(utilsActuatorSelectors.health);
-
-    const resetParsedData = useCallback(() => {
-        dispatch(utilsCertificateActions.reset());
-        dispatch(utilsCertificateRequestActions.reset());
+    const release = useCallback(() => {
+        if (!phase.current) return;
+        if (phase.current === 'shown') dispatch(userInterfaceActions.hideGlobalModal());
+        phase.current = undefined;
+        dispatch(certificateActions.clearCertificateAsn1());
     }, [dispatch]);
 
-    const onClose = useCallback(() => {
-        resetParsedData();
-        dispatch(userInterfaceActions.hideGlobalModal());
-    }, [resetParsedData, dispatch]);
+    // biome-ignore lint/correctness/useExhaustiveDependencies: another certificate must release what was opened for this one
+    useEffect(() => release, [certificateUuid, release]);
 
     useEffect(() => {
-        resetParsedData();
-    }, [resetParsedData]);
-
-    useEffect(() => {
-        if (!health) {
-            dispatch(utilsActuatorActions.health());
+        if (phase.current !== 'reading' || isFetching) return;
+        if (answer?.uuid !== certificateUuid || !answer.asn1[field]) {
+            release();
+            return;
         }
-    }, [dispatch, health]);
-
-    useEffect(() => {
-        if (parsedCertificate && !isCSR) {
-            const asn1String = transformParseCertificateResponseDtoToAsn1String(parsedCertificate);
-            if (asn1String) {
-                dispatch(
-                    userInterfaceActions.showGlobalModal({
-                        isOpen: true,
-                        size: 'xl',
-                        title: 'ASN.1 Structure',
-                        content: <pre className="text-sm whitespace-pre-wrap break-all text-content">{asn1String}</pre>,
-                        showCloseButton: true,
-                        cancelButtonCallback: onClose,
-                    }),
-                );
-            }
-        }
-    }, [parsedCertificate, isCSR, dispatch, onClose]);
-
-    useEffect(() => {
-        if (parsedCertificateRequest && isCSR) {
-            const asn1String = transformParseRequestResponseDtoToCertificateResponseDetailModelToAsn1String(parsedCertificateRequest);
-            if (asn1String) {
-                dispatch(
-                    userInterfaceActions.showGlobalModal({
-                        isOpen: true,
-                        size: 'xl',
-                        title: 'ASN.1 Structure',
-                        content: <pre className="text-sm whitespace-pre-wrap break-all text-content">{asn1String}</pre>,
-                        showCloseButton: true,
-                        cancelButtonCallback: onClose,
-                    }),
-                );
-            }
-        }
-    }, [parsedCertificateRequest, isCSR, dispatch, onClose]);
+        phase.current = 'shown';
+        dispatch(
+            userInterfaceActions.showGlobalModal({
+                isOpen: true,
+                size: 'xl',
+                title: 'ASN.1 Structure',
+                content: <Asn1Content certificateUuid={certificateUuid} field={field} />,
+                showCloseButton: true,
+                cancelButtonCallback: release,
+            }),
+        );
+    }, [answer, isFetching, certificateUuid, field, dispatch, release]);
 
     return (
         <>
-            <Spinner active={isFetchingDetail || isFetchingCSRDetails} />
+            <Spinner active={isFetching} />
             <Button
                 variant="transparent"
-                disabled={!health || isFetchingDetail || isFetchingCSRDetails}
+                disabled={isFetching}
                 onClick={() => {
-                    if (content && health) {
-                        if (isCSR) {
-                            dispatch(
-                                utilsCertificateRequestActions.parseCertificateRequest({
-                                    content,
-                                    requestParseType: ParseRequestRequestDtoParseTypeEnum.Asn1,
-                                }),
-                            );
-                        } else {
-                            dispatch(
-                                utilsCertificateActions.parseCertificate({
-                                    certificate: content,
-                                    parseType: ParseCertificateRequestDtoParseTypeEnum.Asn1,
-                                }),
-                            );
-                        }
-                    }
+                    phase.current = 'reading';
+                    dispatch(certificateActions.getCertificateAsn1({ uuid: certificateUuid }));
                 }}
                 title="Show ASN.1 Structure"
                 className="text-brand !p-0 hover:bg-transparent"

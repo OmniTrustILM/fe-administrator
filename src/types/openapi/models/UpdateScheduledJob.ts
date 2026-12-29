@@ -16,9 +16,9 @@
  */
 export interface UpdateScheduledJob {
     /**
-     * Cron expression for job schedule
+     * Quartz cron expression for the job schedule: six or seven fields, starting with seconds
      * @type {string}
      * @memberof UpdateScheduledJob
      */
-    cronExpression?: string;
+    cronExpression: string;
 }

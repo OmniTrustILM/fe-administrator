@@ -60,6 +60,7 @@ export interface CryptographicAssetDto {
      */
     quarantined: boolean;
     /**
+     * One authorized CBOM revision and its supporting evidence, when filtered by application, producer host, observed service or port
      * @type {CryptographicAssetSourceMatchDto}
      * @memberof CryptographicAssetDto
      */

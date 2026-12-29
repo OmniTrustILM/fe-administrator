@@ -16,12 +16,6 @@
  */
 export interface UtilsSettingsDto {
     /**
-     * URL of the Util Service
-     * @type {string}
-     * @memberof UtilsSettingsDto
-     */
-    utilsServiceUrl?: string;
-    /**
      * URL of the CBOM Repository
      * @type {string}
      * @memberof UtilsSettingsDto

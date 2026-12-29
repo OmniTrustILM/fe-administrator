@@ -4,8 +4,9 @@ import { AttributeContentType } from 'types/openapi';
 
 export const MASKED = '<masked>';
 
-/** The payload fields that hold a passphrase, a password, a client or shared secret, a key container or a secret's content. */
+/** The payload fields that hold a passphrase, a password, a client or shared secret, a key container, a secret's content or an ASN.1 structure. */
 const SECRET_FIELDS = new Set([
+    'asn1',
     'passphrase',
     'passphraseConfirmation',
     'inputPassphrase',
@@ -22,9 +23,9 @@ const SECRET_CONTENT_TYPES = new Set<unknown>([AttributeContentType.Secret, Attr
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
     typeof value === 'object' && value !== null && Object.getPrototypeOf(value) === Object.prototype;
 
-const CERTIFICATE_CONTENT_FIELDS = new Set(['certificate', 'certificateContent']);
+const CERTIFICATE_CONTENT_FIELDS = new Set(['certificate', 'certificateContent', 'certificateData', 'certificateRequest', 'request']);
 
-// A certificate upload sends the file it read as a string, which a certificate object in a response is not.
+// A string is the content of a certificate or of its request; an object under the same name is neither.
 const isCertificateContent = (object: Record<string, unknown>, key: string) =>
     CERTIFICATE_CONTENT_FIELDS.has(key) && typeof object[key] === 'string';
 
@@ -42,9 +43,9 @@ function mask(value: unknown): unknown {
 
 /**
  * An action as Redux DevTools shows it. Wherever they are in its payload, passphrases, passwords, client and shared
- * secrets, files, an uploaded certificate's content and a secret's content are masked, and so is the content of a
- * secret or a file attribute, such as a provider PIN or key material, whose other fields are kept. The request body of
- * an error is masked too, since it carries them.
+ * secrets, files, a certificate's or a certificate request's content and ASN.1 structure and a secret's content are masked,
+ * and so is the content of a secret or a file attribute, such as a provider PIN or key material, whose other fields are
+ * kept. The request body of an error is masked too, since it carries them.
  */
 export function sanitizeAction<A extends Action>(action: A): A {
     return 'payload' in action ? { ...action, payload: mask(action.payload) } : action;

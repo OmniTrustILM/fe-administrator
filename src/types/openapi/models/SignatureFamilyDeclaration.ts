@@ -10,7 +10,7 @@
  * Do not edit the class manually.
  */
 
-import type { DocumentTransferMode, SignatureAlgorithm, SignatureLevelDeclaration } from './';
+import type { DigestAlgorithm, DocumentTransferMode, SignatureAlgorithm, SignatureLevelDeclaration } from './';
 
 /**
  * Signature family a formatting connector serves
@@ -54,4 +54,16 @@ export interface SignatureFamilyDeclaration {
      * @memberof SignatureFamilyDeclaration
      */
     signatureAlgorithms?: Array<SignatureAlgorithm>;
+    /**
+     * Supported signature algorithms for timestamp tokens which the family embeds. Absent when the family leaves them unspecified.
+     * @type {Array<SignatureAlgorithm>}
+     * @memberof SignatureFamilyDeclaration
+     */
+    timestampSignatureAlgorithms?: Array<SignatureAlgorithm>;
+    /**
+     * Digest algorithms the family uses for timestamp imprints. The family must list exactly the digests it may use, as a timestamp source must accept each of them. Absent when the family leaves them unspecified.
+     * @type {Array<DigestAlgorithm>}
+     * @memberof SignatureFamilyDeclaration
+     */
+    timestampImprintDigestAlgorithms?: Array<DigestAlgorithm>;
 }

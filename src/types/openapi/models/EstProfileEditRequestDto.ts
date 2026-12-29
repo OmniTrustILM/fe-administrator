@@ -96,19 +96,19 @@ export interface EstProfileEditRequestDto {
      */
     keyRecoveryKeyAttributes?: Array<RequestAttribute>;
     /**
-     * Seconds that enroll and reenroll wait for the certificate before answering 202. 0 answers at once. The wait holds the HTTP request, so it must stay below the timeout of the gateway in front of the platform
+     * Seconds that enroll and reenroll wait for the certificate before answering 202, at most 300. 0 answers at once. The wait holds the HTTP request, so it must stay below the timeout of the gateway in front of the platform
      * @type {number}
      * @memberof EstProfileEditRequestDto
      */
     issueWaitTimeout?: number;
     /**
-     * Seconds a client is told to wait, as Retry-After, before it asks again after a 202
+     * Seconds a client is told to wait, as Retry-After, before it asks again after a 202, at most 86400 (one day)
      * @type {number}
      * @memberof EstProfileEditRequestDto
      */
     retryAfter?: number;
     /**
-     * Seconds that /serverkeygen waits for the certificate before answering that it could not be issued in time. The wait holds the HTTP request, so it must stay below the timeout of the gateway in front of the platform
+     * Seconds that /serverkeygen waits for the certificate before answering that it could not be issued in time, at most 300. The wait holds the HTTP request, so it must stay below the timeout of the gateway in front of the platform
      * @type {number}
      * @memberof EstProfileEditRequestDto
      */

@@ -28,7 +28,7 @@ export interface CertificateRenewalInfoSettingsUpdateDto {
      */
     refreshMaxInterval: number;
     /**
-     * Delay in seconds between refreshes when the CA gives no retry-after
+     * Delay in seconds between refreshes when the CA suggests no retry interval
      * @type {number}
      * @memberof CertificateRenewalInfoSettingsUpdateDto
      */
@@ -40,7 +40,7 @@ export interface CertificateRenewalInfoSettingsUpdateDto {
      */
     refreshBatchSize: number;
     /**
-     * Delay in seconds before certificates the CA answered unknown or notSupported for are checked again
+     * Delay in seconds before Core checks again a certificate for which the CA answered `unknown` or `notSupported`
      * @type {number}
      * @memberof CertificateRenewalInfoSettingsUpdateDto
      */

@@ -27,8 +27,7 @@ npx playwright test -c playwright-ct.config.ts src/components/MyComponent.spec.t
   API and dispatches one of the other two. Slices combine in `src/ducks/reducers.ts`; `AppState` and
   the combined epic come from `src/ducks/index.ts`.
 - **API:** `src/api.ts` instantiates the OpenAPI-generated clients. The base URL is
-  `window.__ENV__.API_URL`, defaulting to `/api`; the "utils" backend client is configured by
-  `updateBackendUtilsClients()`. `src/types/openapi/` is generated: never edit it by hand.
+  `window.__ENV__.API_URL`, defaulting to `/api`. `src/types/openapi/` is generated: never edit it by hand.
 - **Routing:** `HashRouter`, every route in `src/components/AppRouter.tsx`. Pages live in
   `src/components/_pages/` as list/detail/form.
 - **Imports:** use the Vite aliases `components/`, `ducks/`, `types/`, `utils/` (each under `src/`),

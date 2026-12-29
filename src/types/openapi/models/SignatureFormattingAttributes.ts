@@ -25,7 +25,7 @@ export interface SignatureFormattingAttributes {
      */
     signingProfileAttributes: Array<BaseAttributeDto>;
     /**
-     * Definitions of the data attributes a signing request may override where the Signing Profile allows it; `properties.group` names each attribute\'s permission group
+     * Definitions of the data attributes a signing request may override when the Signing Profile\'s `allowedSigningRequestAttributes` names the attribute or its permission group from `properties.group`
      * @type {Array<BaseAttributeDto>}
      * @memberof SignatureFormattingAttributes
      */

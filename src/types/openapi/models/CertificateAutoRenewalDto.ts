@@ -24,7 +24,7 @@ export interface CertificateAutoRenewalDto {
      */
     mode: AutoRenewalMode;
     /**
-     * Reason the certificate cannot be renewed automatically; present when the mode is none
+     * Reason the certificate cannot be renewed automatically. Present only when `mode` is `none`.
      * @type {string}
      * @memberof CertificateAutoRenewalDto
      */

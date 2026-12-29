@@ -6,6 +6,13 @@ import { AttributeContentType, AttributeType, CertificateRegistrationState, Cert
 import { signatureAlgorithmAttributeUuid } from 'utils/attributes/signatureAlgorithm';
 import { expect, test } from '../../../../../playwright/ct-test';
 import { CertificateRekeyDialogTestWrapper } from './CertificateRekeyDialogTestWrapper';
+import {
+    csrInspection,
+    holdClock,
+    passInspectionDelay,
+    UNREADABLE_REQUEST,
+    uploadedCsr,
+} from 'components/_pages/test-utils/requestPreview';
 
 const renewDescriptor: AttributeDescriptorModel = {
     type: AttributeType.Data,
@@ -37,16 +44,16 @@ const withRenewAndSignatureSchemas = {
     cryptographicOperations: { signatureAttributeDescriptors: [signatureDescriptor], altSignatureAttributeDescriptors: [] },
 };
 
-const loadedRegisterSchemaState = { certificates: { ...testInitialState.certificates, registerAttributes: { 'ra-profile-uuid': [] } } };
-
 const dispatched = async (page: Page): Promise<{ type: string; payload?: unknown }[]> =>
     JSON.parse((await page.getByTestId('dispatched').textContent()) ?? '[]');
 
-const chooseExternalCsr = async (page: Page) => {
+const chooseExternalCsr = async (page: Page, content = 'csr-content') => {
     await page.getByTestId('select-uploadCsr-trigger').click();
     await page.getByRole('option', { name: 'External' }).click();
-    await page.locator('textarea').fill('csr-content');
+    await page.locator('textarea').fill(content);
 };
+
+const inspections = async (page: Page) => (await dispatched(page)).filter((action) => action.type === 'inspections/inspectFile').length;
 
 const chooseNewKey = async (page: Page) => {
     await page.getByTestId('select-uploadCsr-trigger').click();
@@ -203,7 +210,7 @@ test.describe('CertificateRekeyDialog — signature attributes', () => {
 
 const rekeyRequest = async (page: Page) =>
     (await dispatched(page)).find((a) => a.type === 'certificates/rekeyCertificate') as
-        | { type: string; payload?: { rekey?: { authorizationSecret?: string } } }
+        | { type: string; payload?: { rekey?: { authorizationSecret?: string; keyUuid?: string; request?: string } } }
         | undefined;
 
 test.describe('CertificateRekeyDialog — challenge', () => {
@@ -544,7 +551,7 @@ test.describe('CertificateRekeyDialog — a CVC', () => {
             .locator('input[type="file"]')
             .setInputFiles({ name: 'rekey.cvreq', mimeType: 'application/octet-stream', buffer: requestBytes });
         await expect(page.getByTestId('progress-button')).toBeEnabled();
-        const resets = async () => (await dispatched(page)).filter((action) => action.type === 'utilsCertificateRequest/reset').length;
+        const resets = async () => (await dispatched(page)).filter((action) => action.type === 'inspections/resetInspection').length;
         const resetsBefore = await resets();
 
         await page.getByLabel('File content').fill('');
@@ -576,50 +583,147 @@ test.describe('CertificateRekeyDialog — a CVC', () => {
     });
 
     test('asks for no preview of a CV request', async ({ mount, page }) => {
-        await mount(
-            <CertificateRekeyDialogTestWrapper
-                certificate={cvcCertificate}
-                preloadedState={{ ...loadedRegisterSchemaState, utilsActuator: { health: {} } } as never}
-            />,
-        );
+        await holdClock(page);
+        await mount(<CertificateRekeyDialogTestWrapper certificate={cvcCertificate} />);
         await page
             .locator('input[type="file"]')
             .setInputFiles({ name: 'rekey.cvreq', mimeType: 'application/octet-stream', buffer: requestBytes });
         await expect(page.getByTestId('progress-button')).toBeEnabled();
+        await passInspectionDelay(page);
 
-        expect((await dispatched(page)).filter((a) => a.type === 'utilsCertificateRequest/parseCertificateRequest')).toHaveLength(0);
+        expect(await inspections(page)).toBe(0);
     });
 });
 
 test.describe('CertificateRekeyDialog — an X.509 request', () => {
     test('asks for a preview of an uploaded CSR', async ({ mount, page }) => {
-        await mount(
-            <CertificateRekeyDialogTestWrapper preloadedState={{ ...loadedRegisterSchemaState, utilsActuator: { health: {} } } as never} />,
-        );
+        await holdClock(page);
+        await mount(<CertificateRekeyDialogTestWrapper inspection={csrInspection} />);
 
-        await chooseExternalCsr(page);
+        await chooseExternalCsr(page, uploadedCsr);
+        await passInspectionDelay(page);
 
-        const parses = async () =>
-            (await dispatched(page)).filter((a) => a.type === 'utilsCertificateRequest/parseCertificateRequest').length;
-        await expect(async () => {
-            expect(await parses()).toBe(1);
-        }).toPass();
+        expect(await inspections(page)).toBe(1);
+        await page.getByTestId('simulate-inspection-answer').click();
+        await expect(page.getByRole('cell', { name: 'CN=uploaded.example' })).toBeVisible();
     });
 
     test('asks for no preview of a pasted CSR of only whitespace', async ({ mount, page }) => {
-        await mount(
-            <CertificateRekeyDialogTestWrapper preloadedState={{ ...loadedRegisterSchemaState, utilsActuator: { health: {} } } as never} />,
-        );
-        await chooseExternalCsr(page);
-        const parses = async () =>
-            (await dispatched(page)).filter((a) => a.type === 'utilsCertificateRequest/parseCertificateRequest').length;
-        await expect.poll(parses).toBe(1);
-        const resets = async () => (await dispatched(page)).filter((a) => a.type === 'utilsCertificateRequest/reset').length;
+        await holdClock(page);
+        await mount(<CertificateRekeyDialogTestWrapper inspection={csrInspection} />);
+        await chooseExternalCsr(page, uploadedCsr);
+        await passInspectionDelay(page);
+        expect(await inspections(page)).toBe(1);
+        await page.getByTestId('simulate-inspection-answer').click();
+        await expect(page.getByRole('cell', { name: 'CN=uploaded.example' })).toBeVisible();
+        const resets = async () => (await dispatched(page)).filter((a) => a.type === 'inspections/resetInspection').length;
         const resetsBefore = await resets();
 
         await page.locator('textarea').fill('  \n  ');
+        await passInspectionDelay(page);
 
+        await expect(page.getByRole('cell')).toHaveCount(0);
         await expect.poll(resets).toBeGreaterThan(resetsBefore);
-        expect(await parses()).toBe(1);
+        expect(await inspections(page)).toBe(1);
+    });
+
+    test('drops the preview on a switch to Register and back', async ({ mount, page }) => {
+        await holdClock(page);
+        await mount(<CertificateRekeyDialogTestWrapper inspection={csrInspection} />);
+        await chooseExternalCsr(page, uploadedCsr);
+        await passInspectionDelay(page);
+        await page.getByTestId('simulate-inspection-answer').click();
+        await expect(page.getByRole('cell', { name: 'CN=uploaded.example' })).toBeVisible();
+
+        await switchToRegister(page);
+        await switchToRegister(page);
+        await page.getByTestId('select-uploadCsr-trigger').click();
+        await page.getByRole('option', { name: 'External' }).click();
+        await passInspectionDelay(page);
+
+        await expect(page.locator('textarea')).toHaveValue('');
+        await expect(page.getByRole('cell', { name: 'CN=uploaded.example' })).toHaveCount(0);
+        expect(await inspections(page)).toBe(1);
+    });
+
+    const chooseKeySource = async (page: Page, name: 'External' | 'Existing Key') => {
+        await page.getByTestId('select-uploadCsr-trigger').click();
+        await page.getByRole('option', { name }).click();
+    };
+
+    test('drops the preview once the Key Source leaves External', async ({ mount, page }) => {
+        await holdClock(page);
+        await mount(<CertificateRekeyDialogTestWrapper inspection={csrInspection} />);
+        await chooseExternalCsr(page, uploadedCsr);
+        await passInspectionDelay(page);
+        await page.getByTestId('simulate-inspection-answer').click();
+        await expect(page.getByRole('cell', { name: 'CN=uploaded.example' })).toBeVisible();
+
+        await chooseKeySource(page, 'Existing Key');
+        await chooseKeySource(page, 'External');
+        await passInspectionDelay(page);
+
+        await expect(page.locator('textarea')).toHaveValue('');
+        await expect(page.getByRole('cell', { name: 'CN=uploaded.example' })).toHaveCount(0);
+        await expect(page.getByTestId('progress-button')).toBeDisabled();
+        expect(await inspections(page)).toBe(1);
+    });
+
+    test('drops the preview error once the Key Source leaves External', async ({ mount, page }) => {
+        await holdClock(page);
+        await mount(<CertificateRekeyDialogTestWrapper />);
+        await chooseExternalCsr(page, uploadedCsr);
+        await passInspectionDelay(page);
+        await page.getByTestId('simulate-inspection-refusal').click();
+        await expect(page.getByText(UNREADABLE_REQUEST)).toBeVisible();
+
+        await chooseKeySource(page, 'Existing Key');
+        await chooseKeySource(page, 'External');
+        await passInspectionDelay(page);
+
+        await expect(page.getByText(UNREADABLE_REQUEST)).toHaveCount(0);
+        await expect(page.locator('textarea')).not.toHaveAttribute('aria-invalid', 'true');
+    });
+
+    test('rekeys with a chosen key without the request that was left behind', async ({ mount, page }) => {
+        const { tokenprofiles, cryptographicKeys } = withRenewAndSignatureSchemas;
+        await mount(<CertificateRekeyDialogTestWrapper preloadedState={{ tokenprofiles, cryptographicKeys } as never} />);
+        await chooseExternalCsr(page);
+
+        await chooseNewKey(page);
+        await page.getByTestId('progress-button').click();
+
+        await expect.poll(() => rekeyRequest(page)).toBeTruthy();
+        const rekey = (await rekeyRequest(page))?.payload?.rekey;
+        expect(rekey?.keyUuid).toBe('new-key-uuid');
+        expect(rekey?.request).toBeUndefined();
+    });
+
+    test('shows an unreadable CSR at the field and still sends it unchanged', async ({ mount, page }) => {
+        await holdClock(page);
+        await mount(<CertificateRekeyDialogTestWrapper />);
+        await chooseExternalCsr(page, uploadedCsr);
+        await passInspectionDelay(page);
+        await page.getByTestId('simulate-inspection-refusal').click();
+
+        await expect(page.getByText(UNREADABLE_REQUEST)).toBeVisible();
+        await expect(page.locator('textarea')).toHaveAttribute('aria-invalid', 'true');
+        await page.getByTestId('progress-button').click();
+        await expect.poll(() => rekeyRequest(page)).toBeTruthy();
+        expect(await rekeyRequest(page)).toMatchObject({ payload: { rekey: { request: btoa(uploadedCsr) } } });
+    });
+
+    test('shows no preview and no error to a user who may not inspect, who can still rekey', async ({ mount, page }) => {
+        await holdClock(page);
+        await mount(<CertificateRekeyDialogTestWrapper granted={[]} />);
+        await chooseExternalCsr(page, uploadedCsr);
+        await passInspectionDelay(page);
+
+        expect(await inspections(page)).toBe(0);
+        await expect(page.getByRole('cell')).toHaveCount(0);
+        await expect(page.locator('textarea')).not.toHaveAttribute('aria-invalid', 'true');
+        await page.getByTestId('progress-button').click();
+        await expect.poll(() => rekeyRequest(page)).toBeTruthy();
+        expect(await rekeyRequest(page)).toMatchObject({ payload: { rekey: { request: btoa(uploadedCsr) } } });
     });
 });
