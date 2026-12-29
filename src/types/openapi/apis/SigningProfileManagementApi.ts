@@ -22,6 +22,7 @@ import type {
     ErrorMessageDto,
     PaginationResponseDtoSigningProfileListDto,
     PaginationResponseDtoSigningRecordListDto,
+    ProblemDto,
     SearchFieldDataByGroupDto,
     SearchRequestDto,
     SignatureFamilyDeclaration,
@@ -139,7 +140,7 @@ export interface UpdateSigningProfileRequest {
  */
 export class SigningProfileManagementApi extends BaseAPI {
     /**
-     * Enables the native signing API on a content-signing or raw-signing profile that uses ILM-managed signing. Refused with 422 on a timestamping profile and on a profile that uses delegated signing.
+     * Enables the native signing API on a content-signing or raw-signing profile that uses ILM-managed signing. Refused with 422 on a timestamping profile, on a profile that uses delegated signing, and on a raw-signing profile whose signing key signs, or has signed, for a content-signing or timestamping profile, including through another certificate on the same key.
      * Activate the ILM Native API for Signing Profile
      */
     activateIlmNative({ uuid }: ActivateIlmNativeRequest): Observable<void>;
@@ -212,6 +213,7 @@ export class SigningProfileManagementApi extends BaseAPI {
     }
 
     /**
+     * Disable the selected Signing Profiles one by one, returning a failure for each Signing Profile that cannot be disabled.
      * Disable multiple Signing Profiles
      */
     bulkDisableSigningProfiles({ requestBody }: BulkDisableSigningProfilesRequest): Observable<Array<BulkActionMessageDto>>;
@@ -350,6 +352,7 @@ export class SigningProfileManagementApi extends BaseAPI {
     }
 
     /**
+     * Disable the Signing Profile.
      * Disable Signing Profile
      */
     disableSigningProfile({ uuid }: DisableSigningProfileRequest): Observable<void>;
@@ -500,7 +503,7 @@ export class SigningProfileManagementApi extends BaseAPI {
     }
 
     /**
-     * Returns the formatting attribute descriptors a content-signing Signing Profile can reach, merged by name across operations and split into signing profile attributes and signing request attributes, with the connector\'s default values. A signing request attribute\'s `properties.group` names its permission group, which the Signing Profile\'s `allowedSigningRequestAttributes` may list. Core asks the connector for the descriptors of the given family and merges those of every operation the given level reaches. The connector must serve that family up to that level. The signingProfileUuid parameter is used for authorization only and does not affect the returned descriptors.
+     * Returns the formatting attribute descriptors a content-signing Signing Profile can reach, merged by name across operations and split into signing profile attributes and signing request attributes, with the connector\'s default values. A signing request attribute may name its permission group in the optional `properties.group`. The Signing Profile\'s `allowedSigningRequestAttributes` may list that group, which allows every signing request attribute in it, or the attribute\'s own name, which allows that attribute alone. Core asks the connector for the descriptors of the given family and merges those of every operation the given level reaches. The connector must serve that family up to that level. The signingProfileUuid parameter is used for authorization only and does not affect the returned descriptors.
      * List content-signing attribute descriptors
      */
     listSignatureFormattingConnectorContentSigningAttributes({
@@ -545,7 +548,7 @@ export class SigningProfileManagementApi extends BaseAPI {
     }
 
     /**
-     * Returns the family declarations of the formatting connector, as Core stored them when it last connected or reconnected the connector; the list is empty for a connector serving no content signing. The signingProfileUuid parameter is used for authorization only and does not affect the returned declarations.
+     * Returns the family declarations Core stored when it last connected or reconnected the formatting connector. Core composes a name for a level the connector leaves unnamed. The list is empty for a connector serving no content signing. The signingProfileUuid parameter is used for authorization only and does not affect the returned declarations.
      * List formatting connector declarations
      */
     listSignatureFormattingConnectorDeclarations({

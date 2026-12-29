@@ -1,15 +1,11 @@
 import CertificateAttributes from 'components/CertificateAttributes';
-import { actions as utilsActuatorActions, selectors as utilsActuatorSelectors } from 'ducks/utilsActuator';
 import { useEffect, useState } from 'react';
 import { FormProvider, useForm, useWatch } from 'react-hook-form';
 import { useDispatch, useSelector } from 'react-redux';
 import type { CertificateDetailResponseModel, RaProfileSimplifiedModel } from 'types/certificate';
 import { actions as customAttributesActions, selectors as customAttributesSelectors } from '../../../../ducks/customAttributes';
-import { transformParseCertificateResponseDtoToCertificateResponseDetailModel } from '../../../../ducks/transform/utilsCertificate';
-import { actions as utilsCertificateActions, selectors as utilsCertificateSelectors } from '../../../../ducks/utilsCertificate';
 import type { AttributeRequestModel } from '../../../../types/attributes';
-import { Resource } from '../../../../types/openapi';
-import { ParseCertificateRequestDtoParseTypeEnum } from '../../../../types/openapi/utils';
+import { InspectedEntryKind, Resource } from 'types/openapi';
 import { collectFormAttributes } from '../../../../utils/attributes/attributes';
 import AttributeEditor from '../../../Attributes/AttributeEditor';
 import FileUpload from '../../../Input/FileUpload/FileUpload';
@@ -17,6 +13,7 @@ import TabLayout from '../../../Layout/TabLayout';
 import ProgressButton from '../../../ProgressButton';
 import Button from 'components/Button';
 import Container from 'components/Container';
+import { useUploadPreview } from 'utils/useUploadPreview';
 import OperationAttributesEditor from '../OperationAttributesEditor';
 import { useOperationAttributes } from '../OperationAttributesEditor/useOperationAttributes';
 
@@ -45,26 +42,16 @@ export default function CertificateUploadDialog({
     const dispatch = useDispatch();
     const identify = useOperationAttributes('identify', identifyRaProfile?.uuid, identifyRaProfile?.authorityInstanceUuid);
 
-    const [certificate, setCertificate] = useState<CertificateDetailResponseModel | undefined>();
+    const { preview, error, load, clear } = useUploadPreview(InspectedEntryKind.Certificate);
     const [fileContent, setFileContent] = useState('');
 
     const secondaryResourceCustomAttributes = useSelector(customAttributesSelectors.secondaryResourceCustomAttributes);
-    const parsedCertificate = useSelector(utilsCertificateSelectors.parsedCertificate);
-    const health = useSelector(utilsActuatorSelectors.health);
 
     useEffect(() => {
         if (showCustomAttributes) {
             dispatch(customAttributesActions.listSecondaryResourceCustomAttributes(Resource.Certificates));
         }
-        dispatch(utilsCertificateActions.reset());
-        dispatch(utilsActuatorActions.health());
     }, [dispatch, showCustomAttributes]);
-
-    useEffect(() => {
-        setCertificate(
-            parsedCertificate ? transformParseCertificateResponseDtoToCertificateResponseDetailModel(parsedCertificate) : undefined,
-        );
-    }, [parsedCertificate]);
 
     const methods = useForm({
         mode: 'onTouched',
@@ -81,7 +68,7 @@ export default function CertificateUploadDialog({
                 ? collectFormAttributes('customUploadCertificate', secondaryResourceCustomAttributes, allFormValues)
                 : [],
             identifyAttributes: identify.collect(allFormValues),
-            certificate: certificate,
+            certificate: preview,
         });
     };
 
@@ -106,20 +93,19 @@ export default function CertificateUploadDialog({
                     <FileUpload
                         editable
                         fileType={'certificate'}
+                        error={error}
+                        // The content being replaced must be neither shown nor uploadable.
+                        onContentChange={() => {
+                            setFileContent('');
+                            clear();
+                        }}
                         onFileContentLoaded={(fileContent) => {
                             setFileContent(fileContent);
-                            if (health) {
-                                dispatch(
-                                    utilsCertificateActions.parseCertificate({
-                                        certificate: fileContent,
-                                        parseType: ParseCertificateRequestDtoParseTypeEnum.Basic,
-                                    }),
-                                );
-                            }
+                            load(fileContent);
                         }}
                     />
 
-                    {certificate && <CertificateAttributes certificate={certificate} />}
+                    {preview && <CertificateAttributes certificate={preview} />}
 
                     {attributeTabs.length > 0 && <TabLayout noBorder tabs={attributeTabs} onlyActiveTabContent={false} />}
 

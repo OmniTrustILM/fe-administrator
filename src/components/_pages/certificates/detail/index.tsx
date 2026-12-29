@@ -7,7 +7,6 @@ import Dialog from 'components/Dialog';
 import ProgressButton from 'components/ProgressButton';
 import Spinner from 'components/Spinner';
 import StatusBadge from 'components/StatusBadge';
-import { actions as utilsActuatorActions } from 'ducks/utilsActuator';
 
 import Widget from 'components/Widget';
 import type { WidgetButtonProps } from 'components/WidgetButtons';
@@ -19,7 +18,6 @@ import { actions as locationActions, selectors as locationSelectors } from 'duck
 import { selectors as pagingSelectors } from 'ducks/paging';
 import { selectors as userInterfaceSelectors } from 'ducks/user-interface';
 import type { AppState } from 'ducks';
-import { selectors as settingSelectors } from 'ducks/settings';
 import { EntityType, actions as filterActions, selectors as filterSelectors } from 'ducks/filters';
 
 import {
@@ -403,7 +401,6 @@ export default function CertificateDetail() {
     useEffect(() => {
         transformCertificate();
     }, [transformCertificate]);
-    const settings = useSelector(settingSelectors.platformSettings);
 
     const getFreshRaProfileDetail = useCallback(() => {
         if (!id || !certificate?.raProfile?.authorityInstanceUuid) return;
@@ -419,11 +416,6 @@ export default function CertificateDetail() {
         if (!id) return;
         getFreshRaProfileDetail();
     }, [dispatch, id, certificate, getFreshRaProfileDetail]);
-
-    useEffect(() => {
-        if (!settings?.utils?.utilsServiceUrl) return;
-        dispatch(utilsActuatorActions.health());
-    }, [dispatch, settings]);
 
     const getFreshCertificateHistory = useCallback(() => {
         if (!id) return;

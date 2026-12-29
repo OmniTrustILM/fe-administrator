@@ -14,7 +14,7 @@ describe('settings transforms', () => {
     });
 
     test('transformSettingsUtilsDtoToModel spreads fields from defined input', () => {
-        const dto = { utilsUrl: 'http://utils.example.com' } as any;
+        const dto = { cbomRepositoryUrl: 'http://utils.example.com' } as any;
         const result = transformSettingsUtilsDtoToModel(dto);
         expect(result).toEqual(dto);
         expect(result).not.toBe(dto);
@@ -38,7 +38,7 @@ describe('settings transforms', () => {
         const dto = {
             someField: 'value',
             certificates: { validationEnabled: true },
-            utils: { utilsUrl: 'http://utils.example.com' },
+            utils: { cbomRepositoryUrl: 'http://utils.example.com' },
         } as any;
         const result = transformSettingsPlatformDtoToModel(dto);
         expect(result.certificates).toBeDefined();

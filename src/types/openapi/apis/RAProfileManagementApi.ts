@@ -206,12 +206,12 @@ export interface ListRaProfileRenewCertificateAttributesRequest {
     raProfileUuid: string;
 }
 
-export interface ListRaProfileSupportedCertificateTypesRequest {
+export interface ListRaProfileRevokeCertificateAttributesRequest {
     authorityUuid: string;
     raProfileUuid: string;
 }
 
-export interface ListRaProfileRevokeCertificateAttributesRequest {
+export interface ListRaProfileSupportedCertificateTypesRequest {
     authorityUuid: string;
     raProfileUuid: string;
 }
@@ -1148,6 +1148,35 @@ export class RAProfileManagementApi extends BaseAPI {
     }
 
     /**
+     * Get revocation Attributes
+     */
+    listRaProfileRevokeCertificateAttributes({
+        authorityUuid,
+        raProfileUuid,
+    }: ListRaProfileRevokeCertificateAttributesRequest): Observable<Array<BaseAttributeDto>>;
+    listRaProfileRevokeCertificateAttributes(
+        { authorityUuid, raProfileUuid }: ListRaProfileRevokeCertificateAttributesRequest,
+        opts?: OperationOpts,
+    ): Observable<AjaxResponse<Array<BaseAttributeDto>>>;
+    listRaProfileRevokeCertificateAttributes(
+        { authorityUuid, raProfileUuid }: ListRaProfileRevokeCertificateAttributesRequest,
+        opts?: OperationOpts,
+    ): Observable<Array<BaseAttributeDto> | AjaxResponse<Array<BaseAttributeDto>>> {
+        throwIfNullOrUndefined(authorityUuid, 'authorityUuid', 'listRaProfileRevokeCertificateAttributes');
+        throwIfNullOrUndefined(raProfileUuid, 'raProfileUuid', 'listRaProfileRevokeCertificateAttributes');
+
+        return this.request<Array<BaseAttributeDto>>(
+            {
+                url: '/v1/authorities/{authorityUuid}/raProfiles/{raProfileUuid}/attributes/revoke'
+                    .replace('{authorityUuid}', encodeURI(authorityUuid))
+                    .replace('{raProfileUuid}', encodeURI(raProfileUuid)),
+                method: 'GET',
+            },
+            opts?.responseOpts,
+        );
+    }
+
+    /**
      * Return the certificate types that can be issued through this RA profile, as its certificate authority reports them. An authority that does not report its types issues X.509 only.
      * List supported Certificate types
      */
@@ -1169,35 +1198,6 @@ export class RAProfileManagementApi extends BaseAPI {
         return this.request<Array<SupportedCertificateTypeDto>>(
             {
                 url: '/v1/authorities/{authorityUuid}/raProfiles/{raProfileUuid}/certificateTypes'
-                    .replace('{authorityUuid}', encodeURI(authorityUuid))
-                    .replace('{raProfileUuid}', encodeURI(raProfileUuid)),
-                method: 'GET',
-            },
-            opts?.responseOpts,
-        );
-    }
-
-    /**
-     * Get revocation Attributes
-     */
-    listRaProfileRevokeCertificateAttributes({
-        authorityUuid,
-        raProfileUuid,
-    }: ListRaProfileRevokeCertificateAttributesRequest): Observable<Array<BaseAttributeDto>>;
-    listRaProfileRevokeCertificateAttributes(
-        { authorityUuid, raProfileUuid }: ListRaProfileRevokeCertificateAttributesRequest,
-        opts?: OperationOpts,
-    ): Observable<AjaxResponse<Array<BaseAttributeDto>>>;
-    listRaProfileRevokeCertificateAttributes(
-        { authorityUuid, raProfileUuid }: ListRaProfileRevokeCertificateAttributesRequest,
-        opts?: OperationOpts,
-    ): Observable<Array<BaseAttributeDto> | AjaxResponse<Array<BaseAttributeDto>>> {
-        throwIfNullOrUndefined(authorityUuid, 'authorityUuid', 'listRaProfileRevokeCertificateAttributes');
-        throwIfNullOrUndefined(raProfileUuid, 'raProfileUuid', 'listRaProfileRevokeCertificateAttributes');
-
-        return this.request<Array<BaseAttributeDto>>(
-            {
-                url: '/v1/authorities/{authorityUuid}/raProfiles/{raProfileUuid}/attributes/revoke'
                     .replace('{authorityUuid}', encodeURI(authorityUuid))
                     .replace('{raProfileUuid}', encodeURI(raProfileUuid)),
                 method: 'GET',

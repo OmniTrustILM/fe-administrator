@@ -60,6 +60,7 @@ export interface CbomRevisionEvidenceDto {
      */
     status: CbomRevisionEvidenceStatus;
     /**
+     * Occurrence evidence as reported by the original revision
      * @type {CryptographicAssetEvidenceDto}
      * @memberof CbomRevisionEvidenceDto
      */

@@ -10,7 +10,7 @@
  * Do not edit the class manually.
  */
 
-import type { DiscoveredCertificateDto, DiscoveredKeyDto, KeyAlgorithm, KeyFormat, KeyType, Resource } from './';
+import type { CertificateType, DiscoveredCertificateDto, DiscoveredKeyDto, KeyAlgorithm, KeyFormat, KeyType, Resource } from './';
 
 /**
  * @type DiscoveredItemPayload

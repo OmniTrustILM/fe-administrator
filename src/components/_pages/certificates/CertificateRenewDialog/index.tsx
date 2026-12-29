@@ -4,18 +4,12 @@ import TabLayout from 'components/Layout/TabLayout';
 import Switch from 'components/Switch';
 import TextInput from 'components/TextInput';
 import { actions as certificateActions, selectors as certificateSelectors } from 'ducks/certificates';
-import { actions as utilsActuatorActions, selectors as utilsActuatorSelectors } from 'ducks/utilsActuator';
 import { useEffect, useRef, useState } from 'react';
 import { Controller, type FieldValues, FormProvider, useForm, useWatch } from 'react-hook-form';
 import { useDispatch, useSelector } from 'react-redux';
 import type { AttributeRequestModel } from 'types/attributes';
-import { CertificateRegistrationState, CertificateType } from 'types/openapi';
-import { ParseRequestRequestDtoParseTypeEnum } from 'types/openapi/utils';
-import { transformParseRequestResponseDtoToCertificateResponseDetailModel } from '../../../../ducks/transform/utilsCertificateRequest';
-import {
-    actions as utilsCertificateRequestActions,
-    selectors as utilsCertificateRequestSelectors,
-} from '../../../../ducks/utilsCertificateRequest';
+import { CertificateRegistrationState, CertificateType, InspectedEntryKind } from 'types/openapi';
+import { useUploadPreview } from 'utils/useUploadPreview';
 import type { CertificateDetailResponseModel, CertificateRegistrationRequestModel } from '../../../../types/certificate';
 import CertificateAttributes from '../../../CertificateAttributes';
 import FileUpload from '../../../Input/FileUpload/FileUpload';
@@ -46,10 +40,7 @@ export default function CertificateRenewDialog({ certificate, onCancel, onDone, 
     const [fileContent, setFileContent] = useState<string | undefined>();
     const [uploadCsr, setUploadCsr] = useState(false);
     const [registerSuccessor, setRegisterSuccessor] = useState(false);
-    const [parsedCertificate, setParsedCertificate] = useState<CertificateDetailResponseModel | undefined>();
 
-    const parsedCertificateRequest = useSelector(utilsCertificateRequestSelectors.parsedCertificateRequest);
-    const health = useSelector(utilsActuatorSelectors.health);
     const isRenewing = useSelector(certificateSelectors.isRenewing);
     const renewErrorMessage = useSelector(certificateSelectors.renewErrorMessage);
 
@@ -57,6 +48,13 @@ export default function CertificateRenewDialog({ certificate, onCancel, onDone, 
     const isCvc = certificate.certificateType === CertificateType.Cvc;
     const alwaysShowRequestUpload = isCvc || !allowWithoutFile;
     const showsRequestUpload = alwaysShowRequestUpload || uploadCsr;
+    // The request preview reads PKCS#10 only
+    const { preview, error: previewError, load, clear } = useUploadPreview(InspectedEntryKind.SigningRequest, !isCvc);
+
+    const dropUploadedRequest = () => {
+        setFileContent(undefined);
+        clear();
+    };
 
     const raProfileUuid = certificate.raProfile?.uuid;
     const authorityUuid = certificate.raProfile?.authorityInstanceUuid;
@@ -65,19 +63,6 @@ export default function CertificateRenewDialog({ certificate, onCancel, onDone, 
     // Core verifies the certificate's challenge only while its registration is Active; with none, or a Closed one,
     // the renewal passes without it.
     const hasChallenge = certificate.registration?.state === CertificateRegistrationState.Active;
-
-    useEffect(() => {
-        dispatch(utilsCertificateRequestActions.reset());
-        dispatch(utilsActuatorActions.health());
-    }, [dispatch]);
-
-    useEffect(() => {
-        setParsedCertificate(
-            parsedCertificateRequest
-                ? transformParseRequestResponseDtoToCertificateResponseDetailModel(parsedCertificateRequest)
-                : undefined,
-        );
-    }, [parsedCertificateRequest]);
 
     // Start each session with a clean slate so a stale error from a previous attempt never lingers,
     // and clear it again on unmount.
@@ -112,8 +97,7 @@ export default function CertificateRenewDialog({ certificate, onCancel, onDone, 
         setRegisterSuccessor(checked);
         if (checked) successor.loadSchema();
         setUploadCsr(false);
-        setFileContent(undefined);
-        dispatch(utilsCertificateRequestActions.reset());
+        dropUploadedRequest();
         setValue('authorizationSecret', undefined);
         successor.clearValues();
         clearErrors();
@@ -195,7 +179,15 @@ export default function CertificateRenewDialog({ certificate, onCancel, onDone, 
                             )}
 
                             {allowWithoutFile && !isCvc ? (
-                                <Switch id="uploadCsr" label="Upload new CSR ?" checked={uploadCsr} onChange={setUploadCsr} />
+                                <Switch
+                                    id="uploadCsr"
+                                    label="Upload new CSR ?"
+                                    checked={uploadCsr}
+                                    onChange={(checked) => {
+                                        setUploadCsr(checked);
+                                        if (!checked) dropUploadedRequest();
+                                    }}
+                                />
                             ) : null}
 
                             {showsRequestUpload ? (
@@ -206,30 +198,21 @@ export default function CertificateRenewDialog({ certificate, onCancel, onDone, 
                                         error={
                                             isCvc && fileContent && !isAuthenticatedCvcRequest(fileContent)
                                                 ? notAuthenticatedCvcRequestMessage
-                                                : undefined
+                                                : previewError
                                         }
                                         // The previous request goes with its content, so that only a newly loaded one is submitted.
                                         // A replacement that was begun must be waited for, so it counts as an upload from then on.
                                         onContentChange={() => {
                                             setUploadCsr(true);
-                                            setFileContent(undefined);
-                                            dispatch(utilsCertificateRequestActions.reset());
+                                            dropUploadedRequest();
                                         }}
                                         onFileContentLoaded={(fileContent) => {
                                             setFileContent(isBlankUploadContent(fileContent) ? undefined : fileContent);
-                                            // The request preview parses PKCS#10 only
-                                            if (health && !isCvc && !isBlankUploadContent(fileContent)) {
-                                                dispatch(
-                                                    utilsCertificateRequestActions.parseCertificateRequest({
-                                                        content: fileContent,
-                                                        requestParseType: ParseRequestRequestDtoParseTypeEnum.Basic,
-                                                    }),
-                                                );
-                                            }
+                                            load(fileContent);
                                         }}
                                     />
 
-                                    {parsedCertificate && <CertificateAttributes csr={true} certificate={parsedCertificate} />}
+                                    {preview && <CertificateAttributes csr={true} certificate={preview} />}
                                 </>
                             ) : null}
 

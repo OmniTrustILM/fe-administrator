@@ -63,11 +63,7 @@ import { slice as listScopesSlice } from './list-scopes';
 import { slice as listViewsSlice } from './listViews';
 import { slice as trustedCertificatesSlice } from './trusted-certificates';
 import { slice as usersSlice } from './users';
-import { slice as utilsActuatorSlice } from './utilsActuator';
 import { slice as cbomActuatorSlice } from './cbomActuator';
-import { slice as utilsCertificateSlice } from './utilsCertificate';
-import { slice as utilsCertificateRequestSlice } from './utilsCertificateRequest';
-import { slice as utilsOidSlice } from './utilsOid';
 import { slice as oidsSlice } from './oids';
 import { slice as loginSlice } from './login';
 import { slice as cbomSlice } from './cbom';
@@ -140,10 +136,6 @@ export const reducers = combineReducers({
     [trustedCertificatesSlice.name]: trustedCertificatesSlice.reducer,
     [cryptographicKeySlice.name]: cryptographicKeySlice.reducer,
     [cryptographicOperationsSlice.name]: cryptographicOperationsSlice.reducer,
-    [utilsOidSlice.name]: utilsOidSlice.reducer,
-    [utilsCertificateSlice.name]: utilsCertificateSlice.reducer,
-    [utilsCertificateRequestSlice.name]: utilsCertificateRequestSlice.reducer,
-    [utilsActuatorSlice.name]: utilsActuatorSlice.reducer,
     [cbomActuatorSlice.name]: cbomActuatorSlice.reducer,
     [oidsSlice.name]: oidsSlice.reducer,
     [loginSlice.name]: loginSlice.reducer,

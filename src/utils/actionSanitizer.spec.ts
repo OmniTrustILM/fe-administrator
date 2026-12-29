@@ -18,6 +18,18 @@ const wrappingKey = {
 const withContentMasked = (attribute: object) => ({ ...attribute, content: MASKED });
 
 describe('sanitizeAction', () => {
+    test('masks the ASN.1 structure of a certificate and of its request', () => {
+        const action = {
+            type: 'certificates/getCertificateAsn1Success',
+            payload: { uuid: 'cert-1', asn1: { certificate: { type: 'UTF8String', value: 'certificate value' } } },
+        };
+
+        expect(sanitizeAction(action)).toEqual({
+            type: 'certificates/getCertificateAsn1Success',
+            payload: { uuid: 'cert-1', asn1: MASKED },
+        });
+    });
+
     test('masks passphrases and files wherever they are in a payload', () => {
         const action = {
             type: 'certificates/importCertificates',
@@ -147,11 +159,35 @@ describe('sanitizeAction', () => {
     });
 
     test("masks an uploaded certificate's file content, and keeps a certificate object as it is", () => {
-        const upload = { type: 'utilsCertificate/parseCertificate', payload: { certificate: 'MIIB', parseType: 'basic' } };
+        const upload = { type: 'certificates/uploadCertificate', payload: { certificate: 'MIIB', customAttributes: [] } };
         const detail = { type: 'certificates/getCertificateDetailSuccess', payload: { certificate: { uuid: 'uuid', commonName: 'cn' } } };
 
-        expect(sanitizeAction(upload)).toEqual({ ...upload, payload: { certificate: MASKED, parseType: 'basic' } });
+        expect(sanitizeAction(upload)).toEqual({ ...upload, payload: { certificate: MASKED, customAttributes: [] } });
         expect(sanitizeAction(detail)).toEqual(detail);
+    });
+
+    test('masks an uploaded certificate request, and keeps the rest of its sign request', () => {
+        const action = {
+            type: 'certificates/issueCertificate',
+            payload: { authorityUuid: 'authority-1', raProfileUuid: 'profile-1', signRequest: { format: 'pkcs10', request: 'MIIB' } },
+        };
+
+        expect(sanitizeAction(action)).toEqual({
+            ...action,
+            payload: { ...action.payload, signRequest: { format: 'pkcs10', request: MASKED } },
+        });
+    });
+
+    test("masks a user's uploaded certificate, and keeps the rest of the request", () => {
+        const action = {
+            type: 'users/create',
+            payload: { roles: ['auditor'], userAddRequest: { username: 'jdoe', certificateData: 'MIIB' } },
+        };
+
+        expect(sanitizeAction(action)).toEqual({
+            ...action,
+            payload: { roles: ['auditor'], userAddRequest: { username: 'jdoe', certificateData: MASKED } },
+        });
     });
 
     test("masks a trusted certificate's uploaded content, and keeps the rest of it", () => {

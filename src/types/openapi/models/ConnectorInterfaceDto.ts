@@ -13,7 +13,7 @@
 import type { ConnectorInterface, FeatureFlag } from './';
 
 /**
- * An interface a connector implements: its code, its version, and the features it supports. The version decides which generation of the provider contract Core speaks to that connector.
+ * An interface a connector implements: its code, its version, and the feature flags it advertises. The version decides which generation of the provider contract Core speaks to that connector.
  * @export
  * @interface ConnectorInterfaceDto
  */
@@ -37,7 +37,7 @@ export interface ConnectorInterfaceDto {
      */
     version: string;
     /**
-     * Features supported by the connector interface
+     * Feature flags the connector advertises for the interface: capabilities it supports and restrictions it declares
      * @type {Array<FeatureFlag>}
      * @memberof ConnectorInterfaceDto
      */

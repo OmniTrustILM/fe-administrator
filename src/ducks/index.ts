@@ -61,11 +61,7 @@ import tokenProfileEpics from './token-profiles-epics';
 import tokenEpics from './tokens-epics';
 import trustedCertificatesEpics from './trusted-certificates-epics';
 import usersEpics from './users-epics';
-import utilsActuatorEpics from './utilsActuator-epics';
 import cbomActuatorEpics from './cbomActuator-epics';
-import utilsCertificateEpics from './utilsCertificate-epics';
-import utilsCertificateRequestEpics from './utilsCertificateRequest-epics';
-import utilsOidEpics from './utilsOid-epics';
 import cbomEpics from './cbom-epics';
 import cryptoAssetsEpics from './crypto-assets-epics';
 import cbomSyncSkipsEpics from './cbom-sync-skips-epics';
@@ -140,10 +136,6 @@ export const epics = combineEpics(
     ...trustedCertificatesEpics,
     ...cryptographicKeyEpics,
     ...cryptographicOperationsEpics,
-    ...utilsOidEpics,
-    ...utilsCertificateEpics,
-    ...utilsCertificateRequestEpics,
-    ...utilsActuatorEpics,
     ...cbomActuatorEpics,
     ...oidsEpics,
     ...cbomEpics,

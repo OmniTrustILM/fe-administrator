@@ -1,6 +1,5 @@
 import CustomTable, { type TableDataRow, type TableHeader } from 'components/CustomTable';
 
-import { actions as utilsActuatorActions, selectors as utilsActuatorSelectors } from 'ducks/utilsActuator';
 import { actions as cbomActuatorActions, selectors as cbomActuatorSelectors } from 'ducks/cbomActuator';
 import { useEffect, useMemo } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
@@ -29,12 +28,7 @@ type Props = {
 const UtilsSettings = ({ platformSettings }: Props) => {
     const dispatch = useDispatch();
 
-    const health = useSelector(utilsActuatorSelectors.health);
     const cbomHealth = useSelector(cbomActuatorSelectors.health);
-    useEffect(() => {
-        dispatch(utilsActuatorActions.health());
-    }, [dispatch, platformSettings]);
-
     useEffect(() => {
         const cbomRepositoryUrl = platformSettings?.utils?.cbomRepositoryUrl;
 
@@ -64,20 +58,6 @@ const UtilsSettings = ({ platformSettings }: Props) => {
             platformSettings
                 ? [
                       {
-                          id: 'utilsUrl',
-                          columns: [
-                              'Utils Service URL',
-                              platformSettings.utils?.utilsServiceUrl ? (
-                                  <div className="flex items-center gap-1">
-                                      {platformSettings.utils.utilsServiceUrl}&nbsp;
-                                      <StatusIcon ok={!!health} />
-                                  </div>
-                              ) : (
-                                  'n/a'
-                              ),
-                          ],
-                      },
-                      {
                           id: 'cbomRepositoryUrl',
                           columns: [
                               'CBOM Repository URL',
@@ -97,7 +77,7 @@ const UtilsSettings = ({ platformSettings }: Props) => {
                       })),
                   ]
                 : [],
-        [platformSettings, health, cbomHealth],
+        [platformSettings, cbomHealth],
     );
 
     return (

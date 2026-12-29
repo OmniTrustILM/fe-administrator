@@ -1,5 +1,5 @@
 import { configureStore, type Middleware } from '@reduxjs/toolkit';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Provider } from 'react-redux';
 import { MemoryRouter, useLocation } from 'react-router';
 
@@ -7,8 +7,9 @@ import certificatesReducer, { actions as certificateActions } from 'ducks/certif
 import cryptographicOperationsReducer, { actions as cryptographyOperationActions } from 'ducks/cryptographic-operations';
 import { testInitialState, type testReducers } from 'ducks/test-reducers';
 import type { AttributeDescriptorModel } from 'types/attributes';
-import type { CertificateType } from 'types/openapi';
+import type { CertificateType, InspectionResponseDto } from 'types/openapi';
 import { overlaySliceReducer } from 'utils/test-helpers';
+import { InspectionOutcomes, profileWith, uploadPreviewReducer } from 'utils/useUploadPreview-harness';
 
 import CertificateForm from './index';
 
@@ -22,6 +23,10 @@ export type CertificateFormTestWrapperProps = Readonly<{
     awaitsCertificateTypes?: boolean;
     /** The signature attributes Core offers for each key, by key UUID. */
     signatureAttributesByKey?: Record<string, AttributeDescriptorModel[]>;
+    /** What the signed-in user holds. */
+    granted?: Parameters<typeof profileWith>;
+    /** The answer the "inspection answer" button gives the running inspection. */
+    inspection?: InspectionResponseDto;
 }>;
 
 /**
@@ -36,13 +41,14 @@ const typeLookupAnswers = [
     certificateActions.listSupportedCertificateTypesSuccess,
     certificateActions.listSupportedCertificateTypesFailure,
 ];
-const withTypeLookupAnswers = overlaySliceReducer('certificates', certificatesReducer, typeLookupAnswers);
+const withTypeLookupAnswers = overlaySliceReducer('certificates', certificatesReducer, typeLookupAnswers, uploadPreviewReducer);
 // No epic answers the request here, so it is left out unless the test answers it.
-const withTypeLookup = overlaySliceReducer('certificates', certificatesReducer, [
-    certificateActions.listSupportedCertificateTypes,
-    certificateActions.cancelListSupportedCertificateTypes,
-    ...typeLookupAnswers,
-]);
+const withTypeLookup = overlaySliceReducer(
+    'certificates',
+    certificatesReducer,
+    [certificateActions.listSupportedCertificateTypes, certificateActions.cancelListSupportedCertificateTypes, ...typeLookupAnswers],
+    uploadPreviewReducer,
+);
 
 function LocationProbe() {
     const { pathname } = useLocation();
@@ -66,7 +72,10 @@ export function CertificateFormTestWrapper({
     reloadedCertificateTypes,
     awaitsCertificateTypes,
     signatureAttributesByKey,
+    granted = ['createCertificates'],
+    inspection,
 }: CertificateFormTestWrapperProps) {
+    const [profile] = useState(() => profileWith(...granted));
     const store = useMemo(() => {
         const typeLookup = awaitsCertificateTypes ? withTypeLookup : withTypeLookupAnswers;
         const onActionMiddleware: Middleware = (api) => (next) => (action) => {
@@ -89,15 +98,16 @@ export function CertificateFormTestWrapper({
                 ? overlaySliceReducer('cryptographicOperations', cryptographicOperationsReducer, signatureLookupAnswers, typeLookup)
                 : typeLookup,
             middleware: (getDefaultMiddleware) => getDefaultMiddleware({ serializableCheck: false }).concat(onActionMiddleware),
-            preloadedState: { ...testInitialState, ...preloadedState },
+            preloadedState: { ...testInitialState, auth: { ...testInitialState.auth, profile }, ...preloadedState },
         });
-    }, [preloadedState, onAction, awaitsCertificateTypes, signatureAttributesByKey]);
+    }, [preloadedState, onAction, awaitsCertificateTypes, signatureAttributesByKey, profile]);
 
     return (
         <Provider store={store}>
             <MemoryRouter>
                 <CertificateForm onCancel={onCancel} />
                 <LocationProbe />
+                <InspectionOutcomes inspection={inspection} />
                 {reloadedCertificateTypes && (
                     <button
                         type="button"

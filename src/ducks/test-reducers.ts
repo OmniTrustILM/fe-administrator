@@ -933,28 +933,16 @@ function certificatesTestReducer(state: CertificatesTestState | undefined, _acti
     return state ?? certificatesTestInitialState;
 }
 
-export type UtilsCertificateTestState = {
-    parsedCertificate: unknown;
+export type InspectionsTestState = {
+    isInspecting: boolean;
 };
 
-const utilsCertificateTestInitialState: UtilsCertificateTestState = {
-    parsedCertificate: undefined,
+const inspectionsTestInitialState: InspectionsTestState = {
+    isInspecting: false,
 };
 
-function utilsCertificateTestReducer(state: UtilsCertificateTestState | undefined, _action: UnknownAction): UtilsCertificateTestState {
-    return state ?? utilsCertificateTestInitialState;
-}
-
-export type UtilsActuatorTestState = {
-    health: unknown;
-};
-
-const utilsActuatorTestInitialState: UtilsActuatorTestState = {
-    health: undefined,
-};
-
-function utilsActuatorTestReducer(state: UtilsActuatorTestState | undefined, _action: UnknownAction): UtilsActuatorTestState {
-    return state ?? utilsActuatorTestInitialState;
+function inspectionsTestReducer(state: InspectionsTestState | undefined, _action: UnknownAction): InspectionsTestState {
+    return state ?? inspectionsTestInitialState;
 }
 
 export type EventHistoryTestState = {
@@ -1159,23 +1147,6 @@ const authoritiesTestInitialState: AuthoritiesTestState = {
 
 function authoritiesTestReducer(state: AuthoritiesTestState | undefined, _action: UnknownAction): AuthoritiesTestState {
     return state ?? authoritiesTestInitialState;
-}
-
-export type UtilsCertificateRequestTestState = {
-    parsedCertificateRequest?: any;
-    parseError?: string;
-};
-
-const utilsCertificateRequestTestInitialState: UtilsCertificateRequestTestState = {
-    parsedCertificateRequest: undefined,
-    parseError: undefined,
-};
-
-function utilsCertificateRequestTestReducer(
-    state: UtilsCertificateRequestTestState | undefined,
-    _action: UnknownAction,
-): UtilsCertificateRequestTestState {
-    return state ?? utilsCertificateRequestTestInitialState;
 }
 
 export type CryptographicOperationsTestState = {
@@ -1806,6 +1777,7 @@ function listViewsTestReducer(state: ListViewsTestState = listViewsTestInitialSt
 }
 
 export const testReducers = combineReducers({
+    inspections: inspectionsTestReducer,
     raProfileRequestAttributes: raProfileRequestAttributesTestReducer,
     userInterface: userInterfaceTestReducer,
     enums: enumsTestReducer,
@@ -1823,14 +1795,11 @@ export const testReducers = combineReducers({
     alerts: alertsTestReducer,
     pagings: pagingsTestReducer,
     certificates: certificatesTestReducer,
-    utilsCertificate: utilsCertificateTestReducer,
-    utilsActuator: utilsActuatorTestReducer,
     signingRecordsDashboard: signingRecordsDashboardTestReducer,
     cryptoAssetsDashboard: cryptoAssetsDashboardTestReducer,
     raprofiles: raProfilesTestReducer,
     authorities: authoritiesTestReducer,
     cryptographicOperations: cryptographicOperationsTestReducer,
-    utilsCertificateRequest: utilsCertificateRequestTestReducer,
     settings: settingsTestReducer,
     tokenprofiles: tokenProfilesTestReducer,
     tokenKeys: tokenKeysTestReducer,
@@ -1853,6 +1822,7 @@ export const testReducers = combineReducers({
 });
 
 export const testInitialState = {
+    inspections: inspectionsTestInitialState,
     raProfileRequestAttributes: raProfileRequestAttributesTestInitialState,
     userInterface: userInterfaceTestInitialState,
     enums: enumsTestInitialState,
@@ -1870,14 +1840,11 @@ export const testInitialState = {
     alerts: alertsTestInitialState,
     pagings: pagingsTestInitialState,
     certificates: certificatesTestInitialState,
-    utilsCertificate: utilsCertificateTestInitialState,
-    utilsActuator: utilsActuatorTestInitialState,
     signingRecordsDashboard: signingRecordsDashboardTestInitialState,
     cryptoAssetsDashboard: cryptoAssetsDashboardTestInitialState,
     raprofiles: raProfilesTestInitialState,
     authorities: authoritiesTestInitialState,
     cryptographicOperations: cryptographicOperationsTestInitialState,
-    utilsCertificateRequest: utilsCertificateRequestTestInitialState,
     settings: settingsTestInitialState,
     tokenprofiles: tokenProfilesTestInitialState,
     tokenKeys: tokenKeysTestInitialState,

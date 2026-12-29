@@ -11,7 +11,7 @@
  */
 
 /**
- * Level a signature has reached, ordered from SIGNED up to TIMESTAMPED with each level containing the one before it
+ * Signature level, ordered from SIGNED up to TIMESTAMPED with each level containing the one before it
  * @export
  * @enum {string}
  */

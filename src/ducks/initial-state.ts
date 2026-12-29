@@ -44,11 +44,7 @@ import { slice as dashboardSlice, initialState as initialDashboardState } from '
 import { initialState as initialTokenProfileAttributesState, slice as tokenProfileSlice } from './token-profiles';
 import { initialState as initialTokenAttributesState, slice as tokenSlice } from './tokens';
 import { initialState as initialUsersState, slice as usersSlice } from './users';
-import { initialState as initialUtilsActuatorState, slice as utilsActuatorSlice } from './utilsActuator';
 import { initialState as initialCbomActuatorState, slice as cbomActuatorSlice } from './cbomActuator';
-import { initialState as initialUtilsCertificateState, slice as utilsCertificateSlice } from './utilsCertificate';
-import { initialState as initialUtilsCertificateRequestState, slice as utilsCertificateRequestSlice } from './utilsCertificateRequest';
-import { initialState as initialUtilsOidState, slice as utilsOidSlice } from './utilsOid';
 import { initialState as initialOidsState, slice as oidsSlice } from './oids';
 import { initialState as initialInfoState, slice as infoSlice } from './info';
 import { initialState as initialCbomState, slice as cbomSlice } from './cbom';
@@ -96,10 +92,6 @@ export const initialState = {
     [tokenProfileSlice.name]: initialTokenProfileAttributesState,
     [cryptographicKeySlice.name]: initialCryptographicKeyAttributesState,
     [cryptographicOperationsSlice.name]: initialCryptographicOperationsAttributesState,
-    [utilsOidSlice.name]: initialUtilsOidState,
-    [utilsCertificateSlice.name]: initialUtilsCertificateState,
-    [utilsCertificateRequestSlice.name]: initialUtilsCertificateRequestState,
-    [utilsActuatorSlice.name]: initialUtilsActuatorState,
     [cbomActuatorSlice.name]: initialCbomActuatorState,
     [oidsSlice.name]: initialOidsState,
     [infoSlice.name]: initialInfoState,
