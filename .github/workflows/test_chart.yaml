@@ -1,0 +1,24 @@
+name: Test Chart
+
+# No path filter: GitHub would leave a required check of a skipped workflow pending. The shared
+# workflow skips the tests when the chart did not change.
+on:
+  pull_request:
+    branches: [ main ]
+
+concurrency:
+  group: test-chart-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  chart:
+    name: Chart
+    # Tracks @main by design, as the container workflows do.
+    uses: OmniTrustILM/.github/.github/workflows/charts-test.yml@main
+    with:
+      # The chart's ci/ values select this reference with imagePullPolicy IfNotPresent.
+      image: hub.omnitrustregistry.com/ilm/frontend-administrator:ci-test
+      unittest: true

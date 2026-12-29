@@ -176,7 +176,7 @@ SonarCloud results outrank a local scan, whose profile omits rules.
 
 ## CI Workflows
 
-Container builds call reusable workflows from `OmniTrustILM/.github` at `@main` on purpose, so
+Container builds and the Helm chart call reusable workflows from `OmniTrustILM/.github` at `@main` on purpose, so
 changes there reach every repo without a version bump here.
 
 | Workflow | Trigger | Reusable workflow | Result |
@@ -184,6 +184,8 @@ changes there reach every repo without a version bump here.
 | `publish_docker.yaml` | push to `main`, tags | `containers-build-and-push.yml` | `ilm/frontend-administrator` |
 | `test_docker_image.yaml` | pull request | `containers-test.yml` | builds and scans, pushes nothing |
 | `build_preview_docker.yml` | `workflow_dispatch` | `containers-build-and-push.yml` | `ilm-preview/frontend-administrator` |
+| `test_chart.yaml` | pull request | `charts-test.yml` | tests the chart and installs it with an image built from the PR |
+| `publish_chart.yaml` | push to `main` that changes the chart, tags | `charts-publish.yml` | `ilm-helm/fe-administrator` |
 
 ### Preview image pipeline
 

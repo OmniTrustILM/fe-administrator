@@ -123,3 +123,19 @@ Admin Web Interface is provided as a Docker container. Use the `docker pull hub.
 | `API_URL`    | URL Path of the ILM API for the web application        | ![](https://img.shields.io/badge/-NO-red.svg) | `/api`           |
 | `LOGIN_URL`  | URL Path of the login page                             | ![](https://img.shields.io/badge/-NO-red.svg) | `/login`         |
 | `LOGOUT_URL` | URL Path of the logout page                            | ![](https://img.shields.io/badge/-NO-red.svg) | `/logout`        |
+
+## Helm chart
+
+The Helm chart is in [`deploy/charts/fe-administrator`](deploy/charts/fe-administrator/README.md) and is published as `oci://hub.omnitrustregistry.com/ilm-helm/fe-administrator`. A change of the chart needs a `-develop` version in its `Chart.yaml`, see [Helm chart versioning](https://github.com/OmniTrustILM/.github/blob/main/CONTRIBUTING.md#helm-chart-versioning). A merge to `main` publishes that version.
+
+## Release
+
+A release publishes the image and the chart with the same version, here `X.Y.Z`:
+
+1. Open a pull request from the branch `release/X.Y.Z`. The chart test accepts a release version only from a branch whose name starts with `release`. Set the version in:
+    - `package.json` and `package-lock.json`
+    - `version` and `appVersion` in `deploy/charts/fe-administrator/Chart.yaml`
+    - `image.tag` in `deploy/charts/fe-administrator/values.yaml` and in the parameter table of the chart's `README.md`
+2. After the merge, create the GitHub release with the tag `X.Y.Z` on the merge commit. The tag publishes the image and the chart.
+
+To release only a changed chart, set just its `version` to `X.Y.Z-N`, for example `2.21.0-1`, in a pull request from `release/X.Y.Z-N`, and tag the merge commit `X.Y.Z-N`. The tag also builds an image `X.Y.Z-N` from that commit and moves the image tag `latest` to it, including application changes on `main` that are not released yet.

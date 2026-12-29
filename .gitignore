@@ -45,3 +45,6 @@ src/setupProxy.js
 
 # Sharded Playwright runs
 /blob-report/
+
+# Downloaded chart dependencies
+/deploy/charts/*/charts/*.tgz
