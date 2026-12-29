@@ -4,7 +4,7 @@ export const byteLength = (hex: string) => hex.length / 2;
 
 const escaped = (character: string) => {
     const inJson = JSON.stringify(character).slice(1, -1);
-    return inJson === character ? `\\u${character.charCodeAt(0).toString(16).padStart(4, '0')}` : inJson;
+    return inJson === character ? String.raw`\u${(character.codePointAt(0) ?? 0).toString(16).padStart(4, '0')}` : inJson;
 };
 
 // A line break in a value must not look like the next element.

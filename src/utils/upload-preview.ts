@@ -7,14 +7,24 @@ export type PreviewKind = InspectedEntryKind.Certificate | InspectedEntryKind.Si
 // The end line is optional, so that a block without one still stops short of what follows it.
 const FIRST_PEM_BLOCK = /-----BEGIN ([^-\r\n]*)-----[^-]*(?:-----END \1-----)?/;
 const CERTIFICATE_LABELS = new Set(['CERTIFICATE', 'X509 CERTIFICATE', 'PKCS7']);
+// The encoding of a request is a sequence, and so its Base64 starts with an M.
+const BASE64_REQUEST = /^M[A-Za-z\d+/]+={0,2}$/;
 
-/** What to inspect for a preview, in Base64: the first PEM block when it is a certificate or PKCS#7, else the content as it is. */
-export function previewContent(content: string): string {
+/**
+ * What to inspect for a preview, in Base64: the first PEM block when it is a certificate or PKCS#7, the text itself when it is
+ * a request in bare Base64, else the content as it is.
+ */
+export function previewContent(content: string, kind: PreviewKind): string {
     let bytes: string;
     try {
         bytes = atob(content);
     } catch {
         return content;
+    }
+    if (kind === InspectedEntryKind.SigningRequest) {
+        // Core decodes a request twice when it is uploaded, but not when it is inspected.
+        const text = bytes.replaceAll(/[\r\n]/g, '');
+        if (BASE64_REQUEST.test(text)) return text;
     }
     const block = FIRST_PEM_BLOCK.exec(bytes);
     // A private key in the same file must not be sent, and with one Core reports no certificate entry.

@@ -69,7 +69,7 @@ export function useUploadPreview(
     useEffect(() => {
         if (!request) return;
         const timer = setTimeout(() => {
-            dispatch(inspectionActions.inspectFile({ inspectionRequestDto: { file: previewContent(request.content) } }));
+            dispatch(inspectionActions.inspectFile({ inspectionRequestDto: { file: previewContent(request.content, request.kind) } }));
             setSent(request);
         }, INSPECTION_DELAY_MS);
         return () => {
@@ -80,7 +80,8 @@ export function useUploadPreview(
 
     const answered = !!request && sent === request;
     const preview = answered && inspection ? previewOf(inspection, kind) : undefined;
-    const unreadable = inspectionErrorStatus === 422 || (!!inspection && !preview);
+    // An entry of a type without a preview, such as a card verifiable certificate, was read all the same.
+    const unreadable = inspectionErrorStatus === 422 || (!!inspection && !inspection.entries.some((entry) => entry.kind === kind));
     let error: string | undefined;
     if (answered) error = unreadable ? UNREADABLE[kind] : inspectionError;
 

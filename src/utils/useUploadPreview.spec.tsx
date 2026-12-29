@@ -296,6 +296,22 @@ test.describe('useUploadPreview', () => {
         });
     }
 
+    test('shows neither a preview nor an error for a card verifiable certificate', async ({ mount, page }) => {
+        const cvc = { entryReference: 'reference', kind: InspectedEntryKind.Certificate, certificateType: CertificateType.Cvc };
+        const hook = await open(mount, { contents: [one, two], inspection: { containerDigest: 'digest', entries: [cvc] } });
+        await hook.press('load 0');
+        await settle(page);
+        await hook.press('refuse');
+        await expect(hook.error).toHaveText(CERTIFICATE_ERROR);
+        await hook.press('load 1');
+        await settle(page);
+
+        await hook.press('answer');
+
+        await expect(hook.error).toHaveText('');
+        await expect(hook.preview).toHaveText('');
+    });
+
     test("shows the inspection's own error for another failure", async ({ mount, page }) => {
         const hook = await open(mount);
         await hook.press('load 0');

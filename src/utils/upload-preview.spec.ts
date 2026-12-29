@@ -13,7 +13,7 @@ describe('previewContent', () => {
     for (const label of ['CERTIFICATE', 'X509 CERTIFICATE', 'PKCS7']) {
         for (const keyLabel of ['PRIVATE KEY', 'ENCRYPTED PRIVATE KEY']) {
             test(`sends only the ${label} block of a file that goes on with a ${keyLabel}`, () => {
-                const sent = previewContent(utf8ToBase64(`${block(label)}\n${block(keyLabel)}\n`));
+                const sent = previewContent(utf8ToBase64(`${block(label)}\n${block(keyLabel)}\n`), InspectedEntryKind.Certificate);
 
                 expect(decoded(sent)).toBe(block(label));
                 expect(decoded(sent)).not.toContain('PRIVATE KEY');
@@ -24,12 +24,12 @@ describe('previewContent', () => {
     test('drops the text before the first block, with CRLF line ends and non-ASCII comments', () => {
         const file = ['Bag Attributes', '    friendlyName: Jānis Bērziņš 鍵', block('CERTIFICATE', '\r\n'), block('PRIVATE KEY', '\r\n')];
 
-        expect(decoded(previewContent(utf8ToBase64(file.join('\r\n'))))).toBe(block('CERTIFICATE', '\r\n'));
+        expect(decoded(previewContent(utf8ToBase64(file.join('\r\n')), InspectedEntryKind.Certificate))).toBe(block('CERTIFICATE', '\r\n'));
     });
 
     test('leaves out the key that follows a certificate block without its end line', () => {
         const truncated = '-----BEGIN CERTIFICATE-----\nMIIBsjCC\n';
-        const sent = previewContent(utf8ToBase64(`${truncated}${block('PRIVATE KEY')}\n`));
+        const sent = previewContent(utf8ToBase64(`${truncated}${block('PRIVATE KEY')}\n`), InspectedEntryKind.Certificate);
 
         expect(decoded(sent)).toBe(truncated);
     });
@@ -40,7 +40,20 @@ describe('previewContent', () => {
         ['a file whose first block is a key', utf8ToBase64(`${block('PRIVATE KEY')}\n${block('CERTIFICATE')}\n`)],
         ['content that is not Base64', 'not base64 !'],
     ])('leaves %s as it is', (_, content) => {
-        expect(previewContent(content)).toBe(content);
+        expect(previewContent(content, InspectedEntryKind.Certificate)).toBe(content);
+        expect(previewContent(content, InspectedEntryKind.SigningRequest)).toBe(content);
+    });
+
+    test('sends a request pasted as bare Base64 as that Base64, without its line breaks', () => {
+        const pasted = utf8ToBase64('MIIBsjCCAVigAwIBAgIUQ2b+\r\nc2VjcmV0/w==\n');
+
+        expect(previewContent(pasted, InspectedEntryKind.SigningRequest)).toBe('MIIBsjCCAVigAwIBAgIUQ2b+c2VjcmV0/w==');
+    });
+
+    test('leaves a certificate pasted as bare Base64 as it is, since Core does not read it either', () => {
+        const pasted = utf8ToBase64('MIIBsjCCAVigAwIBAgIUQ2b+');
+
+        expect(previewContent(pasted, InspectedEntryKind.Certificate)).toBe(pasted);
     });
 });
 
