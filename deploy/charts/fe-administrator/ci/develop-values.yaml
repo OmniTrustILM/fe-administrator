@@ -1,0 +1,5 @@
+# Values for `ct install` in a kind cluster, not a deployment example. The job builds the
+# repository's Dockerfile with this tag and loads the image into the node.
+image:
+  tag: ci-test
+  pullPolicy: IfNotPresent

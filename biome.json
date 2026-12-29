@@ -17,6 +17,7 @@
             "!.claude",
             "!src/resources/fonts/fontawesome/css",
             "!src/setupProxy.js",
+            "!deploy/charts/*/templates",
             "!.github",
             "!package-lock.json",
             "!src/tailwindcss.css",
