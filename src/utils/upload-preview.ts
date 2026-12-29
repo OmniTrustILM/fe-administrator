@@ -6,7 +6,7 @@ export type PreviewKind = InspectedEntryKind.Certificate | InspectedEntryKind.Si
 
 // The end line is optional, so that a block without one still stops short of what follows it.
 const FIRST_PEM_BLOCK = /-----BEGIN ([^-\r\n]*)-----[^-]*(?:-----END \1-----)?/;
-const CERTIFICATE_LABELS = new Set(['CERTIFICATE', 'X509 CERTIFICATE', 'PKCS7']);
+const CERTIFICATE_LABELS = new Set(['CERTIFICATE', 'X509 CERTIFICATE', 'TRUSTED CERTIFICATE', 'PKCS7', 'CMS']);
 // The encoding of a request is a sequence, and so its Base64 starts with an M.
 const BASE64_REQUEST = /^M[A-Za-z\d+/]+={0,2}$/;
 

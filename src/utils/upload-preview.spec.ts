@@ -10,7 +10,7 @@ const block = (label: string, eol = '\n') =>
 const decoded = (base64: string) => new TextDecoder().decode(Uint8Array.from(atob(base64), (c) => c.codePointAt(0) ?? 0));
 
 describe('previewContent', () => {
-    for (const label of ['CERTIFICATE', 'X509 CERTIFICATE', 'PKCS7']) {
+    for (const label of ['CERTIFICATE', 'X509 CERTIFICATE', 'TRUSTED CERTIFICATE', 'PKCS7', 'CMS']) {
         for (const keyLabel of ['PRIVATE KEY', 'ENCRYPTED PRIVATE KEY']) {
             test(`sends only the ${label} block of a file that goes on with a ${keyLabel}`, () => {
                 const sent = previewContent(utf8ToBase64(`${block(label)}\n${block(keyLabel)}\n`), InspectedEntryKind.Certificate);
