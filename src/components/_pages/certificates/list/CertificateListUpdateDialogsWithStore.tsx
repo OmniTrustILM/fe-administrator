@@ -8,7 +8,7 @@ import { actions as raProfileActions } from 'ducks/ra-profiles';
 import { testInitialState } from 'ducks/test-reducers';
 import { actions as userActions } from 'ducks/users';
 import type { CertificateListResponseModel } from 'types/certificate';
-import { CertificateState, CertificateValidationStatus, Resource } from 'types/openapi';
+import { CertificateState, CertificateValidationStatus, PlatformEnum, Resource, ResourceAction } from 'types/openapi';
 import { useRecordingStore } from 'utils/test-helpers';
 import CertificateList from './index';
 
@@ -38,20 +38,38 @@ const cachedOptions = {
     raprofiles: { ...testInitialState.raprofiles, raProfiles: [{ uuid: 'ra-1', name: 'Option one', authorityInstanceUuid: 'auth-1' }] },
 };
 
-/** The certificate inventory of an administrator who may not read the withheld list, recording list and removal requests. */
-export default function CertificateListUpdateDialogsWithStore({ withheld }: Readonly<{ withheld?: Resource }>) {
+const enumLabels = {
+    platformEnums: {
+        [PlatformEnum.Resource]: {
+            [Resource.RaProfiles]: { code: Resource.RaProfiles, label: 'RA Profile' },
+            [Resource.Authorities]: { code: Resource.Authorities, label: 'Authority' },
+        },
+        [PlatformEnum.ResourceAction]: { [ResourceAction.List]: { code: ResourceAction.List, label: 'List' } },
+    },
+};
+
+type Props = {
+    withheld?: Resource[];
+    labelled?: boolean;
+};
+
+/** The certificate inventory of an administrator who may not read the withheld lists, recording list and removal requests. */
+export default function CertificateListUpdateDialogsWithStore({ withheld, labelled }: Readonly<Props>) {
     const preloaded = useMemo(
         () => ({
             ...scenarioState({
                 ...administrator,
                 // Core reports users as listable to any group member, so that entry stays without the grant.
-                allowedListings: administrator.allowedListings.filter((resource) => resource === Resource.Users || resource !== withheld),
-                grants: administrator.grants.filter(({ resource }) => resource !== withheld),
+                allowedListings: administrator.allowedListings.filter(
+                    (resource) => resource === Resource.Users || !withheld?.includes(resource),
+                ),
+                grants: administrator.grants.filter(({ resource }) => !withheld?.includes(resource)),
             }),
             ...cachedOptions,
+            ...(labelled && { enums: enumLabels }),
             certificates: { ...certificatesInitialState, ...testInitialState.certificates, certificates: [certificate] },
         }),
-        [withheld],
+        [withheld, labelled],
     );
     const { store, dispatched } = useRecordingStore(preloaded as never, recorded);
 

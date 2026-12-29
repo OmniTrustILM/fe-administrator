@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';
 
 import SecretDetail from './index';
+import type { Props as ButtonProps } from 'components/Button';
 import { PlatformEnum, Resource, ResourceAction } from 'types/openapi';
 import { actions as approvalActions } from 'ducks/approvals';
 import { actions as userActions } from 'ducks/users';
@@ -102,8 +103,8 @@ vi.mock('components/Badge', async () => {
 });
 
 vi.mock('components/Button', () => ({
-    default: ({ children, requires, ...props }: any) => (
-        <button {...props} data-reason={requires?.reason}>
+    default: ({ children, requires, ...props }: ButtonProps) => (
+        <button {...props} disabled={props.disabled || requires?.available === false} data-reason={requires?.reason}>
             {children}
         </button>
     ),
@@ -372,8 +373,11 @@ describe('SecretDetail compliance integration', () => {
             });
             await clickByTitle(container, dialog);
 
-            const update = Array.from(container.querySelectorAll('[data-testid="dialog"] button')).find((b) => b.textContent === 'Update');
-            expect(update?.getAttribute('data-reason')).toBe(`You need the list permission on ${missing}.`);
+            const dialogButton = (label: string) =>
+                Array.from(container.querySelectorAll('[data-testid="dialog"] button')).find((b) => b.textContent === label);
+            expect(dialogButton('Update')?.getAttribute('data-reason')).toBe(`You need the list permission on ${missing}.`);
+            expect(dialogButton('Update')?.hasAttribute('disabled')).toBe(true);
+            expect(dialogButton(removeLabel)?.hasAttribute('disabled')).toBe(false);
             expect(container.querySelector('[data-testid="dialog"] [data-testid^="select-"]')?.hasAttribute('disabled')).toBe(true);
 
             await clickByText(container, removeLabel);

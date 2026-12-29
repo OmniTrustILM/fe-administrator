@@ -54,7 +54,7 @@ test.describe('CertificateList bulk update dialogs', () => {
 
         for (const withheld of lists) {
             test(`${name} offers only removal to a user who may not list ${withheld}`, async ({ mount, page }) => {
-                await mount(<CertificateListUpdateDialogsWithStore withheld={withheld} />);
+                await mount(<CertificateListUpdateDialogsWithStore withheld={[withheld]} />);
                 const dialog = await openDialog(page, button);
 
                 await expect(dialog.getByTestId(`select-${select}-trigger`)).toBeDisabled();
@@ -68,4 +68,14 @@ test.describe('CertificateList bulk update dialogs', () => {
             });
         }
     }
+
+    test('Override RA Profile names the first of several missing permissions by its label', async ({ mount, page }) => {
+        await mount(<CertificateListUpdateDialogsWithStore withheld={[Resource.RaProfiles, Resource.Authorities]} labelled />);
+        const dialog = await openDialog(page, 'shield-check');
+
+        const update = dialog.getByRole('button', { name: 'Update' });
+        await expect(update).toBeDisabled();
+        await update.focus();
+        await expect(page.getByRole('tooltip')).toHaveText('You need the List permission on RA Profile.');
+    });
 });
