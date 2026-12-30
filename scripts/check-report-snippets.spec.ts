@@ -13,7 +13,7 @@ const testFile = (...steps: object[]) => ({ tests: [{ results: [{ steps: [{ titl
 const reportHtml = async (...files: object[]) => {
     const zip = new JSZip();
     zip.file('report.json', JSON.stringify({ files: [] }));
-    files.forEach((file, index) => zip.file(`${index}.json`, JSON.stringify(file)));
+    for (const [index, file] of files.entries()) zip.file(`${index}.json`, JSON.stringify(file));
     const data = await zip.generateAsync({ type: 'base64' });
     return `<html></html>\n<template id="playwrightReportBase64">data:application/zip;base64,${data}</template>`;
 };
