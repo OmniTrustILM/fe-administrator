@@ -52,6 +52,7 @@ export default defineConfig({
                 'scripts/check-openapi-version-churn.mjs',
                 'scripts/clean-lcov.js',
                 'scripts/check-report-snippets.js',
+                'scripts/use-temp-input.ts',
             ],
             exclude: [
                 'node_modules',

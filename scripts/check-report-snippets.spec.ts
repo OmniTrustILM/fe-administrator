@@ -46,10 +46,13 @@ describe('check-report-snippets', () => {
     });
 
     it.each([
-        ['cut off', (html: string) => html.slice(0, -200)],
-        ['not a zip', (html: string) => html.replace(/base64,.*</, 'base64,AAAA<')],
+        ['cut off', (html: string) => html.slice(0, html.indexOf('base64,') + 'base64,'.length + 20)],
+        ['not a zip', (html: string) => html.replace(/base64,[^<]*</, 'base64,AAAA<')],
     ])('fails when the report data is %s', async (_name, damage) => {
-        writeFileSync(input(), damage(await reportHtml(testFile(step('> 1 | test()')))));
+        const intact = await reportHtml(testFile(step('> 1 | test()')));
+        const damaged = damage(intact);
+        expect(damaged).not.toBe(intact);
+        writeFileSync(input(), damaged);
 
         expect(await run(input())).toBe(1);
         expect(console.error).toHaveBeenCalledWith(expect.stringContaining('unreadable Playwright report data'));
