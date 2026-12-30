@@ -9,6 +9,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { type FieldValues, FormProvider, useForm } from 'react-hook-form';
 import { useDispatch, useSelector } from 'react-redux';
 import type { CertificateDetailResponseModel } from 'types/certificate';
+import { Resource } from 'types/openapi';
+import { useListingAvailability } from 'utils/useListingAvailability';
 import OperationAttributesEditor from '../OperationAttributesEditor';
 import { useOperationAttributes } from '../OperationAttributesEditor/useOperationAttributes';
 
@@ -40,6 +42,8 @@ export default function CertificateRAProfileDialog({ target, onCancel, onUpdate 
     const dispatch = useDispatch();
 
     const raProfiles = useSelector(raProfileSelectors.raProfiles);
+    const raProfilesListing = useListingAvailability()(Resource.RaProfiles, Resource.Authorities);
+    const mayListRaProfiles = raProfilesListing.available;
     const isFetchingRaProfiles = useSelector(raProfileSelectors.isFetchingList);
     const isUpdatingRaProfile = useSelector(selectors.isUpdatingRaProfile);
 
@@ -51,8 +55,8 @@ export default function CertificateRAProfileDialog({ target, onCancel, onUpdate 
     const identify = useOperationAttributes('identify', assigned?.raProfileUuid, assigned?.authorityUuid);
 
     useEffect(() => {
-        dispatch(raProfileActions.listRaProfiles());
-    }, [dispatch]);
+        if (mayListRaProfiles) dispatch(raProfileActions.listRaProfiles());
+    }, [dispatch, mayListRaProfiles]);
 
     const options = useMemo(
         () =>
@@ -112,6 +116,7 @@ export default function CertificateRAProfileDialog({ target, onCancel, onUpdate 
                         onChange={(value) => setSelected(typeof value === 'string' ? parseOptionValue(value) : undefined)}
                         placeholder="Select RA Profile"
                         label="RA Profile"
+                        isDisabled={!mayListRaProfiles}
                     />
                 </div>
 
@@ -135,6 +140,7 @@ export default function CertificateRAProfileDialog({ target, onCancel, onUpdate 
                         color="primary"
                         type="submit"
                         disabled={!selected || isUpdatingRaProfile || identify.isFetching}
+                        requires={raProfilesListing}
                         data-testid="raProfileSubmit"
                     >
                         Update

@@ -9,6 +9,8 @@ import Select from 'components/Select';
 import Spinner from 'components/Spinner';
 import Button from 'components/Button';
 import Container from 'components/Container';
+import { Resource } from 'types/openapi';
+import { useListingAvailability } from 'utils/useListingAvailability';
 
 type Props = {
     uuids: string[];
@@ -26,13 +28,16 @@ export default function CertificateGroupDialog({ uuids, onCancel, onUpdate }: Re
 
     const groups = useSelector(groupsSelectors.certificateGroups);
 
+    const groupsListing = useListingAvailability()(Resource.Groups);
+    const mayListGroups = groupsListing.available;
+
     const isFetchingGroups = useSelector(groupsSelectors.isFetchingList);
 
     const [selectedGroups, setSelectedGroups] = useState<SelectChangeValue[]>();
 
     useEffect(() => {
-        dispatch(groupsActions.listGroups());
-    }, [dispatch]);
+        if (mayListGroups) dispatch(groupsActions.listGroups());
+    }, [dispatch, mayListGroups]);
 
     const updateGroup = useCallback(() => {
         if (!selectedGroups?.length) return;
@@ -65,6 +70,7 @@ export default function CertificateGroupDialog({ uuids, onCancel, onUpdate }: Re
                     placeholder="Select groups"
                     isMulti
                     label="Groups"
+                    isDisabled={!mayListGroups}
                     onChange={(values) => {
                         setSelectedGroups(values || []);
                     }}
@@ -82,6 +88,7 @@ export default function CertificateGroupDialog({ uuids, onCancel, onUpdate }: Re
                     color="primary"
                     onClick={updateGroup}
                     disabled={!selectedGroups?.length}
+                    requires={groupsListing}
                     title="Update groups for selected certificates"
                 >
                     Update

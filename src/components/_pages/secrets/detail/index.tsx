@@ -33,7 +33,9 @@ import { actions as vaultProfileActions, selectors as vaultProfileSelectors } fr
 
 import { LockWidgetNameEnum } from 'types/user-interface';
 import { ComplianceStatus, PlatformEnum, Resource, ResourceAction, SecretState, type SyncVaultProfileDto } from 'types/openapi';
+import { requireAll } from 'utils/availability';
 import { useActionAvailability } from 'utils/useActionAvailability';
+import { useListingAvailability } from 'utils/useListingAvailability';
 import type { AttributeResponseModel } from 'types/attributes';
 
 import { dateFormatter } from 'utils/dateUtil';
@@ -43,7 +45,7 @@ import SecretForm from '../form';
 import SecretStateBadge from '../SecretStateBadge';
 import { SyncVaultProfileDialog } from '../SyncVaultProfileDialog/SyncVaultProfileDialog';
 import { selectors as authSelectors } from 'ducks/auth';
-import { hasResourceAction, mayListAll } from 'utils/permissions';
+import { hasResourceAction } from 'utils/permissions';
 
 function SecretDetail() {
     const dispatch = useDispatch();
@@ -89,9 +91,13 @@ function SecretDetail() {
     const [selectedVaultProfileUuid, setSelectedVaultProfileUuid] = useState('');
 
     const profile = useSelector(authSelectors.profile);
-    const mayListUsers = hasResourceAction(profile, Resource.Users, ResourceAction.List);
-    const mayListGroups = mayListAll(profile, Resource.Groups);
-    const mayListVaultProfiles = mayListAll(profile, Resource.VaultProfiles, Resource.Vaults);
+    const listing = useListingAvailability();
+    const usersListing = listing(Resource.Users);
+    const groupsListing = listing(Resource.Groups);
+    const vaultProfilesListing = useMemo(() => listing(Resource.VaultProfiles, Resource.Vaults), [listing]);
+    const mayListUsers = usersListing.available;
+    const mayListGroups = groupsListing.available;
+    const mayListVaultProfiles = vaultProfilesListing.available;
     // Core lists approvals for every profile by default, so only the granted action tells whether this request is allowed.
     const mayListApprovals = hasResourceAction(profile, Resource.Approvals, ResourceAction.List);
 
@@ -599,7 +605,7 @@ function SecretDetail() {
                                 setSelectedVaultProfileUuid(secret?.sourceVaultProfile?.uuid ?? '');
                                 setIsUpdateVaultProfileOpen(true);
                             }}
-                            requires={can(ResourceAction.Update)}
+                            requires={requireAll(can(ResourceAction.Update), vaultProfilesListing)}
                             title="Update Source Vault Profile"
                             aria-label="Update Source Vault Profile"
                         >
@@ -609,7 +615,7 @@ function SecretDetail() {
                 ],
             },
         ];
-    }, [secret, vaultProfiles, can]);
+    }, [secret, vaultProfiles, can, vaultProfilesListing]);
 
     if (isFetchingDetail) {
         return <DetailPageSkeleton layout="tabs" tabCount={5} />;
@@ -809,6 +815,7 @@ function SecretDetail() {
                             options={userOptions}
                             value={ownerUuid || ''}
                             onChange={(value) => setOwnerUuid(value as string)}
+                            isDisabled={!mayListUsers}
                         />
                         <Container className="flex-row justify-end modal-footer mt-4" gap={4}>
                             <Button variant="outline" onClick={() => setIsUpdateOwnerOpen(false)} type="button">
@@ -817,7 +824,7 @@ function SecretDetail() {
                             <Button color="danger" onClick={handleRemoveOwner} type="button">
                                 Remove
                             </Button>
-                            <Button color="primary" onClick={handleUpdateOwner} type="button" disabled={!ownerUuid}>
+                            <Button color="primary" onClick={handleUpdateOwner} type="button" disabled={!ownerUuid} requires={usersListing}>
                                 Update
                             </Button>
                         </Container>
@@ -841,6 +848,7 @@ function SecretDetail() {
                             value={selectedGroups}
                             onChange={(value) => setSelectedGroups((value as { value: string; label: string }[]) || [])}
                             isMulti
+                            isDisabled={!mayListGroups}
                         />
                         <Container className="flex-row justify-end modal-footer mt-4" gap={4}>
                             <Button variant="outline" onClick={() => setIsUpdateGroupsOpen(false)} type="button">
@@ -849,7 +857,13 @@ function SecretDetail() {
                             <Button color="danger" onClick={handleClearGroups} type="button">
                                 Clear
                             </Button>
-                            <Button color="primary" onClick={handleUpdateGroups} type="button" disabled={selectedGroups.length === 0}>
+                            <Button
+                                color="primary"
+                                onClick={handleUpdateGroups}
+                                type="button"
+                                disabled={selectedGroups.length === 0}
+                                requires={groupsListing}
+                            >
                                 Update
                             </Button>
                         </Container>

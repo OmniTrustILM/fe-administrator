@@ -46,7 +46,14 @@ const grantOnEach = (actions: ResourceAction[]) => SCENARIO_RESOURCES.map((resou
 
 export const administrator: PermissionScenario = {
     name: 'fully privileged administrator',
-    allowedListings: [...SCENARIO_RESOURCES],
+    allowedListings: [
+        ...SCENARIO_RESOURCES,
+        Resource.Users,
+        Resource.Groups,
+        Resource.Authorities,
+        Resource.VaultProfiles,
+        Resource.Vaults,
+    ],
     grants: Object.values(Resource).map((resource) => ({ resource, actions: ALL_ACTIONS })),
     objectActions: Object.fromEntries(SCENARIO_RESOURCES.map((resource) => [resource, ALL_ACTIONS])),
 };
