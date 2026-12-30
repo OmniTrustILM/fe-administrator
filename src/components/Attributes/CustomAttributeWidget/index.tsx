@@ -148,13 +148,12 @@ export default function CustomAttributeWidget({ resource, resourceUuid, attribut
                 onSubmit={addCustomAttribute}
                 onRemove={removeCustomAttribute}
             />
-            <p
-                role="status"
+            <output
                 data-testid="custom-attribute-read-only-reason"
-                className={readOnlyReason ? 'mt-4 text-sm text-content-muted' : undefined}
+                className={readOnlyReason ? 'mt-4 block text-sm text-content-muted' : 'block'}
             >
                 {readOnlyReason}
-            </p>
+            </output>
             {editable && options && options.length > 0 && (
                 <div className="mt-4">
                     <div className="mb-2">Add custom attribute</div>

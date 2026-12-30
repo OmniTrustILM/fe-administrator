@@ -253,7 +253,7 @@ test.describe('CustomAttributeWidget when Core refuses the definitions', () => {
         await expect(component.getByTestId('custom-attribute-read-only-reason')).toHaveText(
             'You need the Members permission on Attribute.',
         );
-        await expect(component.getByTestId('custom-attribute-read-only-reason')).toHaveAttribute('role', 'status');
+        await expect(component.getByTestId('custom-attribute-read-only-reason')).toHaveRole('status');
         await expect(component.getByText('initial')).toBeVisible();
         await expect(component.getByTestId('edit-button')).toHaveCount(0);
     });
