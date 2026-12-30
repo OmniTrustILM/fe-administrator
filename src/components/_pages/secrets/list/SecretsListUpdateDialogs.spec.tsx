@@ -72,7 +72,7 @@ test.describe('SecretsList bulk update dialogs', () => {
             await expect(dialog.getByTestId(`select-${select}-trigger`)).toBeDisabled();
             const update = dialog.getByRole('button', { name: 'Update' });
             await expect(update).toBeDisabled();
-            await update.focus();
+            await update.hover();
             await expect(page.getByRole('tooltip')).toHaveText(`You need the list permission on ${withheld}.`);
 
             await dialog.getByRole('button', { name: removeLabel }).click();
@@ -88,7 +88,7 @@ test.describe('SecretsList bulk update dialogs', () => {
 
             const button = page.getByTestId(`${vaultProfileDialog.button}-button`);
             await expect(button).toBeDisabled();
-            await button.focus();
+            await button.hover();
             await expect(page.getByRole('tooltip')).toHaveText(`You need the list permission on ${withheld}.`);
             await expect(page.getByTestId('user-check-button')).toBeEnabled();
             await expect(page.getByTestId('group-button')).toBeEnabled();
@@ -102,7 +102,7 @@ test.describe('SecretsList bulk update dialogs', () => {
 
         const button = page.getByTestId(`${vaultProfileDialog.button}-button`);
         await expect(button).toBeDisabled();
-        await button.focus();
+        await button.hover();
         await expect(page.getByRole('tooltip')).toHaveText('You need the update permission on secrets.');
     });
 });
