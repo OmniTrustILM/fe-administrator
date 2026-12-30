@@ -140,7 +140,7 @@ jobs:
           path: playwright-report/
           retention-days: 30
       - name: Check the report quotes the sources
-        run: node scripts/check-report-snippets.js playwright-report/index.html
+        run: node scripts/check-report-snippets.js
       # Coverage is merged only from a complete set of passing shards.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: needs.chromium.result == 'success'

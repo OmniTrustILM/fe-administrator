@@ -1,7 +1,5 @@
 // Fails when no step of a Playwright HTML report quotes the test sources, which is how a report looks when merge-reports
 // cannot find them at the paths the shards recorded. Steps inside node_modules do not count: they can keep their quotes.
-//
-// Usage: node scripts/check-report-snippets.js <report.html>
 
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -12,7 +10,8 @@ const DATA_PREFIX = '<template id="playwrightReportBase64">data:application/zip;
 
 const quotesTestSource = (value) => {
     if (value === null || typeof value !== 'object') return false;
-    if (value.snippet && value.location && !value.location.file.includes('node_modules')) return true;
+    const file = value.location?.file;
+    if (value.snippet && typeof file === 'string' && !file.includes('node_modules')) return true;
     return Object.values(value).some(quotesTestSource);
 };
 
@@ -24,13 +23,18 @@ export async function run(input) {
         return 1;
     }
 
-    const start = prefixAt + DATA_PREFIX.length;
-    const zip = await JSZip.loadAsync(html.slice(start, html.indexOf('<', start)), { base64: true });
-    for (const entry of zip.file(/\.json$/)) {
-        if (quotesTestSource(JSON.parse(await entry.async('string')))) {
-            console.log(`${input} quotes the test sources.`);
-            return 0;
+    const [data] = html.slice(prefixAt + DATA_PREFIX.length).split('<', 1);
+    try {
+        const zip = await JSZip.loadAsync(data, { base64: true });
+        for (const entry of zip.file(/\.json$/)) {
+            if (quotesTestSource(JSON.parse(await entry.async('string')))) {
+                console.log(`${input} quotes the test sources.`);
+                return 0;
+            }
         }
+    } catch (error) {
+        console.error(`${input} holds unreadable Playwright report data: ${error.message}`);
+        return 1;
     }
 
     console.error(`No step in ${input} quotes the test sources.`);
@@ -39,5 +43,5 @@ export async function run(input) {
 
 const invokedDirectly = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
 if (invokedDirectly) {
-    process.exitCode = await run(process.argv[2]);
+    process.exitCode = await run('playwright-report/index.html');
 }

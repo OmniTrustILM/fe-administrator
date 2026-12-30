@@ -100,4 +100,4 @@ jobs:
             exit 1
           fi
       - name: Check the report quotes the sources
-        run: node scripts/check-report-snippets.js playwright-report/index.html
+        run: node scripts/check-report-snippets.js
