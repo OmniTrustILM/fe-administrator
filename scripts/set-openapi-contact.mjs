@@ -4,8 +4,7 @@
 // publishes `info@otilm.com`. The rebrand requires the ILM support address instead,
 // so this runs after every core generation to keep the headers on it. Drop this
 // script (and the generate-types* hooks) once the core spec publishes the address
-// itself. Only the core tree is touched; src/types/openapi/utils is generated from
-// the not-yet-rebranded utils-service spec and is left alone.
+// itself.
 
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -20,13 +19,12 @@ export function setContactInSource(source, contact = CONTACT) {
     return source.replace(CONTACT_LINE, `$1${contact}`);
 }
 
-/** Yield every `.ts` file under `dir`, skipping any directory listed in `skipDirs`. */
-export function* walkTypeScriptFiles(dir, skipDirs = []) {
+/** Yield every `.ts` file under `dir`. */
+export function* walkTypeScriptFiles(dir) {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
         const full = path.join(dir, entry.name);
         if (entry.isDirectory()) {
-            if (skipDirs.includes(full)) continue;
-            yield* walkTypeScriptFiles(full, skipDirs);
+            yield* walkTypeScriptFiles(full);
         } else if (entry.name.endsWith('.ts')) {
             yield full;
         }
@@ -34,9 +32,9 @@ export function* walkTypeScriptFiles(dir, skipDirs = []) {
 }
 
 /** Rewrite the contact across a generated tree; returns how many files changed. */
-export function setContactInTree(coreDir, { contact = CONTACT, skipDirs = [] } = {}) {
+export function setContactInTree(coreDir, { contact = CONTACT } = {}) {
     let changed = 0;
-    for (const file of walkTypeScriptFiles(coreDir, skipDirs)) {
+    for (const file of walkTypeScriptFiles(coreDir)) {
         const source = readFileSync(file, 'utf8');
         const updated = setContactInSource(source, contact);
         if (updated !== source) {
@@ -48,8 +46,7 @@ export function setContactInTree(coreDir, { contact = CONTACT, skipDirs = [] } =
 }
 
 export function run(root) {
-    const coreDir = path.join(root, 'src', 'types', 'openapi');
-    const changed = setContactInTree(coreDir, { skipDirs: [path.join(coreDir, 'utils')] });
+    const changed = setContactInTree(path.join(root, 'src', 'types', 'openapi'));
     console.log(`set Contact: ${CONTACT} in ${changed} generated file(s)`);
     return changed;
 }

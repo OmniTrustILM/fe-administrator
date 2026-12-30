@@ -48,7 +48,7 @@ export interface NotificationProfileRequestDto {
      */
     internalNotification: boolean;
     /**
-     * Frequency of repeated notification
+     * Frequency of repeated notification, a positive number of whole days and hours
      * @type {string}
      * @memberof NotificationProfileRequestDto
      */

@@ -28,6 +28,7 @@ import type {
     ApprovalDto,
     BulkEarlyRenewalRequestDto,
     BulkOperationResponse,
+    CertificateAsn1Dto,
     CertificateImportRequestDto,
     CertificateImportResultDto,
     CertificateKeystoreRequestDto,
@@ -133,6 +134,8 @@ export type State = {
     isFetchingLocations: boolean;
     isFetchingApprovals: boolean;
     isFetchingCertificateChain: boolean;
+    certificateAsn1?: { uuid: string; asn1: CertificateAsn1Dto };
+    isFetchingAsn1: boolean;
     isFetchingCertificateDownloadContent: boolean;
     isFetchingCertificateChainDownloadContent: boolean;
 
@@ -220,6 +223,7 @@ export const initialState: State = {
     isAssociating: false,
     isDeassociating: false,
     isFetchingCertificateChain: false,
+    isFetchingAsn1: false,
     isFetchingCertificateDownloadContent: false,
     isFetchingCertificateChainDownloadContent: false,
 
@@ -1169,6 +1173,25 @@ export const slice = createSlice({
             state.isFetchingCertificateChain = false;
         },
 
+        getCertificateAsn1: (state, action: PayloadAction<{ uuid: string }>) => {
+            state.certificateAsn1 = undefined;
+            state.isFetchingAsn1 = true;
+        },
+
+        getCertificateAsn1Success: (state, action: PayloadAction<{ uuid: string; asn1: CertificateAsn1Dto }>) => {
+            state.isFetchingAsn1 = false;
+            state.certificateAsn1 = action.payload;
+        },
+
+        getCertificateAsn1Failure: (state, action: PayloadAction<{ error: string | undefined }>) => {
+            state.isFetchingAsn1 = false;
+        },
+
+        clearCertificateAsn1: (state, action: PayloadAction<void>) => {
+            state.certificateAsn1 = undefined;
+            state.isFetchingAsn1 = false;
+        },
+
         downloadCertificateChain: (state, action: PayloadAction<DownloadCertificateChainRequest>) => {
             state.certificateChainDownloadContent = undefined;
             state.isFetchingCertificateChainDownloadContent = true;
@@ -1311,6 +1334,7 @@ const listBackgroundRefreshToken = createSelector(state, (state) => state.listBa
 const certificateChain = createSelector(state, (state) => state.certificateChain);
 
 const certificateDetail = createSelector(state, (state) => state.certificateDetail);
+const certificateAsn1 = createSelector(state, (state) => state.certificateAsn1);
 const certificateRelations = createSelector(state, (state) => state.certificateRelations);
 const certificateChainDownloadContent = createSelector(state, (state) => state.certificateChainDownloadContent);
 const certificateDownloadContent = createSelector(state, (state) => state.certificateDownloadContent);
@@ -1377,6 +1401,8 @@ const csrAttributeDescriptors = createSelector(state, (state) => state.csrAttrib
 
 const isFetchingContents = createSelector(state, (state) => state.isFetchingContents);
 const isFetchingCertificateChain = createSelector(state, (state) => state.isFetchingCertificateChain);
+
+const isFetchingAsn1 = createSelector(state, (state) => state.isFetchingAsn1);
 
 const isFetchingRelations = createSelector(state, (state) => state.isFetchingRelations);
 const isAssociating = createSelector(state, (state) => state.isAssociating);
@@ -1460,6 +1486,8 @@ export const selectors = {
     isFetchingContents,
     isFetchingApprovals,
     certificateChain,
+    certificateAsn1,
+    isFetchingAsn1,
     isIncludeArchived,
     isArchiving,
     finalizingIssueCertificateUuids,

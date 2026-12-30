@@ -10,7 +10,7 @@
  * Do not edit the class manually.
  */
 
-import type { Resource } from './';
+import type { CertificateType, Resource } from './';
 
 /**
  * @export
@@ -23,9 +23,15 @@ export interface DiscoveredCertificateDto {
      */
     resource: Resource;
     /**
-     * Base64-encoded certificate data (DER)
+     * Base64-encoded certificate in its type\'s binary encoding: DER for X.509, TR-03110 for CVC.
      * @type {string}
      * @memberof DiscoveredCertificateDto
      */
     certificateData: string;
+    /**
+     * Type of the discovered certificate. An absent type means X.509.
+     * @type {CertificateType}
+     * @memberof DiscoveredCertificateDto
+     */
+    certificateType?: CertificateType;
 }

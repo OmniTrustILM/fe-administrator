@@ -58,7 +58,7 @@ export interface UpdateTrustedCertificatesV2Request {
  */
 export class TrustedCertificateManagementV2Api extends BaseAPI {
     /**
-     * Trusts the listed inventory certificates, or one uploaded certificate, for the given purposes. Only CA and self-signed certificates that are neither archived nor expired can be trusted. When ILM does not manage platform trust, the platform purpose comes from the deployment configuration and an item that asks for it is refused.
+     * Trusts the listed inventory certificates, or one uploaded certificate, for the given purposes. Only CA and self-signed certificates that are neither archived nor expired can be trusted. When ILM does not manage platform trust, an item that asks for the platform purpose is refused.
      * Add Trusted Certificates
      */
     addTrustedCertificatesV2({
@@ -122,7 +122,7 @@ export class TrustedCertificateManagementV2Api extends BaseAPI {
     }
 
     /**
-     * Whether ILM manages platform trust in this deployment, where it comes from, and the health of its comparison with the platform or of the sync of the deployment configuration. Certificates trusted for the platform are rows of the trusted certificate list in every deployment.
+     * Whether ILM manages platform trust in this deployment, where it comes from, and the health of its last check.
      * Get platform trust
      */
     getPlatformTrustV2(): Observable<TrustedCertificatePlatformDto>;
@@ -161,7 +161,7 @@ export class TrustedCertificateManagementV2Api extends BaseAPI {
     }
 
     /**
-     * Returns the fields the list operation filters and sorts by. Subject DN, issuer DN, serial number and SHA-256 fingerprint are text fields. Purpose (validation or platform) and platform state are lists, and archived is a boolean. Expires is the certificate\'s not-after date and also takes the in next and in past conditions. Expiring has no filter of its own, since its threshold depends on each certificate\'s RA profile; filter on the expiry date instead. Subject, issuer, serial number and expiry are sortable.
+     * Returns the fields the list operation filters and sorts by, with their types, conditions and whether they sort. Expiring has no filter, since its threshold depends on each certificate\'s RA profile; filter on the expiry date instead.
      * List search filters for Trusted Certificates
      */
     listTrustedCertificateSearchableFieldsV2(): Observable<Array<SearchFieldDataByGroupDto>>;
@@ -179,7 +179,7 @@ export class TrustedCertificateManagementV2Api extends BaseAPI {
     }
 
     /**
-     * Returns one page of the trusted certificates that match the filters, sorted by subject ascending unless the request names another order. Before reading, each call refreshes the platform state of every trusted certificate that is pending, applying or removing, not only those on the requested page. The certificate content is returned only by the detail operation.
+     * Returns one page of the trusted certificates that match the filters, sorted by subject ascending unless the request sorts otherwise. Each call first refreshes the platform state of every certificate that is pending, applying or removing, not only those on the requested page. The certificate content is returned only by the detail operation.
      * List Trusted Certificates
      */
     listTrustedCertificatesV2({
@@ -211,7 +211,7 @@ export class TrustedCertificateManagementV2Api extends BaseAPI {
     }
 
     /**
-     * The certificates stay in the inventory. When ILM does not manage platform trust, an item whose certificate has the platform purpose is refused: that purpose comes from the deployment configuration.
+     * The certificates stay in the inventory. When ILM does not manage platform trust, an item with the platform purpose is refused.
      * Remove trust from Trusted Certificates
      */
     removeTrustedCertificatesV2({
@@ -243,7 +243,7 @@ export class TrustedCertificateManagementV2Api extends BaseAPI {
     }
 
     /**
-     * Replaces the purposes of the listed trusted certificates. Adding a purpose applies the add rule: Only CA and self-signed certificates that are neither archived nor expired can be trusted. When ILM does not manage platform trust, the platform purpose comes from the deployment configuration: an item that adds or drops it is refused, and only the validation purpose changes. Removing a purpose has no other checks.
+     * Replaces the purposes of the listed trusted certificates. Adding a purpose applies the add rule: Only CA and self-signed certificates that are neither archived nor expired can be trusted. When ILM does not manage platform trust, an item that adds or drops the platform purpose is refused. Removing a purpose has no other checks.
      * Update purposes of Trusted Certificates
      */
     updateTrustedCertificatesV2({

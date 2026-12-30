@@ -14,6 +14,13 @@ import {
     submittedCsrAttributes,
 } from '../../test-utils/blankRequestAttribute';
 import { CertificateFormTestWrapper } from './CertificateFormTestWrapper';
+import {
+    csrInspection,
+    holdClock,
+    passInspectionDelay,
+    UNREADABLE_REQUEST,
+    uploadedCsr,
+} from 'components/_pages/test-utils/requestPreview';
 
 const csrDataDescriptor: AttributeDescriptorModel = {
     type: AttributeType.Data,
@@ -1019,11 +1026,13 @@ test.describe('CertificateForm — certificate type', () => {
 
     test('previews an uploaded request only while the chosen type is X.509', async ({ mount, page }) => {
         const dispatched: DispatchedAction[] = [];
-        const parses = () => dispatched.filter((action) => action.type === 'utilsCertificateRequest/parseCertificateRequest').length;
+        const inspections = () => dispatched.filter((action) => action.type === 'inspections/inspectFile').length;
+        await holdClock(page);
         await mount(
             <CertificateFormTestWrapper
                 onAction={(action) => dispatched.push(action)}
-                preloadedState={{ ...withTypes([CertificateType.Ssh, CertificateType.X509]), utilsActuator: { health: {} } as never }}
+                preloadedState={withTypes([CertificateType.Ssh, CertificateType.X509])}
+                inspection={csrInspection}
             />,
         );
         await selectRaProfile(page);
@@ -1036,11 +1045,16 @@ test.describe('CertificateForm — certificate type', () => {
             .locator('input[type="file"]')
             .setInputFiles({ name: 'request.pub', mimeType: 'text/plain', buffer: Buffer.from('request') });
         await expect(page.getByLabel('File content')).not.toHaveValue('');
-        expect(parses()).toBe(0);
+        await passInspectionDelay(page);
+        expect(inspections()).toBe(0);
 
         await page.getByTestId('certificateType-trigger').click();
         await page.getByRole('option', { name: 'X.509' }).click();
-        await expect.poll(parses).toBe(1);
+        await passInspectionDelay(page);
+        await expect.poll(inspections).toBe(1);
+        expect(inspections()).toBe(1);
+        await page.getByTestId('simulate-inspection-answer').click();
+        await expect(page.getByRole('cell', { name: 'CN=uploaded.example' })).toBeVisible();
     });
 
     test('offers a CVC both key sources and labels the upload as a CV request', async ({ mount, page }) => {
@@ -1363,31 +1377,33 @@ test.describe('CertificateForm — certificate type', () => {
     });
 
     test('forgets the parsed request when the upload field goes away', async ({ mount, page }) => {
-        const dispatched: DispatchedAction[] = [];
+        await holdClock(page);
         await mount(
             <CertificateFormTestWrapper
-                onAction={(action) => dispatched.push(action)}
                 preloadedState={{ ...withTypes([CertificateType.X509, CertificateType.Cvc]), ...existingKeyState }}
+                inspection={csrInspection}
             />,
         );
         await selectRaProfile(page);
         await page.getByTestId('keySource-trigger').click();
         await page.getByRole('option', { name: 'External', exact: true }).click();
-        const resets = () => dispatched.filter((action) => action.type === 'utilsCertificateRequest/reset').length;
-        await expect(async () => {
-            expect(resets()).toBeGreaterThan(0);
-        }).toPass();
-        const resetsBefore = resets();
+        await page.getByLabel('File content').fill(uploadedCsr);
+        await passInspectionDelay(page);
+        await page.getByTestId('simulate-inspection-answer').click();
+        const subject = page.getByRole('cell', { name: 'CN=uploaded.example' });
+        await expect(subject).toBeVisible();
 
         await selectExistingKey(page, 'keySource');
+        await expect(subject).toHaveCount(0);
+        await page.getByTestId('keySource-trigger').click();
+        await page.getByRole('option', { name: 'External', exact: true }).click();
+        await passInspectionDelay(page);
 
-        await expect(async () => {
-            expect(resets()).toBeGreaterThan(resetsBefore);
-        }).toPass();
+        await expect(page.getByLabel('File content')).toHaveValue('');
+        await expect(subject).toHaveCount(0);
     });
 
     const anotherRaProfile = { ...selectableRaProfile, uuid: 'ra-2', name: 'RA Two' };
-    const csr = '-----BEGIN CERTIFICATE REQUEST-----\nMIIBWjCCAQACAQAwFjEUMBIGA1UEAwwLZXhhbXBsZS5jb20=\n-----END CERTIFICATE REQUEST-----';
     const typesLoading = 'Loading the certificate types of the RA profile…';
 
     const chooseSsh = async (page: Page) => {
@@ -1398,7 +1414,7 @@ test.describe('CertificateForm — certificate type', () => {
     const enterExternalRequest = async (page: Page) => {
         await page.getByTestId('keySource-trigger').click();
         await page.getByRole('option', { name: 'External', exact: true }).click();
-        await page.getByLabel('File content').fill(csr);
+        await page.getByLabel('File content').fill(uploadedCsr);
     };
 
     const ofType = (dispatched: DispatchedAction[], type: string) => dispatched.filter((action) => action.type === type);
@@ -1442,17 +1458,18 @@ test.describe('CertificateForm — certificate type', () => {
         expect(ofType(dispatched, 'certificates/listSupportedCertificateTypes')[0].payload.raProfileUuid).toBe('ra-1');
     });
 
-    for (const [name, answeredTypes, parsesAfterTheAnswer] of [
+    for (const [name, answeredTypes, inspectionsAfterTheAnswer] of [
         ['previews it once the types make the request an X.509 one', [CertificateType.X509], 1],
         ['never previews it when the types make the request an SSH one', [CertificateType.Ssh], 0],
     ] as const) {
         test(`holds the preview of a request uploaded while the types are loading, and ${name}`, async ({ mount, page }) => {
             const dispatched: DispatchedAction[] = [];
-            const parses = () => ofType(dispatched, 'utilsCertificateRequest/parseCertificateRequest').length;
+            const inspections = () => ofType(dispatched, 'inspections/inspectFile').length;
+            await holdClock(page);
             await mount(
                 <CertificateFormTestWrapper
                     onAction={(action) => dispatched.push(action)}
-                    preloadedState={{ ...withTypes(), utilsActuator: { health: {} } as never }}
+                    preloadedState={withTypes()}
                     reloadedCertificateTypes={[...answeredTypes]}
                     awaitsCertificateTypes
                 />,
@@ -1464,13 +1481,16 @@ test.describe('CertificateForm — certificate type', () => {
                 .locator('input[type="file"]')
                 .setInputFiles({ name: 'request', mimeType: 'text/plain', buffer: Buffer.from('request') });
             await expect(page.getByLabel('File content')).not.toHaveValue('');
-            const parsesWhileLoading = parses();
+            await passInspectionDelay(page);
+            const inspectionsWhileLoading = inspections();
 
             await page.getByTestId('simulate-types-reload').click();
 
             await expect(page.getByTestId('certificateType-trigger')).toBeVisible();
-            expect(parsesWhileLoading).toBe(0);
-            await expect.poll(parses).toBe(parsesAfterTheAnswer);
+            expect(inspectionsWhileLoading).toBe(0);
+            await passInspectionDelay(page);
+            await expect.poll(inspections).toBe(inspectionsAfterTheAnswer);
+            expect(inspections()).toBe(inspectionsAfterTheAnswer);
         });
     }
 
@@ -1583,10 +1603,12 @@ test.describe('CertificateForm — certificate type', () => {
 
     test('does not preview a file whose reading ends after the type stopped being X.509', async ({ mount, page }) => {
         const dispatched: DispatchedAction[] = [];
+        // The held file read settles on a timer, so this clock keeps running by itself.
+        await page.clock.install();
         await mount(
             <CertificateFormTestWrapper
                 onAction={(action) => dispatched.push(action)}
-                preloadedState={{ ...withTypes([CertificateType.Ssh, CertificateType.X509]), utilsActuator: { health: {} } as never }}
+                preloadedState={withTypes([CertificateType.Ssh, CertificateType.X509])}
             />,
         );
         await selectRaProfile(page);
@@ -1601,6 +1623,52 @@ test.describe('CertificateForm — certificate type', () => {
         await completeFileRead(page, 0);
 
         await expect(page.getByLabel('File content')).not.toHaveValue('');
-        expect(ofType(dispatched, 'utilsCertificateRequest/parseCertificateRequest')).toHaveLength(0);
+        await passInspectionDelay(page);
+        expect(ofType(dispatched, 'inspections/inspectFile')).toHaveLength(0);
+    });
+
+    const createWithExternalCsr = async (page: Page) => {
+        await selectRaProfile(page);
+        await enterExternalRequest(page);
+        await passInspectionDelay(page);
+    };
+
+    test('shows an unreadable CSR at the field and still sends it unchanged', async ({ mount, page }) => {
+        const dispatched: DispatchedAction[] = [];
+        await holdClock(page);
+        await mount(
+            <CertificateFormTestWrapper
+                onAction={(action) => dispatched.push(action)}
+                preloadedState={withTypes([CertificateType.X509])}
+            />,
+        );
+        await createWithExternalCsr(page);
+        await page.getByTestId('simulate-inspection-refusal').click();
+
+        await expect(page.getByText(UNREADABLE_REQUEST)).toBeVisible();
+        await expect(page.getByLabel('File content')).toHaveAttribute('aria-invalid', 'true');
+        await page.getByRole('button', { name: 'Create' }).click();
+        await expect.poll(() => ofType(dispatched, 'certificates/issueCertificate')).toHaveLength(1);
+        expect(ofType(dispatched, 'certificates/issueCertificate')[0].payload.signRequest.request).toBe(btoa(uploadedCsr));
+    });
+
+    test('shows no preview and no error to a user who may not inspect, who can still create', async ({ mount, page }) => {
+        const dispatched: DispatchedAction[] = [];
+        await holdClock(page);
+        await mount(
+            <CertificateFormTestWrapper
+                granted={[]}
+                onAction={(action) => dispatched.push(action)}
+                preloadedState={withTypes([CertificateType.X509])}
+            />,
+        );
+        await createWithExternalCsr(page);
+
+        expect(ofType(dispatched, 'inspections/inspectFile')).toHaveLength(0);
+        await expect(page.getByRole('cell', { name: 'Subject DN' })).toHaveCount(0);
+        await expect(page.getByLabel('File content')).not.toHaveAttribute('aria-invalid', 'true');
+        await page.getByRole('button', { name: 'Create' }).click();
+        await expect.poll(() => ofType(dispatched, 'certificates/issueCertificate')).toHaveLength(1);
+        expect(ofType(dispatched, 'certificates/issueCertificate')[0].payload.signRequest.request).toBe(btoa(uploadedCsr));
     });
 });

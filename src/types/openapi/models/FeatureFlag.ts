@@ -11,7 +11,7 @@
  */
 
 /**
- *
+ * Capability or restriction advertised by a connector on one of its interfaces, beyond the version contract. An enforced flag applies only when the connector lists the flag for that interface; Core checks the flag before invoking a flag-dependent operation. An informational flag only advertises: Core handles its behavior whether the connector lists it or not.
  * @export
  * @enum {string}
  */
@@ -21,13 +21,13 @@ export enum FeatureFlag {
     Asynchronous = 'asynchronous',
     KeyImport = 'keyImport',
     KeyExport = 'keyExport',
-    KeyList = 'keyList',
-    PrehashedSigning = 'prehashedSigning',
+    UnlistableToken = 'unlistableToken',
+    DataDigestSigning = 'dataDigestSigning',
     SignerBoundAtCreation = 'signerBoundAtCreation',
     SecretVersioning = 'secretVersioning',
     SecretRotation = 'secretRotation',
-    ContentSigning = 'contentSigning',
     Timestamping = 'timestamping',
+    ContentSigning = 'contentSigning',
     CertificateRegistration = 'certificateRegistration',
     CertificateStatusPolling = 'certificateStatusPolling',
     CertificateRequestStructured = 'certificateRequestStructured',

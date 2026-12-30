@@ -23,10 +23,11 @@ export interface ScheduleDiscoveryDto {
      */
     jobName?: string;
     /**
+     * Quartz cron expression for the job schedule: six or seven fields, starting with seconds
      * @type {string}
      * @memberof ScheduleDiscoveryDto
      */
-    cronExpression?: string;
+    cronExpression: string;
     /**
      * @type {boolean}
      * @memberof ScheduleDiscoveryDto

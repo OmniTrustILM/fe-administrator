@@ -5,8 +5,16 @@ import { MemoryRouter } from 'react-router';
 import certificatesReducer, { actions as certificateActions } from 'ducks/certificates';
 import { testInitialState, type testReducers } from 'ducks/test-reducers';
 import type { CertificateDetailResponseModel, CertificateRegistrationRequestModel } from 'types/certificate';
-import { AttributeContentType, AttributeType, AttributeVersion, type CertificateRegistrationState, CertificateState } from 'types/openapi';
+import {
+    AttributeContentType,
+    AttributeType,
+    AttributeVersion,
+    type CertificateRegistrationState,
+    CertificateState,
+    type InspectionResponseDto,
+} from 'types/openapi';
 import { overlaySliceReducer, useRecordingStore } from 'utils/test-helpers';
+import { InspectionOutcomes, profileWith, uploadPreviewReducer } from 'utils/useUploadPreview-harness';
 
 import CertificateRenewDialog from './index';
 
@@ -15,11 +23,7 @@ type RenewData = { fileContent?: string; authorizationSecret?: string; attribute
 const recordedActions = {
     match: (action: unknown) => {
         const { type } = action as { type: string };
-        return (
-            type.startsWith('certificates/') ||
-            type === 'utilsCertificateRequest/reset' ||
-            type === 'utilsCertificateRequest/parseCertificateRequest'
-        );
+        return type.startsWith('certificates/') || type.startsWith('inspections/');
     },
 };
 
@@ -35,6 +39,10 @@ export type CertificateRenewDialogTestWrapperProps = Readonly<{
     onRenew?: (data: RenewData) => void;
     onRegister?: (request: CertificateRegistrationRequestModel) => void;
     onCancel?: () => void;
+    /** What the signed-in user holds. */
+    granted?: Parameters<typeof profileWith>;
+    /** The answer the "inspection answer" button gives the running inspection. */
+    inspection?: InspectionResponseDto;
 }>;
 
 const testCertificate = (
@@ -96,7 +104,7 @@ const dialogActions = [
 // Register waits for the RA profile's register schema; stand in a loaded, empty one unless a test brings its own.
 const loadedRegisterSchema = { certificates: { ...testInitialState.certificates, registerAttributes: { 'ra-profile-uuid': [] } } };
 
-const rootReducer = overlaySliceReducer('certificates', certificatesReducer, dialogActions);
+const rootReducer = overlaySliceReducer('certificates', certificatesReducer, dialogActions, uploadPreviewReducer);
 
 /** Mirrors the real parent (CertificateDetailsContent): renew/register dispatch, and onCancel or onDone unmounts the dialog. */
 export function CertificateRenewDialogTestWrapper({
@@ -108,6 +116,8 @@ export function CertificateRenewDialogTestWrapper({
     onRenew,
     onRegister,
     onCancel,
+    granted = ['createCertificates'],
+    inspection,
 }: CertificateRenewDialogTestWrapperProps) {
     const certificate = useMemo(
         () => certificateOverride ?? testCertificate(registrationState, identity),
@@ -115,7 +125,11 @@ export function CertificateRenewDialogTestWrapper({
     );
     const [renewPayload, setRenewPayload] = useState<RenewData>();
 
-    const { store, dispatched } = useRecordingStore(preloadedState ?? loadedRegisterSchema, recordedActions, rootReducer);
+    const [initialState] = useState(() => ({
+        auth: { ...testInitialState.auth, profile: profileWith(...granted) },
+        ...(preloadedState ?? loadedRegisterSchema),
+    }));
+    const { store, dispatched } = useRecordingStore(initialState, recordedActions, rootReducer);
 
     const [open, setOpen] = useState(true);
 
@@ -199,6 +213,7 @@ export function CertificateRenewDialogTestWrapper({
                 >
                     register success
                 </button>
+                <InspectionOutcomes inspection={inspection} />
                 <div data-testid="renew-payload">{renewPayload ? JSON.stringify(renewPayload) : ''}</div>
                 <div data-testid="dispatched">{JSON.stringify(dispatched)}</div>
             </MemoryRouter>

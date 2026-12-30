@@ -65,13 +65,6 @@ import {
     SigningProfileManagementApi,
     SigningRecordManagementApi,
 } from 'types/openapi';
-import {
-    ActuatorApi,
-    CertificateUtilsAPIApi,
-    CertificationRequestUtilsAPIApi,
-    Configuration as ConfigurationUtils,
-    OIDUtilsAPIApi,
-} from 'types/openapi/utils';
 import { shouldBypassBrandingCache } from 'utils/branding';
 
 const apiUrl = (globalThis as typeof globalThis & { __ENV__?: Env }).__ENV__?.API_URL || '/api';
@@ -145,10 +138,6 @@ export interface ApiClients {
     cryptographicKeys: CryptographicKeyManagementApi;
     cryptographicOperations: CryptographicOperationsControllerApi;
     trustedCertificates: TrustedCertificateManagementV2Api;
-    utilsOid?: OIDUtilsAPIApi;
-    utilsActuator?: ActuatorApi;
-    utilsCertificate?: CertificateUtilsAPIApi;
-    utilsCertificateRequest?: CertificationRequestUtilsAPIApi;
     oids: CustomOIDManagementApi;
     vaults: VaultInstanceManagementApi;
     vaultProfiles: VaultProfileManagementApi;
@@ -230,11 +219,9 @@ const factories: Partial<{ [K in ApiClientKey]: () => ApiClients[K] }> = {
     nativeSigning: () => new NativeSigningApi(configuration),
 };
 
-const overrides: Partial<Record<ApiClientKey, unknown>> = Object.create(null);
 const cache = new Map<ApiClientKey, unknown>();
 
 const resolve = (key: ApiClientKey): unknown => {
-    if (Object.hasOwn(overrides, key)) return overrides[key];
     if (cache.has(key)) return cache.get(key);
     if (Object.hasOwn(factories, key)) {
         const instance = factories[key]!();
@@ -248,45 +235,24 @@ export const backendClient: ApiClients = new Proxy({} as ApiClients, {
     get(_target, prop: string | symbol) {
         return resolve(prop as ApiClientKey);
     },
-    set(_target, prop: string | symbol, value) {
-        const key = prop as ApiClientKey;
-        overrides[key] = value;
-        return true;
-    },
     has(_target, prop: string | symbol) {
         const key = prop as ApiClientKey;
-        return Object.hasOwn(overrides, key) || cache.has(key) || Object.hasOwn(factories, key);
+        return cache.has(key) || Object.hasOwn(factories, key);
     },
     ownKeys() {
-        return Array.from(new Set<string>([...Object.keys(factories), ...Object.keys(overrides)]));
+        return Object.keys(factories);
     },
     getOwnPropertyDescriptor(_target, prop: string | symbol) {
         const key = prop as ApiClientKey;
-        if (!Object.hasOwn(overrides, key) && !Object.hasOwn(factories, key)) return undefined;
+        if (!Object.hasOwn(factories, key)) return undefined;
         // Whole-object iteration (Object.keys/entries, spread, devtools logging) triggers
         // this trap for every key; only surface already-resolved values so unresolved
         // factory keys stay lazy. Real reads go through the `get` trap.
-        const isResolved = Object.hasOwn(overrides, key) || cache.has(key);
         return {
             enumerable: true,
             configurable: true,
             writable: true,
-            value: isResolved ? resolve(key) : undefined,
+            value: cache.has(key) ? resolve(key) : undefined,
         };
     },
 });
-
-export const updateBackendUtilsClients = (url: string | undefined) => {
-    if (url && url !== '') {
-        const configuration = new ConfigurationUtils({ basePath: url });
-        backendClient.utilsCertificate = new CertificateUtilsAPIApi(configuration);
-        backendClient.utilsOid = new OIDUtilsAPIApi(configuration);
-        backendClient.utilsCertificateRequest = new CertificationRequestUtilsAPIApi(configuration);
-        backendClient.utilsActuator = new ActuatorApi(configuration);
-    } else {
-        backendClient.utilsCertificate = undefined;
-        backendClient.utilsOid = undefined;
-        backendClient.utilsCertificateRequest = undefined;
-        backendClient.utilsActuator = undefined;
-    }
-};

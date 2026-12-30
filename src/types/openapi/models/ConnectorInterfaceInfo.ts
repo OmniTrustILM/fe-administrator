@@ -30,7 +30,7 @@ export interface ConnectorInterfaceInfo {
      */
     version: string;
     /**
-     * Features supported by the connector interface
+     * Feature flags the connector advertises for the interface: capabilities it supports and restrictions it declares
      * @type {Array<FeatureFlag>}
      * @memberof ConnectorInterfaceInfo
      */

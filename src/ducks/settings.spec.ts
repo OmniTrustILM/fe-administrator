@@ -20,14 +20,14 @@ describe('settings slice', () => {
     });
 
     test('updatePlatformSettings / success / failure', () => {
-        const base = { ...initialState, platformSettings: { utils: { utilsServiceUrl: 'old' } } as any };
+        const base = { ...initialState, platformSettings: { utils: { cbomRepositoryUrl: 'old' } } as any };
 
-        let next = reducer(base, actions.updatePlatformSettings({ utils: { utilsServiceUrl: 'new' } } as any));
+        let next = reducer(base, actions.updatePlatformSettings({ utils: { cbomRepositoryUrl: 'new' } } as any));
         expect(next.isUpdatingPlatform).toBe(true);
 
-        next = reducer(next, actions.updatePlatformSettingsSuccess({ utils: { utilsServiceUrl: 'new' } } as any));
+        next = reducer(next, actions.updatePlatformSettingsSuccess({ utils: { cbomRepositoryUrl: 'new' } } as any));
         expect(next.isUpdatingPlatform).toBe(false);
-        expect((next.platformSettings as any)?.utils?.utilsServiceUrl).toBe('new');
+        expect((next.platformSettings as any)?.utils?.cbomRepositoryUrl).toBe('new');
 
         next = reducer({ ...next, isUpdatingPlatform: true }, actions.updatePlatformSettingsFailure({ error: 'err' }));
         expect(next.isUpdatingPlatform).toBe(false);

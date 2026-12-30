@@ -49,7 +49,7 @@ export interface SigningProfileRequestDto {
      */
     customAttributes?: Array<RequestAttribute>;
     /**
-     * Signing Record policy. When omitted, defaults are used (no signing record).
+     * Signing Record policy. When omitted on create, each signature gets a metadata-only Signing Record: who signed, when, and with which profile and version. When omitted on update, the current policy is kept.
      * @type {SigningRecordPolicyRequestDto}
      * @memberof SigningProfileRequestDto
      */

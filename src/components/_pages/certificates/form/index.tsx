@@ -21,24 +21,17 @@ import { Controller, FormProvider, useForm, type UseFormReturn, useWatch } from 
 
 import { type AttributeDescriptorModel, isDataAttributeModel } from 'types/attributes';
 import { splitAttributeValidationErrors } from 'utils/raProfileValidation';
-import type { CertificateDetailResponseModel } from '../../../../types/certificate';
 import { CVC_REQUEST_ATTRIBUTE_DESCRIPTORS } from './cvcRequestAttributes';
-import { CertificateType, KeyAlgorithm, PlatformEnum, Resource } from '../../../../types/openapi';
+import { CertificateType, InspectedEntryKind, KeyAlgorithm, PlatformEnum, Resource } from '../../../../types/openapi';
 import { isBlankUploadContent, issueRequestFormatFor } from 'utils/certificate';
 import { requestAndKeyFields } from './requestAndKeyFields';
 import { selectors as enumSelectors, getEnumLabel } from 'ducks/enums';
 import { collectFormAttributes } from 'utils/attributes/attributes';
 import { validateRegistrationChallenge } from 'utils/validators';
+import { useUploadPreview } from 'utils/useUploadPreview';
 import { buildValidationRules } from 'utils/validators-helper';
 
-import { actions as utilsActuatorActions, selectors as utilsActuatorSelectors } from 'ducks/utilsActuator';
-import { ParseRequestRequestDtoParseTypeEnum } from 'types/openapi/utils';
 import { actions as customAttributesActions, selectors as customAttributesSelectors } from '../../../../ducks/customAttributes';
-import { transformParseRequestResponseDtoToCertificateResponseDetailModel } from '../../../../ducks/transform/utilsCertificateRequest';
-import {
-    actions as utilsCertificateRequestActions,
-    selectors as utilsCertificateRequestSelectors,
-} from '../../../../ducks/utilsCertificateRequest';
 
 import CertificateAttributes from '../../../CertificateAttributes';
 import ComplianceErrorsPanel from '../../../RequestAttributes/ComplianceErrorsPanel';
@@ -210,8 +203,7 @@ function useRequestUploadHandlers(
     dropRequest: () => void,
     setFileContent: (content: string) => void,
     setRequestMissing: (missing: boolean) => void,
-    previewedRequest: React.RefObject<boolean>,
-    health: unknown,
+    loadPreview: (content: string) => void,
 ) {
     const dispatch = useDispatch();
 
@@ -226,17 +218,9 @@ function useRequestUploadHandlers(
             setFileContent(uploadedContent);
             if (!isBlankUploadContent(uploadedContent)) setRequestMissing(false);
             dispatch(certificateActions.clearIssueErrors());
-            // The type may have changed while the file was being read.
-            if (health && previewedRequest.current) {
-                dispatch(
-                    utilsCertificateRequestActions.parseCertificateRequest({
-                        content: uploadedContent,
-                        requestParseType: ParseRequestRequestDtoParseTypeEnum.Basic,
-                    }),
-                );
-            }
+            loadPreview(uploadedContent);
         },
-        [setFileContent, setRequestMissing, previewedRequest, health, dispatch],
+        [setFileContent, setRequestMissing, loadPreview, dispatch],
     );
 
     return { onContentChange, onFileContentLoaded };
@@ -269,7 +253,7 @@ function resolveCertificateTypes(params: {
     // Until the types of the chosen RA profile are known, an issue request would name no type and be taken for X.509, and a
     // registration could be sent with the fixed set of a CVC-only profile.
     const isFetchingCertificateTypes = !!selectedRaProfileUuid && !!params.fetchingSupportedCertificateTypes?.[selectedRaProfileUuid];
-    // The preview parses a PKCS#10 request, the request of an X.509 certificate and of a request that names no type
+    // The preview reads a PKCS#10 request, the request of an X.509 certificate and of a request that names no type
     // because its RA profile reports none. While the types are loading, or are known and none is chosen yet, the
     // request may still turn out to be of another type, so nothing is previewed.
     const namesNoType = !chosenCertificateType && !raProfileCertificateTypes?.length;
@@ -318,9 +302,6 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
     const issuingCertificate = isIssuing || isRegistering;
     const issueValidationErrors = useSelector(certificateSelectors.issueValidationErrors);
     const issueWarnings = useSelector(certificateSelectors.issueWarnings);
-    const parsedCertificateRequest = useSelector(utilsCertificateRequestSelectors.parsedCertificateRequest);
-    const parseError = useSelector(utilsCertificateRequestSelectors.parseError);
-    const health = useSelector(utilsActuatorSelectors.health);
 
     const [groupAttributesCallbackAttributes, setGroupAttributesCallbackAttributes] = useDescriptorState();
     const [csrAttributesCallbackAttributes, setCsrAttributesCallbackAttributes] = useDescriptorState();
@@ -329,7 +310,6 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
     const [registerAttributesCallbackAttributes, setRegisterAttributesCallbackAttributes] = useDescriptorState();
     const [fileContent, setFileContent] = useState<string>('');
     const [requestMissing, setRequestMissing] = useState(false);
-    const [certificate, setCertificate] = useState<CertificateDetailResponseModel | undefined>();
     const [activeRequestTabKey, setActiveRequestTabKey] = useState<string>('request-attributes');
 
     const [attributeValuesMap] = useState<Record<string, Record<string, unknown>>>({});
@@ -421,8 +401,6 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
         dispatch(raProfileActions.listRaProfiles());
         dispatch(tokenProfileActions.listTokenProfiles({ enabled: true }));
         dispatch(connectorActions.clearCallbackData());
-        dispatch(utilsCertificateRequestActions.reset());
-        dispatch(utilsActuatorActions.health());
         dispatch(certificateActions.clearIssueErrors());
         // Edits do not clear an accepted request, so a stale result cannot survive into the next visit.
         dispatch(certificateActions.clearIssueWarnings());
@@ -430,14 +408,6 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
         // the shared store by a prior visit (or the Complete/Rekey dialogs) don't render before selection.
         dispatch(certificateActions.clearCsrAttributes());
     }, [dispatch]);
-
-    useEffect(() => {
-        setCertificate(
-            parsedCertificateRequest
-                ? transformParseRequestResponseDtoToCertificateResponseDetailModel(parsedCertificateRequest)
-                : undefined,
-        );
-    }, [parsedCertificateRequest]);
 
     const selectedRaProfile = useMemo(
         () => raProfiles.find((profile) => profile.uuid === selectedRaProfileUuid),
@@ -616,35 +586,21 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
     const isExternalSource = uploadCsrSource === 'external';
     const needsUploadedRequest = !isRegister && isExternalSource && !!selectedRaProfile;
 
+    const {
+        preview,
+        error: previewError,
+        load: loadPreview,
+        clear: clearPreview,
+    } = useUploadPreview(InspectedEntryKind.SigningRequest, previewsRequest);
+
     const dropRequest = useCallback(() => {
         setFileContent('');
         setRequestMissing(false);
-        dispatch(utilsCertificateRequestActions.reset());
-    }, [dispatch]);
+        clearPreview();
+    }, [clearPreview]);
     useDropRequestWithItsUpload(needsUploadedRequest, dropRequest);
 
-    // A preview and a parse error belong to the type they were made for, so both go when the request stops or starts being previewed.
-    const previewedRequest = useRef(previewsRequest);
-    const { onContentChange, onFileContentLoaded } = useRequestUploadHandlers(
-        dropRequest,
-        setFileContent,
-        setRequestMissing,
-        previewedRequest,
-        health,
-    );
-    useEffect(() => {
-        if (previewedRequest.current === previewsRequest) return;
-        previewedRequest.current = previewsRequest;
-        dispatch(utilsCertificateRequestActions.reset());
-        if (previewsRequest && fileContent && health) {
-            dispatch(
-                utilsCertificateRequestActions.parseCertificateRequest({
-                    content: fileContent,
-                    requestParseType: ParseRequestRequestDtoParseTypeEnum.Basic,
-                }),
-            );
-        }
-    }, [dispatch, previewsRequest, fileContent, health]);
+    const { onContentChange, onFileContentLoaded } = useRequestUploadHandlers(dropRequest, setFileContent, setRequestMissing, loadPreview);
     const isExistingKeySource = uploadCsrSource === 'existing';
 
     // A single Request Properties tab strip serves both modes; tabs are shown/hidden per mode so the
@@ -931,12 +887,12 @@ export default function CertificateForm({ onCancel }: CertificateFormProps = {})
                                         editable
                                         required
                                         fileType={isCvcRequest ? 'CV request' : 'CSR'}
-                                        error={parseError ?? missingRequestMessage(requestMissing, isCvcRequest)}
+                                        error={previewError ?? missingRequestMessage(requestMissing, isCvcRequest)}
                                         onContentChange={onContentChange}
                                         onFileContentLoaded={onFileContentLoaded}
                                     />
 
-                                    {certificate && <CertificateAttributes csr certificate={certificate} />}
+                                    {preview && <CertificateAttributes csr certificate={preview} />}
                                 </div>
                             ) : null}
 

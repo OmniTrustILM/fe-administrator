@@ -13,7 +13,6 @@
 import type { CryptographicAssetObservationDto } from './';
 
 /**
- * One authorized CBOM revision and its supporting evidence, when filtered by application, producer host, observed service or port
  * @export
  * @interface CryptographicAssetSourceMatchDto
  */
@@ -43,6 +42,7 @@ export interface CryptographicAssetSourceMatchDto {
      */
     application?: string;
     /**
+     * One supporting observation when an occurrence filter was used
      * @type {CryptographicAssetObservationDto}
      * @memberof CryptographicAssetSourceMatchDto
      */

@@ -164,7 +164,6 @@ describe('patchTree', () => {
     beforeEach(() => {
         root = mkdtempSync(path.join(tmpdir(), 'patch-runtime-'));
         mkdirSync(path.join(root, 'apis'), { recursive: true });
-        mkdirSync(path.join(root, 'utils'), { recursive: true });
     });
 
     afterEach(() => {
@@ -187,26 +186,15 @@ describe('patchTree', () => {
 
         expect(patchTree(root)).toBe(0);
     });
-
-    it('reaches the nested utils client', () => {
-        writeFileSync(path.join(root, 'runtime.ts'), runtimeSource());
-        writeFileSync(path.join(root, 'utils', 'runtime.ts'), runtimeSource(false));
-
-        expect(patchTree(root)).toBe(2);
-        expect(readFileSync(path.join(root, 'utils', 'runtime.ts'), 'utf8')).toContain('queryParams?: HttpQuery;');
-    });
 });
 
-describe('the checked-in generated trees', () => {
+describe('the checked-in generated tree', () => {
     // A regeneration that the hook failed to patch still compiles, because the runtime and the
     // operations would agree on the old name again. These assertions are what makes that visible.
     const openapi = path.resolve(__dirname, '..', 'src', 'types', 'openapi');
 
-    it.each([
-        ['core', path.join(openapi, 'runtime.ts')],
-        ['utils', path.join(openapi, 'utils', 'runtime.ts')],
-    ])('declares queryParams on the %s RequestOpts and no custom query prop', (_client, file) => {
-        const source = readFileSync(file, 'utf8');
+    it('declares queryParams on RequestOpts and no custom query prop', () => {
+        const source = readFileSync(path.join(openapi, 'runtime.ts'), 'utf8');
 
         expect(source).toContain("export interface RequestOpts extends Omit<AjaxConfig, 'queryParams'> {");
         expect(source).toContain('queryParams?: HttpQuery;');
@@ -226,7 +214,7 @@ describe('run', () => {
 
     beforeEach(() => {
         root = mkdtempSync(path.join(tmpdir(), 'patch-runtime-run-'));
-        mkdirSync(path.join(root, 'src', 'types', 'openapi', 'utils'), { recursive: true });
+        mkdirSync(path.join(root, 'src', 'types', 'openapi'), { recursive: true });
     });
 
     afterEach(() => {
@@ -234,19 +222,13 @@ describe('run', () => {
         vi.restoreAllMocks();
     });
 
-    // Both clients get the rename, unlike the sibling contact hook: the utils runtime is the same
-    // generated file from the same template, so leaving it behind would keep the trap in place there.
-    it('patches the core and the utils tree, and logs the count', () => {
+    it('patches the generated tree and logs the count', () => {
         const log = vi.spyOn(console, 'log').mockImplementation(() => {});
-        const coreFile = path.join(root, 'src', 'types', 'openapi', 'runtime.ts');
-        const utilsFile = path.join(root, 'src', 'types', 'openapi', 'utils', 'runtime.ts');
-        writeFileSync(coreFile, runtimeSource());
-        writeFileSync(utilsFile, runtimeSource(false));
+        const runtimeFile = path.join(root, 'src', 'types', 'openapi', 'runtime.ts');
+        writeFileSync(runtimeFile, runtimeSource());
 
-        expect(run(root)).toBe(2);
-        expect(readFileSync(coreFile, 'utf8')).toContain('queryParams?: HttpQuery;');
-        expect(readFileSync(utilsFile, 'utf8')).toContain('queryParams?: HttpQuery;');
-        expect(readFileSync(utilsFile, 'utf8')).not.toContain('query?: HttpQuery');
-        expect(log).toHaveBeenCalledWith('replaced the custom query prop with queryParams in 2 generated file(s)');
+        expect(run(root)).toBe(1);
+        expect(readFileSync(runtimeFile, 'utf8')).toContain('queryParams?: HttpQuery;');
+        expect(log).toHaveBeenCalledWith('replaced the custom query prop with queryParams in 1 generated file(s)');
     });
 });

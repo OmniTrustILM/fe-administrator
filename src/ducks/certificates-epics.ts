@@ -1504,6 +1504,25 @@ const getCertificateChain: AppEpic = (action$, state$, deps) => {
     );
 };
 
+const getCertificateAsn1: AppEpic = (action$, state$, deps) => {
+    return action$.pipe(
+        filter(slice.actions.getCertificateAsn1.match),
+        switchMap((action) =>
+            deps.apiClients.certificates.getCertificateAsn1(action.payload).pipe(
+                map((asn1) => slice.actions.getCertificateAsn1Success({ uuid: action.payload.uuid, asn1 })),
+
+                catchError((error) =>
+                    of(
+                        slice.actions.getCertificateAsn1Failure({ error: extractError(error, 'Failed to get the ASN.1 structure.') }),
+                        appRedirectActions.fetchError({ error, message: 'Failed to get the ASN.1 structure.' }),
+                    ),
+                ),
+                takeUntil(action$.pipe(filter(slice.actions.clearCertificateAsn1.match))),
+            ),
+        ),
+    );
+};
+
 const downloadCertificateChain: AppEpic = (action$, state$, deps) => {
     return action$.pipe(
         filter(slice.actions.downloadCertificateChain.match),
@@ -1749,6 +1768,7 @@ const epics = [
     getCertificateContent,
     listCertificateApprovals,
     getCertificateChain,
+    getCertificateAsn1,
     downloadCertificateChain,
     downloadCertificate,
     importCertificates,

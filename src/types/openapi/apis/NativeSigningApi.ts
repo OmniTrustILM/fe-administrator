@@ -17,6 +17,7 @@ import type { OperationOpts, HttpHeaders } from '../runtime';
 import type {
     AuthenticationServiceExceptionDto,
     ErrorMessageDto,
+    ProblemDto,
     SignDocumentRequestBody,
     SignDocumentResponse,
     SignRawRequestBody,
@@ -38,7 +39,7 @@ export interface SignRawRequest {
  */
 export class NativeSigningApi extends BaseAPI {
     /**
-     * Sign every document of the request at the Signing Profile\'s signature level and return the signing outputs in request order. The request succeeds or fails as a whole: a failed request returns no output and writes no signing record for its documents. A retry is a new signing. A failure the platform can attribute to one item names it by its identifier; a validation failure names the field path by item index.
+     * Sign every document of the request at the Signing Profile\'s signature level and return the signing outputs in request order. The request succeeds or fails as a whole: a failed request returns no output and writes no signing record for its documents. A retry is a new signing. When the platform can attribute a refusal to one item, `itemIdentifier` holds that item\'s identifier. A validation failure names the field path in a cause\'s `name`, such as `items[0].document`.
      * Sign documents
      */
     signDocument({ signingProfileUuid, signDocumentRequestBody }: SignDocumentRequest): Observable<SignDocumentResponse>;
@@ -72,7 +73,7 @@ export class NativeSigningApi extends BaseAPI {
     }
 
     /**
-     * Sign every item of the request with the Signing Profile\'s key and return the signatures in request order. The request succeeds or fails as a whole: a failed request returns no signature and writes no signing record. A retry is a new signing. A failure the platform can attribute to one item names it by its identifier; a validation failure names the field path by item index. The operation is synchronous and carries no signature activation data.
+     * Sign every item of the request with the Signing Profile\'s key and return the signatures in request order. The request succeeds or fails as a whole: a failed request returns no signature and writes no signing record. A retry is a new signing. When the platform can attribute a refusal to one item, `itemIdentifier` holds that item\'s identifier. A validation failure names the field path in a cause\'s `name`, such as `items[0].data`. The operation is synchronous and carries no signature activation data.
      * Sign raw data
      */
     signRaw({ signingProfileUuid, signRawRequestBody }: SignRawRequest): Observable<SignRawResponse>;

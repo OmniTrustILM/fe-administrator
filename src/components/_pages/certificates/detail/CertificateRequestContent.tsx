@@ -15,7 +15,7 @@ import { useCopyToClipboard } from 'utils/common-hooks';
 import type { CertificateDetailResponseModel } from 'types/certificate';
 import { CertificateType, PlatformEnum, Resource } from 'types/openapi';
 import { selectors as enumSelectors, getEnumLabel } from 'ducks/enums';
-import Asn1Dialog from '../Asn1Dialog/Asn1Dialog';
+import Asn1Dialog from 'components/_pages/certificates/Asn1Dialog/Asn1Dialog';
 import type { AttributeResponseModel } from 'types/attributes';
 import { Download } from 'lucide-react';
 import Dropdown from 'components/Dropdown';
@@ -187,7 +187,7 @@ export default function CertificateRequestContent({ certificate, isBusy, getFres
                             columns: [
                                 'ASN.1 Structure',
                                 certificate?.certificateRequest?.content ? (
-                                    <Asn1Dialog content={certificate?.certificateRequest?.content} isCSR={true} />
+                                    <Asn1Dialog certificateUuid={certificate.uuid} isCSR={true} />
                                 ) : (
                                     <>n/a</>
                                 ),

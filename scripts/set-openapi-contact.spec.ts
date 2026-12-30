@@ -55,7 +55,6 @@ describe('walkTypeScriptFiles and setContactInTree', () => {
     beforeEach(() => {
         root = mkdtempSync(path.join(tmpdir(), 'set-contact-'));
         mkdirSync(path.join(root, 'src', 'types', 'openapi', 'models'), { recursive: true });
-        mkdirSync(path.join(root, 'src', 'types', 'openapi', 'utils'), { recursive: true });
     });
 
     afterEach(() => {
@@ -72,15 +71,6 @@ describe('walkTypeScriptFiles and setContactInTree', () => {
         const found = [...walkTypeScriptFiles(core())].sort((a, b) => a.localeCompare(b));
 
         expect(found).toEqual([core('models', 'Example.ts'), core('runtime.ts')]);
-    });
-
-    it('skips directories listed in skipDirs', () => {
-        writeFileSync(core('runtime.ts'), header('info@otilm.com'));
-        writeFileSync(core('utils', 'runtime.ts'), header('getinfo@czertainly.com'));
-
-        const found = [...walkTypeScriptFiles(core(), [core('utils')])];
-
-        expect(found).toEqual([core('runtime.ts')]);
     });
 
     it('rewrites matching files and reports how many changed', () => {
@@ -101,15 +91,6 @@ describe('walkTypeScriptFiles and setContactInTree', () => {
 
         expect(setContactInTree(core())).toBe(0);
     });
-
-    it('leaves the utils tree alone when it is skipped', () => {
-        writeFileSync(core('runtime.ts'), header('info@otilm.com'));
-        writeFileSync(core('utils', 'runtime.ts'), header('getinfo@czertainly.com'));
-
-        setContactInTree(core(), { skipDirs: [core('utils')] });
-
-        expect(readFileSync(core('utils', 'runtime.ts'), 'utf8')).toContain('Contact: getinfo@czertainly.com');
-    });
 });
 
 describe('run', () => {
@@ -117,7 +98,7 @@ describe('run', () => {
 
     beforeEach(() => {
         root = mkdtempSync(path.join(tmpdir(), 'set-contact-run-'));
-        mkdirSync(path.join(root, 'src', 'types', 'openapi', 'utils'), { recursive: true });
+        mkdirSync(path.join(root, 'src', 'types', 'openapi'), { recursive: true });
     });
 
     afterEach(() => {
@@ -125,16 +106,13 @@ describe('run', () => {
         vi.restoreAllMocks();
     });
 
-    it('rewrites the core tree, skips utils, and logs the count', () => {
+    it('rewrites the core tree and logs the count', () => {
         const log = vi.spyOn(console, 'log').mockImplementation(() => {});
         const coreFile = path.join(root, 'src', 'types', 'openapi', 'runtime.ts');
-        const utilsFile = path.join(root, 'src', 'types', 'openapi', 'utils', 'runtime.ts');
         writeFileSync(coreFile, header('info@otilm.com'));
-        writeFileSync(utilsFile, header('getinfo@czertainly.com'));
 
         expect(run(root)).toBe(1);
         expect(readFileSync(coreFile, 'utf8')).toContain(`Contact: ${CONTACT}`);
-        expect(readFileSync(utilsFile, 'utf8')).toContain('Contact: getinfo@czertainly.com');
         expect(log).toHaveBeenCalledWith(`set Contact: ${CONTACT} in 1 generated file(s)`);
     });
 });

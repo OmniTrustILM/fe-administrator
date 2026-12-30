@@ -137,7 +137,7 @@ export interface AcmeProfileRequestDto {
      */
     renewalInfoEnabled?: boolean;
     /**
-     * Polling interval in seconds suggested to ACME clients in the Retry-After header of the renewal information response
+     * Polling interval in seconds suggested to ACME clients in the `Retry-After` header of the renewal information response
      * @type {number}
      * @memberof AcmeProfileRequestDto
      */

@@ -6,7 +6,7 @@ import CustomTable, { type TableDataRow, type TableHeader } from 'components/Cus
 import Widget from 'components/Widget';
 import Container from 'components/Container';
 import Dialog from 'components/Dialog';
-import Asn1Dialog from '../Asn1Dialog/Asn1Dialog';
+import Asn1Dialog from 'components/_pages/certificates/Asn1Dialog/Asn1Dialog';
 import CertificateRenewDialog from '../CertificateRenewDialog';
 import CertificateRekeyDialog from '../CertificateRekeyDialog';
 import CertificateRevokeDialog from '../CertificateRevokeDialog';
@@ -454,7 +454,7 @@ export default function CertificateDetailsContent({ certificate, validationResul
                 columns: [
                     'ASN.1 Structure',
                     certificate?.certificateContent ? (
-                        <Asn1Dialog key="asn1" content={certificate.certificateContent} />
+                        <Asn1Dialog key="asn1" certificateUuid={certificate.uuid} />
                     ) : (
                         <span key="asn1-na">n/a</span>
                     ),

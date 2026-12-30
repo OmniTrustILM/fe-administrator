@@ -13,7 +13,7 @@
 import type { TrustedCertificateLastApplyDto } from './';
 
 /**
- * Health of platform trust in ILM. With the provisioning source it describes the comparison between the trusted certificates and the platform; with the deployment source, the sync of the deployment configuration into the trusted certificates, which runs at each start.
+ * Health of platform trust in ILM: with the provisioning source, the comparison of the trusted certificates with the platform; with the deployment source, the sync of the deployment configuration into the trusted certificates.
  * @export
  * @interface TrustedCertificateSyncDto
  */

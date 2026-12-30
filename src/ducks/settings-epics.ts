@@ -6,7 +6,6 @@ import { catchError, filter, mergeMap, switchMap } from 'rxjs/operators';
 import { LockWidgetNameEnum } from 'types/user-interface';
 import { extractError } from 'utils/net';
 import { fieldErrorsShownOnForms } from 'utils/platform-settings';
-import { updateBackendUtilsClients } from '../api';
 import { actions as alertActions } from './alerts';
 import { actions as appRedirectActions } from './app-redirect';
 import { slice } from './settings';
@@ -24,7 +23,6 @@ const getPlatformSettings: AppEpic = (action$, state$, deps) => {
             deps.apiClients.settings.getPlatformSettings().pipe(
                 switchMap((platformSettings) => {
                     const platformSettingsModel = transformSettingsPlatformDtoToModel(platformSettings);
-                    updateBackendUtilsClients(platformSettingsModel.utils?.utilsServiceUrl);
                     return of(
                         slice.actions.getPlatformSettingsSuccess(platformSettingsModel),
                         userInterfaceActions.removeWidgetLock(LockWidgetNameEnum.PlatformSettings),
@@ -47,9 +45,6 @@ const updatePlatformSettings: AppEpic = (action$, state$, deps) => {
         switchMap((action) =>
             deps.apiClients.settings.updatePlatformSettings({ platformSettingsUpdateDto: action.payload }).pipe(
                 mergeMap(() => {
-                    if (typeof action.payload.utils === 'object') {
-                        updateBackendUtilsClients(action.payload.utils?.utilsServiceUrl);
-                    }
                     const actions = [
                         slice.actions.updatePlatformSettingsSuccess(action.payload),
                         alertActions.success('Platform settings updated successfully.'),

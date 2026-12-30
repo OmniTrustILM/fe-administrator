@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { UnknownAction } from '@reduxjs/toolkit';
-import { firstValueFrom, of, throwError, type Observable } from 'rxjs';
+import { firstValueFrom, of, Subject, throwError, type Observable } from 'rxjs';
 import { AjaxError } from 'rxjs/ajax';
 import { take, toArray } from 'rxjs/operators';
 import { InspectedEntryKind } from 'types/openapi';
@@ -52,5 +52,33 @@ describe('inspections epics', () => {
         expect(emitted).toEqual([
             inspectionsActions.inspectFileFailure({ error: 'Failed to read the uploaded file (403): Access denied', status: 403 }),
         ]);
+    });
+
+    test('drops the answer of an inspection that was reset while it ran', () => {
+        const epic = inspectionsEpics[INSPECT_FILE_EPIC_INDEX] as (action$: any, state$: any, deps: any) => Observable<UnknownAction>;
+        const answers: Subject<unknown>[] = [];
+        const inspect = () => {
+            const answer = new Subject<unknown>();
+            answers.push(answer);
+            return answer;
+        };
+        const action$ = new Subject<UnknownAction>();
+        const emitted: UnknownAction[] = [];
+        epic(action$, of({}), { apiClients: { inspections: { inspect } } }).subscribe((action) => emitted.push(action));
+        const inspection = { containerDigest: 'digest', entries: [] };
+
+        action$.next(inspectAction);
+        action$.next(inspectionsActions.resetInspection());
+        answers[0].next(inspection);
+        action$.next(inspectAction);
+        action$.next(inspectionsActions.resetInspection());
+        answers[1].error(new Error('boom'));
+
+        expect(emitted).toEqual([]);
+
+        action$.next(inspectAction);
+        answers[2].next(inspection);
+
+        expect(emitted).toEqual([inspectionsActions.inspectFileSuccess({ inspection })]);
     });
 });

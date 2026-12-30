@@ -1792,3 +1792,56 @@ describe('certificates epics', () => {
         });
     });
 });
+
+describe('certificates epics: ASN.1 structure', () => {
+    function runAsn1Epic(response: Observable<unknown>) {
+        const action$ = new Subject<UnknownAction>();
+        const emitted: UnknownAction[] = [];
+        const calls: unknown[] = [];
+        const deps = {
+            apiClients: {
+                certificates: {
+                    getCertificateAsn1: (args: unknown) => {
+                        calls.push(args);
+                        return response;
+                    },
+                },
+            },
+        };
+        const epic = certificatesEpics[findEpicIndex('getCertificateAsn1')] as (a$: any, s$: any, d: any) => Observable<UnknownAction>;
+        epic(action$, of({}), deps).subscribe((action) => emitted.push(action));
+        action$.next(certificatesActions.getCertificateAsn1({ uuid: 'cert-1' }));
+        return { action$, emitted, calls };
+    }
+
+    test('reads the structure of the certificate and keeps its UUID with the answer', () => {
+        const asn1 = { certificate: { type: 'SEQUENCE' } };
+
+        const { emitted, calls } = runAsn1Epic(of(asn1));
+
+        expect(calls).toEqual([{ uuid: 'cert-1' }]);
+        expect(emitted).toEqual([certificatesActions.getCertificateAsn1Success({ uuid: 'cert-1', asn1 })]);
+    });
+
+    test('a failed read emits the failure and reports the error', () => {
+        const error = coreError(422, { message: 'No ASN.1 view' });
+
+        const { emitted } = runAsn1Epic(throwError(() => error));
+
+        expect(emitted).toEqual([
+            certificatesActions.getCertificateAsn1Failure({ error: extractError(error, 'Failed to get the ASN.1 structure.') }),
+            appRedirectActions.fetchError({ error, message: 'Failed to get the ASN.1 structure.' }),
+        ]);
+    });
+
+    test('an answer after clearCertificateAsn1 is dropped', () => {
+        const response = new Subject<unknown>();
+        const { action$, emitted } = runAsn1Epic(response);
+
+        action$.next(certificatesActions.clearCertificateAsn1());
+        response.next({ certificate: 'certificate structure' });
+
+        expect(emitted).toEqual([]);
+        expect(response.observed).toBe(false);
+    });
+});

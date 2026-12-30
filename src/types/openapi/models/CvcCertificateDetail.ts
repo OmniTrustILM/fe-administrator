@@ -20,6 +20,7 @@ import type {
     CertificateRenewalInfoDto,
     CertificateRequestDto,
     CertificateState,
+    CertificateTrustDto,
     CertificateType,
     CertificateValidationStatus,
     ComplianceStatus,
@@ -211,7 +212,7 @@ export interface CvcCertificateDetail {
      */
     privateKeyAvailability: boolean;
     /**
-     * Indicator whether CA is marked as trusted, set to null if certificate is not CA
+     * Trusted for validation; null when the certificate is not a CA or self-signed certificate
      * @type {boolean}
      * @memberof CvcCertificateDetail
      */
@@ -258,6 +259,12 @@ export interface CvcCertificateDetail {
      * @memberof CvcCertificateDetail
      */
     registration?: CertificateRegistrationDetailDto;
+    /**
+     * Trust of this certificate, for any subject type; absent when the certificate is neither trusted nor waiting for a platform removal
+     * @type {CertificateTrustDto}
+     * @memberof CvcCertificateDetail
+     */
+    trust?: CertificateTrustDto;
     /**
      * Certificate compliance check result. Deprecated, use `complianceResult` property instead.
      * @type {Array<CertificateComplianceResultDto>}

@@ -1,5 +1,4 @@
 export const CBOM_REPOSITORY_HEALTH_WARNING_MESSAGE = 'Ensure that entered CBOM Repository URL is reachable. Health check failed.';
-export const UTILS_SERVICE_HEALTH_WARNING_MESSAGE = 'Ensure that entered Utils Service URL is reachable. Health check failed.';
 
 const URL_ERROR_MESSAGE = 'Please enter valid URL.';
 
@@ -9,7 +8,7 @@ const URL_ERROR_MESSAGE = 'Please enter valid URL.';
  * -- the health probe appends its path to the value, and the last two would break it. The probe is a warning, not a
  * validation error, so this is the only check that keeps a malformed URL from being saved.
  */
-export const validateUrl = (url?: string): string | undefined => {
+const validateUrl = (url?: string): string | undefined => {
     const value = url?.trim();
     if (!value) {
         return undefined;

@@ -45,22 +45,6 @@
                     "stringEnums": true,
                     "typescriptThreePlus": true
                 }
-            },
-            "typescript-rxjs-utils": {
-                "generatorName": "typescript-rxjs",
-                "inputSpec": "https://api.otilm.com/utils/main/utils-service.yaml",
-                "output": "./src/types/openapi/utils",
-                "typeMappings": {
-                    "set": "Array",
-                    "Date": "string"
-                },
-                "additionalProperties": {
-                    "withoutRuntimeChecks": true,
-                    "supportsES6": true,
-                    "withInterfaces": true,
-                    "stringEnums": true,
-                    "typescriptThreePlus": true
-                }
             }
         }
     }

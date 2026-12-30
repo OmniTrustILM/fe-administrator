@@ -137,13 +137,13 @@ export interface AcmeProfileEditRequestDto {
      */
     identifierAuthorizationMode?: AcmeIdentifierAuthorizationMode;
     /**
-     * Serve ACME Renewal Information (RFC 9773) for certificates issued through this ACME Profile
+     * Serve ACME Renewal Information (RFC 9773) for certificates issued through this ACME Profile. Omitting the property keeps the profile\'s current value.
      * @type {boolean}
      * @memberof AcmeProfileEditRequestDto
      */
     renewalInfoEnabled?: boolean;
     /**
-     * Polling interval in seconds suggested to ACME clients in the Retry-After header of the renewal information response
+     * Polling interval in seconds suggested to ACME clients in the `Retry-After` header of the renewal information response. Omitting the property keeps the profile\'s current value.
      * @type {number}
      * @memberof AcmeProfileEditRequestDto
      */

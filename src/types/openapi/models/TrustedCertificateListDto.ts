@@ -102,7 +102,7 @@ export interface TrustedCertificateListDto {
      */
     expiring: boolean;
     /**
-     * The inventory certificate is archived. It keeps its trust, and no purpose can be added until it is unarchived
+     * The inventory certificate is archived. It keeps its trust, and Add and Update refuse new purposes for it until it is unarchived
      * @type {boolean}
      * @memberof TrustedCertificateListDto
      */
