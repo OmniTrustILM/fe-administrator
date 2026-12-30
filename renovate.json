@@ -56,7 +56,7 @@
             "allowedVersions": "<=1.62.1"
         },
         {
-            "description": "Keep the Playwright image of the component-test jobs on the version of @playwright/test, which finds no browsers in any other. Change its tag by hand together with the packages above.",
+            "description": "Keep the Playwright image of the component-test jobs on the version of @playwright/test. Change its tag and digest by hand, in both tests.yml and cross_browser.yml, together with the packages above.",
             "matchPackageNames": ["mcr.microsoft.com/playwright"],
             "matchUpdateTypes": ["major", "minor", "patch"],
             "enabled": false

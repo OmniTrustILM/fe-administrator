@@ -50,6 +50,8 @@ export default defineConfig({
                 'scripts/set-openapi-contact.mjs',
                 'scripts/patch-openapi-runtime.mjs',
                 'scripts/check-openapi-version-churn.mjs',
+                'scripts/clean-lcov.js',
+                'scripts/check-report-snippets.js',
             ],
             exclude: [
                 'node_modules',
