@@ -123,7 +123,7 @@
         "basic-ftp": "^6.2.8",
         "ip-address": "^10.7.8",
         "glob": "^14.0.9",
-        "minimatch": "^11.0.30",
+        "minimatch": "^11.0.31",
         "koa": "^3.3.1"
     },
     "lint-staged": {
