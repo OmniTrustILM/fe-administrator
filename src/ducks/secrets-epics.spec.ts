@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from 'vitest';
 import type { UnknownAction } from '@reduxjs/toolkit';
-import { firstValueFrom, of, throwError } from 'rxjs';
+import { firstValueFrom, from, of, Subject, throwError } from 'rxjs';
 import { take, toArray } from 'rxjs/operators';
 
 import { SECRET_OPTIONS_PAGE_SIZE, actions as secretsActions } from './secrets';
@@ -328,6 +328,83 @@ describe('secrets epics', () => {
 
         expect(emitted[0].type).toBe(secretsActions.updateSecretObjectsFailure.type);
         expect(emitted[1]).toEqual(appRedirectActions.fetchError({ error: err, message: 'Failed to update Secret' }));
+    });
+
+    describe('a bulk change of three secrets', () => {
+        async function runBulk() {
+            const { default: epics } = await import('./secrets-epics');
+            const responses: Record<string, Subject<null>> = { 's-1': new Subject(), 's-2': new Subject(), 's-3': new Subject() };
+            const deps = { apiClients: { secrets: { updateSecretObjects: ({ uuid }: { uuid: string }) => responses[uuid] } } };
+            const updates = Object.keys(responses).map((uuid) =>
+                secretsActions.updateSecretObjects({ uuid, update: { ownerUuid: 'u-1' } }),
+            );
+            const emitted: UnknownAction[] = [];
+            (epics as any)
+                [SecretsEpicIndex.UpdateObjects](from(updates), of({}), deps)
+                .subscribe((action: UnknownAction) => emitted.push(action));
+            const accept = (uuid: string) => {
+                responses[uuid].next(null);
+                responses[uuid].complete();
+            };
+            const refuse = (uuid: string) => responses[uuid].error(new Error('refused'));
+            const succeeded = () => emitted.filter(secretsActions.updateSecretObjectsSuccess.match).map(({ payload }) => payload.uuid);
+            const failed = () => emitted.filter(secretsActions.updateSecretObjectsFailure.match);
+            return { accept, refuse, succeeded, failed };
+        }
+
+        test('completes every update, also when they overlap', async () => {
+            const { accept, succeeded } = await runBulk();
+
+            ['s-3', 's-1', 's-2'].forEach(accept);
+
+            expect(succeeded()).toEqual(['s-3', 's-1', 's-2']);
+        });
+
+        test('leaves the other updates running when one is refused', async () => {
+            const { accept, refuse, succeeded, failed } = await runBulk();
+
+            refuse('s-2');
+            ['s-1', 's-3'].forEach(accept);
+
+            expect(failed()).toHaveLength(1);
+            expect(succeeded()).toEqual(['s-1', 's-3']);
+        });
+    });
+
+    test.each([
+        {
+            name: 'updateSecretObjects',
+            index: SecretsEpicIndex.UpdateObjects,
+            update: (uuid: string) => secretsActions.updateSecretObjects({ uuid, update: { ownerUuid: 'u-1' } }),
+            failure: secretsActions.updateSecretObjectsFailure,
+        },
+        {
+            name: 'updateSecret',
+            index: SecretsEpicIndex.Update,
+            update: (uuid: string) => secretsActions.updateSecret({ uuid, update: { description: '', attributes: [] } as any }),
+            failure: secretsActions.updateSecretFailure,
+        },
+    ])('$name sends a second change of a secret only after the first is answered', async ({ name, index, update, failure }) => {
+        const emitted: UnknownAction[] = [];
+        const { default: epics } = await import('./secrets-epics');
+        const requests: { uuid: string; response: Subject<unknown> }[] = [];
+        const send = ({ uuid }: { uuid: string }) => {
+            const response = new Subject<unknown>();
+            requests.push({ uuid, response });
+            return response;
+        };
+        const subscription = (epics as any)
+            [index](from([update('s-1'), update('s-1'), update('s-2')]), of({}), { apiClients: { secrets: { [name]: send } } })
+            .subscribe((action: UnknownAction) => emitted.push(action));
+
+        expect(requests.map(({ uuid }) => uuid)).toEqual(['s-1', 's-2']);
+
+        requests[1].response.error(new Error('refused'));
+        requests[0].response.error(new Error('refused'));
+
+        expect(requests.map(({ uuid }) => uuid)).toEqual(['s-1', 's-2', 's-1']);
+        expect(emitted.filter(failure.match)).toMatchObject([{ payload: { uuid: 's-2' } }, { payload: { uuid: 's-1' } }]);
+        subscription.unsubscribe();
     });
 
     test('addSyncVaultProfile success emits addSyncVaultProfileSuccess, getSecretDetail and success alert', async () => {

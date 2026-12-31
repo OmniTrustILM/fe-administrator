@@ -5,6 +5,7 @@ import { catchError, expand, filter, map, mergeMap, reduce, switchMap, takeUntil
 import type { AttributeDescriptorDto, AttributeDescriptorModel } from 'types/attributes';
 import { Resource, type SecretDto, type SecretType, type VaultProfileManagementApi } from 'types/openapi';
 import { LockWidgetNameEnum } from 'types/user-interface';
+import { concatMapByKey } from 'utils/concat-map-by-key';
 import { extractError } from 'utils/net';
 
 import { actions as alertActions } from './alerts';
@@ -141,25 +142,28 @@ const deleteSecret: AppEpic = (action$, state$, deps) => {
 const updateSecret: AppEpic = (action$, state$, deps) => {
     return action$.pipe(
         filter(slice.actions.updateSecret.match),
-        switchMap((action: ReturnType<typeof slice.actions.updateSecret>) =>
-            deps.apiClients.secrets
-                .updateSecret({
-                    uuid: action.payload.uuid,
-                    secretUpdateRequestDto: action.payload.update,
-                })
-                .pipe(
-                    mergeMap((secret) =>
-                        of(slice.actions.updateSecretSuccess({ secret }), alertActions.success('Secret updated successfully.')),
-                    ),
-                    catchError((err) =>
-                        of(
-                            slice.actions.updateSecretFailure({
-                                error: extractError(err, 'Failed to update Secret'),
-                            }),
-                            appRedirectActions.fetchError({ error: err, message: 'Failed to update Secret' }),
+        concatMapByKey(
+            (action) => action.payload.uuid,
+            (action) =>
+                deps.apiClients.secrets
+                    .updateSecret({
+                        uuid: action.payload.uuid,
+                        secretUpdateRequestDto: action.payload.update,
+                    })
+                    .pipe(
+                        mergeMap((secret) =>
+                            of(slice.actions.updateSecretSuccess({ secret }), alertActions.success('Secret updated successfully.')),
+                        ),
+                        catchError((err) =>
+                            of(
+                                slice.actions.updateSecretFailure({
+                                    uuid: action.payload.uuid,
+                                    error: extractError(err, 'Failed to update Secret'),
+                                }),
+                                appRedirectActions.fetchError({ error: err, message: 'Failed to update Secret' }),
+                            ),
                         ),
                     ),
-                ),
         ),
     );
 };
@@ -217,30 +221,33 @@ const disableSecret: AppEpic = (action$, state$, deps) => {
 const updateSecretObjects: AppEpic = (action$, state$, deps) => {
     return action$.pipe(
         filter(slice.actions.updateSecretObjects.match),
-        switchMap((action: ReturnType<typeof slice.actions.updateSecretObjects>) =>
-            deps.apiClients.secrets
-                .updateSecretObjects({
-                    uuid: action.payload.uuid,
-                    secretUpdateObjectsDto: action.payload.update,
-                })
-                .pipe(
-                    mergeMap(() =>
-                        of(
-                            slice.actions.updateSecretObjectsSuccess({ uuid: action.payload.uuid }),
-                            // Core answers a secret's allowed actions from its owner and groups, so a change to them invalidates the answer.
-                            resourceActions.listObjectAllowedActions({ resource: Resource.Secrets, uuids: [action.payload.uuid] }),
-                            alertActions.success('Secret updated successfully.'),
+        concatMapByKey(
+            (action) => action.payload.uuid,
+            (action) =>
+                deps.apiClients.secrets
+                    .updateSecretObjects({
+                        uuid: action.payload.uuid,
+                        secretUpdateObjectsDto: action.payload.update,
+                    })
+                    .pipe(
+                        mergeMap(() =>
+                            of(
+                                slice.actions.updateSecretObjectsSuccess({ uuid: action.payload.uuid }),
+                                // Core answers a secret's allowed actions from its owner and groups, so a change to them invalidates the answer.
+                                resourceActions.listObjectAllowedActions({ resource: Resource.Secrets, uuids: [action.payload.uuid] }),
+                                alertActions.success('Secret updated successfully.'),
+                            ),
+                        ),
+                        catchError((err) =>
+                            of(
+                                slice.actions.updateSecretObjectsFailure({
+                                    uuid: action.payload.uuid,
+                                    error: extractError(err, 'Failed to update Secret'),
+                                }),
+                                appRedirectActions.fetchError({ error: err, message: 'Failed to update Secret' }),
+                            ),
                         ),
                     ),
-                    catchError((err) =>
-                        of(
-                            slice.actions.updateSecretObjectsFailure({
-                                error: extractError(err, 'Failed to update Secret'),
-                            }),
-                            appRedirectActions.fetchError({ error: err, message: 'Failed to update Secret' }),
-                        ),
-                    ),
-                ),
         ),
     );
 };

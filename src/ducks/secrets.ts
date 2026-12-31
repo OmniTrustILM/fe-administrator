@@ -17,6 +17,8 @@ import { resetSliceState } from './reducerUtils';
 // Page size for the picker lookup, which reads every page.
 export const SECRET_OPTIONS_PAGE_SIZE = 1000;
 
+type SecretUpdateProgress = { pending: number; failed: boolean };
+
 export type State = {
     secrets: SecretDto[];
     secretOptions: SecretDto[];
@@ -39,7 +41,7 @@ export type State = {
     isCreating: boolean;
     createSecretSucceeded: boolean;
     isUpdating: boolean;
-    updateSecretSucceeded: boolean;
+    updates: Record<string, SecretUpdateProgress>;
     isDeleting: boolean;
     isEnabling: boolean;
     isDisabling: boolean;
@@ -64,11 +66,32 @@ export const initialState: State = {
     isCreating: false,
     createSecretSucceeded: false,
     isUpdating: false,
-    updateSecretSucceeded: false,
+    updates: {},
     isDeleting: false,
     isEnabling: false,
     isDisabling: false,
 };
+
+function startUpdate(state: State, uuid: string) {
+    const running = state.updates?.[uuid];
+    const progress = running?.pending ? { ...running, pending: running.pending + 1 } : { pending: 1, failed: false };
+    state.updates = { ...state.updates, [uuid]: progress };
+    state.isUpdating = true;
+}
+
+// One edit can send several requests, so it succeeds only once all of them are answered and none was refused.
+function finishUpdate(state: State, uuid: string, succeeded: boolean) {
+    const progress = state.updates?.[uuid];
+    if (!progress?.pending) return;
+    progress.pending -= 1;
+    if (!succeeded) progress.failed = true;
+    state.isUpdating = Object.values(state.updates).some(({ pending }) => pending > 0);
+}
+
+// An answer can arrive after another secret was opened, whose detail it must not replace.
+function refreshOpenSecret(state: State, secret: SecretDetailDto) {
+    if (state.secret?.uuid === secret.uuid) state.secret = secret;
+}
 
 export const slice = createSlice({
     name: 'secrets',
@@ -211,34 +234,33 @@ export const slice = createSlice({
         },
 
         updateSecret: (state, action: PayloadAction<{ uuid: string; update: SecretUpdateRequestDto }>) => {
-            state.isUpdating = true;
-            state.updateSecretSucceeded = false;
+            startUpdate(state, action.payload.uuid);
         },
 
         updateSecretSuccess: (state, action: PayloadAction<{ secret: SecretDetailDto }>) => {
-            state.isUpdating = false;
-            state.updateSecretSucceeded = true;
-            state.secret = action.payload.secret;
+            finishUpdate(state, action.payload.secret.uuid, true);
+            refreshOpenSecret(state, action.payload.secret);
         },
 
-        updateSecretFailure: (state, action: PayloadAction<{ error: string | undefined }>) => {
-            state.isUpdating = false;
-            state.updateSecretSucceeded = false;
+        // For a secret changed outside `updateSecret`, so that it does not count as an answer to a pending update.
+        replaceSecret: (state, action: PayloadAction<{ secret: SecretDetailDto }>) => {
+            refreshOpenSecret(state, action.payload.secret);
+        },
+
+        updateSecretFailure: (state, action: PayloadAction<{ uuid: string; error: string | undefined }>) => {
+            finishUpdate(state, action.payload.uuid, false);
         },
 
         updateSecretObjects: (state, action: PayloadAction<{ uuid: string; update: SecretUpdateObjectsDto }>) => {
-            state.isUpdating = true;
-            state.updateSecretSucceeded = false;
+            startUpdate(state, action.payload.uuid);
         },
 
         updateSecretObjectsSuccess: (state, action: PayloadAction<{ uuid: string }>) => {
-            state.isUpdating = false;
-            state.updateSecretSucceeded = true;
+            finishUpdate(state, action.payload.uuid, true);
         },
 
-        updateSecretObjectsFailure: (state, action: PayloadAction<{ error: string | undefined }>) => {
-            state.isUpdating = false;
-            state.updateSecretSucceeded = false;
+        updateSecretObjectsFailure: (state, action: PayloadAction<{ uuid: string; error: string | undefined }>) => {
+            finishUpdate(state, action.payload.uuid, false);
         },
 
         addSyncVaultProfile: (
@@ -337,7 +359,12 @@ const isFetchingContent = createSelector(state, (state) => state.isFetchingConte
 const isCreating = createSelector(state, (state) => state.isCreating);
 const createSecretSucceeded = createSelector(state, (state) => state.createSecretSucceeded);
 const isUpdating = createSelector(state, (state) => state.isUpdating);
-const updateSecretSucceeded = createSelector(state, (state) => state.updateSecretSucceeded);
+const isUpdatingSecret = (uuid?: string) => createSelector(state, (state) => !!uuid && (state.updates?.[uuid]?.pending ?? 0) > 0);
+const hasSecretUpdateSucceeded = (uuid?: string) =>
+    createSelector(state, (state) => {
+        const progress = uuid ? state.updates?.[uuid] : undefined;
+        return !!progress && progress.pending === 0 && !progress.failed;
+    });
 const isDeleting = createSelector(state, (state) => state.isDeleting);
 const isEnabling = createSelector(state, (state) => state.isEnabling);
 const isDisabling = createSelector(state, (state) => state.isDisabling);
@@ -366,7 +393,8 @@ export const selectors = {
     isCreating,
     createSecretSucceeded,
     isUpdating,
-    updateSecretSucceeded,
+    isUpdatingSecret,
+    hasSecretUpdateSucceeded,
     isDeleting,
     isEnabling,
     isDisabling,
