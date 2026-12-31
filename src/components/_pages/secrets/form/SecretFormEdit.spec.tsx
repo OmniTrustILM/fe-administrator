@@ -29,6 +29,20 @@ test.describe('SecretForm editing while another secret is updating', () => {
         await expect(page.getByTestId('closed')).toHaveText('1');
     });
 
+    test('cannot be submitted again until its own update is answered', async ({ mount, page }) => {
+        await mount(<SecretFormEditHarness />);
+        await expect(page.getByTestId('progress-button')).toBeDisabled();
+        await page.locator('#secret-description').fill('New description');
+        await expect(page.getByTestId('progress-button')).toBeEnabled();
+
+        await page.getByTestId('progress-button').click();
+        await expect(page.getByTestId('submitted')).toHaveText('1');
+        await expect(page.getByTestId('progress-button')).toBeDisabled();
+
+        await page.getByTestId('refuse-edited').click();
+        await expect(page.getByTestId('progress-button')).toBeEnabled();
+    });
+
     test('stays open when its own update is refused', async ({ mount, page }) => {
         await mount(<SecretFormEditHarness />);
         await saveNewDescription(page);

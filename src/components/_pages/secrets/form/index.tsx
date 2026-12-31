@@ -970,7 +970,7 @@ export default function SecretForm({
                                 Cancel
                             </Button>
                             <ProgressButton
-                                inProgress={isSubmitting || isCreating}
+                                inProgress={isSubmitting || isCreating || isUpdating}
                                 disabled={
                                     !isDirty ||
                                     !isValid ||

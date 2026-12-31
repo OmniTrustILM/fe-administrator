@@ -376,13 +376,16 @@ describe('secrets epics', () => {
             name: 'updateSecretObjects',
             index: SecretsEpicIndex.UpdateObjects,
             update: (uuid: string) => secretsActions.updateSecretObjects({ uuid, update: { ownerUuid: 'u-1' } }),
+            failure: secretsActions.updateSecretObjectsFailure,
         },
         {
             name: 'updateSecret',
             index: SecretsEpicIndex.Update,
             update: (uuid: string) => secretsActions.updateSecret({ uuid, update: { description: '', attributes: [] } as any }),
+            failure: secretsActions.updateSecretFailure,
         },
-    ])('$name sends a second change of a secret only after the first is answered', async ({ name, index, update }) => {
+    ])('$name sends a second change of a secret only after the first is answered', async ({ name, index, update, failure }) => {
+        const emitted: UnknownAction[] = [];
         const { default: epics } = await import('./secrets-epics');
         const requests: { uuid: string; response: Subject<unknown> }[] = [];
         const send = ({ uuid }: { uuid: string }) => {
@@ -392,13 +395,15 @@ describe('secrets epics', () => {
         };
         const subscription = (epics as any)
             [index](from([update('s-1'), update('s-1'), update('s-2')]), of({}), { apiClients: { secrets: { [name]: send } } })
-            .subscribe();
+            .subscribe((action: UnknownAction) => emitted.push(action));
 
         expect(requests.map(({ uuid }) => uuid)).toEqual(['s-1', 's-2']);
 
+        requests[1].response.error(new Error('refused'));
         requests[0].response.error(new Error('refused'));
 
         expect(requests.map(({ uuid }) => uuid)).toEqual(['s-1', 's-2', 's-1']);
+        expect(emitted.filter(failure.match)).toMatchObject([{ payload: { uuid: 's-2' } }, { payload: { uuid: 's-1' } }]);
         subscription.unsubscribe();
     });
 
