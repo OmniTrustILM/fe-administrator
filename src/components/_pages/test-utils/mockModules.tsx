@@ -15,6 +15,7 @@ type MockDialogButton = {
     body?: ReactNode;
     onClick?: () => void;
     disabled?: boolean;
+    requires?: { available: boolean; reason?: string };
 };
 
 type MockTableRow = {
@@ -106,7 +107,13 @@ export const dialogMockModule = () => ({
                     toggle
                 </button>
                 {(buttons || []).map((button, index) => (
-                    <button type="button" key={button.key ?? index} onClick={button.onClick} disabled={button.disabled}>
+                    <button
+                        type="button"
+                        key={button.key ?? index}
+                        onClick={button.onClick}
+                        disabled={button.disabled || button.requires?.available === false}
+                        data-reason={button.requires?.reason}
+                    >
                         {button.body}
                     </button>
                 ))}

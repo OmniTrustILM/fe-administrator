@@ -36,6 +36,15 @@ spec:
       securityContext: {{- .Values.podSecurityContext | toYaml | nindent 8 }}
       {{- end }}
       serviceAccountName: {{ template "fe-administrator.serviceAccountName" . }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity: {{- toYaml . | nindent 8 }}
+      {{- end }}
       {{- if $additionalInitContainers }}
       initContainers:
         {{- $additionalInitContainers | nindent 8 }}

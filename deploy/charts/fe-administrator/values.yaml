@@ -59,11 +59,8 @@ global:
     enabled: false
 
 autoscaling:
+  # Leaves replicas out of the Deployment, for an autoscaler of your own. This chart does not render an autoscaler
   enabled: false
-  minReplicas: 1
-  maxReplicas: 100
-  targetCPUUtilizationPercentage: 80
-  # targetMemoryUtilizationPercentage: 80
 replicaCount: 1
 
 service:
@@ -184,7 +181,6 @@ volumes:
     #    medium: "Memory"
 
 url:
-  base: "/administrator"
   api: "/api"
   login: "/login"
   logout: "/logout"
@@ -207,6 +203,12 @@ podAnnotations: {}
 
 podSecurityContext: {}
   # fsGroup: 2000
+
+nodeSelector: {}
+
+tolerations: []
+
+affinity: {}
 
 securityContext: {}
   # capabilities:

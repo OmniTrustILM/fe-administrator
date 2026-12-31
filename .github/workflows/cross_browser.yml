@@ -7,15 +7,18 @@ on:
 permissions:
   contents: read
 
-# The Playwright suite in firefox and webkit, sharded as in tests.yml, which
-# runs chromium. `test cross-browser` merges the shards into one report per
-# browser.
+# The Playwright suite in firefox and webkit, sharded and run in the same image
+# as in tests.yml, which runs chromium. `test cross-browser` merges the shards
+# into one report per browser.
 
 jobs:
   cross-browser:
     name: Playwright cross-browser
     timeout-minutes: 30
     runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.62.1-resolute@sha256:aebd85bce8056dcdc2269853fd94ea432b6a201da4f0ef125b509489ecd52ddb
+      options: --ipc=host
     strategy:
       fail-fast: false
       matrix:
@@ -28,12 +31,15 @@ jobs:
           node-version: 24.x
       - name: Install dependencies
         run: npm ci --ignore-scripts
-      - name: Install Playwright Browsers
-        run: ./node_modules/.bin/playwright install --with-deps ${{ matrix.browser }}
       - name: Run Playwright tests
         env:
           PW_SHARDED: 1
+          # Firefox refuses to start when root's HOME belongs to another user, as the runner's mounted one does.
+          HOME: /root
         run: ./node_modules/.bin/playwright test -c playwright-ct.config.ts --project=${{ matrix.browser }} --shard=${{ matrix.shard }}/4
+      - name: Mark the shard as failed
+        if: ${{ failure() }}
+        run: mkdir -p blob-report && echo failed > blob-report/shard-${{ matrix.shard }}.failed
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
@@ -43,8 +49,8 @@ jobs:
           if-no-files-found: error
 
   # `needs` sees both browsers' shards at once, so each job judges its own
-  # browser: merge-reports fails on a failed test, and the count catches a
-  # shard that ended without a report.
+  # browser: a failed shard leaves a marker beside its report, and the count
+  # catches a shard that ended without a report.
   test-cross-browser:
     name: test cross-browser
     needs: cross-browser
@@ -72,18 +78,26 @@ jobs:
           PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report
           PLAYWRIGHT_HTML_OPEN: never
           PLAYWRIGHT_JUNIT_OUTPUT_FILE: playwright-report/junit.xml
-        run: ./node_modules/.bin/playwright merge-reports --reporter html,junit blob-report
-      # merge-reports exits 1 when a test failed, after writing the report.
+        run: ./node_modules/.bin/playwright merge-reports -c playwright-ct.config.ts --reporter html,junit blob-report
+      # merge-reports exits 0 even when a test failed; the shard check below fails the job.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
           name: playwright-report-${{ matrix.browser }}
           path: playwright-report/
           retention-days: 30
-      - name: Check every shard reported
+      - name: Check every shard reported and passed
+        if: ${{ !cancelled() }}
         run: |
           count=$(find blob-report -maxdepth 1 -name '*.zip' | wc -l)
           if [ "$count" -ne 4 ]; then
             echo "::error::Expected 4 shard reports, found $count. A shard ended without a report."
             exit 1
           fi
+          failed=$(find blob-report -maxdepth 1 -name '*.failed' | wc -l)
+          if [ "$failed" -ne 0 ]; then
+            echo "::error::$failed of 4 shards failed. The merged report lists the failures."
+            exit 1
+          fi
+      - name: Check the report quotes the sources
+        run: node scripts/check-report-snippets.js
