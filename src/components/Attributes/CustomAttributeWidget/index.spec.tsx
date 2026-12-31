@@ -247,6 +247,7 @@ test.describe('CustomAttributeWidget when Core refuses the definitions', () => {
         const component = await mount(<CustomAttributeWidgetMountHarness attributes={attributes} holdDefinitions />);
         await expect(component.getByTestId('listed-definitions')).toContainText('listResourceCustomAttributes');
         await expect(component.getByTestId('custom-attribute-read-only-reason')).toBeEmpty();
+        await expect(component.getByTestId('custom-attribute-read-only-reason')).toHaveCSS('display', 'block');
 
         await component.getByTestId('refuse-definitions').click();
 
@@ -254,6 +255,7 @@ test.describe('CustomAttributeWidget when Core refuses the definitions', () => {
             'You need the Members permission on Attribute.',
         );
         await expect(component.getByTestId('custom-attribute-read-only-reason')).toHaveRole('status');
+        await expect(component.getByTestId('custom-attribute-read-only-reason')).toHaveCSS('display', 'block');
         await expect(component.getByText('initial')).toBeVisible();
         await expect(component.getByTestId('edit-button')).toHaveCount(0);
     });
