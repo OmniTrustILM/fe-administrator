@@ -831,6 +831,7 @@ test.describe('OnboardFromToken', () => {
 
             const errors = () => dispatched.filter(alertActions.error.match).map((action) => action.payload);
             await expect.poll(errors).toEqual(['Failed to get Resource Custom Attributes list (403): Access Denied']);
+            expect(errors()).toEqual(['Failed to get Resource Custom Attributes list (403): Access Denied']);
         });
 
         test('says once that Core refused the key custom attributes, whatever refusal the store still held', async ({
