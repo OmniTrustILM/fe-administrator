@@ -60,7 +60,7 @@ test.describe('CertificateList bulk update dialogs', () => {
                 await expect(dialog.getByTestId(`select-${select}-trigger`)).toBeDisabled();
                 const update = dialog.getByRole('button', { name: 'Update' });
                 await expect(update).toBeDisabled();
-                await update.focus();
+                await update.hover();
                 await expect(page.getByRole('tooltip')).toHaveText(`You need the list permission on ${withheld}.`);
 
                 await dialog.getByRole('button', { name: 'Remove' }).click();
@@ -75,7 +75,7 @@ test.describe('CertificateList bulk update dialogs', () => {
 
         const update = dialog.getByRole('button', { name: 'Update' });
         await expect(update).toBeDisabled();
-        await update.focus();
+        await update.hover();
         await expect(page.getByRole('tooltip')).toHaveText('You need the List permission on RA Profile.');
     });
 });
