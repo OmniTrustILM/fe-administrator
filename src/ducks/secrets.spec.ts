@@ -216,6 +216,20 @@ describe('secrets slice', () => {
         expect(next.isUpdating).toBe(false);
     });
 
+    test('isUpdating holds until every overlapping updateSecretObjects is answered', () => {
+        const update = (uuid: string) => actions.updateSecretObjects({ uuid, update: { ownerUuid: 'u-1' } });
+        let next = ['s-1', 's-2', 's-3'].reduce((state, uuid) => reducer(state, update(uuid)), initialState);
+
+        next = reducer(next, actions.updateSecretObjectsSuccess({ uuid: 's-1' }));
+        expect(next.isUpdating).toBe(true);
+
+        next = reducer(next, actions.updateSecretObjectsFailure({ error: 'err' }));
+        expect(next.isUpdating).toBe(true);
+
+        next = reducer(next, actions.updateSecretObjectsSuccess({ uuid: 's-3' }));
+        expect(next.isUpdating).toBe(false);
+    });
+
     test('deleteSecret / success / failure update flags, list and detail', () => {
         const list = [{ uuid: 's-1' } as any, { uuid: 's-2' } as any];
 

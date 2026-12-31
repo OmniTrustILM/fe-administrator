@@ -39,6 +39,7 @@ export type State = {
     isCreating: boolean;
     createSecretSucceeded: boolean;
     isUpdating: boolean;
+    pendingObjectUpdates: number;
     updateSecretSucceeded: boolean;
     isDeleting: boolean;
     isEnabling: boolean;
@@ -64,6 +65,7 @@ export const initialState: State = {
     isCreating: false,
     createSecretSucceeded: false,
     isUpdating: false,
+    pendingObjectUpdates: 0,
     updateSecretSucceeded: false,
     isDeleting: false,
     isEnabling: false,
@@ -227,17 +229,20 @@ export const slice = createSlice({
         },
 
         updateSecretObjects: (state, action: PayloadAction<{ uuid: string; update: SecretUpdateObjectsDto }>) => {
+            state.pendingObjectUpdates += 1;
             state.isUpdating = true;
             state.updateSecretSucceeded = false;
         },
 
         updateSecretObjectsSuccess: (state, action: PayloadAction<{ uuid: string }>) => {
-            state.isUpdating = false;
+            state.pendingObjectUpdates = Math.max(0, state.pendingObjectUpdates - 1);
+            state.isUpdating = state.pendingObjectUpdates > 0;
             state.updateSecretSucceeded = true;
         },
 
         updateSecretObjectsFailure: (state, action: PayloadAction<{ error: string | undefined }>) => {
-            state.isUpdating = false;
+            state.pendingObjectUpdates = Math.max(0, state.pendingObjectUpdates - 1);
+            state.isUpdating = state.pendingObjectUpdates > 0;
             state.updateSecretSucceeded = false;
         },
 
