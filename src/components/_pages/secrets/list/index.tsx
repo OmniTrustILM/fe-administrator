@@ -22,17 +22,20 @@ import { PlatformEnum, Resource, ResourceAction, type SecretDto } from 'types/op
 import { buildSecretCellRegistry, SECRET_COLUMNS } from '../secretTableHelpers';
 
 import SecretForm from '../form';
+import { requireAll } from 'utils/availability';
 import { useActionAvailability } from 'utils/useActionAvailability';
-import { selectors as authSelectors } from 'ducks/auth';
-import { hasResourceAction, mayListAll } from 'utils/permissions';
+import { useListingAvailability } from 'utils/useListingAvailability';
 
 export default function SecretsList() {
     const dispatch = useDispatch();
     const can = useActionAvailability(Resource.Secrets);
-    const profile = useSelector(authSelectors.profile);
-    const mayListUsers = hasResourceAction(profile, Resource.Users, ResourceAction.List);
-    const mayListGroups = mayListAll(profile, Resource.Groups);
-    const mayListVaultProfiles = mayListAll(profile, Resource.VaultProfiles, Resource.Vaults);
+    const listing = useListingAvailability();
+    const usersListing = listing(Resource.Users);
+    const groupsListing = listing(Resource.Groups);
+    const vaultProfilesListing = useMemo(() => listing(Resource.VaultProfiles, Resource.Vaults), [listing]);
+    const mayListUsers = usersListing.available;
+    const mayListGroups = groupsListing.available;
+    const mayListVaultProfiles = vaultProfilesListing.available;
 
     const secrets = useSelector(selectors.secrets);
     const checkedRows = useSelector(pagingSelectors.checkedRows(EntityType.SECRET));
@@ -151,11 +154,11 @@ export default function SecretsList() {
                 icon: 'shield-check',
                 disabled: checkedRows.length === 0,
                 tooltip: 'Override Source Vault Profile',
-                requires: can(ResourceAction.Update),
+                requires: requireAll(can(ResourceAction.Update), vaultProfilesListing),
                 onClick: () => setIsUpdateVaultProfileOpen(true),
             },
         ],
-        [checkedRows, setIsUpdateGroupsOpen, setIsUpdateOwnerOpen, setIsUpdateVaultProfileOpen, can],
+        [checkedRows, setIsUpdateGroupsOpen, setIsUpdateOwnerOpen, setIsUpdateVaultProfileOpen, can, vaultProfilesListing],
     );
 
     const userOptions = useMemo(
@@ -272,6 +275,7 @@ export default function SecretsList() {
                         options={userOptions}
                         value={ownerUuid || ''}
                         onChange={(value) => setOwnerUuid(value as string)}
+                        isDisabled={!mayListUsers}
                     />
                 }
                 toggle={() => setIsUpdateOwnerOpen(false)}
@@ -295,6 +299,7 @@ export default function SecretsList() {
                         color: 'primary',
                         body: 'Update',
                         disabled: !ownerUuid,
+                        requires: usersListing,
                         onClick: handleUpdateOwner,
                     },
                 ]}
@@ -338,6 +343,7 @@ export default function SecretsList() {
                         value={selectedGroups}
                         onChange={(value) => setSelectedGroups((value as { value: string; label: string }[]) || [])}
                         isMulti
+                        isDisabled={!mayListGroups}
                     />
                 }
                 toggle={() => setIsUpdateGroupsOpen(false)}
@@ -361,6 +367,7 @@ export default function SecretsList() {
                         color: 'primary',
                         body: 'Update',
                         disabled: selectedGroups.length === 0,
+                        requires: groupsListing,
                         onClick: handleUpdateGroups,
                     },
                 ]}
