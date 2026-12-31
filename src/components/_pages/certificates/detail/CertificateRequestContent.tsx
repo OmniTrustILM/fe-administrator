@@ -64,7 +64,7 @@ export default function CertificateRequestContent({ certificate, isBusy, getFres
                 title={
                     <>
                         <Download size={16} aria-hidden="true" />
-                        <span className="sr-only">Download</span>
+                        <span className="sr-only">Download {requestName}</span>
                     </>
                 }
                 items={[

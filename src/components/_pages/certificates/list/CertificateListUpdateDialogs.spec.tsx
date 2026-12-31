@@ -6,7 +6,7 @@ import CertificateListUpdateDialogsWithStore from './CertificateListUpdateDialog
 const dialogs = [
     {
         name: 'Override Owner',
-        button: 'user-check',
+        entry: 'Override owner',
         select: 'certificateOwner',
         lists: [Resource.Users],
         request: 'users/list',
@@ -14,7 +14,7 @@ const dialogs = [
     },
     {
         name: 'Override Groups',
-        button: 'group',
+        entry: 'Override groups',
         select: 'group',
         lists: [Resource.Groups],
         request: 'certificateGroups/listGroups',
@@ -22,7 +22,7 @@ const dialogs = [
     },
     {
         name: 'Override RA Profile',
-        button: 'shield-check',
+        entry: 'Override RA profile',
         select: 'raProfile',
         lists: [Resource.RaProfiles, Resource.Authorities],
         request: 'raprofiles/listRaProfiles',
@@ -30,20 +30,21 @@ const dialogs = [
     },
 ];
 
-async function openDialog(page: Page, button: string) {
+async function openDialog(page: Page, entry: string) {
     await page
         .getByRole('row', { name: /Certificate one/ })
         .getByRole('checkbox')
         .check();
-    await page.getByTestId(`${button}-button`).click();
+    await page.getByRole('button', { name: 'More actions' }).click();
+    await page.getByRole('menuitem', { name: entry, exact: true }).click();
     return page.getByRole('dialog');
 }
 
 test.describe('CertificateList bulk update dialogs', () => {
-    for (const { name, button, select, lists, request, removal } of dialogs) {
+    for (const { name, entry, select, lists, request, removal } of dialogs) {
         test(`${name} loads its options for a user who may list them`, async ({ mount, page }) => {
             await mount(<CertificateListUpdateDialogsWithStore />);
-            const dialog = await openDialog(page, button);
+            const dialog = await openDialog(page, entry);
 
             await expect(page.getByTestId('dispatched')).toHaveText(request);
             await dialog.getByTestId(`select-${select}-trigger`).click();
@@ -55,7 +56,7 @@ test.describe('CertificateList bulk update dialogs', () => {
         for (const withheld of lists) {
             test(`${name} offers only removal to a user who may not list ${withheld}`, async ({ mount, page }) => {
                 await mount(<CertificateListUpdateDialogsWithStore withheld={[withheld]} />);
-                const dialog = await openDialog(page, button);
+                const dialog = await openDialog(page, entry);
 
                 await expect(dialog.getByTestId(`select-${select}-trigger`)).toBeDisabled();
                 const update = dialog.getByRole('button', { name: 'Update' });
@@ -71,7 +72,7 @@ test.describe('CertificateList bulk update dialogs', () => {
 
     test('Override RA Profile names the first of several missing permissions by its label', async ({ mount, page }) => {
         await mount(<CertificateListUpdateDialogsWithStore withheld={[Resource.RaProfiles, Resource.Authorities]} labelled />);
-        const dialog = await openDialog(page, 'shield-check');
+        const dialog = await openDialog(page, 'Override RA profile');
 
         const update = dialog.getByRole('button', { name: 'Update' });
         await expect(update).toBeDisabled();
