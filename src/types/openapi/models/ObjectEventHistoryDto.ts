@@ -10,7 +10,7 @@
  * Do not edit the class manually.
  */
 
-import type { NameAndUuidDto, ResourceEvent, ResourceObjectDto, TriggerHistoryRecordDto } from './';
+import type { NameAndUuidDto, ResourceEvent, ResourceObjectDto, TriggerHistoryNotificationDto, TriggerHistoryRecordDto } from './';
 
 /**
  * @export
@@ -60,11 +60,30 @@ export interface ObjectEventHistoryDto {
      */
     message?: string;
     /**
-     * If trigger was sending notifications, confirmation whether notification has been sent successfully or not.
+     * Whether the conditions of the trigger matched and none of its notification executions recorded a failure. It does not confirm delivery: it can be true while notifications are still pending. Deprecated: use notificationsDelivered and notificationsTotal, which tell a partial delivery from a failed one.
      * @type {boolean}
      * @memberof ObjectEventHistoryDto
+     * @deprecated
      */
     notificationsSent?: boolean;
+    /**
+     * Number of notifications of the trigger that were delivered. Present whenever notifications lists an outcome, and missing when it is empty: the trigger sent no notifications, or it ran before outcomes were recorded.
+     * @type {number}
+     * @memberof ObjectEventHistoryDto
+     */
+    notificationsDelivered?: number;
+    /**
+     * Number of notifications the trigger attempted or is still to attempt: pending ones are counted, suppressed ones are not. It is 0 when every notification was suppressed. Present whenever notifications lists an outcome, and missing when it is empty: the trigger sent no notifications, or it ran before outcomes were recorded.
+     * @type {number}
+     * @memberof ObjectEventHistoryDto
+     */
+    notificationsTotal?: number;
+    /**
+     * Outcome of each notification of the trigger, one per notification profile of each execution. A notification profile used by several executions appears once for each of them.
+     * @type {Array<TriggerHistoryNotificationDto>}
+     * @memberof ObjectEventHistoryDto
+     */
+    notifications: Array<TriggerHistoryNotificationDto>;
     /**
      * List of records for each condition that has not been matched and each action that has not been performed.
      * @type {Array<TriggerHistoryRecordDto>}

@@ -3,6 +3,7 @@ import type { TableDataRow, TableHeader } from 'components/CustomTable';
 import PagedCustomTable from 'components/CustomTable/PagedCustomTable';
 import { EnumColumnDescription } from 'components/EnumDescription';
 import Widget from 'components/Widget';
+import ActionsOutcomeIcon from 'components/_pages/notifications/events-settings/ActionsOutcomeIcon';
 import EvaluationDetailsDialog from 'components/_pages/notifications/events-settings/EvaluationDetailsDialog';
 import { objectEventHistoryHeaders } from 'components/_pages/notifications/events-settings/tableHeaders';
 import { getEnumLabel, selectors as enumSelectors } from 'ducks/enums';
@@ -66,7 +67,14 @@ export default function ObjectEventHistoryWidget({ resource, uuid }: Readonly<Pr
                         {entry.trigger.name}
                     </Link>,
                     booleanIcon(entry.conditionsMatched),
-                    booleanIcon(entry.actionsPerformed),
+                    <ActionsOutcomeIcon
+                        key="actions"
+                        actionsPerformed={entry.actionsPerformed}
+                        notificationsDelivered={entry.notificationsDelivered}
+                        notificationsTotal={entry.notificationsTotal}
+                        notifications={entry.notifications}
+                        records={entry.records}
+                    />,
                     dateFormatter(entry.triggeredAt),
                     entry.message ?? '',
                     <Button
@@ -92,6 +100,9 @@ export default function ObjectEventHistoryWidget({ resource, uuid }: Readonly<Pr
             triggeredAt: selectedEntry.triggeredAt,
             message: selectedEntry.message,
             notificationsSent: selectedEntry.notificationsSent,
+            notificationsDelivered: selectedEntry.notificationsDelivered,
+            notificationsTotal: selectedEntry.notificationsTotal,
+            notifications: selectedEntry.notifications,
             records: selectedEntry.records,
         };
     }, [selectedEntry]);

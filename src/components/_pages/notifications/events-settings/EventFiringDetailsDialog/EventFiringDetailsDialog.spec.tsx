@@ -1,4 +1,4 @@
-import { EventStatus, type EventHistoryDto, Resource } from 'types/openapi';
+import { EventStatus, type EventHistoryDto, NotificationDeliveryStatus, Resource } from 'types/openapi';
 import { withProviders } from 'utils/test-helpers';
 import { test, expect } from '../../../../../../playwright/ct-test';
 import EventFiringDetailsDialog from './index';
@@ -106,6 +106,46 @@ const buildCommentEntry = (): EventHistoryDto => ({
     } as any,
 });
 
+const buildPartialEntry = (): EventHistoryDto => {
+    const execution = { uuid: 'e-1', name: 'send_notification' };
+    const outcome = (profileName: string, status: NotificationDeliveryStatus) => ({
+        notificationProfile: { uuid: profileName, name: profileName },
+        execution,
+        status,
+    });
+    return {
+        ...buildEntry(),
+        objectHistories: {
+            items: [
+                {
+                    objectUuid: 'partial.cz',
+                    matched: true,
+                    ignored: false,
+                    triggers: [
+                        {
+                            triggerUuid: 't-1',
+                            triggerName: 'cert_status_trigger',
+                            triggeredAt: '2026-05-14T10:24:13Z',
+                            notificationsDelivered: 2,
+                            notificationsTotal: 3,
+                            notifications: [
+                                outcome('working-email', NotificationDeliveryStatus.Delivered),
+                                outcome('working-webhook', NotificationDeliveryStatus.Delivered),
+                                outcome('broken-webhook', NotificationDeliveryStatus.Failed),
+                            ],
+                            records: [{ message: 'Notification instance was not found.', execution: execution as any }],
+                        },
+                    ],
+                },
+            ],
+            totalItems: 1,
+            itemsPerPage: 10,
+            pageNumber: 1,
+            totalPages: 1,
+        } as any,
+    };
+};
+
 const mountDialog = (mount: any, onClose: () => void = () => {}) =>
     mount(withProviders(<EventFiringDetailsDialog isOpen={true} onClose={onClose} entry={buildEntry()} />));
 
@@ -186,6 +226,17 @@ test.describe('EventFiringDetailsDialog', () => {
     test('row with execution failure shows success for Conditions and failure for Actions', async ({ mount, page }) => {
         await mountDialog(mount);
         await expectRowIcons(page, 'example.cz', 'check', 'x');
+    });
+
+    test('row that delivered some of its notifications shows the partial icon', async ({ mount, page }) => {
+        await mount(withProviders(<EventFiringDetailsDialog isOpen={true} onClose={() => {}} entry={buildPartialEntry()} />));
+        await expect(page.getByTestId('actions-partially-performed')).toHaveAttribute('title', '2 of 3 notifications sent');
+    });
+
+    test('Details of a partial row show how many notifications were sent', async ({ mount, page }) => {
+        await mount(withProviders(<EventFiringDetailsDialog isOpen={true} onClose={() => {}} entry={buildPartialEntry()} />));
+        await page.getByRole('row').filter({ hasText: 'partial.cz' }).getByRole('button').click();
+        await expect(page.getByText('2 of 3', { exact: true })).toBeVisible();
     });
 
     test('Close button triggers onClose', async ({ mount, page }) => {

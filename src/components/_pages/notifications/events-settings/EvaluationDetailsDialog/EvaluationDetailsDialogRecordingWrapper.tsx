@@ -23,6 +23,7 @@ const trigger: TriggerHistoryObjectTriggerSummaryDto = {
     triggerUuid: 't-1',
     triggerName: 'cert_status_trigger',
     triggeredAt: '2026-05-14T10:24:13Z',
+    notifications: [],
     records: [
         {
             message: "Condition item 'property NOT_AFTER GREATER 2026-08-31T22:00:00.000Z' is false.",
