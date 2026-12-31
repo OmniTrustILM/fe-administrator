@@ -372,7 +372,7 @@ const handleSecretsContentUpdate = (
             mergeMap((secret) =>
                 of(
                     createContentSuccessAction(operation, payload.resource, payload.resourceUuid, secret.customAttributes ?? []),
-                    secretActions.updateSecretSuccess({ secret }),
+                    secretActions.replaceSecret({ secret }),
                 ),
             ),
             catchError((err) => createContentFailureWithRedirect(operation, payload.resource, payload.resourceUuid, err)),

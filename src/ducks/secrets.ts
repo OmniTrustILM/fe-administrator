@@ -83,7 +83,8 @@ function startUpdate(state: State) {
 
 // One edit can send several requests, so it succeeds only once all of them are answered and none was refused.
 function finishUpdate(state: State, succeeded: boolean) {
-    state.pendingUpdates = Math.max(0, state.pendingUpdates - 1);
+    if (state.pendingUpdates === 0) return;
+    state.pendingUpdates -= 1;
     if (!succeeded) state.hasUpdateFailed = true;
     state.isUpdating = state.pendingUpdates > 0;
     state.updateSecretSucceeded = !state.isUpdating && !state.hasUpdateFailed;
@@ -235,6 +236,11 @@ export const slice = createSlice({
 
         updateSecretSuccess: (state, action: PayloadAction<{ secret: SecretDetailDto }>) => {
             finishUpdate(state, true);
+            state.secret = action.payload.secret;
+        },
+
+        // For a secret changed outside `updateSecret`, so that it does not count as an answer to a pending update.
+        replaceSecret: (state, action: PayloadAction<{ secret: SecretDetailDto }>) => {
             state.secret = action.payload.secret;
         },
 

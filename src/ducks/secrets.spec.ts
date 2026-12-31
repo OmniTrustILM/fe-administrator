@@ -201,7 +201,7 @@ describe('secrets slice', () => {
         expect(next.isUpdating).toBe(false);
         expect(next.secret).toEqual(detail);
 
-        next = reducer({ ...next, isUpdating: true }, actions.updateSecretFailure({ error: 'err' }));
+        next = reducer({ ...next, isUpdating: true, pendingUpdates: 1 }, actions.updateSecretFailure({ error: 'err' }));
         expect(next.isUpdating).toBe(false);
     });
 
@@ -212,7 +212,7 @@ describe('secrets slice', () => {
         next = reducer(next, actions.updateSecretObjectsSuccess({ uuid: 's-1' }));
         expect(next.isUpdating).toBe(false);
 
-        next = reducer({ ...next, isUpdating: true }, actions.updateSecretObjectsFailure({ error: 'err' }));
+        next = reducer({ ...next, isUpdating: true, pendingUpdates: 1 }, actions.updateSecretObjectsFailure({ error: 'err' }));
         expect(next.isUpdating).toBe(false);
     });
 
@@ -271,11 +271,18 @@ describe('secrets slice', () => {
     test.each([
         ['success', actions.updateSecretObjectsSuccess({ uuid: 's-1' })],
         ['failure', actions.updateSecretObjectsFailure({ error: 'err' })],
-    ])('a stray %s answer does not hide the next pending update', (_name, stray) => {
-        const next = [stray, actions.updateSecretObjects({ uuid: 's-1', update: { ownerUuid: 'u-1' } })].reduce(reducer, initialState);
+    ])('a %s answer without a pending update reports nothing', (_name, stray) => {
+        const next = reducer(initialState, stray);
 
-        expect(next.pendingUpdates).toBe(1);
-        expect(next.isUpdating).toBe(true);
+        expect(next).toEqual(initialState);
+    });
+
+    test('replaceSecret shows the secret and leaves a pending update pending', () => {
+        const pending = reducer(initialState, actions.updateSecretObjects({ uuid: 's-1', update: { ownerUuid: 'u-1' } }));
+
+        const next = reducer(pending, actions.replaceSecret({ secret: { uuid: 's-1' } as any }));
+
+        expect(next).toEqual({ ...pending, secret: { uuid: 's-1' } });
     });
 
     test('deleteSecret / success / failure update flags, list and detail', () => {

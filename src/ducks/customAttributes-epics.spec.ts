@@ -607,7 +607,7 @@ describe('customAttributes epics', () => {
 
         const success = await runEpic(index, action, { state: createSecretReadyState(), takeCount: 2 });
         expect(success[0].type).toBe(successActionType(operation));
-        expect(success[1].type).toBe(secretActions.updateSecretSuccess.type);
+        expect(success[1].type).toBe(secretActions.replaceSecret.type);
 
         const err = new Error(`Secrets ${operation} failed`);
         const failure = await runEpic(index, action, {
