@@ -217,7 +217,7 @@ const disableSecret: AppEpic = (action$, state$, deps) => {
 const updateSecretObjects: AppEpic = (action$, state$, deps) => {
     return action$.pipe(
         filter(slice.actions.updateSecretObjects.match),
-        switchMap((action: ReturnType<typeof slice.actions.updateSecretObjects>) =>
+        mergeMap((action: ReturnType<typeof slice.actions.updateSecretObjects>) =>
             deps.apiClients.secrets
                 .updateSecretObjects({
                     uuid: action.payload.uuid,

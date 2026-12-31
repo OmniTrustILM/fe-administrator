@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from 'vitest';
 import type { UnknownAction } from '@reduxjs/toolkit';
-import { firstValueFrom, of, throwError } from 'rxjs';
+import { firstValueFrom, from, of, Subject, throwError } from 'rxjs';
 import { take, toArray } from 'rxjs/operators';
 
 import { SECRET_OPTIONS_PAGE_SIZE, actions as secretsActions } from './secrets';
@@ -328,6 +328,29 @@ describe('secrets epics', () => {
 
         expect(emitted[0].type).toBe(secretsActions.updateSecretObjectsFailure.type);
         expect(emitted[1]).toEqual(appRedirectActions.fetchError({ error: err, message: 'Failed to update Secret' }));
+    });
+
+    test('updateSecretObjects completes every update of a bulk change, also when they overlap', async () => {
+        const { default: epics } = await import('./secrets-epics');
+        const responses: Record<string, Subject<null>> = { 's-1': new Subject(), 's-2': new Subject(), 's-3': new Subject() };
+        const deps = { apiClients: { secrets: { updateSecretObjects: ({ uuid }: { uuid: string }) => responses[uuid] } } };
+        const updates = Object.keys(responses).map((uuid) => secretsActions.updateSecretObjects({ uuid, update: { ownerUuid: 'u-1' } }));
+        const emitted: UnknownAction[] = [];
+        const subscription = (epics as any)
+            [SecretsEpicIndex.UpdateObjects](from(updates), of({}), deps)
+            .subscribe((action: UnknownAction) => emitted.push(action));
+
+        for (const uuid of ['s-3', 's-1', 's-2']) {
+            responses[uuid].next(null);
+            responses[uuid].complete();
+        }
+        subscription.unsubscribe();
+
+        expect(emitted.filter(secretsActions.updateSecretObjectsSuccess.match).map(({ payload }) => payload.uuid)).toEqual([
+            's-3',
+            's-1',
+            's-2',
+        ]);
     });
 
     test('addSyncVaultProfile success emits addSyncVaultProfileSuccess, getSecretDetail and success alert', async () => {
