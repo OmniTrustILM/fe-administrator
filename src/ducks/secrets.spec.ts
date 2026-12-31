@@ -230,6 +230,54 @@ describe('secrets slice', () => {
         expect(next.isUpdating).toBe(false);
     });
 
+    describe('an edit that sends both updateSecret and updateSecretObjects', () => {
+        const detailSuccess = actions.updateSecretSuccess({ secret: { uuid: 's-1' } as any });
+        const detailFailure = actions.updateSecretFailure({ error: 'err' });
+        const objectsSuccess = actions.updateSecretObjectsSuccess({ uuid: 's-1' });
+        const objectsFailure = actions.updateSecretObjectsFailure({ error: 'err' });
+        const start = (state = initialState) =>
+            [
+                actions.updateSecret({ uuid: 's-1', update: { description: '', attributes: [] } as any }),
+                actions.updateSecretObjects({ uuid: 's-1', update: { sourceVaultProfileUuid: 'vp-2' } }),
+            ].reduce(reducer, state);
+
+        test.each([
+            ['detail first', detailSuccess, objectsSuccess, true],
+            ['objects first', objectsSuccess, detailSuccess, true],
+            ['detail refused first', detailFailure, objectsSuccess, false],
+            ['detail refused last', objectsSuccess, detailFailure, false],
+            ['objects refused first', objectsFailure, detailSuccess, false],
+            ['objects refused last', detailSuccess, objectsFailure, false],
+        ])('finishes only with the second answer: %s', (_name, first, second, succeeded) => {
+            let next = reducer(start(), first);
+            expect(next.isUpdating).toBe(true);
+            expect(next.updateSecretSucceeded).toBe(false);
+
+            next = reducer(next, second);
+            expect(next.isUpdating).toBe(false);
+            expect(next.updateSecretSucceeded).toBe(succeeded);
+        });
+
+        test('a retry after a refusal can succeed', () => {
+            const refused = [detailFailure, objectsSuccess].reduce(reducer, start());
+
+            const retried = [detailSuccess, objectsSuccess].reduce(reducer, start(refused));
+
+            expect(retried.isUpdating).toBe(false);
+            expect(retried.updateSecretSucceeded).toBe(true);
+        });
+    });
+
+    test.each([
+        ['success', actions.updateSecretObjectsSuccess({ uuid: 's-1' })],
+        ['failure', actions.updateSecretObjectsFailure({ error: 'err' })],
+    ])('a stray %s answer does not hide the next pending update', (_name, stray) => {
+        const next = [stray, actions.updateSecretObjects({ uuid: 's-1', update: { ownerUuid: 'u-1' } })].reduce(reducer, initialState);
+
+        expect(next.pendingUpdates).toBe(1);
+        expect(next.isUpdating).toBe(true);
+    });
+
     test('deleteSecret / success / failure update flags, list and detail', () => {
         const list = [{ uuid: 's-1' } as any, { uuid: 's-2' } as any];
 

@@ -353,6 +353,58 @@ describe('secrets epics', () => {
         ]);
     });
 
+    test('a refused update leaves the other pending updates of a bulk change running', async () => {
+        const { default: epics } = await import('./secrets-epics');
+        const responses: Record<string, Subject<null>> = { 's-1': new Subject(), 's-2': new Subject(), 's-3': new Subject() };
+        const deps = { apiClients: { secrets: { updateSecretObjects: ({ uuid }: { uuid: string }) => responses[uuid] } } };
+        const updates = Object.keys(responses).map((uuid) => secretsActions.updateSecretObjects({ uuid, update: { ownerUuid: 'u-1' } }));
+        const emitted: UnknownAction[] = [];
+        const subscription = (epics as any)
+            [SecretsEpicIndex.UpdateObjects](from(updates), of({}), deps)
+            .subscribe((action: UnknownAction) => emitted.push(action));
+
+        responses['s-2'].error(new Error('refused'));
+        for (const uuid of ['s-1', 's-3']) {
+            responses[uuid].next(null);
+            responses[uuid].complete();
+        }
+        subscription.unsubscribe();
+
+        expect(emitted.filter(secretsActions.updateSecretObjectsFailure.match)).toHaveLength(1);
+        expect(emitted.filter(secretsActions.updateSecretObjectsSuccess.match).map(({ payload }) => payload.uuid)).toEqual(['s-1', 's-3']);
+    });
+
+    test.each([
+        {
+            name: 'updateSecretObjects',
+            index: SecretsEpicIndex.UpdateObjects,
+            update: (uuid: string) => secretsActions.updateSecretObjects({ uuid, update: { ownerUuid: 'u-1' } }),
+        },
+        {
+            name: 'updateSecret',
+            index: SecretsEpicIndex.Update,
+            update: (uuid: string) => secretsActions.updateSecret({ uuid, update: { description: '', attributes: [] } as any }),
+        },
+    ])('$name sends a second change of a secret only after the first is answered', async ({ name, index, update }) => {
+        const { default: epics } = await import('./secrets-epics');
+        const requests: { uuid: string; response: Subject<unknown> }[] = [];
+        const send = ({ uuid }: { uuid: string }) => {
+            const response = new Subject<unknown>();
+            requests.push({ uuid, response });
+            return response;
+        };
+        const subscription = (epics as any)
+            [index](from([update('s-1'), update('s-1'), update('s-2')]), of({}), { apiClients: { secrets: { [name]: send } } })
+            .subscribe();
+
+        expect(requests.map(({ uuid }) => uuid)).toEqual(['s-1', 's-2']);
+
+        requests[0].response.error(new Error('refused'));
+
+        expect(requests.map(({ uuid }) => uuid)).toEqual(['s-1', 's-2', 's-1']);
+        subscription.unsubscribe();
+    });
+
     test('addSyncVaultProfile success emits addSyncVaultProfileSuccess, getSecretDetail and success alert', async () => {
         const emitted = await runEpic(
             SecretsEpicIndex.AddSyncVaultProfile,

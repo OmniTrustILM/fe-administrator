@@ -39,7 +39,8 @@ export type State = {
     isCreating: boolean;
     createSecretSucceeded: boolean;
     isUpdating: boolean;
-    pendingObjectUpdates: number;
+    pendingUpdates: number;
+    hasUpdateFailed: boolean;
     updateSecretSucceeded: boolean;
     isDeleting: boolean;
     isEnabling: boolean;
@@ -65,12 +66,28 @@ export const initialState: State = {
     isCreating: false,
     createSecretSucceeded: false,
     isUpdating: false,
-    pendingObjectUpdates: 0,
+    pendingUpdates: 0,
+    hasUpdateFailed: false,
     updateSecretSucceeded: false,
     isDeleting: false,
     isEnabling: false,
     isDisabling: false,
 };
+
+function startUpdate(state: State) {
+    if (state.pendingUpdates === 0) state.hasUpdateFailed = false;
+    state.pendingUpdates += 1;
+    state.isUpdating = true;
+    state.updateSecretSucceeded = false;
+}
+
+// One edit can send several requests, so it succeeds only once all of them are answered and none was refused.
+function finishUpdate(state: State, succeeded: boolean) {
+    state.pendingUpdates = Math.max(0, state.pendingUpdates - 1);
+    if (!succeeded) state.hasUpdateFailed = true;
+    state.isUpdating = state.pendingUpdates > 0;
+    state.updateSecretSucceeded = !state.isUpdating && !state.hasUpdateFailed;
+}
 
 export const slice = createSlice({
     name: 'secrets',
@@ -213,37 +230,28 @@ export const slice = createSlice({
         },
 
         updateSecret: (state, action: PayloadAction<{ uuid: string; update: SecretUpdateRequestDto }>) => {
-            state.isUpdating = true;
-            state.updateSecretSucceeded = false;
+            startUpdate(state);
         },
 
         updateSecretSuccess: (state, action: PayloadAction<{ secret: SecretDetailDto }>) => {
-            state.isUpdating = false;
-            state.updateSecretSucceeded = true;
+            finishUpdate(state, true);
             state.secret = action.payload.secret;
         },
 
         updateSecretFailure: (state, action: PayloadAction<{ error: string | undefined }>) => {
-            state.isUpdating = false;
-            state.updateSecretSucceeded = false;
+            finishUpdate(state, false);
         },
 
         updateSecretObjects: (state, action: PayloadAction<{ uuid: string; update: SecretUpdateObjectsDto }>) => {
-            state.pendingObjectUpdates += 1;
-            state.isUpdating = true;
-            state.updateSecretSucceeded = false;
+            startUpdate(state);
         },
 
         updateSecretObjectsSuccess: (state, action: PayloadAction<{ uuid: string }>) => {
-            state.pendingObjectUpdates = Math.max(0, state.pendingObjectUpdates - 1);
-            state.isUpdating = state.pendingObjectUpdates > 0;
-            state.updateSecretSucceeded = true;
+            finishUpdate(state, true);
         },
 
         updateSecretObjectsFailure: (state, action: PayloadAction<{ error: string | undefined }>) => {
-            state.pendingObjectUpdates = Math.max(0, state.pendingObjectUpdates - 1);
-            state.isUpdating = state.pendingObjectUpdates > 0;
-            state.updateSecretSucceeded = false;
+            finishUpdate(state, false);
         },
 
         addSyncVaultProfile: (
