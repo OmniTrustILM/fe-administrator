@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 
-const input = 'coverage/lcov.info';
+const input = 'coverage-playwright/lcov.info';
 const folder = 'AttributeEditor';
 const arg1 = process.argv[2];
 const arg2 = process.argv[3];
@@ -19,7 +19,7 @@ if (subfolder) {
 }
 
 if (!fs.existsSync(input)) {
-    console.error('No coverage/lcov.info. Run tests first, e.g.:');
+    console.error(`No ${input}. Run tests first, e.g.:`);
     console.error('  npx playwright test -c playwright-ct.config.ts --project=chromium "src/components/DatePicker/..."');
     console.error('  node scripts/clean-lcov.js');
     process.exit(1);
