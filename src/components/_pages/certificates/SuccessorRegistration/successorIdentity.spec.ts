@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import type { CertificateDetailResponseModel } from 'types/certificate';
 import { AttributeContentType, AttributeType, AttributeVersion } from 'types/openapi';
-import { replaySourceIdentity, toRequestAttributes } from './successorIdentity';
+import { toRequestAttributes } from 'utils/attributes/attributeRequest';
+import { replaySourceIdentity } from './successorIdentity';
 
 const source = (overrides: Partial<CertificateDetailResponseModel>): CertificateDetailResponseModel =>
     ({ uuid: 'source-uuid', subjectDn: 'CN=app.example,O=Example', ...overrides }) as CertificateDetailResponseModel;

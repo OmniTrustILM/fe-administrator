@@ -8,7 +8,8 @@ import type { CertificateDetailResponseModel, CertificateRegistrationRequestMode
 import { CertificateRegistrationState } from 'types/openapi';
 import { collectFormAttributes } from 'utils/attributes/attributes';
 import { validateRegistrationChallenge } from 'utils/validators';
-import { replaySourceIdentity, toRequestAttributes } from './successorIdentity';
+import { toRequestAttributes } from 'utils/attributes/attributeRequest';
+import { replaySourceIdentity } from './successorIdentity';
 
 export type SuccessorFormValues = {
     // A new, independent challenge for the staged successor; nothing is inherited from the source certificate.

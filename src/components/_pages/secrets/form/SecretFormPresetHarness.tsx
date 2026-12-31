@@ -1,7 +1,8 @@
 import { VAULT_PATH_ATTRIBUTE } from 'components/_pages/acme-profiles/eab/eabKeyFixture';
 import { useMemo, useState } from 'react';
 import { of } from 'rxjs';
-import { type CreateSecretRequest, Resource, ResourceAction, SecretType } from 'types/openapi';
+import type { AttributeDescriptorModel } from 'types/attributes';
+import { type CreateSecretRequest, Resource, ResourceAction, type SecretDetailDto, SecretType } from 'types/openapi';
 import { testReducers } from 'ducks/test-reducers';
 import secretsReducer, { actions as secretsActions } from 'ducks/secrets';
 import vaultProfilesReducer, { actions as vaultProfileActions } from 'ducks/vault-profiles';
@@ -52,7 +53,13 @@ type Props = Readonly<{
     vaultProfileHasAttribute?: boolean;
     allowedListings?: Resource[];
     allowedActions?: { resource: Resource; actions: ResourceAction[] }[];
+    initialSecret?: SecretDetailDto;
+    // The descriptors an earlier form left in the store.
+    storedDescriptors?: AttributeDescriptorModel[];
+    attributesFail?: boolean;
 }>;
+
+const NO_DESCRIPTORS: AttributeDescriptorModel[] = [];
 
 // Without onCreate the form creates through the store, as the secrets inventory does.
 export default function SecretFormPresetHarness({
@@ -61,17 +68,23 @@ export default function SecretFormPresetHarness({
     vaultProfileHasAttribute = false,
     allowedListings = FULL_LISTINGS,
     allowedActions = USERS_LIST_GRANT,
+    initialSecret,
+    storedDescriptors = NO_DESCRIPTORS,
+    attributesFail = false,
 }: Props) {
+    const [updates, setUpdates] = useState<unknown[]>([]);
+    const [objectUpdates, setObjectUpdates] = useState<unknown[]>([]);
     // Only the types: a store create carries the secret content.
     const [actionTypes, setActionTypes] = useState<string[]>([]);
     const [vaultProfilePageSizes, setVaultProfilePageSizes] = useState<string[]>([]);
     const store = useMemo(() => {
+        const mayListVaultProfiles = [Resource.VaultProfiles, Resource.Vaults].every((resource) => allowedListings.includes(resource));
         const created = createMockStore({
-            vaultProfiles: { vaultProfiles: [VAULT_PROFILE] },
+            vaultProfiles: { vaultProfiles: mayListVaultProfiles ? [VAULT_PROFILE] : [] },
             secrets: {
                 syncVaultProfileAttributeDescriptors: [],
                 isFetchingSyncVaultProfileAttributes: false,
-                secretCreationAttributeDescriptors: [],
+                secretCreationAttributeDescriptors: storedDescriptors,
                 isFetchingSecretCreationAttributes: false,
             },
             enums: { platformEnums: { SecretType: TYPE_LABELS } },
@@ -97,12 +110,17 @@ export default function SecretFormPresetHarness({
                 setTimeout(() => created.dispatch(vaultProfileActions.listVaultProfilesSuccess({ items: [VAULT_PROFILE] })), 0);
             }
             if (secretsActions.listSecretAttributes.match(action)) {
-                setTimeout(() => created.dispatch(secretsActions.listSecretAttributesSuccess({ descriptors: [] })), 0);
+                const answer = attributesFail
+                    ? secretsActions.listSecretAttributesFailure()
+                    : secretsActions.listSecretAttributesSuccess({ descriptors: vaultProfileHasAttribute ? [VAULT_PATH_ATTRIBUTE] : [] });
+                setTimeout(() => created.dispatch(answer), 0);
             }
+            if (secretsActions.updateSecret.match(action)) setUpdates((current) => [...current, action.payload]);
+            if (secretsActions.updateSecretObjects.match(action)) setObjectUpdates((current) => [...current, action.payload]);
             return result;
         }) as typeof dispatch;
         return created;
-    }, [allowedListings, allowedActions]);
+    }, [allowedListings, allowedActions, storedDescriptors, attributesFail, vaultProfileHasAttribute]);
 
     return withProviders(
         <div>
@@ -115,7 +133,10 @@ export default function SecretFormPresetHarness({
             </button>
             <pre data-testid="store-action-types">{actionTypes.join('\n')}</pre>
             <pre data-testid="vault-profile-page-sizes">{vaultProfilePageSizes.join('\n')}</pre>
+            <pre data-testid="updates">{JSON.stringify(updates)}</pre>
+            <pre data-testid="object-updates">{JSON.stringify(objectUpdates)}</pre>
             <SecretForm
+                initialSecret={initialSecret}
                 preset={preset}
                 onCreate={throughStore ? undefined : recordRequest}
                 loadSecretAttributes={vaultProfileHasAttribute ? withPath : withoutAttributes}
