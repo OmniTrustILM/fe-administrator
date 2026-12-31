@@ -117,8 +117,10 @@ export default function SecretForm({
     const isCreatingInStore = useSelector(secretsSelectors.isCreating);
     const isCreating = onCreate ? !!createInProgress : isCreatingInStore;
     const createSecretSucceeded = useSelector(secretsSelectors.createSecretSucceeded);
-    const isUpdating = useSelector(secretsSelectors.isUpdating);
-    const updateSecretSucceeded = useSelector(secretsSelectors.updateSecretSucceeded);
+    const isUpdatingSelector = useMemo(() => secretsSelectors.isUpdatingSecret(initialSecret?.uuid), [initialSecret?.uuid]);
+    const updateSucceededSelector = useMemo(() => secretsSelectors.hasSecretUpdateSucceeded(initialSecret?.uuid), [initialSecret?.uuid]);
+    const isUpdating = useSelector(isUpdatingSelector);
+    const updateSecretSucceeded = useSelector(updateSucceededSelector);
     const secret = useSelector(secretsSelectors.secret);
     const vaultProfiles = useSelector(vaultProfileSelectors.vaultProfiles);
     const storeSecretAttributeDescriptors = useSelector(secretsSelectors.secretCreationAttributeDescriptors);

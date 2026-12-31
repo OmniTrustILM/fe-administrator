@@ -157,6 +157,7 @@ const updateSecret: AppEpic = (action$, state$, deps) => {
                         catchError((err) =>
                             of(
                                 slice.actions.updateSecretFailure({
+                                    uuid: action.payload.uuid,
                                     error: extractError(err, 'Failed to update Secret'),
                                 }),
                                 appRedirectActions.fetchError({ error: err, message: 'Failed to update Secret' }),
@@ -240,6 +241,7 @@ const updateSecretObjects: AppEpic = (action$, state$, deps) => {
                         catchError((err) =>
                             of(
                                 slice.actions.updateSecretObjectsFailure({
+                                    uuid: action.payload.uuid,
                                     error: extractError(err, 'Failed to update Secret'),
                                 }),
                                 appRedirectActions.fetchError({ error: err, message: 'Failed to update Secret' }),

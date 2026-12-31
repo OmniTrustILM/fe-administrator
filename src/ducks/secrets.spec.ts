@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import reducer, { actions, initialState, selectors } from './secrets';
+import reducer, { actions, initialState, type State, selectors } from './secrets';
 
 describe('secrets slice', () => {
     test('returns initial state for unknown action', () => {
@@ -193,7 +193,10 @@ describe('secrets slice', () => {
     });
 
     test('updateSecret / success / failure update flags and detail', () => {
-        let next = reducer(initialState, actions.updateSecret({ uuid: 's-1', update: { description: '', attributes: [] } as any }));
+        let next = reducer(
+            { ...initialState, secret: { uuid: 's-1' } as any },
+            actions.updateSecret({ uuid: 's-1', update: { description: '', attributes: [] } as any }),
+        );
         expect(next.isUpdating).toBe(true);
 
         const detail = { uuid: 's-1', name: 'Updated' } as any;
@@ -201,7 +204,10 @@ describe('secrets slice', () => {
         expect(next.isUpdating).toBe(false);
         expect(next.secret).toEqual(detail);
 
-        next = reducer({ ...next, isUpdating: true, pendingUpdates: 1 }, actions.updateSecretFailure({ error: 'err' }));
+        next = reducer(
+            { ...next, isUpdating: true, updates: { 's-1': { pending: 1, failed: false } } },
+            actions.updateSecretFailure({ uuid: 's-1', error: 'err' }),
+        );
         expect(next.isUpdating).toBe(false);
     });
 
@@ -212,7 +218,10 @@ describe('secrets slice', () => {
         next = reducer(next, actions.updateSecretObjectsSuccess({ uuid: 's-1' }));
         expect(next.isUpdating).toBe(false);
 
-        next = reducer({ ...next, isUpdating: true, pendingUpdates: 1 }, actions.updateSecretObjectsFailure({ error: 'err' }));
+        next = reducer(
+            { ...next, isUpdating: true, updates: { 's-1': { pending: 1, failed: false } } },
+            actions.updateSecretObjectsFailure({ uuid: 's-1', error: 'err' }),
+        );
         expect(next.isUpdating).toBe(false);
     });
 
@@ -223,18 +232,60 @@ describe('secrets slice', () => {
         next = reducer(next, actions.updateSecretObjectsSuccess({ uuid: 's-1' }));
         expect(next.isUpdating).toBe(true);
 
-        next = reducer(next, actions.updateSecretObjectsFailure({ error: 'err' }));
+        next = reducer(next, actions.updateSecretObjectsFailure({ uuid: 's-2', error: 'err' }));
         expect(next.isUpdating).toBe(true);
 
         next = reducer(next, actions.updateSecretObjectsSuccess({ uuid: 's-3' }));
         expect(next.isUpdating).toBe(false);
     });
 
+    const succeededFor = (uuid: string, secrets: State) => selectors.hasSecretUpdateSucceeded(uuid)({ secrets } as any);
+    const updatingFor = (uuid: string, secrets: State) => selectors.isUpdatingSecret(uuid)({ secrets } as any);
+
+    test('a refused update of one secret does not fail the update of another', () => {
+        const start = (uuid: string) => actions.updateSecretObjects({ uuid, update: { ownerUuid: 'u-1' } });
+        const next = [
+            start('s-1'),
+            start('s-2'),
+            actions.updateSecretObjectsFailure({ uuid: 's-1', error: 'err' }),
+            actions.updateSecretObjectsSuccess({ uuid: 's-2' }),
+        ].reduce(reducer, initialState);
+
+        expect(succeededFor('s-1', next)).toBe(false);
+        expect(succeededFor('s-2', next)).toBe(true);
+    });
+
+    test('an answered secret is done while another one is still updating', () => {
+        const start = (uuid: string) => actions.updateSecretObjects({ uuid, update: { ownerUuid: 'u-1' } });
+        const next = [start('s-1'), start('s-2'), actions.updateSecretObjectsSuccess({ uuid: 's-2' })].reduce(reducer, initialState);
+
+        expect(updatingFor('s-1', next)).toBe(true);
+        expect(updatingFor('s-2', next)).toBe(false);
+        expect(next.isUpdating).toBe(true);
+    });
+
+    test('no secret is updating or updated without an uuid', () => {
+        expect(selectors.isUpdatingSecret(undefined)({ secrets: initialState } as any)).toBe(false);
+        expect(selectors.hasSecretUpdateSucceeded(undefined)({ secrets: initialState } as any)).toBe(false);
+    });
+
+    test.each([
+        ['updateSecretSuccess', actions.updateSecretSuccess],
+        ['replaceSecret', actions.replaceSecret],
+    ])('%s refreshes the open secret, not another one or a closed one', (_name, answer) => {
+        const changed = answer({ secret: { uuid: 's-1', name: 'Changed' } as any });
+        const open = (uuid: string) => ({ ...initialState, secret: { uuid, name: 'Open' } as any });
+
+        expect(reducer(open('s-1'), changed).secret).toEqual({ uuid: 's-1', name: 'Changed' });
+        expect(reducer(open('s-2'), changed).secret).toEqual({ uuid: 's-2', name: 'Open' });
+        expect(reducer(initialState, changed).secret).toBeUndefined();
+    });
+
     describe('an edit that sends both updateSecret and updateSecretObjects', () => {
         const detailSuccess = actions.updateSecretSuccess({ secret: { uuid: 's-1' } as any });
-        const detailFailure = actions.updateSecretFailure({ error: 'err' });
+        const detailFailure = actions.updateSecretFailure({ uuid: 's-1', error: 'err' });
         const objectsSuccess = actions.updateSecretObjectsSuccess({ uuid: 's-1' });
-        const objectsFailure = actions.updateSecretObjectsFailure({ error: 'err' });
+        const objectsFailure = actions.updateSecretObjectsFailure({ uuid: 's-1', error: 'err' });
         const start = (state = initialState) =>
             [
                 actions.updateSecret({ uuid: 's-1', update: { description: '', attributes: [] } as any }),
@@ -251,11 +302,11 @@ describe('secrets slice', () => {
         ])('finishes only with the second answer: %s', (_name, first, second, succeeded) => {
             let next = reducer(start(), first);
             expect(next.isUpdating).toBe(true);
-            expect(next.updateSecretSucceeded).toBe(false);
+            expect(succeededFor('s-1', next)).toBe(false);
 
             next = reducer(next, second);
             expect(next.isUpdating).toBe(false);
-            expect(next.updateSecretSucceeded).toBe(succeeded);
+            expect(succeededFor('s-1', next)).toBe(succeeded);
         });
 
         test('a retry after a refusal can succeed', () => {
@@ -264,25 +315,26 @@ describe('secrets slice', () => {
             const retried = [detailSuccess, objectsSuccess].reduce(reducer, start(refused));
 
             expect(retried.isUpdating).toBe(false);
-            expect(retried.updateSecretSucceeded).toBe(true);
+            expect(succeededFor('s-1', retried)).toBe(true);
         });
     });
 
     test.each([
         ['success', actions.updateSecretObjectsSuccess({ uuid: 's-1' })],
-        ['failure', actions.updateSecretObjectsFailure({ error: 'err' })],
+        ['failure', actions.updateSecretObjectsFailure({ uuid: 's-1', error: 'err' })],
     ])('a %s answer without a pending update reports nothing', (_name, stray) => {
         const next = reducer(initialState, stray);
 
         expect(next).toEqual(initialState);
     });
 
-    test('replaceSecret shows the secret and leaves a pending update pending', () => {
-        const pending = reducer(initialState, actions.updateSecretObjects({ uuid: 's-1', update: { ownerUuid: 'u-1' } }));
+    test('replaceSecret leaves a pending update pending', () => {
+        const open = { ...initialState, secret: { uuid: 's-1' } as any };
+        const pending = reducer(open, actions.updateSecretObjects({ uuid: 's-1', update: { ownerUuid: 'u-1' } }));
 
-        const next = reducer(pending, actions.replaceSecret({ secret: { uuid: 's-1' } as any }));
+        const next = reducer(pending, actions.replaceSecret({ secret: { uuid: 's-1', name: 'Changed' } as any }));
 
-        expect(next).toEqual({ ...pending, secret: { uuid: 's-1' } });
+        expect(next).toEqual({ ...pending, secret: { uuid: 's-1', name: 'Changed' } });
     });
 
     test('deleteSecret / success / failure update flags, list and detail', () => {
