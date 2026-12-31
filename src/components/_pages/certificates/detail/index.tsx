@@ -1286,7 +1286,8 @@ export default function CertificateDetail() {
         <div>
             <CertificateDetailHeader
                 certificate={certificate}
-                getFreshCertificateDetail={getFreshCertificateDetail}
+                getFreshCertificateDetail={refreshCertificateDetail}
+                can={can}
                 breadcrumbs={[
                     { label: `${getEnumLabel(resourceEnum, Resource.Certificates)} Inventory`, href: '/certificates' },
                     { label: certificate?.displayName || 'Certificate Details' },
