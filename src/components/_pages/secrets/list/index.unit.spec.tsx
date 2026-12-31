@@ -9,7 +9,7 @@ import { actions as groupActions } from 'ducks/certificateGroups';
 import { actions as vaultProfileActions } from 'ducks/vault-profiles';
 import { EntityType } from 'ducks/filters';
 import { COMMON_GROUPS_STATE, COMMON_USERS_STATE, COMMON_VAULT_PROFILES_STATE } from '../../test-utils/mockModules';
-import { clickByText, clickByTitle } from '../../test-utils/domActions';
+import { clickByTestId, clickByText, clickByTitle } from '../../test-utils/domActions';
 import { setupReactActEnvironment } from '../../test-utils/reactActEnvironment';
 import { useDispatchMock, useSelectorMock } from '../../test-utils/reactReduxMockModule';
 import {
@@ -223,6 +223,24 @@ describe('SecretsList compliance integration', () => {
         expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: 'secrets/enableSecret' }));
         expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: 'secrets/disableSecret' }));
         expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: 'secrets/deleteSecret' }));
+    });
+
+    it('withholds the owner update with its reason, but not the removal, from a user who may not list users', async () => {
+        state.auth.profile.permissions.allowedActions = [];
+        await act(async () => {
+            root.render(<SecretsList />);
+        });
+
+        await clickByTitle(container, 'Override Owner');
+        await clickByTestId(container, 'select-secret-owner');
+
+        const footerButton = (label: string) =>
+            Array.from(container.querySelectorAll<HTMLButtonElement>('[data-testid="dialog"] button')).find(
+                (button) => button.textContent === label,
+            );
+        expect(footerButton('Update')?.disabled).toBe(true);
+        expect(footerButton('Update')?.dataset.reason).toBe('You need the list permission on users.');
+        expect(footerButton('Remove')?.disabled).toBe(false);
     });
 
     it('dispatches owner, groups and vault profile override actions', async () => {
