@@ -1,27 +1,32 @@
 import fs from 'node:fs';
+import { pathToFileURL } from 'node:url';
 
-const input = 'coverage-playwright/lcov.info';
+import { playwrightCoverage } from './playwright-coverage.js';
 
-const raw = fs.readFileSync(input, 'utf8');
-const records = raw.split('end_of_record\n');
+export function run(input) {
+    const records = fs.readFileSync(input, 'utf8').split('end_of_record\n');
 
-const keep = [];
-for (const r of records) {
-    if (!r.trim()) continue;
+    const keep = [];
+    for (const r of records) {
+        const sf = /^SF:(.*)$/m.exec(r)?.[1] ?? '';
+        const lf = Number(/^LF:(\d+)$/m.exec(r)?.[1] ?? '0');
 
-    const sf = /^SF:(.*)$/m.exec(r)?.[1] ?? '';
-    const lf = Number(/^LF:(\d+)$/m.exec(r)?.[1] ?? '0');
+        if (lf === 0 || !playwrightCoverage.sourceFilter(sf)) continue;
 
-    const isCss = sf.endsWith('.css');
-    const isAssets = sf.includes('/assets/') || sf.includes('assets/');
-    const isLocalhostAsset = sf.startsWith('localhost-') && isAssets;
+        keep.push(r.trimEnd() + '\nend_of_record\n');
+    }
 
-    if (lf === 0) continue;
-    if (isCss) continue;
-    if (isLocalhostAsset) continue;
+    if (keep.length === 0) {
+        console.error(`${input} covers no source file.`);
+        return 1;
+    }
 
-    keep.push(r.trimEnd() + '\nend_of_record\n');
+    fs.writeFileSync(input, keep.join(''), 'utf8');
+    console.log(`Wrote ${input}: kept ${keep.length} records`);
+    return 0;
 }
 
-fs.writeFileSync(input, keep.join(''), 'utf8');
-console.log(`Wrote ${input}: kept ${keep.length} records`);
+const invokedDirectly = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
+if (invokedDirectly) {
+    process.exitCode = run('coverage-playwright/lcov.info');
+}
