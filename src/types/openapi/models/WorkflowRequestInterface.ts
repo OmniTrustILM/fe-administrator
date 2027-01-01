@@ -11,8 +11,10 @@
  */
 
 import type {
-    ContentSigningWorkflowRequestDto,
+    CodeSigningWorkflowRequestDto,
+    CustomSigningWorkflowRequestDto,
     DigestAlgorithm,
+    DocumentSigningWorkflowRequestDto,
     RawSigningWorkflowRequestDto,
     RequestAttribute,
     SignatureLevel,
@@ -26,4 +28,9 @@ import type {
  * Workflow configuration request specific to the signing workflow type
  * @export
  */
-export type WorkflowRequestInterface = ContentSigningWorkflowRequestDto | RawSigningWorkflowRequestDto | TimestampingWorkflowRequestDto;
+export type WorkflowRequestInterface =
+    | CodeSigningWorkflowRequestDto
+    | CustomSigningWorkflowRequestDto
+    | DocumentSigningWorkflowRequestDto
+    | RawSigningWorkflowRequestDto
+    | TimestampingWorkflowRequestDto;

@@ -89,9 +89,7 @@ export default function RecordPolicyFields(): ReactElement {
                     <div>
                         {recordingToggle('recordSignedDocument', 'Assembled signed document', signedDocument)}
                         {!signedDocument && (
-                            <p className="ml-16 mt-1 text-xs text-content-subtle">
-                                Only available for the Content Signing and Timestamping workflows.
-                            </p>
+                            <p className="ml-16 mt-1 text-xs text-content-subtle">Available for every workflow except Raw Signing.</p>
                         )}
                     </div>
                     {signatureAndDtbs && recordingToggle('recordDtbs', 'Data-to-be-signed bytes')}

@@ -2,7 +2,7 @@ type Props = Readonly<{
     title: string;
     label: string;
     value: number;
-    caption: string;
+    caption?: string;
 }>;
 
 function MutedBreakdown({ title, label, value, caption }: Props) {
@@ -21,7 +21,7 @@ function MutedBreakdown({ title, label, value, caption }: Props) {
                 </div>
                 <div className="flex flex-col gap-1">
                     <span className="text-md text-content-muted">{label}</span>
-                    <span className="text-sm text-content-subtle">{caption}</span>
+                    {caption && <span className="text-sm text-content-subtle">{caption}</span>}
                 </div>
             </div>
         </div>

@@ -1,14 +1,15 @@
-import type { AppEpic } from 'ducks';
-import { EMPTY, of } from 'rxjs';
+import type { AppEpic, EpicDependencies } from 'ducks';
+import { EMPTY, of, throwError } from 'rxjs';
 import { catchError, expand, filter, map, mergeMap, switchMap, toArray } from 'rxjs/operators';
 import type { UnknownAction } from '@reduxjs/toolkit';
 import { AjaxError } from 'rxjs/ajax';
 import { extractError, extractErrorReason } from 'utils/net';
 import { joinSentences, refusalOf } from 'utils/refusal';
+import { isContentSigningWorkflowType } from 'utils/signing-workflow-type';
 
 import { LockWidgetNameEnum } from 'types/user-interface';
 import { actions as alertActions } from './alerts';
-import { actions as appRedirectActions } from './app-redirect';
+import { actions as appRedirectActions, expiredSessionActions, isExpiredSession } from './app-redirect';
 import { EntityType } from './filters';
 import { actions as pagingActions, selectors as pagingSelectors, entityListParams, listParamsAfterDelete } from './paging';
 import { type SaveFailure, slice } from './signing-profiles';
@@ -492,48 +493,47 @@ const listSigningRecordsForSigningProfile: AppEpic = (action$, state$, deps) => 
 };
 
 /** Raw signing has no formatting connector. */
-const formattingConnectorFeature: Partial<Record<SigningWorkflowType, FeatureFlag>> = {
-    [SigningWorkflowType.Timestamping]: FeatureFlag.Timestamping,
-    [SigningWorkflowType.ContentSigning]: FeatureFlag.ContentSigning,
-};
+function formattingConnectorFeatureOf(workflowType: SigningWorkflowType): FeatureFlag | undefined {
+    if (isContentSigningWorkflowType(workflowType)) return FeatureFlag.ContentSigning;
+    return workflowType === SigningWorkflowType.Timestamping ? FeatureFlag.Timestamping : undefined;
+}
+
+const readFormattingConnectors = (apiClients: EpicDependencies['apiClients'], feature: FeatureFlag) =>
+    apiClients.connectorsV2
+        .listConnectorsV2({
+            searchRequestDto: {
+                pageNumber: 1,
+                itemsPerPage: 1000,
+                filters: [
+                    {
+                        fieldSource: FilterFieldSource.Property,
+                        fieldIdentifier: 'CONNECTOR_FEATURES',
+                        condition: FilterConditionOperator.Equals,
+                        value: feature,
+                    },
+                    {
+                        fieldSource: FilterFieldSource.Property,
+                        fieldIdentifier: 'CONNECTOR_INTERFACE',
+                        condition: FilterConditionOperator.Equals,
+                        value: ConnectorInterface.SignatureFormatting,
+                    },
+                ],
+            },
+        })
+        .pipe(map((page) => page.items));
 
 const listSignatureFormattingConnectors: AppEpic = (action$, _state$, deps) => {
     return action$.pipe(
         filter(slice.actions.listSignatureFormattingConnectors.match),
         switchMap((action) => {
-            const feature = formattingConnectorFeature[action.payload.workflowType];
+            const feature = formattingConnectorFeatureOf(action.payload.workflowType);
             if (!feature) return of(slice.actions.listSignatureFormattingConnectorsSuccess({ connectors: [] }));
-            return deps.apiClients.connectorsV2
-                .listConnectorsV2({
-                    searchRequestDto: {
-                        pageNumber: 1,
-                        itemsPerPage: 1000,
-                        filters: [
-                            {
-                                fieldSource: FilterFieldSource.Property,
-                                fieldIdentifier: 'CONNECTOR_FEATURES',
-                                condition: FilterConditionOperator.Equals,
-                                value: feature,
-                            },
-                            {
-                                fieldSource: FilterFieldSource.Property,
-                                fieldIdentifier: 'CONNECTOR_INTERFACE',
-                                condition: FilterConditionOperator.Equals,
-                                value: ConnectorInterface.SignatureFormatting,
-                            },
-                        ],
-                    },
-                })
-                .pipe(
-                    map((page) =>
-                        slice.actions.listSignatureFormattingConnectorsSuccess({
-                            connectors: page.items.map(transformConnectorDtoV2ToModel),
-                        }),
-                    ),
-                    catchError((error) =>
-                        of(slice.actions.listSignatureFormattingConnectorsFailure({ reason: extractErrorReason(error) })),
-                    ),
-                );
+            return readFormattingConnectors(deps.apiClients, feature).pipe(
+                map((connectors) =>
+                    slice.actions.listSignatureFormattingConnectorsSuccess({ connectors: connectors.map(transformConnectorDtoV2ToModel) }),
+                ),
+                catchError((error) => of(slice.actions.listSignatureFormattingConnectorsFailure({ reason: extractErrorReason(error) }))),
+            );
         }),
     );
 };
@@ -553,6 +553,42 @@ const listSignatureFormattingConnectorDeclarations: AppEpic = (action$, _state$,
                         }),
                     ),
                 ),
+            );
+        }),
+    );
+};
+
+const DECLARATIONS_CONCURRENCY = 8;
+
+/** Reads what every content-signing connector declares. One unreadable connector leaves the types of the others usable. */
+const listDeclaredWorkflowTypes: AppEpic = (action$, _state$, deps) => {
+    return action$.pipe(
+        filter(slice.actions.listDeclaredWorkflowTypes.match),
+        switchMap((action) => {
+            const { signingProfileUuid } = action.payload;
+            const readDeclarations = (connectorUuid: string) =>
+                deps.apiClients.signingProfiles.listSignatureFormattingConnectorDeclarations({ connectorUuid, signingProfileUuid }).pipe(
+                    map((declarations) => ({
+                        connectorUuid,
+                        workflowTypes: declarations.flatMap(({ workflowType }) => workflowType ?? []),
+                    })),
+                    catchError((error) =>
+                        isExpiredSession(error) ? throwError(() => error) : of({ connectorUuid, workflowTypes: undefined }),
+                    ),
+                );
+            return readFormattingConnectors(deps.apiClients, FeatureFlag.ContentSigning).pipe(
+                mergeMap((connectors) => connectors),
+                mergeMap((connector) => readDeclarations(connector.uuid), DECLARATIONS_CONCURRENCY),
+                toArray(),
+                map((answers) =>
+                    slice.actions.listDeclaredWorkflowTypesSuccess({
+                        workflowTypesByConnector: Object.fromEntries(
+                            answers.flatMap(({ connectorUuid, workflowTypes }) => (workflowTypes ? [[connectorUuid, workflowTypes]] : [])),
+                        ),
+                        hasUnreadableConnector: answers.some(({ workflowTypes }) => workflowTypes === undefined),
+                    }),
+                ),
+                catchError((error) => of(slice.actions.listDeclaredWorkflowTypesFailure(), ...expiredSessionActions(error))),
             );
         }),
     );
@@ -684,6 +720,7 @@ const epics = [
     activateIlmNative,
     deactivateIlmNative,
     listTimestampSourceCandidates,
+    listDeclaredWorkflowTypes,
 ];
 
 export default epics;

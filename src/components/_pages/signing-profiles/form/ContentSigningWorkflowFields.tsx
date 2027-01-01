@@ -5,11 +5,11 @@ import AttributeEditor from 'components/Attributes/AttributeEditor';
 import Widget from 'components/Widget';
 import { isListedFor, actions as signingProfileActions, selectors as signingProfileSelectors } from 'ducks/signing-profiles';
 import {
-    type ContentSigningWorkflowDto,
-    type ContentSigningWorkflowRequestDto,
+    type CodeSigningWorkflowRequestDto,
+    type CustomSigningWorkflowRequestDto,
+    type DocumentSigningWorkflowRequestDto,
     type RequestAttribute,
     SignatureLevel,
-    SigningWorkflowType,
     TimestampSourceType,
 } from 'types/openapi';
 import {
@@ -23,6 +23,8 @@ import {
 } from 'types/attributes';
 import { asEditorAttributes, collectFormAttributes, resolveAttributeVersion } from 'utils/attributes/attributes';
 import { buildAttributeRequestModel } from 'utils/attributes/attributeRequest';
+import type { ContentSigningWorkflowType } from 'utils/signing-workflow-type';
+import type { ContentSigningWorkflowDto } from 'utils/type-guards';
 import { validateRequired } from 'utils/validators';
 import { buildValidationRules } from 'utils/validators-helper';
 import ContentSigningFormattingFields, { type ContentSigningFormattingDraft } from './ContentSigningFormattingFields';
@@ -115,15 +117,24 @@ function savedForFormatting(
 /** A level above SIGNED embeds a timestamp and so needs a timestamp source. */
 export const embedsTimestamp = (level: SignatureLevel | ''): level is SignatureLevel => level !== '' && level !== SignatureLevel.Signed;
 
+export type ContentSigningProfileFormValues = ContentSigningFormValues &
+    CertificatePurposeFormValues & { workflowType: ContentSigningWorkflowType };
+
+type ContentSigningWorkflowRequestDto = (
+    | DocumentSigningWorkflowRequestDto
+    | CodeSigningWorkflowRequestDto
+    | CustomSigningWorkflowRequestDto
+) & { type: ContentSigningWorkflowType };
+
 /** Core rejects an allowed name the level does not declare. The request keeps only the names the current listing declares. */
 export function contentSigningWorkflowRequest(
-    values: ContentSigningFormValues & CertificatePurposeFormValues,
+    values: ContentSigningProfileFormValues,
     formattingAttributeValues: RequestAttribute[],
     declaredPermissionNames: Set<string>,
 ): ContentSigningWorkflowRequestDto {
     const level = values.signatureLevel || undefined;
     return {
-        type: SigningWorkflowType.ContentSigning,
+        type: values.workflowType,
         signatureFormattingConnectorUuid: values.signatureFormattingConnectorUuid,
         signatureFormattingConnectorAttributes: formattingAttributeValues,
         family: values.signatureFamilyCode,
@@ -138,6 +149,7 @@ export function contentSigningWorkflowRequest(
 }
 
 interface Props {
+    workflowType: ContentSigningWorkflowType;
     /** Profile being edited. Core authorizes the declarations and attribute fetches against it. */
     signingProfileUuid?: string;
     /** Workflow the edited profile saved, whose attribute values and timestamp source the fields show. */
@@ -162,7 +174,7 @@ const profileOnlyNote = <span className="text-sm text-content-subtle">Request ca
 const requestMaySetNote = (allowedLabels: string[]) =>
     allowedLabels.length > 0 ? `Requests may set: ${allowedLabels.join(', ')}` : 'Requests may set none';
 
-export default function ContentSigningWorkflowFields({ signingProfileUuid, savedWorkflow }: Readonly<Props>): ReactElement {
+export default function ContentSigningWorkflowFields({ workflowType, signingProfileUuid, savedWorkflow }: Readonly<Props>): ReactElement {
     const dispatch = useDispatch();
     const formattingAttributeModels = useSelector(signingProfileSelectors.contentSigningProfileAndSigningRequestAttributeModels);
     const isFetchingFormattingAttributes = useSelector(signingProfileSelectors.isFetchingContentSigningProfileAttributes);
@@ -214,8 +226,8 @@ export default function ContentSigningWorkflowFields({ signingProfileUuid, saved
     });
 
     useEffect(() => {
-        dispatch(signingProfileActions.listSignatureFormattingConnectors({ workflowType: SigningWorkflowType.ContentSigning }));
-    }, [dispatch]);
+        dispatch(signingProfileActions.listSignatureFormattingConnectors({ workflowType }));
+    }, [dispatch, workflowType]);
 
     useEffect(() => {
         if (!connector.value || !family.value || !level.value) return;
@@ -283,6 +295,7 @@ export default function ContentSigningWorkflowFields({ signingProfileUuid, saved
     return (
         <div className="space-y-4">
             <ContentSigningFormattingFields
+                workflowType={workflowType}
                 value={draft}
                 onChange={changeDraft}
                 onSelectionErrorChange={setSelectionError}
@@ -295,7 +308,7 @@ export default function ContentSigningWorkflowFields({ signingProfileUuid, saved
                 />
             )}
             {level.value && (
-                <Widget title="Content Signing Formatting Connector Attributes" noBorder busy={isFetchingFormattingAttributes}>
+                <Widget title="Signature Formatting Connector Attributes" noBorder busy={isFetchingFormattingAttributes}>
                     {failedFormattingAttributesFetch && (
                         <p className="text-xs text-danger">
                             Failed to list the formatting connector attributes

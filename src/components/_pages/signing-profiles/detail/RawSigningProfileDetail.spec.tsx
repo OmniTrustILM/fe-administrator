@@ -1,4 +1,5 @@
 import { expect, test } from 'playwright/ct-test';
+import { ResourceAction } from 'types/openapi';
 import { ContentSigningProfileDetailTestWrapper } from './ContentSigningProfileDetailTestWrapper';
 import { DOCUMENT_SIGNING_EKU, rawDetailCore, rawIlmNativeDetailCore, rawWithoutPurposeDetailCore } from './rawSigningDetailFixtures';
 import { openTab, requests, row } from './signingProfileDetailTestHelpers';
@@ -25,6 +26,17 @@ test.describe('Raw-signing profile detail', () => {
 
         await expect(row(page, 'Required Extended Key Usages')).toContainText('None required');
         await expect(row(page, 'Require Non-Repudiation')).toContainText('Disabled');
+    });
+
+    test('keeps the document signing tool off for a raw-signing profile with ILM Native active', async ({ mount, page }) => {
+        await mount(
+            <ContentSigningProfileDetailTestWrapper
+                core={rawIlmNativeDetailCore}
+                allowedActions={[ResourceAction.Detail, ResourceAction.Sign]}
+            />,
+        );
+
+        await expect(page.getByTestId('signDocument-button')).toBeDisabled();
     });
 
     test('activates ILM Native on a raw-signing profile', async ({ mount, page }) => {

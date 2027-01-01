@@ -3,7 +3,7 @@ import { expect } from 'playwright/ct-test';
 import type { RecordedRequest } from './ContentSigningProfileFormTestWrapper';
 
 export const TAB_GENERAL = '1 · General';
-export const TAB_CONTENT_SIGNING = '2 · Content Signing Properties';
+export const TAB_DOCUMENT_SIGNING = '2 · Document Signing Properties';
 export const TAB_SIGNING_SCHEME = '3 · Signing Scheme';
 export const TAB_RAW_SIGNING_SCHEME = '2 · Signing Scheme';
 export const TAB_RECORD_POLICY = '4 · Record Policy';

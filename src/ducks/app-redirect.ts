@@ -66,7 +66,9 @@ export const selectors = {
 
 export const actions = slice.actions;
 
+export const isExpiredSession = (err: unknown) => err instanceof AjaxError && err.status === 401;
+
 /** The login redirect a 401 needs from a caller that shows its other errors inline. */
-export const expiredSessionActions = (err: unknown) => (err instanceof AjaxError && err.status === 401 ? [actions.setUnAuthorized()] : []);
+export const expiredSessionActions = (err: unknown) => (isExpiredSession(err) ? [actions.setUnAuthorized()] : []);
 
 export const reducer = slice.reducer;

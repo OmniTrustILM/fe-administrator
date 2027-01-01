@@ -45,16 +45,11 @@ import {
 } from 'utils/type-guards';
 import { LockWidgetNameEnum } from 'types/user-interface';
 import { createWidgetDetailHeaders } from 'utils/widget';
+import { isContentSigningWorkflowType, workflowTypeLabels } from 'utils/signing-workflow-type';
 import { useActionAvailability } from 'utils/useActionAvailability';
 import { isEnabledWithIlmNative } from 'ducks/native-signing';
 
 // ─── Label Helpers ────────────────────────────────────────────────────────────
-
-const workflowTypeLabels: Record<SigningWorkflowType, string> = {
-    [SigningWorkflowType.Timestamping]: 'Timestamping',
-    [SigningWorkflowType.ContentSigning]: 'Content Signing',
-    [SigningWorkflowType.RawSigning]: 'Raw Signing',
-};
 
 // Total rather than Partial: a protocol with no entry here renders as its raw wire code, which is
 // how `internal_tsa` reached the page. The `?? p` at the use site stays as the runtime guard for a
@@ -136,7 +131,7 @@ export default function SigningProfileDetail() {
     const workflowType = loadedProfile?.workflow?.type;
     const ilmNativeEnabled = loadedProfile?.enabledProtocols?.includes(SigningProtocol.IlmNative) ?? false;
     const canSignDocument =
-        workflowType === SigningWorkflowType.ContentSigning && loadedProfile !== undefined && isEnabledWithIlmNative(loadedProfile);
+        isContentSigningWorkflowType(workflowType) && loadedProfile !== undefined && isEnabledWithIlmNative(loadedProfile);
     const ilmNativeRefused = !ilmNativeEnabled && loadedProfile?.signingScheme?.signingScheme === SigningScheme.Delegated;
     const supportedProtocolList = useMemo(() => selectors.supportedProtocolListFor(workflowType), [workflowType]);
     const { protocols: supportedProtocols, failure: failedSupportedProtocolsFetch } = useSelector(supportedProtocolList);

@@ -13,63 +13,63 @@
 import type { RequestAttribute, SignatureLevel, SigningWorkflowType, TimestampSourceRequestDto } from './';
 
 /**
- * Content signing workflow configuration request
+ * Custom signing workflow configuration request
  * @export
- * @interface ContentSigningWorkflowRequestDto
+ * @interface CustomSigningWorkflowRequestDto
  */
-export interface ContentSigningWorkflowRequestDto {
+export interface CustomSigningWorkflowRequestDto {
     /**
      * Signing workflow type
      * @type {SigningWorkflowType}
-     * @memberof ContentSigningWorkflowRequestDto
+     * @memberof CustomSigningWorkflowRequestDto
      */
     type: SigningWorkflowType;
     /**
-     * UUID of the Signature Formatting Provider that constructs the data-to-be-signed (DTBS) for Content signing. Required for ILM-managed signing; must be omitted for delegated signing.
+     * UUID of the Signature Formatting Provider that constructs the data-to-be-signed (DTBS). Required for ILM-managed signing; must be omitted for delegated signing.
      * @type {string}
-     * @memberof ContentSigningWorkflowRequestDto
+     * @memberof CustomSigningWorkflowRequestDto
      */
     signatureFormattingConnectorUuid?: string;
     /**
-     * Values of the Signature Formatting Provider\'s signing profile attributes and signing request attributes, which control DTBS construction for the content-signing workflow. A signing request attribute\'s value here is the one a signing request inherits. Every required attribute, signing request attributes included, must have a value here. Must be omitted for delegated signing.
+     * Values of the Signature Formatting Provider\'s signing profile attributes and signing request attributes, which control DTBS construction. A signing request attribute\'s value here is the one a signing request inherits. Every required attribute, signing request attributes included, must have a value here. Must be omitted for delegated signing.
      * @type {Array<RequestAttribute>}
-     * @memberof ContentSigningWorkflowRequestDto
+     * @memberof CustomSigningWorkflowRequestDto
      */
     signatureFormattingConnectorAttributes?: Array<RequestAttribute>;
     /**
-     * Signature family this profile produces: a code the selected formatting connector declares. Required for ILM-managed signing; must be omitted for delegated signing.
+     * Signature family this profile produces: a code the selected formatting connector declares for the workflow type of the profile. Required for ILM-managed signing; must be omitted for delegated signing.
      * @type {string}
-     * @memberof ContentSigningWorkflowRequestDto
+     * @memberof CustomSigningWorkflowRequestDto
      */
     family?: string;
     /**
      * Signature level at which the profile signs every document: a level the selected formatting connector declares for the family. Required for ILM-managed signing; must be omitted for delegated signing.
      * @type {SignatureLevel}
-     * @memberof ContentSigningWorkflowRequestDto
+     * @memberof CustomSigningWorkflowRequestDto
      */
     level?: SignatureLevel;
     /**
      * Source of the timestamps embedded at level TIMESTAMPED. Required when level is TIMESTAMPED, and must be omitted when level is SIGNED, which embeds no timestamp. Must be omitted for delegated signing.
      * @type {TimestampSourceRequestDto}
-     * @memberof ContentSigningWorkflowRequestDto
+     * @memberof CustomSigningWorkflowRequestDto
      */
     timestampSource?: TimestampSourceRequestDto;
     /**
      * Demand the nonRepudiation key-usage bit specifically, for commitment-grade profiles. Applies to ILM-managed signing only. For delegated signing, omit it or send false; an echoed false from a response is accepted, true is rejected.
      * @type {boolean}
-     * @memberof ContentSigningWorkflowRequestDto
+     * @memberof CustomSigningWorkflowRequestDto
      */
     requireNonRepudiation?: boolean;
     /**
      * Extended key usage OIDs the signing certificate must all carry, in dot notation (1.3.6.1.5.5.7.3.36 is RFC 9336 id-kp-documentSigning). An empty set accepts any extended key usage. Applies to ILM-managed signing only; for delegated signing send nothing or an empty set.
      * @type {Array<string>}
-     * @memberof ContentSigningWorkflowRequestDto
+     * @memberof CustomSigningWorkflowRequestDto
      */
     requiredExtendedKeyUsageOids?: Array<string>;
     /**
      * Names of the permission groups and signing request attributes the Signing Profile allows, each declared by the formatting connector. A group name from `properties.group` allows a signing request to set every signing request attribute in that group, and an attribute name allows it to set that attribute alone. A request setting any other signing request attribute is refused, even when its value matches the profile value. Empty allows none; must be omitted for delegated signing.
      * @type {Array<string>}
-     * @memberof ContentSigningWorkflowRequestDto
+     * @memberof CustomSigningWorkflowRequestDto
      */
     allowedSigningRequestAttributes?: Array<string>;
 }

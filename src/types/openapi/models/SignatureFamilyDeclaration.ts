@@ -10,7 +10,7 @@
  * Do not edit the class manually.
  */
 
-import type { DigestAlgorithm, DocumentTransferMode, SignatureAlgorithm, SignatureLevelDeclaration } from './';
+import type { DigestAlgorithm, DocumentTransferMode, SignatureAlgorithm, SignatureLevelDeclaration, SigningWorkflowType } from './';
 
 /**
  * Signature family a formatting connector serves
@@ -36,6 +36,12 @@ export interface SignatureFamilyDeclaration {
      * @memberof SignatureFamilyDeclaration
      */
     description?: string;
+    /**
+     * Signing workflow type the family belongs to; must be `document_signing`, `code_signing` or `custom_signing`. When it is absent, the platform treats the families `pades`, `xades`, `cades` and `jades` as `document_signing` and every other family as `custom_signing`; a code-signing family must therefore state it.
+     * @type {SigningWorkflowType}
+     * @memberof SignatureFamilyDeclaration
+     */
+    workflowType?: SigningWorkflowType;
     /**
      * Levels the family reaches, from SIGNED upwards without a gap; the last one is the family\'s ceiling
      * @type {Array<SignatureLevelDeclaration>}

@@ -37,7 +37,7 @@ export interface SigningRecordPolicyDto {
      */
     recordSignature?: boolean;
     /**
-     * Content policy: capture assembled signed document (only valid for CONTENT_SIGNING and TIMESTAMPING workflows)
+     * Content policy: capture assembled signed document; must be false for `raw_signing`
      * @type {boolean}
      * @memberof SigningRecordPolicyDto
      */

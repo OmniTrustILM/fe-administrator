@@ -45,6 +45,12 @@ export interface CoreAnswers {
     formattingAttributesRefusal?: string;
     /** Reason Core gives for refusing the formatting attribute listing at one level. */
     formattingAttributeRefusalsByLevel?: Partial<Record<SignatureLevel, string>>;
+    /** Leaves the search for the declared workflow types unanswered. */
+    declaredWorkflowTypesPending?: boolean;
+    /** Fails the search for the declared workflow types. */
+    declaredWorkflowTypesFail?: boolean;
+    /** Answers the search for the declared workflow types with one connector left unread. */
+    hasUnreadableConnector?: boolean;
     /** Leaves the formatting attribute listing unanswered. */
     formattingAttributesPending?: boolean;
     /** Reason Core gives for refusing every certificate query; the queries succeed without it. */
@@ -94,11 +100,29 @@ const recordedTypes = new Set<string>([
     actions.updateSigningProfile.type,
 ]);
 
+function answerDeclaredWorkflowTypes(core: CoreAnswers): UnknownAction | undefined {
+    if (core.declaredWorkflowTypesPending) return undefined;
+    if (core.declaredWorkflowTypesFail) return actions.listDeclaredWorkflowTypesFailure();
+    const workflowTypesByConnector = Object.fromEntries(
+        Object.entries(core.declarationsByConnector).map(([connectorUuid, declarations]) => [
+            connectorUuid,
+            declarations.flatMap(({ workflowType }) => workflowType ?? []),
+        ]),
+    );
+    return actions.listDeclaredWorkflowTypesSuccess({
+        workflowTypesByConnector,
+        hasUnreadableConnector: core.hasUnreadableConnector ?? false,
+    });
+}
+
 function answer(core: CoreAnswers, action: UnknownAction): UnknownAction | undefined {
     if (actions.listSignatureFormattingConnectors.match(action)) {
         const { workflowType } = action.payload;
         const connectors = (core.connectorsByWorkflow[workflowType] ?? []) as ConnectorResponseModel[];
         return actions.listSignatureFormattingConnectorsSuccess({ connectors });
+    }
+    if (actions.listDeclaredWorkflowTypes.match(action)) {
+        return answerDeclaredWorkflowTypes(core);
     }
     if (actions.listSignatureFormattingConnectorDeclarations.match(action)) {
         const { connectorUuid } = action.payload;

@@ -97,7 +97,7 @@ function SigningRecordsDashboard() {
         stat: { [key: string]: number } | undefined,
         platformEnumKey: string,
         kind: SigningRecordFilterKind,
-        mutedCaption: string,
+        mutedCaption?: string,
     ) => {
         if (isEmpty(stat)) return null;
         const keys = Object.keys(stat!);
@@ -231,13 +231,7 @@ function SigningRecordsDashboard() {
                     />
                 )}
 
-                {renderEnumBreakdown(
-                    'Signings by Workflow Type',
-                    statistics.statByWorkflowType,
-                    'SigningWorkflowType',
-                    'workflowType',
-                    'unlocks when content/raw signing ships',
-                )}
+                {renderEnumBreakdown('Signings by Workflow Type', statistics.statByWorkflowType, 'SigningWorkflowType', 'workflowType')}
                 {renderEnumBreakdown(
                     'Signings by Protocol',
                     statistics.statByProtocol,

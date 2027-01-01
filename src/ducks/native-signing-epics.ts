@@ -2,9 +2,10 @@ import type { AppEpic } from 'ducks';
 import { EMPTY, of } from 'rxjs';
 import { catchError, exhaustMap, expand, filter, map, mergeMap, switchMap, takeUntil, toArray } from 'rxjs/operators';
 import { AjaxError } from 'rxjs/ajax';
-import { FilterConditionOperator, FilterFieldSource, SigningWorkflowType } from 'types/openapi';
+import { FilterConditionOperator, FilterFieldSource } from 'types/openapi';
 import { extractErrorReason } from 'utils/net';
 import { joinSentences, refusalOf } from 'utils/refusal';
+import { contentSigningWorkflowTypes } from 'utils/signing-workflow-type';
 import { actions as alertActions } from './alerts';
 import { expiredSessionActions } from './app-redirect';
 import { isEnabledWithIlmNative, isRefusal, type SignDocumentOutcome, slice } from './native-signing';
@@ -46,7 +47,7 @@ const listSignableProfiles: AppEpic = (action$, _state$, deps) => {
                             fieldSource: FilterFieldSource.Property,
                             fieldIdentifier: 'SIGNING_PROFILE_WORKFLOW_TYPE',
                             condition: FilterConditionOperator.Equals,
-                            value: SigningWorkflowType.ContentSigning,
+                            value: [...contentSigningWorkflowTypes],
                         },
                     ],
                 },

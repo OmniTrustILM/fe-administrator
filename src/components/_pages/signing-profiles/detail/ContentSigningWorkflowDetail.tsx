@@ -6,7 +6,9 @@ import CustomTable, { type TableDataRow } from 'components/CustomTable';
 import Widget from 'components/Widget';
 import { getEnumLabel, selectors as enumSelectors } from 'ducks/enums';
 import { actions as signingProfileActions, selectors as signingProfileSelectors } from 'ducks/signing-profiles';
-import { type ContentSigningWorkflowDto, PlatformEnum, Resource, SignatureLevel } from 'types/openapi';
+import { PlatformEnum, Resource, SignatureLevel } from 'types/openapi';
+import { workflowTypeLabels } from 'utils/signing-workflow-type';
+import type { ContentSigningWorkflowDto } from 'utils/type-guards';
 import { createWidgetDetailHeaders } from 'utils/widget';
 import { embedsTimestamp } from 'components/_pages/signing-profiles/form/ContentSigningWorkflowFields';
 import { permissionTitleOf } from 'components/_pages/signing-profiles/form/signingRequestAttributePermissions';
@@ -56,7 +58,9 @@ export default function ContentSigningWorkflowDetail({ workflow, signingProfileU
 
     const rows: TableDataRow[] = useMemo(() => {
         const connectorDeclarations = connector && declarations?.connectorUuid === connector.uuid ? declarations.declarations : [];
-        const familyDeclaration = connectorDeclarations.find((declaration) => declaration.code === workflow.family);
+        const familyDeclaration = connectorDeclarations.find(
+            (declaration) => declaration.code === workflow.family && declaration.workflowType === workflow.type,
+        );
         const levelName = familyDeclaration?.levels.find((declared) => declared.level === workflow.level)?.name;
         const declaresSignedAlone = familyDeclaration?.levels.every((declared) => declared.level === SignatureLevel.Signed) ?? false;
         const levelRows: TableDataRow[] =
@@ -90,7 +94,7 @@ export default function ContentSigningWorkflowDetail({ workflow, signingProfileU
             {
                 id: 'connectorName',
                 columns: [
-                    'Content Signing Formatting Connector',
+                    'Signature Formatting Connector',
                     connector ? (
                         <Link key="value" to={`/${Resource.Connectors.toLowerCase()}/detail/${connector.uuid}`}>
                             {connector.name}
@@ -100,7 +104,7 @@ export default function ContentSigningWorkflowDetail({ workflow, signingProfileU
                     ),
                 ],
             },
-            { id: 'connectorUuid', columns: ['Content Signing Formatting Connector UUID', connector?.uuid ?? absent('—')] },
+            { id: 'connectorUuid', columns: ['Signature Formatting Connector UUID', connector?.uuid ?? absent('—')] },
             { id: 'family', columns: ['Signature Family', familyDeclaration?.label ?? (workflow.family || absent('—'))] },
             ...levelRows,
             ...timestampSourceRows,
@@ -120,11 +124,11 @@ export default function ContentSigningWorkflowDetail({ workflow, signingProfileU
 
     return (
         <>
-            <Widget title="Content Signing Workflow Configuration" titleSize="large">
+            <Widget title={`${workflowTypeLabels[workflow.type]} Workflow Configuration`} titleSize="large">
                 <CustomTable headers={headers} data={rows} />
             </Widget>
             {attributes.length > 0 && (
-                <Widget title="Content Signing Formatting Connector Attributes" titleSize="large">
+                <Widget title="Signature Formatting Connector Attributes" titleSize="large">
                     <AttributeViewer attributes={attributes} />
                 </Widget>
             )}
