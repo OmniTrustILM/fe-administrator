@@ -1,0 +1,17 @@
+suite: the addresses that the UI gets
+templates:
+  - templates/fe-administrator-configmap.yaml
+tests:
+  - it: signs out at Core's own address by default
+    asserts:
+      - matchRegex:
+          path: data["config.js"]
+          pattern: '"LOGOUT_URL": "/api/logout"'
+
+  - it: takes the address from the values
+    set:
+      url.logout: /logout
+    asserts:
+      - matchRegex:
+          path: data["config.js"]
+          pattern: '"LOGOUT_URL": "/logout"'

@@ -183,7 +183,7 @@ volumes:
 url:
   api: "/api"
   login: "/login"
-  logout: "/logout"
+  logout: "/api/logout"
 
 logging:
   level: "INFO"

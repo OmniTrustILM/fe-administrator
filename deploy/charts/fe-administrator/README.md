@@ -53,6 +53,8 @@ helm upgrade --namespace ilm -f values.yaml ilm-fe-administrator oci://hub.omnit
 
 This chart no longer has the values `autoscaling.minReplicas`, `autoscaling.maxReplicas`, `autoscaling.targetCPUUtilizationPercentage` and `url.base`. Nothing read them; remove them from your `values.yaml`.
 
+The default of `url.logout` is now `/api/logout`, the address of Core itself, instead of `/logout`, which the API gateway rewrites to it. A `/logout` in your `values.yaml` keeps working behind the API gateway.
+
 ### Uninstall
 
 You can use the `helm uninstall` command to uninstall the application:
@@ -124,7 +126,7 @@ The following values may be configured:
 | service.port                                 | `8080`                      | Port number of the exposed service                                                                                                                                                                                                               |
 | url.api                                      | `"/api"`                    | URL for the api requests                                                                                                                                                                                                                         |
 | url.login                                    | `"/login"`                  | Login URL for authentication of the user                                                                                                                                                                                                         |
-| url.logout                                   | `"/logout"`                 | Logout URL for logout of the user                                                                                                                                                                                                                |
+| url.logout                                   | `"/api/logout"`             | Logout URL for logout of the user                                                                                                                                                                                                                |
 | serviceAccount.create                        | `true`                      | Specifies whether a service account should be created                                                                                                                                                                                            |
 | serviceAccount.annotations                   | `{}`                        | Annotations to add to the service account                                                                                                                                                                                                        |
 | serviceAccount.name                          | `"fe-administrator-sa"`     | The name of the service account to use. If not set and create is true, a name is generated using the fullname template                                                                                                                           |
