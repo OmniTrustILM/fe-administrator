@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { firstValueFrom, of, throwError } from 'rxjs';
+import { AjaxError } from 'rxjs/ajax';
 import { take, toArray } from 'rxjs/operators';
 
 import epics from './users-epics';
@@ -32,7 +33,33 @@ async function runCreateEpic(usersApi: any, takeCount: number): Promise<any[]> {
     return firstValueFrom((epics[2] as any)(of(action), of({}) as any, deps as any).pipe(take(takeCount), toArray())) as Promise<any[]>;
 }
 
+const coreError = (status: number) => new AjaxError('failed', { status, response: { message: 'refused' } } as never, {} as never);
+
+async function runGetRolesEpic(error: Error): Promise<any[]> {
+    const deps = { apiClients: { users: { getUserRoles: () => throwError(() => error) } } };
+
+    return firstValueFrom(
+        (epics[8] as any)(of(slice.actions.getRoles({ uuid: 'u-1' })), of({}) as any, deps as any).pipe(toArray()),
+    ) as Promise<any[]>;
+}
+
 describe('users epics', () => {
+    test('getRoles shows no message for a user that does not exist', async () => {
+        const emitted = await runGetRolesEpic(coreError(404));
+
+        expect(emitted).toEqual([slice.actions.getRolesFailure({ error: 'Failed to get roles (404): refused' })]);
+    });
+
+    test.each([401, 403, 500])('getRoles reports a %i error', async (status) => {
+        const error = coreError(status);
+        const emitted = await runGetRolesEpic(error);
+
+        expect(emitted).toEqual([
+            slice.actions.getRolesFailure({ error: `Failed to get roles (${status}): refused` }),
+            appRedirectActions.fetchError({ error, message: 'Failed to get roles' }),
+        ]);
+    });
+
     test('create assigns the roles to the new user and opens its detail', async () => {
         const assigned: unknown[] = [];
         const emitted = await runCreateEpic(

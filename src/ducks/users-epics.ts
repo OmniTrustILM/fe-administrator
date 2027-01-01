@@ -1,4 +1,5 @@
 import { from, iif, of } from 'rxjs';
+import { AjaxError } from 'rxjs/ajax';
 import { catchError, concatMap, exhaustMap, filter, map, mergeMap, switchMap, toArray } from 'rxjs/operators';
 
 import type { AppEpic } from 'ducks';
@@ -249,6 +250,8 @@ const disable: AppEpic = (action$, state, deps) => {
     );
 };
 
+const isUserMissing = (err: unknown) => err instanceof AjaxError && err.status === 404;
+
 const getRoles: AppEpic = (action$, state, deps) => {
     return action$.pipe(
         filter(slice.actions.getRoles.match),
@@ -258,12 +261,13 @@ const getRoles: AppEpic = (action$, state, deps) => {
                     slice.actions.getRolesSuccess({ uuid: action.payload.uuid, roles: roles.map(transformRoleResponseDtoToModel) }),
                 ),
 
-                catchError((err) =>
-                    of(
-                        slice.actions.getRolesFailure({ error: extractError(err, 'Failed to get roles') }),
-                        appRedirectActions.fetchError({ error: err, message: 'Failed to get roles' }),
-                    ),
-                ),
+                catchError((err) => {
+                    const failure = slice.actions.getRolesFailure({ error: extractError(err, 'Failed to get roles') });
+                    // The detail page already shows a missing user through the widget lock set by getDetail.
+                    return isUserMissing(err)
+                        ? of(failure)
+                        : of(failure, appRedirectActions.fetchError({ error: err, message: 'Failed to get roles' }));
+                }),
             ),
         ),
     );
